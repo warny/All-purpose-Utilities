@@ -86,40 +86,68 @@ public partial class ExpressionSimplifier
     /// <param name="right">The right coefficient.</param>
     /// <returns><see langword="true"/> when the coefficient is small enough to be canonicalized and its terms are atomic.</returns>
     /// <remarks>
-    /// The walk stops as soon as the bound is passed, so it visits at most <see cref="FinishedCoefficientTerms"/> + 1 terms and as
-    /// many additions whatever the size of the coefficients, and it reads only node types and runtime reflection objects
-    /// (<see cref="IsOrdinaryBinaryArithmetic(BinaryExpression)"/>); a shared subtree is counted once per occurrence, as the
-    /// canonicalization collects it. It needs no stack guard: it recurses only on the left operand, whose depth is bounded by the
-    /// count.
+    /// <para>
+    /// The walk is iterative, over a fixed stack of <see cref="CoefficientWalkNodes"/> + 2 entries held on the call stack
+    /// (<see cref="CoefficientWalkStack"/>): no allocation, no recursion. It counts every node it pops, additions included, and
+    /// stops as soon as <see cref="CoefficientWalkNodes"/> nodes are visited, more than <see cref="FinishedCoefficientTerms"/> terms
+    /// are found or a term is not atomic, so its work is bounded whatever the shape: a left-associated chain of any depth stops
+    /// after <see cref="CoefficientWalkNodes"/> additions (the first version recursed down the left operands before counting any
+    /// term, an unbounded depth), a balanced tree or a right spine likewise, and a shared subtree is counted once per occurrence,
+    /// as the canonicalization would collect it, so an additive DAG stops at the same number of visits. A coefficient of
+    /// <c>t</c> terms holds <c>t - 1</c> additions per operand, at most <c>2 * 16 - 2 = 30</c> nodes for 16 terms in two
+    /// operands, so the visit cap never refuses an admissible coefficient: the decisions are those of a count of the terms.
+    /// </para>
+    /// <para>
+    /// Only node types and runtime reflection objects are read (<see cref="IsOrdinaryBinaryArithmetic(BinaryExpression)"/>);
+    /// <see cref="IsAtomicCoefficientTerm"/> recurses at most <see cref="AtomicTermDepth"/> levels per term.
+    /// </para>
     /// </remarks>
-    private static bool HasFewCoefficientTerms(Expression left, Expression right)
+    internal static bool HasFewCoefficientTerms(Expression left, Expression right) => HasFewCoefficientTerms(left, right, out _);
+
+    /// <summary>The largest number of nodes <see cref="HasFewCoefficientTerms(Expression, Expression, out int)"/> visits.</summary>
+    internal const int CoefficientWalkNodes = 2 * FinishedCoefficientTerms;
+
+    /// <summary>The stack of the coefficient walk, held inline (no allocation).</summary>
+    [System.Runtime.CompilerServices.InlineArray(CoefficientWalkNodes + 2)]
+    private struct CoefficientWalkStack
     {
-        int count = CountCoefficientTerms(left, 0);
-        return count <= FinishedCoefficientTerms && CountCoefficientTerms(right, count) <= FinishedCoefficientTerms;
+        /// <summary>The first element (the others follow it inline).</summary>
+        private Expression? _element;
     }
 
-    /// <summary>Counts the terms of an ordinary sum, stopping past <see cref="FinishedCoefficientTerms"/>.</summary>
-    /// <param name="expression">A coefficient.</param>
-    /// <param name="count">The running count.</param>
-    /// <returns>The updated count, or a value above the bound.</returns>
-    private static int CountCoefficientTerms(Expression expression, int count)
+    /// <summary>
+    /// <see cref="HasFewCoefficientTerms(Expression, Expression)"/>, with the number of nodes the walk visited (tests and audits).
+    /// </summary>
+    /// <param name="left">The left coefficient.</param>
+    /// <param name="right">The right coefficient.</param>
+    /// <param name="visited">Receives the number of nodes visited, never more than <see cref="CoefficientWalkNodes"/>.</param>
+    /// <returns><see langword="true"/> when the coefficient holds at most <see cref="FinishedCoefficientTerms"/> atomic terms.</returns>
+    internal static bool HasFewCoefficientTerms(Expression left, Expression right, out int visited)
     {
-        // The right spine is followed by the loop, the left operands by the recursion; every term found raises the count, so
-        // both stop past the bound.
-        while (count <= FinishedCoefficientTerms)
+        visited = 0;
+        var stack = new CoefficientWalkStack();
+        int count = 0;
+        stack[count++] = right;
+        stack[count++] = left;
+        int terms = 0;
+        while (count > 0)
         {
-            if (expression is not BinaryExpression { NodeType: ExpressionType.Add } addition || !IsOrdinaryBinaryArithmetic(addition))
+            Expression node = stack[--count]!;
+            stack[count] = null;
+            if (++visited > CoefficientWalkNodes) return false;
+            if (node is BinaryExpression { NodeType: ExpressionType.Add } addition && IsOrdinaryBinaryArithmetic(addition))
             {
-                return IsAtomicCoefficientTerm(expression, AtomicTermDepth) ? count + 1 : FinishedCoefficientTerms + 1;
+                // Both operands wait on the stack; the visit cap keeps its depth within its capacity.
+                if (count + 2 > CoefficientWalkNodes + 2) return false;
+                stack[count++] = addition.Right;
+                stack[count++] = addition.Left;
+                continue;
             }
 
-            count = addition.Left is BinaryExpression { NodeType: ExpressionType.Add }
-                ? CountCoefficientTerms(addition.Left, count)
-                : IsAtomicCoefficientTerm(addition.Left, AtomicTermDepth) ? count + 1 : FinishedCoefficientTerms + 1;
-            expression = addition.Right;
+            if (++terms > FinishedCoefficientTerms || !IsAtomicCoefficientTerm(node, AtomicTermDepth)) return false;
         }
 
-        return count;
+        return true;
     }
 
     /// <summary>The depth of the products and quotients <see cref="IsAtomicCoefficientTerm"/> admits.</summary>
@@ -205,12 +233,11 @@ public partial class ExpressionSimplifier
     }
 
     /// <summary>
-    /// The orientation of a subtracted factored product (F): every inert subtracted product holding exactly one ordinary sum among
-    /// its factors, a sum that holds both an added and a subtracted term, becomes the added product of the opposite sum
-    /// (<c>0 - (2 * (c + (0 - d)))</c> gives <c>2 * ((0 - c) + d)</c>).
+    /// The orientation of a subtracted factored product (F2), after the merges and the factoring of the canonicalization: every
+    /// inert subtracted product holding exactly one ordinary sum among its factors, a sum that holds both an added and a subtracted
+    /// term, becomes the added product of the opposite sum (<c>0 - (2 * (c + (0 - d)))</c> gives <c>2 * ((0 - c) + d)</c>).
     /// </summary>
     /// <param name="terms">The inert signed terms of a canonicalization; updated in place.</param>
-    /// <param name="type">The type of the sum.</param>
     /// <remarks>
     /// <para>
     /// <b>Why.</b> The global factoring of a whole chain writes a group of residues that holds both signs as an added product of
@@ -218,28 +245,45 @@ public partial class ExpressionSimplifier
     /// and then subtracted by its parent (<c>a - ((2*c) + (-2*d))</c>) gave the subtracted product <c>0 - (2 * (c + (0 - d)))</c>
     /// instead: the same value, another structure, chosen by the association (the factoring-sign residue of the <c>signs</c>
     /// campaign, 25.6 and 25.12). A subtracted product of a mixed sum is now rebuilt with the opposite sum, so the sign of such a
-    /// term is carried by its residues whatever placement produced it. The representative depends only on the value of the term:
-    /// the inversion of the group by a parent (<c>N</c> of §25.5) gives a subtracted product, which is rebuilt into the same
-    /// added product, so <c>ν ∘ N ∘ ν = ν ∘ N</c> holds for these terms.
+    /// term is carried by its residues whatever placement produced it: the inversion of the group by a parent (<c>N</c> of §25.5)
+    /// gives a subtracted product, rebuilt into the same added product, so <c>ν ∘ N ∘ ν = ν ∘ N</c> holds for these terms.
+    /// </para>
+    /// <para>
+    /// <b>Cancellation first.</b> A subtracted product whose identical term is added in the same sum cancels it before any
+    /// orientation (the pairs are removed, exactly the cancellation of the grouping), and only the occurrences left are oriented:
+    /// <c>q + t - t - t</c>, <c>q - t - t + t</c> collected flat and <c>q - t</c> give one structure, <c>q + t - t + t - t</c> gives
+    /// <c>q</c>. Rebuilt first, a subtracted occurrence would no longer cancel its partner (the <c>knfsharedsum</c> regression).
+    /// </para>
+    /// <para>
+    /// <b>Limit.</b> The orientation rewrites the sum factor, and the factorings of a later level compare factors structurally
+    /// (<see cref="FactorEqualityProbe"/>, which never equalizes opposite values; no merge of the engine adds two products of
+    /// opposite factor parts, <c>(4 * (y - x)) + (2 * (x - y))</c> stays as it is on <c>master</c> too). A subtracted group that a
+    /// level orients and that a later level meets again added therefore stays unmerged: <c>((q - t) - t) + t</c> and
+    /// <c>(q - (t + t)) + t</c> give <c>(2 * (x - y)) + (4 * (y - x))</c> (with <c>q</c>), where <c>master</c> merged them into
+    /// <c>-2 * (x - y)</c>-like terms. The result is a fixed point with the source's value (§26.9).
     /// </para>
     /// <para>
     /// <b>Scope.</b> Built-in type only (<see cref="StabilizesRebuiltForms"/>), terms already inert (pinned terms never reach this
     /// method), a product of ordinary multiplications whose single additive factor is an ordinary sum of an operator that does not
     /// throw (<see cref="CanonicalizesOperator"/>), with no <c>NaN</c> term. A sum whose terms are all added keeps the subtracted
-    /// product (its opposite is a negated sum, so the product would come back subtracted), and a product with two additive factors
-    /// is left as it is (no factor is preferred). The opposite sum is the canonicalization of the opposite terms, and the product
-    /// is the canonical product of the factors (<see cref="BuildCanonicalProduct"/>): exact, since <c>-(m * s)</c> and
-    /// <c>m * (-s)</c> are the same ring element on the integers and the same value on IEEE-754 numbers, the canonical
-    /// <c>0 - t</c> taking only the signed-zero latitude every canonical sum takes.
+    /// product (its opposite is a negated sum), and a product with two additive factors is left as it is (no factor is preferred).
+    /// An added product with a negative coefficient is not oriented: measured, that rule added two multi-pass cases (nested#180,
+    /// gen#1427). The opposite sum is the canonicalization of the opposite terms, and the product the canonical product of the
+    /// factors (<see cref="BuildCanonicalProduct"/>): exact, since <c>-(m * s)</c> and <c>m * (-s)</c> are the same ring element on
+    /// the integers and the same value on IEEE-754 numbers, the canonical <c>0 - t</c> taking only the signed-zero latitude every
+    /// canonical sum takes.
     /// </para>
     /// <para>
-    /// <b>Cost.</b> Only the right spine of a subtracted product is read, at most <see cref="OrientedProductFactors"/> nodes and
-    /// never a left operand (<see cref="TryCollectCanonicalFactors"/>), so a shared multiplicative DAG is never unfolded (§24); the
-    /// sum is collected and canonicalized once, as a level canonicalizes it (its terms consume the budgets of the
-    /// canonicalization); the rebuilt term is added, so an enclosing canonicalization that collects it again does nothing more.
+    /// <b>Order and cost.</b> For each term: the bounded structural recognition first (only the right spine of a subtracted
+    /// product, at most <see cref="OrientedProductFactors"/> nodes, never a left operand: <see cref="TryCollectCanonicalFactors"/>,
+    /// so a shared multiplicative DAG is never unfolded, §24), then the cancellation test (a hash set of the added products,
+    /// <see cref="FactorEqualityComparer"/>, every hit confirmed structurally), and only then the counted collection, the
+    /// canonicalization of the opposite sum and the reconstruction (<see cref="TryOrientProduct"/>). The terms are inert (the
+    /// canonicalization split the pinned ones before), so no effect analysis is needed here. The rebuilt term is added, so an
+    /// enclosing canonicalization that collects it again only recognizes it.
     /// </para>
     /// </remarks>
-    private void OrientSubtractedFactoredProducts(List<(Expression Term, bool IsNegative)> terms, Type type)
+    private void OrientNegativeFactoredProducts(List<(Expression Term, bool IsNegative)> terms)
     {
         if (t_factorOrientationDisabled || !StabilizesRebuiltForms) return;
 
@@ -253,42 +297,124 @@ public partial class ExpressionSimplifier
 
         if (candidates is null) return;
 
-        // A subtracted product whose identical term is added elsewhere in the sum is left to the cancellation of the
-        // canonicalization (t - t gives nothing): rebuilt, it would no longer be identical to its partner, and t - t would stay.
-        HashSet<Expression>? addedProducts = null;
-        foreach ((Expression term, bool isNegative) in terms)
+        // A subtracted product whose identical term is added in the same sum cancels it first: each such pair is removed, exactly
+        // the cancellation of the grouping (CollectUncancelledTerms cancels min(added, subtracted) structurally equal occurrences
+        // of a product), done before the orientation so that the occurrences left after it are oriented as a lone occurrence is
+        // (q + t - t - t gives what q - t gives). Rebuilt first, a subtracted occurrence would no longer cancel its partner.
+        Dictionary<Expression, List<int>>? addedProducts = null;
+        for (int index = 0; index < terms.Count; index++)
         {
-            if (!isNegative && term is BinaryExpression { NodeType: ExpressionType.Multiply }) (addedProducts ??= new HashSet<Expression>(FactorEqualityComparer.Instance)).Add(term);
+            (Expression term, bool isNegative) = terms[index];
+            if (isNegative || term is not BinaryExpression { NodeType: ExpressionType.Multiply }) continue;
+            addedProducts ??= new Dictionary<Expression, List<int>>(FactorEqualityComparer.Instance);
+            if (!addedProducts.TryGetValue(term, out List<int>? indices)) addedProducts.Add(term, indices = []);
+            indices.Add(index);
         }
 
+        bool[]? removed = null;
         foreach ((int index, List<Expression> factors, int sumIndex) in candidates)
         {
-            if (addedProducts is not null && addedProducts.Contains(terms[index].Term)) continue;
-
-            // Its opposite terms; a sum whose terms are all added (its opposite is a negated sum) or holding NaN is kept.
-            var opposite = new List<(Expression Term, bool IsNegative)>();
-            CollectAdditiveTerms(opposite, factors[sumIndex], true);
-            bool added = false;
-            bool nan = false;
-            foreach ((Expression oppositeTerm, bool oppositeIsNegative) in opposite)
+            if (addedProducts is not null && addedProducts.TryGetValue(terms[index].Term, out List<int>? partners) && partners.Count > 0)
             {
-                added |= !oppositeIsNegative;
-                nan |= IsNaNConstant(oppositeTerm);
+                removed ??= new bool[terms.Count];
+                removed[index] = true;
+                removed[partners[^1]] = true;
+                partners.RemoveAt(partners.Count - 1);
+                continue;
             }
 
-            if (!added || nan) continue;
-            Expression sum = CanonicalizeAdditiveTerms(opposite, factors[sumIndex].Type, recordMetadata: false);
-            if (sum is UnaryExpression) continue;
-
-            factors[sumIndex] = sum;
-            Expression rebuilt = BuildCanonicalProduct(factors, record: false);
-            terms[index] = rebuilt is UnaryExpression negation && IsOrdinaryUnaryNegate(negation) ? (negation.Operand, true) : (rebuilt, false);
+            if (TryOrientProduct(factors, sumIndex, out Expression? rebuilt, out bool rebuiltIsNegative)) terms[index] = (rebuilt, rebuiltIsNegative);
         }
+
+        if (removed is null) return;
+        int kept = 0;
+        for (int index = 0; index < terms.Count; index++)
+        {
+            if (!removed[index]) terms[kept++] = terms[index];
+        }
+
+        terms.RemoveRange(kept, terms.Count - kept);
+    }
+
+    /// <summary>
+    /// Rebuilds a recognized factored product (F, <see cref="TryFindSingleSumFactor"/>) with the opposite of its sum factor: the
+    /// collection and canonicalization of the opposite terms, then the canonical product.
+    /// </summary>
+    /// <param name="factors">The factors of the product; its sum factor is replaced when the product is rebuilt.</param>
+    /// <param name="sumIndex">The index of the sum factor.</param>
+    /// <param name="rebuilt">Receives the rebuilt term, or <see langword="null"/>.</param>
+    /// <param name="isNegative">Receives whether the rebuilt term is subtracted (a canonical product that comes back negated).</param>
+    /// <returns><see langword="false"/> when the sum is kept: its terms are all added (its opposite is a negated sum) or one is <c>NaN</c>.</returns>
+    /// <remarks>
+    /// Called only once the recognition and the effects of the term are decided, so a refused term never pays a collection or a
+    /// canonicalization. The collection is counted (<see cref="CollectAdditiveTermsCounted"/>), and stops at the first <c>NaN</c>
+    /// term before any canonicalization.
+    /// </remarks>
+    private bool TryOrientProduct(List<Expression> factors, int sumIndex, [NotNullWhen(true)] out Expression? rebuilt, out bool isNegative)
+    {
+        rebuilt = null;
+        isNegative = false;
+        var opposite = new List<(Expression Term, bool IsNegative)>();
+        if (!CollectAdditiveTermsCounted(opposite, factors[sumIndex], true, rejectNaN: true)) return false;
+        bool added = false;
+        foreach ((_, bool oppositeIsNegative) in opposite) added |= !oppositeIsNegative;
+        if (!added) return false;
+
+        Expression sum = CanonicalizeAdditiveTerms(opposite, factors[sumIndex].Type, recordMetadata: false);
+        if (sum is UnaryExpression) return false;
+
+        factors[sumIndex] = sum;
+        Expression product = BuildCanonicalProduct(factors, record: false);
+        (rebuilt, isNegative) = product is UnaryExpression negation && IsOrdinaryUnaryNegate(negation) ? (negation.Operand, true) : (product, false);
+        return true;
+    }
+
+    /// <summary>
+    /// Collects the signed terms of an ordinary sum as <see cref="CollectAdditiveTerms"/> does, in the same order, iteratively and
+    /// with one structural visit consumed per node crossed or collected (mission K/N/F, the new paths of N and F only).
+    /// </summary>
+    /// <param name="terms">Receives the terms.</param>
+    /// <param name="expression">The sum.</param>
+    /// <param name="isNegative">The sign of <paramref name="expression"/>.</param>
+    /// <param name="rejectNaN">Whether a <c>NaN</c> term stops the collection.</param>
+    /// <returns><see langword="false"/> when a <c>NaN</c> term stopped it.</returns>
+    /// <remarks>
+    /// <see cref="CollectAdditiveTerms"/> guards the stack but charges nothing; the sums N and F collect are prepared operands or
+    /// results of the operation, already paid for by its visits, but their collection may be followed by a refusal and repeats at
+    /// every negation or subtracted product, so it is charged here: an additive DAG costs its occurrences against the structural
+    /// budget, and the operation is refused cleanly at the limit. The historical collections are unchanged.
+    /// </remarks>
+    private static bool CollectAdditiveTermsCounted(List<(Expression Term, bool IsNegative)> terms, Expression expression, bool isNegative, bool rejectNaN)
+    {
+        var pending = new Stack<(Expression Node, bool IsNegative)>();
+        pending.Push((expression, isNegative));
+        while (pending.Count > 0)
+        {
+            ExpressionResourceBudget.ConsumeStructuralVisit();
+            (Expression node, bool negative) = pending.Pop();
+            if (node is BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.Subtract } binary && IsOrdinaryBinaryArithmetic(binary))
+            {
+                pending.Push((binary.Right, binary.NodeType == ExpressionType.Subtract ? !negative : negative));
+                pending.Push((binary.Left, negative));
+                continue;
+            }
+
+            if (node is UnaryExpression unary && IsOrdinaryUnaryNegate(unary))
+            {
+                pending.Push((unary.Operand, !negative));
+                continue;
+            }
+
+            if (rejectNaN && IsNaNConstant(node)) return false;
+            terms.Add((node, negative));
+        }
+
+        return true;
     }
 
     /// <summary>
     /// Whether <paramref name="term"/> is an ordinary product in the canonical shape holding exactly one ordinary sum of an operator
-    /// that does not throw among its factors (F, <see cref="OrientSubtractedFactoredProducts"/>).
+    /// that does not throw among its factors (F, <see cref="OrientNegativeFactoredProducts"/>).
     /// </summary>
     /// <param name="term">A term.</param>
     /// <param name="factors">Receives the factors (<see cref="TryCollectCanonicalFactors"/>), or <see langword="null"/>.</param>
@@ -321,7 +447,7 @@ public partial class ExpressionSimplifier
     }
 
     /// <summary>
-    /// The orientation of a negated factored product (F): <c>-(m * s)</c>, for a product <see cref="OrientSubtractedFactoredProducts"/>
+    /// The orientation of a negated factored product (F): <c>-(m * s)</c>, for a product <see cref="OrientNegativeFactoredProducts"/>
     /// rebuilds, gives the product of the opposite sum, the form the same product takes as a subtracted term of a sum.
     /// </summary>
     /// <param name="operand">The prepared operand of an ordinary <c>Negate</c> node.</param>
@@ -336,17 +462,20 @@ public partial class ExpressionSimplifier
     {
         oriented = null;
         if (t_factorOrientationDisabled || !StabilizesRebuiltForms) return false;
-        if (operand is not BinaryExpression { NodeType: ExpressionType.Multiply } product || !IsOrdinaryBinaryArithmetic(product)) return false;
-        var terms = new List<(Expression Term, bool IsNegative)>(1) { (product, true) };
-        OrientSubtractedFactoredProducts(terms, product.Type);
 
-        // The structural tests first (the common negated product has no sum factor); the effects only for a product to rebuild.
-        if (terms[0].IsNegative || !ExpressionEffectAnalysis.IsInert(ExpressionEffectAnalysis.Analyze(product))) return false;
-        oriented = terms[0].Term;
+        // 1. The bounded structural recognition (the common negated product has no sum factor: nothing else is read).
+        if (!TryFindSingleSumFactor(operand, out List<Expression>? factors, out int sumIndex)) return false;
+
+        // 2. The effects, before anything is collected or canonicalized: a product that is not inert keeps its negation.
+        if (!ExpressionEffectAnalysis.IsInert(ExpressionEffectAnalysis.Analyze(operand))) return false;
+
+        // 3 and 4. The collection and canonicalization of the opposite sum, then the reconstruction.
+        if (!TryOrientProduct(factors, sumIndex, out Expression? rebuilt, out bool isNegative) || isNegative) return false;
+        oriented = rebuilt;
         return true;
     }
 
-    /// <summary>The largest number of factors of a product <see cref="OrientSubtractedFactoredProducts"/> reads.</summary>
+    /// <summary>The largest number of factors of a product <see cref="OrientNegativeFactoredProducts"/> reads.</summary>
     private const int OrientedProductFactors = 8;
 
     /// <summary>
@@ -440,20 +569,21 @@ public partial class ExpressionSimplifier
             return false;
         }
 
-        // The terms of the operand, inverted: what an additive parent collects from the negation.
+        // The terms of the operand, inverted: what an additive parent collects from the negation (counted, stopped at a NaN term).
         var terms = new List<(Expression Term, bool IsNegative)>();
-        CollectAdditiveTerms(terms, sum, true);
+        if (!CollectAdditiveTermsCounted(terms, sum, true, rejectNaN: true)) return false;
         bool added = false;
-        foreach ((Expression term, bool isNegative) in terms)
-        {
-            if (IsNaNConstant(term) || !ExpressionEffectAnalysis.IsInert(ExpressionEffectAnalysis.Analyze(term))) return false;
+        foreach ((_, bool isNegative) in terms) added |= !isNegative;
 
-            added |= !isNegative;
-        }
-
-        // Every term of the operand is added: the negation is the canonical negated sum, kept as it is (-(x + y), and -(1 + x),
-        // whose constant the canonicalization folds into -1 + (0 - x), a form no level builds from it).
+        // Every term of the operand is added: the negation is the canonical negated sum, kept as it is before any effect analysis
+        // (-(x + y), and -(1 + x), whose constant the canonicalization folds into -1 + (0 - x), a form no level builds from it).
         if (!added) return false;
+
+        // The effects of every term, before the canonicalization: the first term that is not inert refuses the orientation.
+        foreach ((Expression term, _) in terms)
+        {
+            if (!ExpressionEffectAnalysis.IsInert(ExpressionEffectAnalysis.Analyze(term))) return false;
+        }
 
         Expression result = CanonicalizeAdditiveTerms(terms, sum.Type, recordMetadata: false);
         if (result is UnaryExpression negation && IsOrdinaryUnaryNegate(negation)) return false;
