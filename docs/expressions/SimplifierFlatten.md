@@ -3999,8 +3999,10 @@ canonicalization does (order, merge identical monomials, factor common factors),
 coefficient and no probe can see more than the next call does. A coefficient that holds a sum, a call or a negation keeps the
 historical node, in the comparer as in a public call.
 
-**Cost.** `HasFewCoefficientTerms` walks the additive spine of both coefficients without allocating and stops past the bound: at
-most 17 terms, each at most 7 nodes, a constant per factoring. The canonicalization itself is that of a level of at most 16 terms.
+**Cost.** `HasFewCoefficientTerms` walks both coefficients iteratively, over a fixed stack held on the call stack (no allocation, no
+recursion), and stops after `CoefficientWalkNodes` = 32 visited nodes, more than 16 terms or a term that is not atomic, whatever the
+shape (26.13); each term is checked at most 7 nodes deep. The canonicalization itself is that of a level of at most 16 terms, with
+the common factors only when a term is a product or a quotient (a coefficient of parameters and constants has none to find).
 On a coefficient that grows by one term per level, the levels past the bound keep the historical node, so the added work is
 bounded by a constant times the number of factorings (`dagfactor` 32 and 64: §26.8). The `dag` family of §14.8 is untouched past
 16 terms. DAGs: the walk follows additions only, never products, and counts occurrences, so a shared coefficient term counts once
@@ -4066,13 +4068,15 @@ candidates and their identity by magnitude, the comparer). **Orientation** (one 
 is always factored as its magnitude (`OrientFactor`, `FactoredValue`), the signs of the holders move to their residues, and the
 canonicalization of the residues decides the sign of the result: all residues subtracted gives `-(m * (positive sum))`
 (`IsSubtractedCoefficient`, the global `allNegative`), otherwise `m * (mixed sum)`. A factored product of a mixed sum is always an
-added term: a subtracted one is rebuilt with the opposite sum (`OrientSubtractedFactoredProducts`, in the canonicalization
-before the merges, so that an oriented term merges with an identical added one), and so is its lone negation
-(`TryOrientNegatedProduct`), the root taking the same representative as a term. A subtracted product whose identical term is
-added in the same sum is left to the cancellation: the first version rebuilt every occurrence of a shared `t = 2*(x1 - x2)` in
-`q - t + t - t …`, the rebuilt terms no longer cancelled their partners, and the family `knfsharedsum` gave 507 nodes and
-14,765 visits at 64 occurrences (13 nodes and 417 visits on `master`); with the partner test (a hash set of the added products,
-`FactorEqualityComparer`, every hit confirmed structurally) it gives the canonical 11 nodes in 425 visits.
+added term: a subtracted one is rebuilt with the opposite sum (`OrientNegativeFactoredProducts`, in the canonicalization after
+the merges and `NegateSubtractedConstant`), and so is its lone negation (`TryOrientNegatedProduct`), the root taking the same
+representative as a term. A subtracted product whose identical term is added in the same sum cancels it first (the pairs are
+removed, exactly the cancellation of the grouping) and only the occurrences left are oriented: the first version rebuilt every
+occurrence of a shared `t = 2*(x1 - x2)` in `q - t + t - t …`, the rebuilt terms no longer cancelled their partners, and the family
+`knfsharedsum` gave 507 nodes and 14,765 visits at 64 occurrences (13 nodes and 417 visits on `master`); with the cancellation
+first (a dictionary of the added products, `FactorEqualityComparer`, every hit confirmed structurally) it gives the canonical
+11 nodes in 425 visits, and `q + t - t - t`, `q + t + t - t`, `q + t - t + t - t` give the structures of `q - t`, `q + t` and
+`q` (26.13).
 
 The convention candidate of the mission ("all negative contributions: a negative factor") was compared and rejected: a sum whose
 terms are all negative is the negation of a positive sum for N, and the negative factor would then be moved out again by N
@@ -4088,9 +4092,10 @@ factor and a residue sum, which is exact (two's complement ring, IEEE-754 sign b
 result differs from the source by the rounding of the factoring itself, as on `master`, and has exactly the bits of `master`'s
 result (pinned).
 
-**Bounded walks.** `OrientSubtractedFactoredProducts` reads only the right spine of a subtracted product, at most 8 factors, and
-never a left operand (`TryCollectCanonicalFactors`): a shared multiplicative DAG is never unfolded (§24). The opposite sum is one
-canonicalization of a level.
+**Bounded walks and order.** The recognition reads only the right spine of a product, at most 8 factors, and never a left
+operand (`TryCollectCanonicalFactors`): a shared multiplicative DAG is never unfolded (§24). For a lone negation the effects are
+checked right after it, before anything is collected or canonicalized (26.13). The opposite sum is collected by a counted,
+iterative walk (`CollectAdditiveTermsCounted`) and canonicalized once, as a level.
 
 ### 26.5 What is common, what is not
 
@@ -4150,10 +4155,9 @@ checkout:
 | `fixed@2` free / bound | 190 / 190 | 186 / 186 | 175 / 173 |
 | cycles free / bound | 51 / 0 | 52 / 0 | 52 / 0 |
 
-One more observation concerns the dual implementation itself, with or without K/N/F: it moves the sign of every subtracted
-product with a coefficient into the coefficient before the grouping, so `q - t + t - t …` with a shared `t = 2*(x - y)` no longer
-cancels (`SharedFactoredProducts_CancelAndMerge` fails under the dual alone and under dual + KNF): the dual change will need the
-cancellation-partner rule of F (26.4).
+With the first version of F2 (orientation before the merges), `SharedFactoredProducts_CancelAndMerge` (`q - t + t - t …` with a
+shared `t = 2*(x - y)`) failed under the dual too; with the orientation after the merges and the cancellation first (26.13) it
+passes under the dual alone and under dual + KNF, the only failures left being texts pinned for the branch.
 
 The ten placements of 25.12 are resolved, and gen#643 is resolved by K. gen#3391 stays (`fixed@2`, the `NaN` fold of §18.2, the
 mission after this one) and is not aggravated. K/N/F is therefore a complete prerequisite of the dual on the measured corpus,
@@ -4206,19 +4210,23 @@ machine; median per operation, allocations of the candidate):
 Reading: every scenario outside the shapes of the mission stays in the A/A band. The cost is where the corrections work: K
 canonicalizes a coefficient at each of the first 16 levels (the worst case is a chain of exactly 16 factorings; past it the cost
 is a constant, `dagfactor` 64 +16 % allocations), N canonicalizes once more each negated difference it distributes, F2 rebuilds a
-product. On `knfcoef16` one call of the branch costs more than the two calls `master` needed (187 µs against 128 µs); that is the
-price of a first call that is the fixed point. A lighter K (canonicalization without the common factors) was measured: 12 % fewer
-allocations on `dagfactor 16` (329 KB), not enough to change the picture, and it would leave shared factors of atomic coefficient
-terms to the next call; a lower bound (8) would divide the worst case by about four at the price of `dagfactor` 9–16. Both are
-options, not shipped.
+product. These figures are those of the first version; 26.13 gives the measures after the review (K without the common factors
+on coefficients of parameters and constants: `knfcoef16` +40.6 %).
 
 ### 26.9 Residues
 
 - **Four new free cycles** (gen#1807, gen#2243 from F; gen#3089, gen#3771 from N), all of period 2 and all stable with bound
   parameters: two subtracted free parameters of one type tie in the canonical order (L-3) and swap at every call, e.g.
   `(0 - y) + ((0 - x) + (z / x))`. `master` hid them in a negated sum (`-(y + (x + …))`) or a factored product whose sign was taken
-  from the pair. They are L-3 residues, not orientation cycles: the corrections never alternate with themselves or with a rule. Two
-  free cycles of `master` disappear (gen#867, gen#2191) and one period-3 cycle becomes a fixed point (nested#1836).
+  from the pair. They are **observable regressions** of the branch on these inputs (one call of `master` was a fixed point, the
+  branch alternates), whose mechanism is the pre-existing L-3 tie: the corrections never alternate with themselves or with a rule.
+  They are pinned (`FreeParameterCycles_AreStableWhenBound`) and attached to the L-3 work item (the canonical order of free
+  parameters, `Utils/TODO-2026-11-04-s5-simplifier-deep-audit.md`); this PR does not change that order. Two free cycles of
+  `master` disappear (gen#867, gen#2191) and one period-3 cycle becomes a fixed point (nested#1836).
+- **F2 between levels** (26.13): a subtracted group of identical mixed-sum products that a level orients and that a later level
+  meets again added stays unmerged: `((q - t) - t) + t`, `(q - (t + t)) + t` and `(q + t) - (t + t)` give
+  `(2 * ((0 - y) + x)) + (4 * ((0 - x) + y))` (with `q`), where `master` merged them into `-2 * ((0 - y) + x)`: a canonicity loss on
+  these shapes (fixed points, same values), pinned (`OrientedGroupMetAgainLater_StaysUnmerged`).
 - `master`'s 51 free cycles are not local: the trace of the first call of every one of them holds no repeated state (0
   recurrence; gen#1170 shows one expansion pattern of period 1, without a repeated state). See 26.10.
 - gen#3391 and gen#983 (the `NaN` fold) are unchanged.
@@ -4284,10 +4292,12 @@ proposed, since no measured case would change.
 ### 26.12 Residual limits
 
 - K stops at 16 atomic terms; a coefficient holding a sum, a call or a negation keeps the historical node.
-- Cost on the targeted shapes (26.8): up to +51 % on a chain of exactly 16 binary factorings (K), +34 % on nested negated
-  differences (N), +16 % on a rebuilt factored product (F2); constant factors, no new complexity class.
-- The implementation of the dual convention measured in §25 breaks the cancellation of identical subtracted products (26.7).
+- Cost on the targeted shapes (26.13): up to +41 % on a chain of exactly 16 binary factorings (K), +35 % on nested negated
+  differences (N), +18 % on a rebuilt factored product (F2); constant factors, no new complexity class.
+- F2 between levels: a subtracted group of identical mixed-sum products oriented by a level and met again added by a later level
+  stays unmerged (26.9, 26.13); a complete fix needs a sign-independent orientation of every sum factor, products at the root
+  included, a change of the F2 convention left to a later mission.
+- The four free L-3 cycles of 26.9 are observable regressions on their inputs, attached to the L-3 work item.
 - `short` coefficients keep the sign of their holders in both factorings (outside `CoefficientMagnitude`).
-- The four free L-3 cycles of 26.9.
 - `IsNegatedSum` keeps its physical criterion (sufficient on the measured placements, 26.3).
 - The `NaN` fold (gen#3391, gen#983) is the next mission; the dual convention is its own change after it.
