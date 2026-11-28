@@ -102,7 +102,7 @@ public partial class ExpressionSimplifier
     /// <see cref="IsAtomicCoefficientTerm"/> recurses at most <see cref="AtomicTermDepth"/> levels per term.
     /// </para>
     /// </remarks>
-    internal static bool HasFewCoefficientTerms(Expression left, Expression right) => HasFewCoefficientTerms(left, right, out _);
+    internal static bool HasFewCoefficientTerms(Expression left, Expression right) => HasFewCoefficientTerms(left, right, out _, out _);
 
     /// <summary>The largest number of nodes <see cref="HasFewCoefficientTerms(Expression, Expression, out int)"/> visits.</summary>
     internal const int CoefficientWalkNodes = 2 * FinishedCoefficientTerms;
@@ -122,9 +122,23 @@ public partial class ExpressionSimplifier
     /// <param name="right">The right coefficient.</param>
     /// <param name="visited">Receives the number of nodes visited, never more than <see cref="CoefficientWalkNodes"/>.</param>
     /// <returns><see langword="true"/> when the coefficient holds at most <see cref="FinishedCoefficientTerms"/> atomic terms.</returns>
-    internal static bool HasFewCoefficientTerms(Expression left, Expression right, out int visited)
+    internal static bool HasFewCoefficientTerms(Expression left, Expression right, out int visited) => HasFewCoefficientTerms(left, right, out visited, out _);
+
+    /// <summary>
+    /// <see cref="HasFewCoefficientTerms(Expression, Expression)"/>, telling also whether a term is a product or a quotient: a
+    /// coefficient of parameters and constants only has no common factor to find (two holders of one factor are two identical
+    /// parameters, merged as monomials first; the constants are aggregated into one), so its canonicalization needs no factoring
+    /// of the common factors (P2.4 of the review, about 20 % of the work of K at 16 terms).
+    /// </summary>
+    /// <param name="left">The left coefficient.</param>
+    /// <param name="right">The right coefficient.</param>
+    /// <param name="visited">Receives the number of nodes visited.</param>
+    /// <param name="hasProducts">Receives whether a term is a product or a quotient.</param>
+    /// <returns><see langword="true"/> when the coefficient holds at most <see cref="FinishedCoefficientTerms"/> atomic terms.</returns>
+    internal static bool HasFewCoefficientTerms(Expression left, Expression right, out int visited, out bool hasProducts)
     {
         visited = 0;
+        hasProducts = false;
         var stack = new CoefficientWalkStack();
         int count = 0;
         stack[count++] = right;
@@ -134,7 +148,8 @@ public partial class ExpressionSimplifier
         {
             Expression node = stack[--count]!;
             stack[count] = null;
-            if (++visited > CoefficientWalkNodes) return false;
+            if (visited == CoefficientWalkNodes) return false;
+            visited++;
             if (node is BinaryExpression { NodeType: ExpressionType.Add } addition && IsOrdinaryBinaryArithmetic(addition))
             {
                 // Both operands wait on the stack; the visit cap keeps its depth within its capacity.
@@ -145,6 +160,7 @@ public partial class ExpressionSimplifier
             }
 
             if (++terms > FinishedCoefficientTerms || !IsAtomicCoefficientTerm(node, AtomicTermDepth)) return false;
+            hasProducts |= node is BinaryExpression;
         }
 
         return true;

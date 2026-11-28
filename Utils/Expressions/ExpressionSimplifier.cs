@@ -2527,7 +2527,7 @@ namespace Utils.Mathematics.Expressions
         /// <para>
         /// Mission K/N/F (K): a coefficient whose terms are all added and that already holds a sum is canonicalized too, with its
         /// common factors (it is the whole chain of the coefficient), when it holds at most <see cref="FinishedCoefficientTerms"/>
-        /// atomic terms (<see cref="HasFewCoefficientTerms"/>); a longer coefficient, or one holding a term that is not atomic,
+        /// atomic terms (<see cref="HasFewCoefficientTerms(Expression, Expression)"/>); a longer coefficient, or one holding a term that is not atomic,
         /// keeps the historical node, so the added work stays constant per factoring and no form the next call would still rewrite
         /// is built.
         /// </para>
@@ -2554,8 +2554,11 @@ namespace Utils.Mathematics.Expressions
             // is the whole chain of the coefficient (2*(b + z) + 2*(c + z) gave 2 * ((b + z) + (c + z)), merged into
             // 2 * (b + (c + (2 * z))) by the next call); past the bound the historical node is kept, so the work added per
             // factoring stays constant on a coefficient that grows level by level.
-            if (added && (t_factoredCoefficientFinishingDisabled || !HasFewCoefficientTerms(leftCoefficient, rightCoefficient))) return null;
-            AdditiveFactoring factoring = added ? AdditiveFactoring.CommonFactors : AdditiveFactoring.Monomials;
+            bool hasProducts = false;
+            if (added && (t_factoredCoefficientFinishingDisabled || !HasFewCoefficientTerms(leftCoefficient, rightCoefficient, out _, out hasProducts))) return null;
+
+            // A coefficient of parameters and constants only has no common factor to find: only its monomials are merged.
+            AdditiveFactoring factoring = added && hasProducts ? AdditiveFactoring.CommonFactors : AdditiveFactoring.Monomials;
 
             var terms = new List<(Expression Term, bool IsNegative)>(4);
             CollectAdditiveTerms(terms, leftCoefficient, false);
@@ -3363,7 +3366,7 @@ namespace Utils.Mathematics.Expressions
 
                 NegateSubtractedConstant(terms, type, StabilizesRebuiltForms);
 
-                // Mission K/N/F (F): a negative factored product of a sum holding both signs carries its sign in the sum.
+                // Mission K/N/F (F): a subtracted factored product of a sum holding both signs carries its sign in the sum.
                 OrientNegativeFactoredProducts(terms);
             }
 

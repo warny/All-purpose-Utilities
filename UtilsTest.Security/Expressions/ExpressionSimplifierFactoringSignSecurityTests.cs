@@ -368,4 +368,120 @@ public class ExpressionSimplifierFactoringSignSecurityTests
         Assert.IsTrue(thread.Join(TimeSpan.FromSeconds(120)), "timeout");
         Assert.IsTrue(failure is null or ExpressionResourceLimitException, failure?.ToString());
     }
+    /// <summary>Counts the additive canonicalizations of one simplification on this thread.</summary>
+    /// <param name="source">The source.</param>
+    /// <param name="orientation">Whether F is on.</param>
+    /// <returns>The number of canonicalizations.</returns>
+    private static long Canonicalizations(Expression source, bool orientation)
+    {
+        var statistics = new SimplificationMetadataStatistics();
+        ExpressionSimplifier.MetadataStatistics = statistics;
+        ExpressionSimplifier.FactorOrientationDisabled = !orientation;
+        try
+        {
+            new ExpressionSimplifier().Simplify(source);
+            return statistics.AdditiveCanonicalizations;
+        }
+        finally
+        {
+            ExpressionSimplifier.MetadataStatistics = null;
+            ExpressionSimplifier.FactorOrientationDisabled = false;
+        }
+    }
+
+    /// <summary>
+    /// P2.1: the negation of a factored product that is not inert (an observable call, a getter with an effect, a throwing call,
+    /// an armed extension node, a call of an impersonating method) is refused before anything is collected or canonicalized: the
+    /// simplification runs exactly the additive canonicalizations of the engine without F, and gives its result.
+    /// </summary>
+    [TestMethod]
+    public void NegatedProductsThatAreNotInert_AreRefusedBeforeAnyCanonicalization()
+    {
+        Expression getter = Expression.Property(null, typeof(Probe).GetProperty(nameof(Probe.Getter))!);
+        Expression call = Expression.Call(typeof(Probe).GetMethod(nameof(Probe.Call))!, K(5));
+        Expression thrower = Expression.Call(typeof(Probe).GetMethod(nameof(Probe.Throw))!, X);
+        var extension = new ArmedExtension();
+        var impersonating = new ImpersonatingMethod(typeof(Math).GetMethod(nameof(Math.Sin), [typeof(double)])!);
+        Expression hostile = Expression.Call(impersonating, X);
+        Expression[] operands = [getter, call, thrower, extension, hostile];
+        foreach (Expression operand in operands)
+        {
+            Expression source = Expression.Negate(Expression.Multiply(K(2), Expression.Subtract(operand, Y)));
+            // The extension stays unarmed here: rebuilding a framework binary node over it reads its type (CopyBinaryExpression,
+            // IsLifted) on master too; the reads are compared in HostileOperands_AreNeverReadBeyondMaster.
+            string text = Text(source);
+            long without = Canonicalizations(source, orientation: false);
+            long with = Canonicalizations(source, orientation: true);
+            Assert.AreEqual(without, with, text);
+
+            Expression reference = Master(() => new ExpressionSimplifier().Simplify(source));
+            Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(reference, new ExpressionSimplifier().Simplify(source)), text);
+        }
+
+        // The control: the same inert product is oriented, at the cost of one canonicalization of its opposite sum.
+        Expression inert = Expression.Negate(Expression.Multiply(K(2), Expression.Subtract(X, Y)));
+        Assert.IsTrue(Canonicalizations(inert, orientation: true) > Canonicalizations(inert, orientation: false));
+    }
+
+    /// <summary>
+    /// P2.2: the collections N and F add are charged to the structural budget. A negated sum whose last term is not inert is
+    /// refused after a counted collection (so a refusal never runs for free), a strongly shared additive DAG under a negation is
+    /// refused cleanly by the budget instead of being walked without bound, and the same instance succeeds afterwards with enough
+    /// budget.
+    /// </summary>
+    [TestMethod]
+    public void NewAdditiveCollections_AreChargedToTheStructuralBudget()
+    {
+        // A sum of 300 inert terms whose last term is an observable call: N collects it, then refuses it.
+        Expression late = X;
+        for (int index = 0; index < 300; index++) late = Expression.Subtract(late, Expression.Parameter(typeof(double), "p" + index));
+        late = Expression.Negate(Expression.Subtract(late, Expression.Call(typeof(Probe).GetMethod(nameof(Probe.Call))!, K(1))));
+        long Minimal(Expression source)
+        {
+            long low = 1, high = 1L << 26;
+            while (low + 1 < high)
+            {
+                long middle = (low + high) / 2;
+                try
+                {
+                    new ExpressionSimplifier(ExpressionResourceLimits.Unlimited with { MaxStructuralVisits = middle }).Simplify(source);
+                    high = middle;
+                }
+                catch (ExpressionResourceLimitException)
+                {
+                    low = middle;
+                }
+            }
+
+            return high;
+        }
+
+        long withN = Minimal(late);
+        ExpressionSimplifier.NegatedSumOrientationDisabled = true;
+        long withoutN;
+        try
+        {
+            withoutN = Minimal(late);
+        }
+        finally
+        {
+            ExpressionSimplifier.NegatedSumOrientationDisabled = false;
+        }
+
+        Assert.IsTrue(withN > withoutN, $"the refused collection is charged: {withN} against {withoutN}");
+
+        // A shared additive DAG of 2^24 occurrences under a negation (25 distinct nodes): refused by the budget, never walked.
+        Expression dag = Expression.Subtract(X, Y);
+        for (int index = 0; index < 24; index++) dag = Expression.Add(dag, dag);
+        Expression negatedDag = Expression.Negate(dag);
+        var limited = new ExpressionSimplifier(ExpressionResourceLimits.Unlimited with { MaxStructuralVisits = 100_000, MaxTransformVisits = 100_000 });
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.ThrowsExactly<ExpressionResourceLimitException>(() => limited.Simplify(negatedDag));
+        Assert.IsTrue(watch.Elapsed < TimeSpan.FromSeconds(30), watch.Elapsed.ToString());
+
+        Expression small = Expression.Subtract(X, Y);
+        for (int index = 0; index < 4; index++) small = Expression.Add(small, small);
+        Expression smallResult = limited.Simplify(Expression.Negate(small));
+        Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(smallResult, new ExpressionSimplifier(ExpressionResourceLimits.Unlimited).Simplify(Expression.Negate(small))));
+    }
 }

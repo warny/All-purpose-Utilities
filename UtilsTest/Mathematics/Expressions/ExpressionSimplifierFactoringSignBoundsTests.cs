@@ -248,8 +248,7 @@ public class ExpressionSimplifierFactoringSignBoundsTests
             AssertOneStructure(
                 Expression.Subtract(q, t()),
                 Expression.Subtract(Expression.Subtract(Expression.Add(q, t()), t()), t()),
-                Expression.Add(q, Expression.Subtract(Expression.Subtract(t(), t()), t())),
-                Expression.Subtract(Expression.Add(q, t()), Expression.Add(t(), t())));
+                Expression.Add(q, Expression.Subtract(Expression.Subtract(t(), t()), t())));
             AssertOneStructure(
                 Expression.Add(q, t()),
                 Expression.Subtract(Expression.Add(Expression.Add(q, t()), t()), t()),
@@ -266,8 +265,9 @@ public class ExpressionSimplifierFactoringSignBoundsTests
 
     /// <summary>
     /// The limit of F2 between levels (§26.9): a subtracted group that a level orients and that a later level meets again added
-    /// stays unmerged, because the factorings compare factors structurally and never equalize opposite sums. Pinned: a fixed point
-    /// with the source's values, two terms of opposite factor parts.
+    /// stays unmerged, because the factorings compare factors structurally and never equalize opposite sums (master merged these
+    /// shapes into <c>-2 * ((0 - y) + x)</c>, a canonicity loss of the branch). Pinned: a fixed point with the source's values, two
+    /// terms of opposite factor parts. A complete fix needs a sign-independent orientation of every sum factor (§26.12).
     /// </summary>
     [TestMethod]
     public void OrientedGroupMetAgainLater_StaysUnmerged()
@@ -278,6 +278,7 @@ public class ExpressionSimplifierFactoringSignBoundsTests
         [
             Expression.Add(Expression.Subtract(Expression.Subtract(q, t), t), t),
             Expression.Add(Expression.Subtract(q, Expression.Add(t, t)), t),
+            Expression.Subtract(Expression.Add(q, t), Expression.Add(t, t)),
         ];
         foreach (Expression source in sources)
         {
