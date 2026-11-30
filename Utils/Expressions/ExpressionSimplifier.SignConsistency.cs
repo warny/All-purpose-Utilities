@@ -271,12 +271,11 @@ public partial class ExpressionSimplifier
     /// <c>q</c>. Rebuilt first, a subtracted occurrence would no longer cancel its partner (the <c>knfsharedsum</c> regression).
     /// </para>
     /// <para>
-    /// <b>Limit.</b> The orientation rewrites the sum factor, and the factorings of a later level compare factors structurally
-    /// (<see cref="FactorEqualityProbe"/>, which never equalizes opposite values; no merge of the engine adds two products of
-    /// opposite factor parts, <c>(4 * (y - x)) + (2 * (x - y))</c> stays as it is on <c>master</c> too). A subtracted group that a
-    /// level orients and that a later level meets again added therefore stays unmerged: <c>((q - t) - t) + t</c> and
-    /// <c>(q - (t + t)) + t</c> give <c>(2 * (x - y)) + (4 * (y - x))</c> (with <c>q</c>), where <c>master</c> merged them into
-    /// <c>-2 * (x - y)</c>-like terms. The result is a fixed point with the source's value (§26.9).
+    /// <b>Between levels.</b> The orientation rewrites the sum factor, and the factorings of a later level compare factors
+    /// structurally (<see cref="FactorEqualityProbe"/>, which never equalizes opposite values). A subtracted group that a level
+    /// orients and that a later level meets again added gives two products of opposite sum factors: <c>((q - t) - t) + t</c>
+    /// collects <c>4 * (y - x)</c> and <c>2 * (x - y)</c>. They are related and merged right after this method by
+    /// <see cref="MergeOppositeFactorProducts"/> (mission F3, §27), which gives the structure of <c>q - t</c>.
     /// </para>
     /// <para>
     /// <b>Scope.</b> Built-in type only (<see cref="StabilizesRebuiltForms"/>), terms already inert (pinned terms never reach this

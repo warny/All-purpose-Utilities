@@ -4226,7 +4226,8 @@ on coefficients of parameters and constants: `knfcoef16` +40.6 %).
 - **F2 between levels** (26.13): a subtracted group of identical mixed-sum products that a level orients and that a later level
   meets again added stays unmerged: `((q - t) - t) + t`, `(q - (t + t)) + t` and `(q + t) - (t + t)` give
   `(2 * ((0 - y) + x)) + (4 * ((0 - x) + y))` (with `q`), where `master` merged them into `-2 * ((0 - y) + x)`: a canonicity loss on
-  these shapes (fixed points, same values), pinned (`OrientedGroupMetAgainLater_StaysUnmerged`).
+  these shapes (fixed points, same values), pinned (`OrientedGroupMetAgainLater_StaysUnmerged`). **Fixed by F3 (§27)**: the three
+  shapes give the structure of `q - t` (`OrientedGroupMetAgainLater_IsMerged`).
 - `master`'s 51 free cycles are not local: the trace of the first call of every one of them holds no repeated state (0
   recurrence; gen#1170 shows one expansion pattern of period 1, without a repeated state). See 26.10.
 - gen#3391 and gen#983 (the `NaN` fold) are unchanged.
@@ -4299,8 +4300,8 @@ proposed, since no measured case would change.
   product (F2), +7 % on a sum of 16 negated parameters (F2's recognition of each subtracted term); constant factors, no new
   complexity class.
 - F2 between levels: a subtracted group of identical mixed-sum products oriented by a level and met again added by a later level
-  stays unmerged (26.9, 26.13); a complete fix needs a sign-independent orientation of every sum factor, products at the root
-  included, a change of the F2 convention left to a later mission.
+  stays unmerged (26.9, 26.13). Fixed by F3 (§27) without changing the F2 convention: the opposite sum factors are related inside
+  the canonicalization, no sum factor is physically reoriented.
 - The four free L-3 cycles of 26.9 are observable regressions on their inputs, attached to the L-3 work item.
 - `short` coefficients keep the sign of their holders in both factorings (outside `CoefficientMagnitude`).
 - `IsNegatedSum` keeps its physical criterion (sufficient on the measured placements, 26.3).
@@ -4349,7 +4350,8 @@ fixed points with the source's values). Measured and rejected: writing the oppos
 monomial merge does not merge products of a sum factor, and the orientation turned them back), orienting only where the merges run
 (no effect on these shapes), and orienting added products with a negative coefficient (two new multi-pass cases, nested#180 and
 gen#1427). A complete fix needs a sign-independent canonical orientation of every sum factor, the products at the root included: a
-change of the F2 convention, left to a later mission.
+change of the F2 convention, left to a later mission. *Update (§27): mission F3 fixes the three shapes by relating opposite sum
+factors in the canonicalization (a relation, not an orientation); the test is now `OrientedGroupMetAgainLater_IsMerged`.*
 
 **P2.4 — the cost of K.** Profile of one K canonicalization at 16 terms (each step timed alone, in a fresh operation, minimum of
 seven series): the canonical keys, the sort and the rebuild about 50 %, the merge of the monomials about 20 %, the search of the
