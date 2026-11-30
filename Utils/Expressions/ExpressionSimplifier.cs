@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
@@ -3368,6 +3368,10 @@ namespace Utils.Mathematics.Expressions
 
                 // Mission K/N/F (F): a subtracted factored product of a sum holding both signs carries its sign in the sum.
                 OrientNegativeFactoredProducts(terms);
+
+                // Mission F3: the products of one sum factor whose sums are opposite, both orientations present once F has
+                // oriented the subtracted ones, merge their coefficients.
+                MergeOppositeFactorProducts(terms, type);
             }
 
             // Mission C3d: a sum whose terms are all subtracted is the negation of their sum, the form the levels build

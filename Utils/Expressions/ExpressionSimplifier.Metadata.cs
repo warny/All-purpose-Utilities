@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq.Expressions;
 using Utils.Expressions;
 
@@ -79,6 +79,12 @@ internal sealed class SimplificationMetadataStatistics
 
     /// <summary>Additive canonicalizations (<c>CanonicalizeAdditiveTerms</c> calls).</summary>
     public long AdditiveCanonicalizations;
+
+    /// <summary>Comparisons of a product of one sum factor with the reference of a group (mission F3).</summary>
+    public long OppositeFactorComparisons;
+
+    /// <summary>Groups of products of opposite sum factors merged (mission F3).</summary>
+    public long OppositeFactorMerges;
 }
 
 public partial class ExpressionSimplifier
