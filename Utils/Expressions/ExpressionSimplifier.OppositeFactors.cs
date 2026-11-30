@@ -205,6 +205,25 @@ public partial class ExpressionSimplifier
     }
 
     /// <summary>
+    /// Test support: the relation F3 establishes between two sum factors (<see cref="RelateSums"/>), each collected as a candidate
+    /// sum would be (<see cref="IsAdmissibleSum"/>); an inadmissible sum gives <see cref="SumRelation.Different"/>.
+    /// </summary>
+    /// <param name="left">The first sum.</param>
+    /// <param name="right">The second sum.</param>
+    /// <returns>The relation.</returns>
+    internal static SumRelation RelateSumFactorsForTesting(Expression left, Expression right)
+    {
+        var first = new OppositeCandidate(0, null, [], 0, left);
+        var second = new OppositeCandidate(1, null, [], 0, right);
+        return left.Type == right.Type && IsAdmissibleSum(first) && IsAdmissibleSum(second) ? RelateSums(first, second) : SumRelation.Different;
+    }
+
+    /// <summary>Test support: whether F3 recognizes <paramref name="term"/> as a product of one sum factor (<see cref="TryRecognizeOppositeCandidate"/>).</summary>
+    /// <param name="term">A term.</param>
+    /// <returns><see langword="true"/> for a candidate.</returns>
+    internal static bool RecognizesOppositeCandidateForTesting(Expression term) => TryRecognizeOppositeCandidate(term, 0, term.Type, out _);
+
+    /// <summary>
     /// Recognizes a product of one sum factor (<see cref="TryFindSingleSumFactor"/>) and splits its factors into its single numeric
     /// coefficient, its other factors and its sum, without collecting the sum.
     /// </summary>

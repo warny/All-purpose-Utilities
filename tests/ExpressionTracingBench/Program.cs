@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -21,6 +21,10 @@ namespace ExpressionTracingBench;
 public static class Program
 {
     /// <summary>The parameters of the scenarios.</summary>
+    /// <summary>A fresh <c>t = 2 * (x2 - x3)</c> of the F3 scenarios.</summary>
+    /// <returns>The product.</returns>
+    private static Expression F3T() => Expression.Multiply(Expression.Constant(2.0), Expression.Subtract(Xs[2], Xs[3]));
+
     private static readonly ParameterExpression[] Xs = Enumerable.Range(0, 64).Select(i => Expression.Parameter(typeof(double), "x" + i)).ToArray();
 
     /// <summary>
@@ -85,6 +89,16 @@ public static class Program
         ["knfpair"] = () => Simplify(Expression.Subtract(Expression.Multiply(Expression.Constant(-2.0), Xs[0]), Expression.Multiply(Expression.Constant(-2.0), Xs[1]))),
         ["knfprod"] = () => Simplify(Expression.Subtract(Expression.Divide(Xs[0], Xs[1]), Expression.Multiply(Expression.Constant(2.0), Expression.Subtract(Xs[2], Xs[3])))),
         ["knfnest8"] = () => Simplify(Enumerable.Range(1, 8).Aggregate((Expression)Xs[0], static (e, i) => Expression.Negate(Expression.Subtract(e, Xs[i])))),
+        // Mission F3 (SimplifierFlatten.md §27): the three regressions of F2 (an oriented group met again), a pair of opposite
+        // factors, sixteen distinct opposite pairs, sixteen products of distinct sums without a partner, an opposite pair of
+        // sixteen-term sums, and products without a sum factor (the fast path).
+        ["f3regress"] = () => Simplify(Expression.Add(Expression.Subtract(Expression.Subtract(Expression.Divide(Xs[0], Xs[1]), F3T()), F3T()), F3T())),
+        ["f3regressx2"] = () => SimplifyTwice(Expression.Add(Expression.Subtract(Expression.Subtract(Expression.Divide(Xs[0], Xs[1]), F3T()), F3T()), F3T())),
+        ["f3pair"] = () => Simplify(Expression.Add(Expression.Multiply(Expression.Constant(4.0), Expression.Subtract(Xs[3], Xs[2])), Expression.Multiply(Expression.Constant(2.0), Expression.Subtract(Xs[2], Xs[3])))),
+        ["f3pairs16"] = () => Simplify(Enumerable.Range(0, 16).SelectMany(i => new Expression[] { Expression.Multiply(Expression.Constant(2.0), Expression.Subtract(Xs[2 + 2 * i], Xs[3 + 2 * i])), Expression.Multiply(Expression.Constant(4.0), Expression.Subtract(Xs[3 + 2 * i], Xs[2 + 2 * i])) }).Prepend(Expression.Divide(Xs[0], Xs[1])).Aggregate(Expression.Add)),
+        ["f3nomatch16"] = () => Simplify(Enumerable.Range(1, 16).Select(i => (Expression)Expression.Multiply(Expression.Constant(2.0), Expression.Subtract(Xs[i], Xs[i + 20]))).Prepend(Expression.Divide(Xs[0], Xs[63])).Aggregate(Expression.Add)),
+        ["f3big16"] = () => Simplify(Expression.Add(Expression.Divide(Xs[0], Xs[63]), Expression.Add(Expression.Multiply(Expression.Constant(2.0), Enumerable.Range(2, 15).Select(i => (Expression)Xs[i]).Aggregate((Expression)Xs[1], Expression.Subtract)), Expression.Multiply(Expression.Constant(4.0), Enumerable.Range(2, 15).Select(i => (Expression)Xs[i]).Aggregate((Expression)Expression.Negate(Xs[1]), Expression.Add))))),
+        ["f3ctrl16"] = () => Simplify(Enumerable.Range(1, 16).Select(i => (Expression)Expression.Multiply(Expression.Constant(2.0), Expression.Multiply(Xs[i], Xs[i + 20]))).Prepend(Expression.Divide(Xs[0], Xs[63])).Aggregate(Expression.Add)),
         ["prodsum16"] = () => Simplify(Enumerable.Range(1, 16).Select(i => (Expression)Expression.Multiply(Expression.Multiply(Xs[0], Xs[i]), Xs[i + 20])).Aggregate(Expression.Add)),
         ["mdag2x3"] = () => Simplify(MulDagSum(3, shared: true)),
         ["mdag2x7"] = () => Simplify(MulDagSum(7, shared: true)),

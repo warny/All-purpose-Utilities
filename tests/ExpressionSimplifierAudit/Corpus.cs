@@ -425,6 +425,14 @@ internal static class Families
         ("knfneg", "(x0/q + -2*x1) + -2*x2 + ... (mission K/N/F: coefficients all negative, refused chain)"),
         ("knfopp", "x0/q + ((-2*x1) - (-2*x2)) + ((-2*x3) - (-2*x4)) + ... (mission K/N/F: opposite numeric factors, pairs)"),
         ("knfsharedsum", "x0/q - t + t - ... with t = 2*(x1 - x2) shared (mission K/N/F: a shared factored product of a mixed sum)"),
+        ("f3pair", "x0/q + 2*(x1 - x2) + 4*(x2 - x1) + 2*(x3 - x4) + 4*(x4 - x3) + ... (mission F3: distinct pairs of opposite factors)"),
+        ("f3shared", "x0/q + 2*(x1 - x2) + 3*(x2 - x1) + 4*(x1 - x2) + ... (mission F3: one logical factor, both orientations, distinct coefficients)"),
+        ("f3cancel", "x0/q + t + u + t + u + ... with t = 2*(x1 - x2), u = 2*(x2 - x1) shared (mission F3: full cancellations)"),
+        ("f3partial", "x0/q - t - t + t - t - t + t ... with t = 2*(x1 - x2) shared (mission F3: partial cancellations, oriented groups met again)"),
+        ("f3nomatch", "x0/q + 2*(x1 - y1) + 2*(x2 - y2) + ... (mission F3: distinct sum factors without partner)"),
+        ("f3big", "x0/q + 2*(x1 - x2 - ... - xn) + 4*(-x1 + x2 + ... + xn) (mission F3: one opposite pair of n-term sums, refused above 16 terms)"),
+        ("f3dag", "x0/q + 2*D + 4*D' with D = (x1 - x2) doubled n times, shared (mission F3: additive DAG sum factors)"),
+        ("f3ctrl", "x0/q + 2*(x1*y1) + 2*(x2*y2) + ... (mission F3: products without a sum factor, the fast path)"),
         ("mixsign", "2*x1 - 2*x2 + (-2)*x3 - (-2)*x4 + ... (one coefficient magnitude with both signs)"),
         ("m4suffix", "((2*x1 + x0/q) + 2*x2) + 2*x3 + ... (M4-1: refused by the quotient at every level, the products form the canonical suffix)"),
         ("m4middle", "2*x1 + ... + 2*xk + x0/q + 2*x(k+1) + ... (M4-2: factorable terms before and after the quotient)"),
@@ -502,6 +510,20 @@ internal static class Families
             "knfopp" => LeftChain(Enumerable.Range(0, Math.Max(1, (n - 1) / 2)).Select(i => (Expression)Expression.Subtract(Expression.Multiply(Expression.Constant(-2.0), xs[Math.Min(n - 1, 1 + 2 * i)]), Expression.Multiply(Expression.Constant(-2.0), xs[Math.Min(n - 1, 2 + 2 * i)]))).Prepend(Quotient(x, "q")), Expression.Add),
             "knfsharedsum" => Expression.Multiply(Expression.Constant(2.0), Expression.Subtract(xs[Math.Min(1, n - 1)], xs[Math.Min(2, n - 1)])) is var factored
                 ? Enumerable.Range(1, Math.Max(1, n - 1)).Aggregate(Quotient(x, "q"), (acc, i) => i % 2 == 1 ? Expression.Subtract(acc, factored) : Expression.Add(acc, factored)) : x,
+            "f3pair" => LeftChain(Enumerable.Range(0, Math.Max(1, (n - 1) / 2)).SelectMany(i => OppositePair(xs[Math.Min(n - 1, 1 + 2 * i)], xs[Math.Min(n - 1, 2 + 2 * i)], 2.0, 4.0)).Prepend(Quotient(x, "q")), Expression.Add),
+            "f3shared" => LeftChain(Enumerable.Range(0, Math.Max(1, n - 1)).Select(i => (Expression)Expression.Multiply(Expression.Constant(i + 2.0), i % 2 == 0 ? Expression.Subtract(xs[Math.Min(1, n - 1)], xs[Math.Min(2, n - 1)]) : Expression.Subtract(xs[Math.Min(2, n - 1)], xs[Math.Min(1, n - 1)]))).Prepend(Quotient(x, "q")), Expression.Add),
+            "f3cancel" => OppositePair(xs[Math.Min(1, n - 1)], xs[Math.Min(2, n - 1)], 2.0, 2.0) is var tu
+                ? Enumerable.Range(1, Math.Max(1, n - 1)).Aggregate(Quotient(x, "q"), (acc, i) => Expression.Add(acc, tu[i % 2])) : x,
+            "f3partial" => Expression.Multiply(Expression.Constant(2.0), Expression.Subtract(xs[Math.Min(1, n - 1)], xs[Math.Min(2, n - 1)])) is var factored3
+                ? Enumerable.Range(1, Math.Max(1, n - 1)).Aggregate(Quotient(x, "q"), (acc, i) => i % 3 == 0 ? Expression.Add(acc, factored3) : Expression.Subtract(acc, factored3)) : x,
+            "f3nomatch" => LeftChain(Ys(n).Select((y, i) => (Expression)Expression.Multiply(Expression.Constant(2.0), Expression.Subtract(xs[Math.Min(i + 1, xs.Length - 1)], y))).Prepend(Quotient(x, "q")), Expression.Add),
+            "f3big" => Expression.Add(Quotient(x, "q"), Expression.Add(
+                Expression.Multiply(Expression.Constant(2.0), xs.Skip(2).Aggregate((Expression)xs[Math.Min(1, n - 1)], (acc, v) => Expression.Subtract(acc, v))),
+                Expression.Multiply(Expression.Constant(4.0), xs.Skip(2).Aggregate((Expression)Expression.Negate(xs[Math.Min(1, n - 1)]), (acc, v) => Expression.Add(acc, v))))),
+            "f3dag" => Enumerable.Range(0, n).Aggregate((Expression)Expression.Subtract(xs[Math.Min(1, n - 1)], xs[Math.Min(2, n - 1)]), (acc, _) => Expression.Add(acc, acc)) is var dagSum
+                && Enumerable.Range(0, n).Aggregate((Expression)Expression.Subtract(xs[Math.Min(2, n - 1)], xs[Math.Min(1, n - 1)]), (acc, _) => Expression.Add(acc, acc)) is var dagOpposite
+                ? Expression.Add(Quotient(x, "q"), Expression.Add(Expression.Multiply(Expression.Constant(2.0), dagSum), Expression.Multiply(Expression.Constant(4.0), dagOpposite))) : x,
+            "f3ctrl" => LeftChain(Ys(n).Select((y, i) => (Expression)Expression.Multiply(Expression.Constant(2.0), Expression.Multiply(xs[Math.Min(i + 1, xs.Length - 1)], y))).Prepend(Quotient(x, "q")), Expression.Add),
             "dagfactor" => Expression.Add(Expression.Parameter(typeof(double), "u"), Expression.Parameter(typeof(double), "v")) is var sum
                 ? LeftChain(xs.Select(v => (Expression)Expression.Multiply(sum, v)), Expression.Add) : x,
             "mixsign" => xs.Select((v, i) => (Expression)Expression.Multiply(Expression.Constant(i % 4 < 2 ? 2.0 : -2.0), v)).Select((term, i) => (term, i))
@@ -611,6 +633,15 @@ internal static class Families
     /// <param name="name">The name of the denominator.</param>
     /// <returns>The quotient.</returns>
     private static Expression Quotient(ParameterExpression x, string name) => Expression.Divide(x, Expression.Parameter(typeof(double), name));
+
+    /// <summary>The opposite products <c>c1 * (a - b)</c> and <c>c2 * (b - a)</c> of the F3 families.</summary>
+    /// <param name="a">The first parameter.</param>
+    /// <param name="b">The second parameter.</param>
+    /// <param name="first">The coefficient of <c>a - b</c>.</param>
+    /// <param name="second">The coefficient of <c>b - a</c>.</param>
+    /// <returns>The two products.</returns>
+    private static Expression[] OppositePair(ParameterExpression a, ParameterExpression b, double first, double second)
+        => [Expression.Multiply(Expression.Constant(first), Expression.Subtract(a, b)), Expression.Multiply(Expression.Constant(second), Expression.Subtract(b, a))];
 
     /// <summary>The inert carrier of an opaque value.</summary>
     /// <param name="value">The value.</param>

@@ -1,4 +1,4 @@
-# ExpressionSimplifierAudit — S5 deep-audit campaigns
+﻿# ExpressionSimplifierAudit — S5 deep-audit campaigns
 
 Reproducible campaigns behind the S5 deep audit of `ExpressionSimplifier`
 (`Utils/TODO-2026-11-04-s5-simplifier-deep-audit.md`). The project is not part of `Utils.sln`, is not packable and is not run by
@@ -85,6 +85,11 @@ internal thread-static properties (`FactoredCoefficientFinishingDisabled`, `Nega
 value, and the summaries of `signs` and `reference` print the requested and the effective variant. It combines with
 `S5_SIGN_VARIANT` on the audit checkout of §25 (the dual convention replayed on K/N/F). The reference campaign of the mission runs
 with `S5_REFERENCE_SWITCH=FactoringSignConsistencyDisabled` (the three corrections switched off together).
+
+The letter `3` adds the recognition of opposite sum factors of mission F3 (§27, `OppositeFactorRecognitionDisabled`): `KNF` is
+then the engine of `master` `7ac4a329` (#728, F3 off), `KNF3` the default of the F3 branch, and `ref` turns all four off. The
+reference campaign of F3 runs with `S5_REFERENCE_SWITCH=OppositeFactorRecognitionDisabled`; the families `f3pair`, `f3shared`,
+`f3cancel`, `f3partial`, `f3nomatch`, `f3big`, `f3dag` and `f3ctrl` measure its cost.
 
 Exit codes: `0` no anomaly, `1` anomalies found, `2` usage error, `3` harness failure, `5` a case exceeded `--timeout`, `6` the
 managed heap exceeded `--memory` (MB). On `5` and `6` the case is appended to `<campaign>-aborted.txt`; `run-audit.ps1` resumes

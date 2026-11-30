@@ -196,6 +196,59 @@ public class ExpressionSimplifierOppositeFactorTests
         }
     }
 
+    /// <summary>
+    /// The relation itself, on raw sums (<see cref="ExpressionSimplifier.RelateSumFactorsForTesting"/>): identical, opposite and
+    /// different sums, associations and orders, constants, repeated terms counted per occurrence, and the inadmissible sums (a
+    /// <c>NaN</c>, two constants, a sum longer than the bound or deeper than the node cap), which are never an opposition.
+    /// </summary>
+    [TestMethod]
+    public void SumRelation_IsSameOppositeOrDifferent()
+    {
+        static ExpressionSimplifier.SumRelation R(Expression left, Expression right) => ExpressionSimplifier.RelateSumFactorsForTesting(left, right);
+        Expression Sub(Expression l, Expression r) => Expression.Subtract(l, r);
+        Expression Add(Expression l, Expression r) => Expression.Add(l, r);
+
+        Assert.AreEqual(ExpressionSimplifier.SumRelation.Same, R(SumS(), SumS()));
+        Assert.AreEqual(ExpressionSimplifier.SumRelation.Opposite, R(SumS(), SumR()));
+        Assert.AreEqual(ExpressionSimplifier.SumRelation.Different, R(SumS(), Expression.Subtract(X, A)));
+        Assert.AreEqual(ExpressionSimplifier.SumRelation.Different, R(SumS(), Expression.Add(X, Y)));
+
+        // Associations, orders and negations: a + (0 - b) + c against (0 - a) + b + (0 - c), and -(a - b) - c.
+        Expression s = Add(Add(A, Sub(K(0), B)), C);
+        Assert.AreEqual(ExpressionSimplifier.SumRelation.Opposite, R(s, Add(Sub(K(0), A), Sub(B, C))));
+        Assert.AreEqual(ExpressionSimplifier.SumRelation.Opposite, R(s, Sub(Expression.Negate(Sub(A, B)), C)));
+        Assert.AreEqual(ExpressionSimplifier.SumRelation.Same, R(s, Sub(Add(C, A), B)));
+
+        // Constants: opposite with the terms, never alone.
+        Assert.AreEqual(ExpressionSimplifier.SumRelation.Opposite, R(Add(SumS(), K(1)), Sub(SumR(), K(1))));
+        Assert.AreEqual(ExpressionSimplifier.SumRelation.Different, R(Add(SumS(), K(1)), Add(SumR(), K(1))));
+        Assert.AreEqual(ExpressionSimplifier.SumRelation.Different, R(SumS(), Add(SumR(), K(1))));
+        ParameterExpression i = Expression.Parameter(typeof(int), "i"), j = Expression.Parameter(typeof(int), "j");
+        Expression min = Expression.Constant(int.MinValue);
+        Assert.AreEqual(ExpressionSimplifier.SumRelation.Opposite, R(Add(Sub(i, j), min), Add(Sub(j, i), min)), "MinValue is its own opposite (modular)");
+
+        // Repeated terms count per occurrence: x + x - y is not the opposite of -x + y + y.
+        Assert.AreEqual(ExpressionSimplifier.SumRelation.Different, R(Sub(Add(X, X), Y), Add(Add(Sub(K(0), X), Y), Y)));
+        Assert.AreEqual(ExpressionSimplifier.SumRelation.Opposite, R(Sub(Add(X, X), Y), Add(Sub(Sub(K(0), X), X), Y)));
+
+        // Inadmissible: NaN, two constants, a non-finite constant, beyond the term bound or the node cap.
+        Assert.AreEqual(ExpressionSimplifier.SumRelation.Different, R(Add(SumS(), K(double.NaN)), Sub(SumR(), K(double.NaN))));
+        Assert.AreEqual(ExpressionSimplifier.SumRelation.Different, R(Add(Add(SumS(), K(1)), K(2)), Sub(Sub(SumR(), K(1)), K(2))));
+        Assert.AreEqual(ExpressionSimplifier.SumRelation.Different, R(Add(SumS(), K(double.PositiveInfinity)), Sub(SumR(), K(double.PositiveInfinity))));
+        ParameterExpression[] p = Enumerable.Range(0, 17).Select(index => Expression.Parameter(typeof(double), "p" + index)).ToArray();
+        Expression seventeen = p.Skip(1).Aggregate((Expression)p[0], (sum, next) => Expression.Subtract(sum, next));
+        Expression seventeenOpposite = p.Skip(1).Aggregate((Expression)Expression.Negate(p[0]), (sum, next) => Expression.Add(sum, next));
+        Assert.AreEqual(ExpressionSimplifier.SumRelation.Different, R(seventeen, seventeenOpposite));
+        Expression sixteen = p.Take(16).Skip(1).Aggregate((Expression)p[0], (sum, next) => Expression.Subtract(sum, next));
+        Expression sixteenOpposite = p.Take(16).Skip(1).Aggregate((Expression)Expression.Negate(p[0]), (sum, next) => Expression.Add(sum, next));
+        Assert.AreEqual(ExpressionSimplifier.SumRelation.Opposite, R(sixteen, sixteenOpposite));
+        Expression deep = Y;
+        for (int index = 0; index < 200; index++) deep = Expression.Negate(deep);
+        Assert.AreEqual(ExpressionSimplifier.SumRelation.Different, R(Sub(X, deep), SumR()), "200 negations exceed the node cap");
+        Expression shallow = Expression.Negate(Expression.Negate(Y));
+        Assert.AreEqual(ExpressionSimplifier.SumRelation.Opposite, R(Sub(X, shallow), SumR()));
+    }
+
     // ---------------------------------------------------------------- cancellations and multiplicities
 
     /// <summary>Opposite factors cancel in an addition: <c>t + u = 0</c>, <c>2*(x-y) + 2*(y-x) = 0</c>.</summary>
