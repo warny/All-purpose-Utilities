@@ -20,6 +20,10 @@ All notable changes to this project will be documented in this file.
   convergence corpus 188 → 175 (free) / 173 (bound); no new bound cycle; four new free-parameter ties (L-3). Values, exceptions,
   evaluation order and types are unchanged; inert terms only. Replayed with the experimental dual convention, the ten acceptance
   placements of §25.12 give one structure. `docs/expressions/SimplifierFlatten.md` §26.
+- Known limits (§26.12, §26.13): a subtracted group of identical mixed-sum products that a level orients and a later level meets
+  again added stays unmerged (`((q - t) - t) + t` with `t = 2*(x - y)`, merged on 1.x); four inputs of the S5 corpus alternate with
+  free parameters (tied canonical keys, L-3), stable once bound; the targeted shapes cost up to +45 % (one call that is the fixed
+  point against two calls before).
 
 ### Documentation — `omy.Utils` (`ExpressionSimplifier` partial sign normalization V1b + C1 audit)
 - The sign normalization V1b + C1 (`x - (-2 * y)` to `x + (2 * y)`, `-(-2 * x)` to `2 * x`) was implemented and measured

@@ -4275,7 +4275,9 @@ proposed, since no measured case would change.
   restoring `master` for its mechanism only, and thread isolation of the switches under parallel operations and comparisons.
   Mutations of the four decisions (the bound of K, the test of N, the orientation of F1, the rebuilding of F2) each fail at least
   one of them, and were restored.
-- `ExpressionSimplifierFactoringSignSecurityTests` (Security, 5 cases): armed extension nodes and impersonating methods in every
+- `ExpressionSimplifierFactoringSignBoundsTests` (Unit, `S5-Audit`, 12 cases, added by the review, 26.13): the bounded walk of K,
+  the partial cancellations and the limit of F2 between levels, the four free L-3 cycles.
+- `ExpressionSimplifierFactoringSignSecurityTests` (Security, 7 cases, two added by the review): armed extension nodes and impersonating methods in every
   position the corrections read are read no more than by `master`, with `master`'s result; checked, lifted, unsigned and `decimal`
   arithmetic keeps `master`; observable getters, calls and a throwing call keep the value, the evaluation log and the exception
   under four policies (default, trusted declarations, aggressive, permissive without exception preservation); budgets refused
@@ -4292,8 +4294,10 @@ proposed, since no measured case would change.
 ### 26.12 Residual limits
 
 - K stops at 16 atomic terms; a coefficient holding a sum, a call or a negation keeps the historical node.
-- Cost on the targeted shapes (26.13): up to +41 % on a chain of exactly 16 binary factorings (K), +35 % on nested negated
-  differences (N), +18 % on a rebuilt factored product (F2); constant factors, no new complexity class.
+- Cost on the targeted shapes (26.13): up to +45 % on a chain of exactly 16 binary factorings (K; one call of the branch costs
+  165.8 µs against 129.7 µs for the two calls `master` needs), +36 % on nested negated differences (N), +16 % on a rebuilt factored
+  product (F2), +7 % on a sum of 16 negated parameters (F2's recognition of each subtracted term); constant factors, no new
+  complexity class.
 - F2 between levels: a subtracted group of identical mixed-sum products oriented by a level and met again added by a later level
   stays unmerged (26.9, 26.13); a complete fix needs a sign-independent orientation of every sum factor, products at the root
   included, a change of the F2 convention left to a later mission.
@@ -4301,3 +4305,93 @@ proposed, since no measured case would change.
 - `short` coefficients keep the sign of their holders in both factorings (outside `CoefficientMagnitude`).
 - `IsNegatedSum` keeps its physical criterion (sufficient on the measured placements, 26.3).
 - The `NaN` fold (gen#3391, gen#983) is the next mission; the dual convention is its own change after it.
+
+### 26.13 Review corrections (PR #728)
+
+The review of the first version asked for five corrections; the K/N/F conventions and their grouping are unchanged.
+
+**P1 — the bound of the K walk.** The first `CountCoefficientTerms` recursed down the left operands of a left-associated sum
+before counting any term, so its depth was not bounded by the count, and its remark claiming that no stack guard was needed was
+wrong. `HasFewCoefficientTerms` is now iterative over a fixed stack held inline on the call stack (`CoefficientWalkStack`, no
+allocation, no recursion) and stops after `CoefficientWalkNodes` = 32 visited nodes, additions included: the work is bounded by
+the nodes it visits, not by the leaves it finds. A coefficient of at most 16 terms holds at most 30 nodes, so the cap never refuses
+an admissible coefficient. Tests (`ExpressionSimplifierFactoringSignBoundsTests`): 15, 16 and 17 terms in left, right and balanced
+shapes split in every way between the two coefficients; 2,000 random coefficients of 1 to 40 terms against a plain recursive
+oracle (same decisions); a shared additive DAG of 2^40 occurrences and chains of 200,000 additions, left and right, on a 64 KiB
+stack, reaching the helper directly; a K chain refused cleanly just below its minimal structural budget. The admission decisions of
+K are unchanged (the eight variants and `reference` give the records of the first version).
+
+**P2.1 — effects before reconstruction.** The negation of a factored product now runs, in this order, the bounded structural
+recognition (`TryFindSingleSumFactor`), the effect analysis, then the collection, canonicalization and reconstruction
+(`TryOrientProduct`); a product without a sum factor still stops at the first test. `NegatedProductsThatAreNotInert_AreRefusedBeforeAnyCanonicalization`
+(Security) counts the additive canonicalizations: an observable call, a getter with an effect, a throwing call, an extension node
+and a call of an impersonating method give exactly the count of the engine without F, and the inert control one more; moving the
+effect test after the reconstruction (a temporary mutation) fails it. The extension node stays unarmed in that test: rebuilding a
+framework binary node over it reads its type (`CopyBinaryExpression`, `IsLifted`) on `master` too, a read the hostile-operand test
+already compares with `master`.
+
+**P2.2 — budgets of the new additive walks.** N and F2 collect through `CollectAdditiveTermsCounted`: iterative, one structural
+visit consumed per node crossed or collected, stopped at a `NaN` term before any canonicalization; N tests "every term added" before
+any effect analysis. The historical collections are unchanged. `NewAdditiveCollections_AreChargedToTheStructuralBudget`: a negated
+sum of 300 terms whose last term is an observable call has a higher minimal structural budget with N than without (its refused
+collection is charged), and a negated additive DAG of 2^24 occurrences is refused cleanly by the budget in well under a second.
+
+**P2.3 — partial cancellations.** F2 moved after the merges (`OrientNegativeFactoredProducts`) and cancels first every pair of an
+identical subtracted and added product (the cancellation of the grouping, on these inert terms), so only the occurrences left are
+oriented. With `t = 2*(x - y)`, shared or copied, free and bound, in several associations: `q + t - t - t` gives the structure of
+`q - t`, `q + t + t - t` that of `q + t`, `q + t - t + t - t` gives `q` (`PartialCancellations_GiveTheRemainingOccurrence`);
+`knfsharedsum` keeps its cost (425 visits at 64 occurrences, 417 on `master`). Three shapes stay apart, between levels:
+`((q - t) - t) + t`, `(q - (t + t)) + t` and `(q + t) - (t + t)` give `(2 * ((0 - y) + x)) + (4 * ((0 - x) + y))` where `master`
+merged them into `-2 * ((0 - y) + x)`. A level orients the subtracted group, and the later level that meets `+t` compares factors
+structurally (`FactorEqualityProbe` never equalizes opposite values, and no merge of the engine adds products of opposite sum
+factors; `(4 * (y - x)) + (2 * (x - y))` stays as it is on `master` too). Pinned as a limit (`OrientedGroupMetAgainLater_StaysUnmerged`:
+fixed points with the source's values). Measured and rejected: writing the opposite sum factors with one sum before the merges (the
+monomial merge does not merge products of a sum factor, and the orientation turned them back), orienting only where the merges run
+(no effect on these shapes), and orienting added products with a negative coefficient (two new multi-pass cases, nested#180 and
+gen#1427). A complete fix needs a sign-independent canonical orientation of every sum factor, the products at the root included: a
+change of the F2 convention, left to a later mission.
+
+**P2.4 — the cost of K.** Profile of one K canonicalization at 16 terms (each step timed alone, in a fresh operation, minimum of
+seven series): the canonical keys, the sort and the rebuild about 50 %, the merge of the monomials about 20 %, the search of the
+common factors about 20 %, the three pre-tests (`HasAdditiveNegation`, `CountAdditiveConstants`, the walk) and the collection about
+10 %. A coefficient of parameters and constants only has no common factor to find (two holders of one factor are identical
+parameters, merged first; the constants are aggregated into one), so K now skips that search there, exactly; the canonicalization
+of an already ordered coefficient cannot be skipped without the keys, which are the bulk of the cost. No cache, no new walk.
+Benchmarks after the review (`tests/ExpressionTracingBench/run-campaign.ps1`, baseline the worktree of `b44a1c07`, A/A copy, idle
+machine; full campaign of the 22 scenarios of 26.8, 3 rounds, then the scenarios out of the band alone over 7 rounds):
+
+| Scenario | Baseline | A/A | K/N/F after the review | First version (26.8) | Allocated |
+|---|---:|---:|---:|---:|---:|
+| `ext-root`, `scalar`, `binary`, `lambda`, `leftsum20`, `p9family16`, `dag10`, `neg2sum16`, `negconst8`, `mixsign16`, `subcall`, `prod2x`, `m4suffix16`, `nested1179`, `knfnegsum8`, `knfpair` | | −3.1 % to +2.5 % | −3.0 % to +1.0 % | in the band | identical (±250 B) |
+| `negsum16` (16 negated parameters) | 9,827 ns | +0.3 % | +7.0 % (7 rounds) | +2.3 % | 20,688 B, identical |
+| `knfprod` (F2 rebuild) | 15,135 ns | −0.2 % | +16.4 % | +16.3 % | 16,275 → 20,828 B |
+| `bfsum16` | 1,488,421 ns | −0.1 % | +19.0 % | +21.8 % | 1.77 → 2.38 MB (2.59 before) |
+| `knfnest8` | 78,107 ns | −1.1 % | +36.0 % | +34.0 % | 137,617 → 197,930 B |
+| `knfcoef16x2` (two calls) | 129,733 ns | −0.3 % | +38.7 % (7 rounds) | +47.1 % | 241,203 → 358,172 B |
+| `knfcoef16` (K, the bound itself) | 114,017 ns | +0.6 % | +45.4 % (7 rounds) | +51.0 % | 211,330 → 328,732 B (375,516 before) |
+
+Reading: the scenarios outside the shapes of the mission stay in the A/A band, `negsum16` apart: +7.0 % with identical allocations
+against the binary of `master`; measured in one process between the switches it is +1.5 to +3 %, mostly F2's recognition of every
+subtracted term of every canonicalization (type tests on each term, no allocation), a constant factor. The timings of `knfcoef16`
+vary between campaigns (+40.6 % in a 3-round campaign, +45.4 % over 7 rounds) while its allocations are stable: K now allocates
+329 KB on `dagfactor 16` (212 KB on `master`, 376 KB in the first version). **The cost of the fixed point**: on `knfcoef16` one
+call of the branch is the fixed point, about 165.8 µs (114.0 µs × 1.454), against 129.7 µs for the two calls `master` needs. The
+"187 µs" of the first version of 26.8 was the cost of two calls of the branch (127.6 µs × 1.471 = 187.7 µs); its one-call figure
+was 169.5 µs (112.3 µs × 1.51).
+
+**P3 — the four free cycles.** gen#1807, gen#2243, gen#3089 and gen#3771 are pinned (`FreeParameterCycles_AreStableWhenBound`):
+with free parameters the result alternates with period 2 between two forms that only swap tied subtracted parameters, with the
+parameters bound by a lambda the first call is a fixed point. They are observable regressions on these inputs, of the pre-existing
+L-3 mechanism, attached to the L-3 work item; the canonical order of free parameters is unchanged here.
+
+**The local history** of the states of a level (26.10) is not integrated; its design and the audit stay as written.
+
+**Validation after the review.** Campaigns on the branch after the review (`E:\projets\knf-audit`, round-1 outputs in
+`round1`): the eight variants and `reference` give the records of the first version (the table of 26.6 and the residues of 26.9
+are unchanged: KNF `fixed@2` 175 free / 173 bound, 52 free cycles, 0 bound, 0 bound association-dependent placement of `signs`,
+comparer 0 violation, canon the same 19 anomalies); the dual replay too (0 bound placement, the ten placements of §25.12 and gen#643
+resolved, gen#3391 unchanged; dual + KNF fails only five texts pinned for the branch). The 308 complexity points have every counter of the first version (286 of the 304 points common with the baseline identical to
+`master`, the 18 points of `negsum` and `subneg` changed by N as in 26.8); the DAG probes are identical (43 points common with the
+baseline, 45 with the first version); the families of 26.8 keep their visits, comparer simplifications and results, with fewer
+allocations (`dagfactor 64` 1.17 → 1.12 MB, `knfsharedsum 64` 791 → 733 KB, below the 761 KB of `master`). Suites: Unit Release 15,252
+passed (1 pre-existing ignore), Security 500, Functional 383; Debug: the expression tests 1,735, Security 500.
