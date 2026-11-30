@@ -73,7 +73,7 @@
         <article data-uid="">
 <h1 id="flatten-rule-of-expressionsimplifier-pr-b">Flatten rule of <code>ExpressionSimplifier</code> (PR B)</h1>
 
-<p>Status: first n-ary treatment of the simplifier, restricted to the <em>linear additive chains</em>; §11 describes the shared metadata of mission C3a, §12 the term analysis and the spine chains of mission C3b, §13 the global factoring of mission C3c, §14 the stabilization of mission C3d, §15 the trigonometric rule and the linear quotient chains, §16 the grouped quotient chains, §24 the resource bounds of multiplicative DAGs. Built on the infrastructure of
+<p>Status: first n-ary treatment of the simplifier, restricted to the <em>linear additive chains</em>; §11 describes the shared metadata of mission C3a, §12 the term analysis and the spine chains of mission C3b, §13 the global factoring of mission C3c, §14 the stabilization of mission C3d, §15 the trigonometric rule and the linear quotient chains, §16 the grouped quotient chains, §24 the resource bounds of multiplicative DAGs, §25 the audit of the partial sign normalization, §26 the consistency of the finalization and orientation of factorings (K/N/F). Built on the infrastructure of
 <a href="FlattenArchitecture.html">FlattenArchitecture.md</a> (PR A, <code>a9ec71ac</code>). No multiplicative chain, no division, no C3, no change to
 <code>ExpressionDerivation&lt;T&gt;</code> or <code>ExpressionIntegration&lt;T&gt;</code>.</p>
 <h2 id="1-purpose">1. Purpose</h2>
@@ -9585,6 +9585,791 @@ depends on the logical coefficients only.</li>
 fold. These placements hold no quotient coefficient and no <code>NaN</code>.</li>
 <li>Both mechanisms also make V1 fail 7 of these ten cases (25.6); they are prerequisites of either complete normalization.</li>
 </ul>
+<h2 id="26-consistency-of-the-finalization-and-of-the-orientation-of-factorings-mission-knf">26. Consistency of the finalization and of the orientation of factorings (mission K/N/F)</h2>
+<p>Mission of 2026-11-27, base <code>master</code> <code>b44a1c07</code> (PR #727, the audit of §25), branch <code>fix/expression-factoring-sign-consistency</code>.
+§25.9 lists three prerequisites of the dual convention; this mission treats the first and the third, which are three mechanisms
+(K, N, F), and leaves the <code>NaN</code> fold (gen#3391, gen#983) to its own mission. The dual convention itself is not shipped: it was
+replayed on the branch in an audit checkout (<code>E:\wt\knf-dual</code>, not pushed), as §25 did.</p>
+<h3 id="261-baseline">26.1 Baseline</h3>
+<p>Measured on a detached worktree of <code>b44a1c07</code> with the harness of §25: <code>terminate</code> 0, <code>inventory</code> 0, <code>converge</code> 53, <code>canon</code> 19,
+<code>comparer</code> 0, <code>diff</code> 1, <code>effects</code> 1, <code>s3</code> 1; stability 70,685 cases, <code>fixed@2</code> 188, <code>fixed@3</code> 4, <code>fixed@5</code> 1, 51 free cycles
+(44 of period 2, 7 of period 3), 0 bound; <code>reference</code> 144,955 cases plus 151 DAG cases, all unchanged; the 304 complexity points of
+§25.1 with every counter identical (two more points, <code>k 20</code> and <code>z 20</code>, ran because the time-based stop of a family depends on the
+load of the machine); the 43 DAG probes common with §25 identical; <code>signs</code> (4,000 seeds, 23 trees per placement, 9,660 trees)
+23 bound association-dependent placements and 50 unstable free trees, 0 value mismatch. All the numbers of §25.1 are reproduced.</p>
+<p>The historical cases: gen#643 is a fixed point of <code>master</code> (it is a residue of the dual only); gen#1594 is now a fixed point (the
+<code>x / (--1)</code> path of §19.3 no longer exists); gen#3391 is stable on <code>master</code>; gen#983 needs five calls (the <code>NaN</code> fold); gen#2973,
+gen#2611 and gen#699 are stable on <code>master</code>. The <code>bfsumcoef</code> family needs two calls at every size (26.2).</p>
+<h3 id="262-k-the-factored-coefficient-of-added-terms">26.2 K: the factored coefficient of added terms</h3>
+<p><code>BuildFactoredProduct</code> builds the coefficient <code>l op r</code> of a binary factoring. <code>CanonicalizeFactoredCoefficient</code> canonicalizes it
+unless every term is added, it holds fewer than two constants and one operand is already a sum (§14.8, §21.3): the guard that keeps
+the <code>dag</code> family linear in allocations. On the corpus the guard leaves three shapes to the next call:</p>
+<table>
+<thead>
+<tr>
+<th>Shape</th>
+<th>Example</th>
+<th>First call on <code>master</code></th>
+<th>Second call</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>growing coefficient (<code>dagfactor</code>)</td>
+<td><code>a*s + b*s + c*s + d*s</code>, <code>s = u + v</code> shared</td>
+<td><code>(u + v) * (((a + b) + c) + d)</code></td>
+<td><code>(u + v) * (a + (b + (c + d)))</code></td>
+</tr>
+<tr>
+<td>repeated monomial (<code>bfsumcoef</code>)</td>
+<td><code>x0/q + 2*(b + z) + 2*(c + z) + 2*(d + z)</code></td>
+<td><code>… + (2 * ((b + z) + ((c + z) + (d + z))))</code></td>
+<td><code>… + (2 * (b + (c + (d + (3 * z)))))</code></td>
+</tr>
+<tr>
+<td>quotient and canonical sum (gen#643 under the dual)</td>
+<td><code>(y/y)*w + (y + ((b*z) + (11*x)))*w</code></td>
+<td><code>w * ((y / y) + (y + ((11 * x) + (b * z))))</code></td>
+<td><code>w * (y + ((y / y) + …))</code></td>
+</tr>
+</tbody>
+</table>
+<p>The cause is the guard alone: no sort (the three shapes), a repeated monomial (the second), no common factor and no cancellation;
+the product itself is rebuilt correctly (<code>BuildCanonicalProduct</code>). gen#1594 is the same mechanism (§19.3).</p>
+<p><strong>Strategies.</strong></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Idea</th>
+<th>Measured</th>
+<th>Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>K1</td>
+<td>canonicalize the small coefficients only, with an explicit bound on the terms</td>
+<td>corrects the three shapes up to the bound; the work per factoring is a constant</td>
+<td><strong>kept, restricted (K1′)</strong></td>
+</tr>
+<tr>
+<td>K2</td>
+<td>detect a pattern that needs the canonicalization (unsorted, repeated)</td>
+<td>needs the keys of the terms, i.e. the canonicalization itself</td>
+<td>rejected (no cheaper than K1)</td>
+</tr>
+<tr>
+<td>K3</td>
+<td>merge two coefficients already canonical</td>
+<td>the left coefficient is canonical only if every level was finished, which is K1; the merge still needs the monomial merging and the factoring</td>
+<td>rejected (K1 with more code)</td>
+</tr>
+<tr>
+<td>K4</td>
+<td>finish the coefficient once, at a natural boundary of the factored product</td>
+<td>the boundary is the parent that does not factor again, which only a &quot;collected by the parent&quot; state can tell</td>
+<td>rejected (forbidden state)</td>
+</tr>
+</tbody>
+</table>
+<p>K1 canonicalizing every small coefficient broke diff#3627: its coefficient <code>(z * (1 - x)) + (1 + (z * (x - 1)))</code> is equal to <code>1</code>;
+once canonicalized, the comparer probe of the next factoring recognized it as a factor of the whole chain, and the first call
+built <code>(-1 + z + y + y/-0) * (1 + …)</code>, which is not a fixed point. Canonicalizing with the common factors (it is the whole chain of
+the coefficient) gave <code>1 + (z * ((-1 + x) + (1 + (0 - x))))</code>, still not a fixed point. Gating K out of the comparer simplifications
+(as mission B gates its finishing) made the comparer and the public calls see different coefficients: 14 hash-consistency
+violations of the <code>comparer</code> campaign. The kept variant <strong>K1′</strong> canonicalizes, with the common factors, a coefficient of added
+terms that holds at most <code>FinishedCoefficientTerms</code> = 16 <strong>atomic</strong> terms: parameters, constants, and products or quotients of
+them at most three levels deep (<code>IsAtomicCoefficientTerm</code>). On such terms the rules of the next call do nothing but what the
+canonicalization does (order, merge identical monomials, factor common factors), so the first call builds the second call's
+coefficient and no probe can see more than the next call does. A coefficient that holds a sum, a call or a negation keeps the
+historical node, in the comparer as in a public call.</p>
+<p><strong>Cost.</strong> <code>HasFewCoefficientTerms</code> walks both coefficients iteratively, over a fixed stack held on the call stack (no allocation, no
+recursion), and stops after <code>CoefficientWalkNodes</code> = 32 visited nodes, more than 16 terms or a term that is not atomic, whatever the
+shape (26.13); each term is checked at most 7 nodes deep. The canonicalization itself is that of a level of at most 16 terms, with
+the common factors only when a term is a product or a quotient (a coefficient of parameters and constants has none to find).
+On a coefficient that grows by one term per level, the levels past the bound keep the historical node, so the added work is
+bounded by a constant times the number of factorings (<code>dagfactor</code> 32 and 64: §26.8). The <code>dag</code> family of §14.8 is untouched past
+16 terms. DAGs: the walk follows additions only, never products, and counts occurrences, so a shared coefficient term counts once
+per occurrence (as the canonicalization collects it). Budgets: the canonicalization consumes them as any level does.
+Idempotence: the canonical coefficient is what the next call builds, so the first call is the fixed point (<code>dagfactor</code> up to 16
+terms, <code>bfsumcoef</code> at every measured size, gen#643 under the dual); a coefficient past the bound still needs the second call
+(<code>dagfactor 24</code>, pinned). Factors: a sum, quotient or power factor is unchanged (the coefficient alone is canonicalized).</p>
+<h3 id="263-n-the-orientation-of-a-negated-sum">26.3 N: the orientation of a negated sum</h3>
+<p>The engine decides &quot;the negation of a sum&quot; at four places with four criteria: <code>IsNegatedSum</code> (every inert term physically
+subtracted), <code>IsSubtractedCoefficient</code> (the same, a negative constant counting as subtracted), <code>FactorCommonFactors</code> (every residue
+subtracted after extraction) and <code>NegateSubtractedSum</code> (the rebuilt structure). They agree on what they build: <code>-(positive sum)</code>.
+They do not cover the negations built <strong>around</strong> a sum by the rules: <code>SubstractionWithNegate(BinaryExpression, UnaryExpression, Expression)</code> turns <code>(-q) - s</code> into <code>-(q + s)</code> whatever the signs of <code>s</code>, and <code>x * -1</code>, <code>-1 * x</code>, <code>x / -1</code>, <code>x * (-y)</code>, <code>(-x) / y</code>, a
+negated canonical product and a negated refused chain all go through <code>BuildNegation</code>. When an additive parent collects such a
+negation it inverts the terms and the result is flat; at the root, or as an operand of a product or a call, it stayed
+<code>-((0 - a) + …)</code>, while the same leaves associated otherwise gave the flat sum. That is the negated-sum residue of <code>master</code> (12 of the
+23 bound placements of 25.6) and mechanism N of 25.12.</p>
+<p><strong>Model.</strong> A negated sum is canonical exactly when the canonicalization of its opposite terms would build it, i.e. when the
+opposite terms are all subtracted (<code>IsNegatedSum</code>). The decision is taken on the terms an additive parent collects, so it is the
+same wherever the sum comes from. <strong>Correction</strong> (<code>TryOrientNegatedSum</code>): the negation of an ordinary sum that holds a subtracted
+term is the canonical sum of its opposite terms; <code>-(x + y)</code> and <code>-(1 + x)</code> stay (every term added: the historical negated sums are
+unchanged). It runs in the finalization of an ordinary <code>Negate</code> node and at the construction sites listed above
+(<code>BuildOrientedNegation</code>), which return their negation without transforming it. The first version measured also distributed a
+negated sum of added terms holding a constant, and only in the finalization: <code>-1 * (x + 1)</code> gave <code>-(1 + x)</code> (built by
+<code>MultiplicationWithZeroOrOne</code>, not transformed), which the next call distributed into <code>-1 + (0 - x)</code> (176 new multi-pass cases
+of the <code>a * (b + c)</code> family). Both are corrected: a sum of added terms keeps its negation, and the construction sites take the
+finalization's decision (the construction-site lesson of §17.2).</p>
+<p><strong>Proof obligations.</strong></p>
+<ul>
+<li><em>Stable after reconstruction and recollection.</em> The result is the canonical sum of the opposite terms; a parent collecting it
+inverts its terms back, which is what it collected from the negation before.</li>
+<li><em>No competing form.</em> A sum holding a subtracted term is never left negated, a sum of added terms is never distributed.</li>
+<li><em>Termination, no cycle with the rules.</em> The result is not transformed again at this level; the next call finds a negation that
+the method keeps or a canonical sum. <code>NegateWithSubstraction</code> (<code>-(a - b)</code> → <code>b - a</code>) and <code>SubstractionWithNegate</code> produce, through
+the finalization, the same flat sum; no rule builds the negation of a flat sum from a canonical sum, so the two forms never
+alternate (no new bound cycle, 26.6).</li>
+<li><em>Safety.</em> Built-in type only, ordinary additive nodes (A-10 provenance), an operator that does not throw (never <code>decimal</code>), every
+term inert (no call, no observable read: nothing moves across an evaluation), no <code>NaN</code> term (left to the policy-dependent fold).
+<code>-(a + b)</code> and <code>(-a) + (-b)</code> are the same ring element on the integers and the same value on IEEE-754 numbers; the canonical
+<code>0 - t</code> may change the sign of a zero (S3 latitude, already taken by every canonical sum).</li>
+</ul>
+<p><code>IsNegatedSum</code> itself keeps its physical criterion. Making it read the logical sign (<code>σ × sign(c)</code>, the property of the mission)
+was not needed on the <code>master</code> placements (N alone removes all 11 bound negated-sum residues) and, under the dual, the dual itself
+puts the sign of a coefficient product in the coefficient before the test, so the test sees the same logical class whatever the
+source placement (26.7, 0 dual residue).</p>
+<h3 id="264-f-the-orientation-of-an-extracted-factor">26.4 F: the orientation of an extracted factor</h3>
+<p>Two decisions took the sign of a factor from the physical form. <strong>F1, the numeric factor.</strong> The binary rules recognize the common
+factor of the pair they receive and keep its sign: <code>(-2*x) - (-2*y)</code> gave <code>-2 * ((0 - y) + x)</code>; the global factoring indexes the
+coefficients by their magnitude but <code>FactoredValue</code> kept the common physical value when every holder had it: <code>-2*x + -2*y</code> gave
+<code>-2 * (x + y)</code> while <code>-2*x - 2*y</code> gave <code>-(2 * (x + y))</code>. <strong>F2, the factored product of a mixed sum.</strong> A group factored on its own
+and subtracted by its parent gave <code>0 - (2 * (c + (0 - d)))</code>, where the whole-chain factoring of the same leaves gives
+<code>2 * ((0 - c) + d)</code> (the residues carry the signs): the factoring-sign residue of <code>master</code> (11 bound placements) and mechanism F of
+25.12.</p>
+<p>The mission separates recognition, orientation and reconstruction. Recognition is unchanged (<code>FactorEqualityProbe</code>, the
+candidates and their identity by magnitude, the comparer). <strong>Orientation</strong> (one convention for both factorings): a numeric factor
+is always factored as its magnitude (<code>OrientFactor</code>, <code>FactoredValue</code>), the signs of the holders move to their residues, and the
+canonicalization of the residues decides the sign of the result: all residues subtracted gives <code>-(m * (positive sum))</code>
+(<code>IsSubtractedCoefficient</code>, the global <code>allNegative</code>), otherwise <code>m * (mixed sum)</code>. A factored product of a mixed sum is always an
+added term: a subtracted one is rebuilt with the opposite sum (<code>OrientNegativeFactoredProducts</code>, in the canonicalization after
+the merges and <code>NegateSubtractedConstant</code>), and so is its lone negation (<code>TryOrientNegatedProduct</code>), the root taking the same
+representative as a term. A subtracted product whose identical term is added in the same sum cancels it first (the pairs are
+removed, exactly the cancellation of the grouping) and only the occurrences left are oriented: the first version rebuilt every
+occurrence of a shared <code>t = 2*(x1 - x2)</code> in <code>q - t + t - t …</code>, the rebuilt terms no longer cancelled their partners, and the family
+<code>knfsharedsum</code> gave 507 nodes and 14,765 visits at 64 occurrences (13 nodes and 417 visits on <code>master</code>); with the cancellation
+first (a dictionary of the added products, <code>FactorEqualityComparer</code>, every hit confirmed structurally) it gives the canonical
+11 nodes in 425 visits, and <code>q + t - t - t</code>, <code>q + t + t - t</code>, <code>q + t - t + t - t</code> give the structures of <code>q - t</code>, <code>q + t</code> and
+<code>q</code> (26.13).</p>
+<p>The convention candidate of the mission (&quot;all negative contributions: a negative factor&quot;) was compared and rejected: a sum whose
+terms are all negative is the negation of a positive sum for N, and the negative factor would then be moved out again by N
+(<code>-2 * (x + y)</code> against <code>-(2 * (x + y))</code>), a pair of conventions that disagree. With the magnitude, <code>-(2 * (x + y))</code> is the single
+representative of all four placements of <code>±2*x ± 2*y</code> whose terms are both negative, and <code>2 * ((0 - x) + y)</code> of all four whose terms
+have opposite signs; the factor never moves back to the coefficient, so the two conventions cannot form a loop.</p>
+<p><strong>Domain.</strong> The magnitude of <code>CoefficientMagnitude</code>: negative <code>int</code>, <code>long</code>, <code>float</code> and <code>double</code>, finite, factorable (not <code>0</code>,
+<code>±1</code>), not a minimal integer (whose negation is itself). <code>short</code> is deliberately outside: <code>CoefficientMagnitude</code> does not index it,
+so neither factoring equalizes <code>2</code> and <code>-2</code> in that type, and both keep their sign there (no silent extension of the types);
+unsigned, <code>decimal</code>, nullable, checked and custom operators keep the historical result (pinned). The orientation only negates a
+factor and a residue sum, which is exact (two's complement ring, IEEE-754 sign bit): on <code>-ε</code> (the smallest subnormal) the factored
+result differs from the source by the rounding of the factoring itself, as on <code>master</code>, and has exactly the bits of <code>master</code>'s
+result (pinned).</p>
+<p><strong>Bounded walks and order.</strong> The recognition reads only the right spine of a product, at most 8 factors, and never a left
+operand (<code>TryCollectCanonicalFactors</code>): a shared multiplicative DAG is never unfolded (§24). For a lone negation the effects are
+checked right after it, before anything is collected or canonicalized (26.13). The opposite sum is collected by a counted,
+iterative walk (<code>CollectAdditiveTermsCounted</code>) and canonicalized once, as a level.</p>
+<h3 id="265-what-is-common-what-is-not">26.5 What is common, what is not</h3>
+<p>The three mechanisms have no common cause. K is a guard on the work of a canonicalization; N and F are orientation decisions that
+read the physical placement. N and F share the model of the logical sign (the term an additive parent collects) and one
+reconstruction policy: a negation or a subtracted product is rebuilt as the canonical sum of the opposite terms when that changes
+its orientation, and kept otherwise. The helpers read only node types and runtime reflection objects, reuse <code>CollectAdditiveTerms</code>,
+<code>CanonicalizeAdditiveTerms</code>, <code>BuildCanonicalProduct</code>, <code>TryFoldNegation</code> and <code>CoefficientMagnitude</code>, and allocate nothing on the
+common path (a negation of a parameter, a product without a sum factor). No second representation of the tree, no ambient state,
+no second pass, no change of the C3c admission, of the thresholds of M1/M4/B or of the protections of #726.</p>
+<h3 id="266-the-eight-variants">26.6 The eight variants</h3>
+<p><code>S5_KNF_VARIANT</code> (internal thread-static switches <code>FactoredCoefficientFinishingDisabled</code>, <code>NegatedSumOrientationDisabled</code>,
+<code>FactorOrientationDisabled</code>; <code>ref</code> sets the three). <code>ref</code> reproduces <code>master</code> on every campaign (identical records). Corpus of §26.1;
+&quot;first passes&quot; against <code>master</code>; multi-pass = not a fixed point after one call.</p>
+<table>
+<thead>
+<tr>
+<th>Variant</th>
+<th style="text-align: right;">First passes changed</th>
+<th style="text-align: right;">New multi-pass (free)</th>
+<th style="text-align: right;">Removed</th>
+<th><code>fixed@2</code> free / bound</th>
+<th style="text-align: right;"><code>fixed@3</code></th>
+<th>Cycles free / bound</th>
+<th style="text-align: right;"><code>signs</code> bound-dependent placements</th>
+<th style="text-align: right;"><code>signs</code> unstable free trees</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ref</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td>188 / 188</td>
+<td style="text-align: right;">4</td>
+<td>51 / 0</td>
+<td style="text-align: right;">23</td>
+<td style="text-align: right;">50</td>
+</tr>
+<tr>
+<td>K</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">12</td>
+<td>176 / 174</td>
+<td style="text-align: right;">4</td>
+<td>51 / 0</td>
+<td style="text-align: right;">23</td>
+<td style="text-align: right;">50</td>
+</tr>
+<tr>
+<td>N</td>
+<td style="text-align: right;">179</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">5</td>
+<td>187 / 187</td>
+<td style="text-align: right;">3</td>
+<td>50 / 0</td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>F</td>
+<td style="text-align: right;">139</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">1</td>
+<td>186 / 186</td>
+<td style="text-align: right;">5</td>
+<td>54 / 0</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">50</td>
+</tr>
+<tr>
+<td>KN</td>
+<td style="text-align: right;">191</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">17</td>
+<td>175 / 173</td>
+<td style="text-align: right;">3</td>
+<td>50 / 0</td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>KF</td>
+<td style="text-align: right;">150</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">12</td>
+<td>176 / 174</td>
+<td style="text-align: right;">4</td>
+<td>54 / 0</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">50</td>
+</tr>
+<tr>
+<td>NF</td>
+<td style="text-align: right;">302</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">6</td>
+<td>185 / 185</td>
+<td style="text-align: right;">4</td>
+<td>52 / 0</td>
+<td style="text-align: right;"><strong>0</strong></td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td><strong>KNF</strong></td>
+<td style="text-align: right;">313</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">17</td>
+<td><strong>175 / 173</strong></td>
+<td style="text-align: right;">3</td>
+<td>52 / 0</td>
+<td style="text-align: right;"><strong>0</strong></td>
+<td style="text-align: right;"><strong>0</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Every variant: <code>terminate</code> 0, <code>comparer</code> 0 violation, <code>canon</code> the same 19 anomalies as <code>master</code>, <code>diff</code>, <code>effects</code> and <code>s3</code> the same
+anomaly as <code>master</code>, no new error, exception or type change, 0 value mismatch and 0 S3 latitude case in <code>signs</code>, 0 grouped / level
+by level difference in <code>signs</code>; the 3,000 seeds of the grouped corpus give the level by level structure after one and two passes.</p>
+<ul>
+<li><strong>K alone</strong> removes 12 multi-pass cases (<code>dagfactor</code> 3, 4, 6, 8, <code>bfsumcoef</code> 3, 4, 6, 8, <code>m4dag</code> 3, gen#501, nested#1135,
+nested#2123) and adds none: it is independent of N and F.</li>
+<li><strong>N alone</strong> removes the 11 negated-sum placements of <code>master</code> and every unstable free tree of <code>signs</code> (the 50 trees whose
+free-parameter ties alternated through <code>-((0 - a) + …)</code>), and five multi-pass cases (the free cycles gen#867 and gen#2191, the
+period-3 cycle nested#1836, nested#1880, nested#3803); it adds two free cycles (26.9).</li>
+<li><strong>F alone</strong> removes the 11 factoring-sign placements but 12 remain (23 − 11 = 12: the N placements); it adds three free cycles and
+moves nested#2180 from <code>fixed@2</code> to <code>fixed@3</code> (it still converges).</li>
+<li><strong>N and F are both necessary</strong> for the association independence: each removes its own placements only, and only NF gives 0 bound
+placement. NF also gives one form per placement on the <code>{a, -2c, 2d, b/e}</code> set where <code>master</code> gives two (distinct forms 68 → 52).</li>
+<li><strong>K with N and F</strong>: the effects add up (the K removals are kept, NF's orientation applies to the finished coefficients); KNF
+removes 17 multi-pass cases (<code>fixed@2</code> 188 → 175 free, 188 → 173 bound, <code>fixed@3</code> 4 → 3) and adds the four free cycles of N and F,
+no bound one. The <code>nested#2180</code> regression of F alone disappears with K.</li>
+</ul>
+<h3 id="267-the-dual-convention-replayed">26.7 The dual convention replayed</h3>
+<p>The dual variant of §25 (<code>S5_SIGN_VARIANT=dual</code>), applied after F's orientation in <code>CanonicalizeAdditiveTerms</code>, in the audit
+checkout:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>dual on <code>master</code> (§25)</th>
+<th>dual + NF</th>
+<th>dual + KNF</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>signs</code> bound association-dependent placements</td>
+<td>33 (the 23 of <code>master</code> + the 10 of 25.12)</td>
+<td><strong>0</strong></td>
+<td><strong>0</strong></td>
+</tr>
+<tr>
+<td>the ten placements of 25.12 (characterization tests, free and bound)</td>
+<td>10 fail (two structures, or no fixed point)</td>
+<td>one structure each</td>
+<td>one structure each (failures on texts pinned for the branch only, as the dual changes them, and 26.7's cancellation note)</td>
+</tr>
+<tr>
+<td>first passes changed (against <code>master</code>)</td>
+<td>339</td>
+<td>606</td>
+<td>617</td>
+</tr>
+<tr>
+<td>new multi-pass (free)</td>
+<td>2: gen#643, gen#3391</td>
+<td>6</td>
+<td>5: gen#3391 and the 4 free cycles of KNF</td>
+</tr>
+<tr>
+<td><code>fixed@2</code> free / bound</td>
+<td>190 / 190</td>
+<td>186 / 186</td>
+<td>175 / 173</td>
+</tr>
+<tr>
+<td>cycles free / bound</td>
+<td>51 / 0</td>
+<td>52 / 0</td>
+<td>52 / 0</td>
+</tr>
+</tbody>
+</table>
+<p>With the first version of F2 (orientation before the merges), <code>SharedFactoredProducts_CancelAndMerge</code> (<code>q - t + t - t …</code> with a
+shared <code>t = 2*(x - y)</code>) failed under the dual too; with the orientation after the merges and the cancellation first (26.13) it
+passes under the dual alone and under dual + KNF, the only failures left being texts pinned for the branch.</p>
+<p>The ten placements of 25.12 are resolved, and gen#643 is resolved by K. gen#3391 stays (<code>fixed@2</code>, the <code>NaN</code> fold of §18.2, the
+mission after this one) and is not aggravated. K/N/F is therefore a complete prerequisite of the dual on the measured corpus,
+the <code>NaN</code> fold apart.</p>
+<h3 id="268-complexity-and-performance">26.8 Complexity and performance</h3>
+<p><strong>The 304 complexity points of §26.1</strong> (<code>measure</code>, limits lifted): 286 points keep every counter identical. The 18 points of
+<code>negsum</code> and <code>subneg</code> change, all through N: the result is the flat sum instead of <code>-((0 - x1) + …)</code> (one node less or three
+more), the transformation visits are equal or lower (<code>negsum 20</code> 384 → 375), the rule applications lower (28 → 19, no
+<code>SubstractionWithNegate</code> any more), and the comparer simplifications double (36 → 72 at 20 terms: each distributed negation is
+one more canonicalization of a level, a constant factor, still linear). Two more points ran (<code>e 20</code>, <code>o 12</code>), as the time-based
+stop of a family depends on the load. <strong>DAG probes:</strong> the 43 points common with the baseline are identical (outcomes, visits,
+sizes); <code>mdaglong 8</code> and <code>mdagopaque 16</code>, killed on the loaded baseline run, completed on the branch.</p>
+<p><strong>Families of the mission</strong> (<code>measure</code>, <code>ref</code> against <code>KNF</code>, 4 to 64 terms; visits, comparer simplifications, bytes, output
+nodes at 64):</p>
+<table>
+<thead>
+<tr>
+<th>Family</th>
+<th>Shape</th>
+<th>Visits</th>
+<th>Comparer</th>
+<th>Allocated</th>
+<th>Output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dagfactor</code></td>
+<td>growing coefficient (K)</td>
+<td>1,084 =</td>
+<td>319 =</td>
+<td>1.01 → 1.17 MB (+164 KB from 24 terms on: the 16 finished levels, then constant)</td>
+<td>131 =</td>
+</tr>
+<tr>
+<td><code>bfsumcoef</code></td>
+<td>repeated monomials (K)</td>
+<td>97,594 → 81,278</td>
+<td>12,096 → 15,878</td>
+<td>98.1 → 96.3 MB</td>
+<td>381 = (41 against 65 at 16)</td>
+</tr>
+<tr>
+<td><code>knfpos</code></td>
+<td>all coefficients positive</td>
+<td>=</td>
+<td>=</td>
+<td>=</td>
+<td>=</td>
+</tr>
+<tr>
+<td><code>knfneg</code></td>
+<td>all coefficients negative (F)</td>
+<td>8,578 → 10,842</td>
+<td>4,528 → 4,776</td>
+<td>+11 %</td>
+<td>131 → 133 (<code>-(2 * (…))</code>)</td>
+</tr>
+<tr>
+<td><code>knfopp</code></td>
+<td>opposite numeric factors (F)</td>
+<td>20,750 → 20,751</td>
+<td>=</td>
+<td>=</td>
+<td>=</td>
+</tr>
+<tr>
+<td><code>knfsharedsum</code></td>
+<td>shared factored product of a mixed sum (F)</td>
+<td>417 → 425</td>
+<td>390 → 392</td>
+<td>+4 %</td>
+<td>13 → 11</td>
+</tr>
+<tr>
+<td><code>negsum</code></td>
+<td>nested negated sums (N)</td>
+<td>3,354 → 3,323</td>
+<td>124 → 248</td>
+<td>5.0 → 7.1 MB</td>
+<td>192 → 191</td>
+</tr>
+<tr>
+<td><code>altsign</code>, <code>negcoef</code>, <code>negprodsum</code>, <code>sharedneg</code>, <code>mixsign</code>, <code>m4suffix</code>, <code>p</code></td>
+<td>historical sign and factoring families</td>
+<td>=</td>
+<td>=</td>
+<td>+0 to +4 %</td>
+<td>=</td>
+</tr>
+</tbody>
+</table>
+<p>Every family keeps the growth of <code>master</code> in the measured range (the ratios 32 → 64 of the branch equal those of <code>master</code>,
+linear for the sign families, the historical super-linear growth of the refused chains for <code>knfpos</code>/<code>knfneg</code>/<code>bfsumcoef</code>); <code>knfneg</code> pays a
+constant factor (+26 % visits) for the negated factored term the global factoring now builds; no new class of complexity.</p>
+<p><strong>Benchmark</strong> (<code>tests/ExpressionTracingBench/run-campaign.ps1</code>, baseline the worktree of <code>b44a1c07</code>, A/A copy, 3 rounds, idle
+machine; median per operation, allocations of the candidate):</p>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th style="text-align: right;">Baseline</th>
+<th style="text-align: right;">A/A</th>
+<th style="text-align: right;">K/N/F</th>
+<th style="text-align: right;">Allocated</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ext-root</code>, <code>scalar</code>, <code>lambda</code>, <code>leftsum20</code>, <code>p9family16</code>, <code>dag10</code>, <code>neg2sum16</code>, <code>negconst8</code>, <code>mixsign16</code>, <code>m4suffix16</code>, <code>knfnegsum8</code>, <code>knfpair</code></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">−3.1 % to +2.7 %</td>
+<td style="text-align: right;">−2.7 % to +1.6 %</td>
+<td style="text-align: right;">identical (±88 B)</td>
+</tr>
+<tr>
+<td><code>binary</code></td>
+<td style="text-align: right;">5,550 ns</td>
+<td style="text-align: right;">−3.1 %</td>
+<td style="text-align: right;">+1.4 %</td>
+<td style="text-align: right;">6,513 → 6,601 B</td>
+</tr>
+<tr>
+<td><code>negsum16</code></td>
+<td style="text-align: right;">9,808 ns</td>
+<td style="text-align: right;">−3.8 %</td>
+<td style="text-align: right;">+2.3 %</td>
+<td style="text-align: right;">identical</td>
+</tr>
+<tr>
+<td><code>subcall</code>, <code>prod2x</code></td>
+<td style="text-align: right;">7,189 / 14,198 ns</td>
+<td style="text-align: right;">+2.5 % / +0.4 %</td>
+<td style="text-align: right;">+3.0 % / +2.2 %</td>
+<td style="text-align: right;">identical</td>
+</tr>
+<tr>
+<td><code>nested1179</code></td>
+<td style="text-align: right;">73,502 ns</td>
+<td style="text-align: right;">+1.5 %</td>
+<td style="text-align: right;">+6.4 %</td>
+<td style="text-align: right;">66,767 → 67,015 B</td>
+</tr>
+<tr>
+<td><code>knfprod</code> (F2 rebuild)</td>
+<td style="text-align: right;">14,682 ns</td>
+<td style="text-align: right;">+1.4 %</td>
+<td style="text-align: right;">+16.3 %</td>
+<td style="text-align: right;">16,275 → 20,708 B</td>
+</tr>
+<tr>
+<td><code>bfsum16</code> (K, 16 products of one sum)</td>
+<td style="text-align: right;">1,443,764 ns</td>
+<td style="text-align: right;">+1.1 %</td>
+<td style="text-align: right;">+21.8 %</td>
+<td style="text-align: right;">1.77 → 2.59 MB</td>
+</tr>
+<tr>
+<td><code>knfnest8</code> (N, eight nested negated differences)</td>
+<td style="text-align: right;">76,071 ns</td>
+<td style="text-align: right;">−0.4 %</td>
+<td style="text-align: right;">+34.0 %</td>
+<td style="text-align: right;">137,617 → 196,970 B</td>
+</tr>
+<tr>
+<td><code>knfcoef16</code> (K, the bound itself)</td>
+<td style="text-align: right;">112,251 ns</td>
+<td style="text-align: right;">−1.1 %</td>
+<td style="text-align: right;">+51.0 %</td>
+<td style="text-align: right;">211,330 → 375,516 B</td>
+</tr>
+<tr>
+<td><code>knfcoef16x2</code> (two calls)</td>
+<td style="text-align: right;">127,584 ns</td>
+<td style="text-align: right;">+2.3 %</td>
+<td style="text-align: right;">+47.1 %</td>
+<td style="text-align: right;">241,203 → 404,957 B</td>
+</tr>
+</tbody>
+</table>
+<p>Reading: every scenario outside the shapes of the mission stays in the A/A band. The cost is where the corrections work: K
+canonicalizes a coefficient at each of the first 16 levels (the worst case is a chain of exactly 16 factorings; past it the cost
+is a constant, <code>dagfactor</code> 64 +16 % allocations), N canonicalizes once more each negated difference it distributes, F2 rebuilds a
+product. These figures are those of the first version; 26.13 gives the measures after the review (K without the common factors
+on coefficients of parameters and constants: <code>knfcoef16</code> +40.6 %).</p>
+<h3 id="269-residues">26.9 Residues</h3>
+<ul>
+<li><strong>Four new free cycles</strong> (gen#1807, gen#2243 from F; gen#3089, gen#3771 from N), all of period 2 and all stable with bound
+parameters: two subtracted free parameters of one type tie in the canonical order (L-3) and swap at every call, e.g.
+<code>(0 - y) + ((0 - x) + (z / x))</code>. <code>master</code> hid them in a negated sum (<code>-(y + (x + …))</code>) or a factored product whose sign was taken
+from the pair. They are <strong>observable regressions</strong> of the branch on these inputs (one call of <code>master</code> was a fixed point, the
+branch alternates), whose mechanism is the pre-existing L-3 tie: the corrections never alternate with themselves or with a rule.
+They are pinned (<code>FreeParameterCycles_AreStableWhenBound</code>) and attached to the L-3 work item (the canonical order of free
+parameters, <code>Utils/TODO-2026-11-04-s5-simplifier-deep-audit.md</code>); this PR does not change that order. Two free cycles of
+<code>master</code> disappear (gen#867, gen#2191) and one period-3 cycle becomes a fixed point (nested#1836).</li>
+<li><strong>F2 between levels</strong> (26.13): a subtracted group of identical mixed-sum products that a level orients and that a later level
+meets again added stays unmerged: <code>((q - t) - t) + t</code>, <code>(q - (t + t)) + t</code> and <code>(q + t) - (t + t)</code> give
+<code>(2 * ((0 - y) + x)) + (4 * ((0 - x) + y))</code> (with <code>q</code>), where <code>master</code> merged them into <code>-2 * ((0 - y) + x)</code>: a canonicity loss on
+these shapes (fixed points, same values), pinned (<code>OrientedGroupMetAgainLater_StaysUnmerged</code>).</li>
+<li><code>master</code>'s 51 free cycles are not local: the trace of the first call of every one of them holds no repeated state (0
+recurrence; gen#1170 shows one expansion pattern of period 1, without a repeated state). See 26.10.</li>
+<li>gen#3391 and gen#983 (the <code>NaN</code> fold) are unchanged.</li>
+<li><code>reference</code> (the three corrections off against on, <code>S5_REFERENCE_SWITCH=FactoringSignConsistencyDisabled</code>, 144,955 cases plus
+151 DAG cases): 624 results change (converge 324, terminate 157, diff 110, effects 33), the 151 DAG cases are unchanged, no
+exception changes. 21 changed results are not fixed points of the branch: 14 were already not fixed points on <code>master</code> (the
+second call of <code>master</code> differs from its first: nested#2180, nested#2545, nested#3713, gen#2486, gen#2522, gen#2689, gen#3367,
+nested#1485, nested#1670, nested#2254, diff#2270, diff#3367, effects#3666, effects#3958), and 7 are free-parameter ties (L-3:
+the four cycles above, nested#1323, diff#1387, diff#2522, whose two passes only swap tied parameters).</li>
+<li><code>dagfactor</code> past 16 terms still needs two calls (the bound of K).</li>
+<li><code>diff</code>: 1 more <code>same</code> case becomes <code>signedZero</code> in <code>double</code> and 3 in <code>float</code>, 1 <code>extreme</code> becomes <code>same</code>/<code>signedZero</code> in both
+types, 2 <code>rounding</code> become <code>signedZero</code> in <code>float</code>: the canonical <code>0 - t</code> of a distributed negation takes the signed-zero latitude.
+No <code>VALUE</code>, exception or type change.</li>
+</ul>
+<h3 id="2610-local-history-of-the-states-of-a-level-extension-of-the-mission">26.10 Local history of the states of a level (extension of the mission)</h3>
+<p>The extension asked for a history of the successive states of one logical level, to detect fixed points and cycles of local
+rewrites and return the most compact representative.</p>
+<p><strong>Audit of the re-entries.</strong> <code>TransformCore</code> prepares the operands, dispatches the rules once and finalizes; a rule that rewrites
+the current node returns a new tree, often after re-entering <code>TransformCore</code> or <code>TransformCoreWithPreparedOperands</code> on the node it
+built (<code>AdditionWithNegate</code>, <code>SubstractionWithNegate</code>, <code>FinishReassociation</code>, the flatten rules, <code>FinishRefusedChain</code> and its M4/B
+rounds, <code>TransformLevel</code>). There is no loop of the engine that re-transforms a level until a fixed point: the &quot;same logical level&quot;
+is only the chain of such re-entries, which the engine cannot tell from the transformation of a child or of a comparer probe
+without the rule saying so. A cycle inside one call would be an unbounded re-entry, stopped by the visit budgets and classified by
+the <code>terminate</code> campaign: 0 on 66,270 cases. The 51 free cycles of <code>master</code> and the 4 new ones are all <strong>between public calls</strong>
+(26.9): each call ends in a fixed state that the next call rewrites. A history attached to one level dies with the level, so it can
+never see them; seeing them needs either a cross-call cache (forbidden: the history must not outlive the level) or running the
+level again until a repetition (a second pass, forbidden). Choosing &quot;the most compact state&quot; of a cross-call cycle would also mask
+an L-3 tie behind a selection, which the mission forbids.</p>
+<p><strong>Decision.</strong> No history is added to <code>ExpressionTransformer</code>: it has nothing to detect within a call on the measured corpora, it
+cannot reach the cycles that exist, and the K/N/F corrections do not need it (each is one deterministic finalization step, never
+iterated). The mechanism stays an option for a future engine with an explicit level loop; an independent architectural PR is not
+proposed, since no measured case would change.</p>
+<h3 id="2611-tests-and-harness">26.11 Tests and harness</h3>
+<ul>
+<li><code>ExpressionSimplifierFactoringSignConsistencyTests</code> (Unit, <code>S5-Audit</code>, 24 cases): K (<code>dagfactor</code> 3–16 in one call, the bound
+at 24, the added work bounded by a constant per term, the repeated monomials of <code>bfsumcoef</code>, the quotient-and-sum shape, the
+non-atomic coefficient kept), N (the negated leaf minus a group in four associations, the orientations of <code>-(x - y)</code>,
+<code>-(x + (0 - y))</code>, <code>-1 * (x - y)</code>, <code>(x - y) * -1</code>, the kept <code>-(x + y)</code> and <code>-(1 + x)</code>, calls, <code>NaN</code> and <code>decimal</code> kept), F (the
+five signed pairs and their external negations, three-term chains in five associations, factored products of mixed sums as terms
+and alone, the coefficients outside the magnitude domain: <code>short</code>, <code>int.MinValue</code>, <code>long.MinValue</code>, <code>uint</code>, <code>NaN</code>, <code>±∞</code>, <code>±0</code>, <code>±1</code>;
+<code>int.MinValue + 1</code> and <code>-3</code> exact on wrapping samples; <code>-ε</code>, <code>-double.MaxValue</code>, <code>-1e300</code> with the bits of <code>master</code>), each switch
+restoring <code>master</code> for its mechanism only, and thread isolation of the switches under parallel operations and comparisons.
+Mutations of the four decisions (the bound of K, the test of N, the orientation of F1, the rebuilding of F2) each fail at least
+one of them, and were restored.</li>
+<li><code>ExpressionSimplifierFactoringSignBoundsTests</code> (Unit, <code>S5-Audit</code>, 12 cases, added by the review, 26.13): the bounded walk of K,
+the partial cancellations and the limit of F2 between levels, the four free L-3 cycles.</li>
+<li><code>ExpressionSimplifierFactoringSignSecurityTests</code> (Security, 7 cases, two added by the review): armed extension nodes and impersonating methods in every
+position the corrections read are read no more than by <code>master</code>, with <code>master</code>'s result; checked, lifted, unsigned and <code>decimal</code>
+arithmetic keeps <code>master</code>; observable getters, calls and a throwing call keep the value, the evaluation log and the exception
+under four policies (default, trusted declarations, aggressive, permissive without exception preservation); budgets refused
+cleanly just below the minimum and the same instance succeeding after; 3,000 nested negated differences on a 256 KiB stack.</li>
+<li>Updated expectations (the new orientation, documented above): <code>SignedCoefficients_GiveOneFactoredTree</code> (<code>-2*x + -2*y</code>),
+<code>RepeatedTerms_SharedReferencesAndCopies_SameForm</code>, nested#3002 (now the same tree as its sibling association), and the three
+F placements of <code>DualConventionResidues_GiveOneStructure</code> (the branch gives <code>2 * ((0 - c) + d)</code> for all four F placements of
+the set). The 39 characterizations of #727 are kept, none removed.</li>
+<li><code>SharedFactoredProducts_CancelAndMerge</code> pins the cancellation partners (the <code>knfsharedsum</code> regression) and the merge of the
+oriented occurrences.</li>
+<li>Harness: <code>S5_KNF_VARIANT</code>, the families <code>knfpos</code>, <code>knfneg</code>, <code>knfopp</code>, <code>knfsharedsum</code>; benchmark scenarios <code>knfcoef16</code>,
+<code>knfcoef16x2</code>, <code>knfnegsum8</code>, <code>knfpair</code>, <code>knfprod</code>, <code>knfnest8</code>.</li>
+</ul>
+<h3 id="2612-residual-limits">26.12 Residual limits</h3>
+<ul>
+<li>K stops at 16 atomic terms; a coefficient holding a sum, a call or a negation keeps the historical node.</li>
+<li>Cost on the targeted shapes (26.13): up to +45 % on a chain of exactly 16 binary factorings (K; one call of the branch costs
+165.8 µs against 129.7 µs for the two calls <code>master</code> needs), +36 % on nested negated differences (N), +16 % on a rebuilt factored
+product (F2), +7 % on a sum of 16 negated parameters (F2's recognition of each subtracted term); constant factors, no new
+complexity class.</li>
+<li>F2 between levels: a subtracted group of identical mixed-sum products oriented by a level and met again added by a later level
+stays unmerged (26.9, 26.13); a complete fix needs a sign-independent orientation of every sum factor, products at the root
+included, a change of the F2 convention left to a later mission.</li>
+<li>The four free L-3 cycles of 26.9 are observable regressions on their inputs, attached to the L-3 work item.</li>
+<li><code>short</code> coefficients keep the sign of their holders in both factorings (outside <code>CoefficientMagnitude</code>).</li>
+<li><code>IsNegatedSum</code> keeps its physical criterion (sufficient on the measured placements, 26.3).</li>
+<li>The <code>NaN</code> fold (gen#3391, gen#983) is the next mission; the dual convention is its own change after it.</li>
+</ul>
+<h3 id="2613-review-corrections-pr-728">26.13 Review corrections (PR #728)</h3>
+<p>The review of the first version asked for five corrections; the K/N/F conventions and their grouping are unchanged.</p>
+<p><strong>P1 — the bound of the K walk.</strong> The first <code>CountCoefficientTerms</code> recursed down the left operands of a left-associated sum
+before counting any term, so its depth was not bounded by the count, and its remark claiming that no stack guard was needed was
+wrong. <code>HasFewCoefficientTerms</code> is now iterative over a fixed stack held inline on the call stack (<code>CoefficientWalkStack</code>, no
+allocation, no recursion) and stops after <code>CoefficientWalkNodes</code> = 32 visited nodes, additions included: the work is bounded by
+the nodes it visits, not by the leaves it finds. A coefficient of at most 16 terms holds at most 30 nodes, so the cap never refuses
+an admissible coefficient. Tests (<code>ExpressionSimplifierFactoringSignBoundsTests</code>): 15, 16 and 17 terms in left, right and balanced
+shapes split in every way between the two coefficients; 2,000 random coefficients of 1 to 40 terms against a plain recursive
+oracle (same decisions); a shared additive DAG of 2^40 occurrences and chains of 200,000 additions, left and right, on a 64 KiB
+stack, reaching the helper directly; a K chain refused cleanly just below its minimal structural budget. The admission decisions of
+K are unchanged (the eight variants and <code>reference</code> give the records of the first version).</p>
+<p><strong>P2.1 — effects before reconstruction.</strong> The negation of a factored product now runs, in this order, the bounded structural
+recognition (<code>TryFindSingleSumFactor</code>), the effect analysis, then the collection, canonicalization and reconstruction
+(<code>TryOrientProduct</code>); a product without a sum factor still stops at the first test. <code>NegatedProductsThatAreNotInert_AreRefusedBeforeAnyCanonicalization</code>
+(Security) counts the additive canonicalizations: an observable call, a getter with an effect, a throwing call, an extension node
+and a call of an impersonating method give exactly the count of the engine without F, and the inert control one more; moving the
+effect test after the reconstruction (a temporary mutation) fails it. The extension node stays unarmed in that test: rebuilding a
+framework binary node over it reads its type (<code>CopyBinaryExpression</code>, <code>IsLifted</code>) on <code>master</code> too, a read the hostile-operand test
+already compares with <code>master</code>.</p>
+<p><strong>P2.2 — budgets of the new additive walks.</strong> N and F2 collect through <code>CollectAdditiveTermsCounted</code>: iterative, one structural
+visit consumed per node crossed or collected, stopped at a <code>NaN</code> term before any canonicalization; N tests &quot;every term added&quot; before
+any effect analysis. The historical collections are unchanged. <code>NewAdditiveCollections_AreChargedToTheStructuralBudget</code>: a negated
+sum of 300 terms whose last term is an observable call has a higher minimal structural budget with N than without (its refused
+collection is charged), and a negated additive DAG of 2^24 occurrences is refused cleanly by the budget in well under a second.</p>
+<p><strong>P2.3 — partial cancellations.</strong> F2 moved after the merges (<code>OrientNegativeFactoredProducts</code>) and cancels first every pair of an
+identical subtracted and added product (the cancellation of the grouping, on these inert terms), so only the occurrences left are
+oriented. With <code>t = 2*(x - y)</code>, shared or copied, free and bound, in several associations: <code>q + t - t - t</code> gives the structure of
+<code>q - t</code>, <code>q + t + t - t</code> that of <code>q + t</code>, <code>q + t - t + t - t</code> gives <code>q</code> (<code>PartialCancellations_GiveTheRemainingOccurrence</code>);
+<code>knfsharedsum</code> keeps its cost (425 visits at 64 occurrences, 417 on <code>master</code>). Three shapes stay apart, between levels:
+<code>((q - t) - t) + t</code>, <code>(q - (t + t)) + t</code> and <code>(q + t) - (t + t)</code> give <code>(2 * ((0 - y) + x)) + (4 * ((0 - x) + y))</code> where <code>master</code>
+merged them into <code>-2 * ((0 - y) + x)</code>. A level orients the subtracted group, and the later level that meets <code>+t</code> compares factors
+structurally (<code>FactorEqualityProbe</code> never equalizes opposite values, and no merge of the engine adds products of opposite sum
+factors; <code>(4 * (y - x)) + (2 * (x - y))</code> stays as it is on <code>master</code> too). Pinned as a limit (<code>OrientedGroupMetAgainLater_StaysUnmerged</code>:
+fixed points with the source's values). Measured and rejected: writing the opposite sum factors with one sum before the merges (the
+monomial merge does not merge products of a sum factor, and the orientation turned them back), orienting only where the merges run
+(no effect on these shapes), and orienting added products with a negative coefficient (two new multi-pass cases, nested#180 and
+gen#1427). A complete fix needs a sign-independent canonical orientation of every sum factor, the products at the root included: a
+change of the F2 convention, left to a later mission.</p>
+<p><strong>P2.4 — the cost of K.</strong> Profile of one K canonicalization at 16 terms (each step timed alone, in a fresh operation, minimum of
+seven series): the canonical keys, the sort and the rebuild about 50 %, the merge of the monomials about 20 %, the search of the
+common factors about 20 %, the three pre-tests (<code>HasAdditiveNegation</code>, <code>CountAdditiveConstants</code>, the walk) and the collection about
+10 %. A coefficient of parameters and constants only has no common factor to find (two holders of one factor are identical
+parameters, merged first; the constants are aggregated into one), so K now skips that search there, exactly; the canonicalization
+of an already ordered coefficient cannot be skipped without the keys, which are the bulk of the cost. No cache, no new walk.
+Benchmarks after the review (<code>tests/ExpressionTracingBench/run-campaign.ps1</code>, baseline the worktree of <code>b44a1c07</code>, A/A copy, idle
+machine; full campaign of the 22 scenarios of 26.8, 3 rounds, then the scenarios out of the band alone over 7 rounds):</p>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th style="text-align: right;">Baseline</th>
+<th style="text-align: right;">A/A</th>
+<th style="text-align: right;">K/N/F after the review</th>
+<th style="text-align: right;">First version (26.8)</th>
+<th style="text-align: right;">Allocated</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ext-root</code>, <code>scalar</code>, <code>binary</code>, <code>lambda</code>, <code>leftsum20</code>, <code>p9family16</code>, <code>dag10</code>, <code>neg2sum16</code>, <code>negconst8</code>, <code>mixsign16</code>, <code>subcall</code>, <code>prod2x</code>, <code>m4suffix16</code>, <code>nested1179</code>, <code>knfnegsum8</code>, <code>knfpair</code></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">−3.1 % to +2.5 %</td>
+<td style="text-align: right;">−3.0 % to +1.0 %</td>
+<td style="text-align: right;">in the band</td>
+<td style="text-align: right;">identical (±250 B)</td>
+</tr>
+<tr>
+<td><code>negsum16</code> (16 negated parameters)</td>
+<td style="text-align: right;">9,827 ns</td>
+<td style="text-align: right;">+0.3 %</td>
+<td style="text-align: right;">+7.0 % (7 rounds)</td>
+<td style="text-align: right;">+2.3 %</td>
+<td style="text-align: right;">20,688 B, identical</td>
+</tr>
+<tr>
+<td><code>knfprod</code> (F2 rebuild)</td>
+<td style="text-align: right;">15,135 ns</td>
+<td style="text-align: right;">−0.2 %</td>
+<td style="text-align: right;">+16.4 %</td>
+<td style="text-align: right;">+16.3 %</td>
+<td style="text-align: right;">16,275 → 20,828 B</td>
+</tr>
+<tr>
+<td><code>bfsum16</code></td>
+<td style="text-align: right;">1,488,421 ns</td>
+<td style="text-align: right;">−0.1 %</td>
+<td style="text-align: right;">+19.0 %</td>
+<td style="text-align: right;">+21.8 %</td>
+<td style="text-align: right;">1.77 → 2.38 MB (2.59 before)</td>
+</tr>
+<tr>
+<td><code>knfnest8</code></td>
+<td style="text-align: right;">78,107 ns</td>
+<td style="text-align: right;">−1.1 %</td>
+<td style="text-align: right;">+36.0 %</td>
+<td style="text-align: right;">+34.0 %</td>
+<td style="text-align: right;">137,617 → 197,930 B</td>
+</tr>
+<tr>
+<td><code>knfcoef16x2</code> (two calls)</td>
+<td style="text-align: right;">129,733 ns</td>
+<td style="text-align: right;">−0.3 %</td>
+<td style="text-align: right;">+38.7 % (7 rounds)</td>
+<td style="text-align: right;">+47.1 %</td>
+<td style="text-align: right;">241,203 → 358,172 B</td>
+</tr>
+<tr>
+<td><code>knfcoef16</code> (K, the bound itself)</td>
+<td style="text-align: right;">114,017 ns</td>
+<td style="text-align: right;">+0.6 %</td>
+<td style="text-align: right;">+45.4 % (7 rounds)</td>
+<td style="text-align: right;">+51.0 %</td>
+<td style="text-align: right;">211,330 → 328,732 B (375,516 before)</td>
+</tr>
+</tbody>
+</table>
+<p>Reading: the scenarios outside the shapes of the mission stay in the A/A band, <code>negsum16</code> apart: +7.0 % with identical allocations
+against the binary of <code>master</code>; measured in one process between the switches it is +1.5 to +3 %, mostly F2's recognition of every
+subtracted term of every canonicalization (type tests on each term, no allocation), a constant factor. The timings of <code>knfcoef16</code>
+vary between campaigns (+40.6 % in a 3-round campaign, +45.4 % over 7 rounds) while its allocations are stable: K now allocates
+329 KB on <code>dagfactor 16</code> (212 KB on <code>master</code>, 376 KB in the first version). <strong>The cost of the fixed point</strong>: on <code>knfcoef16</code> one
+call of the branch is the fixed point, about 165.8 µs (114.0 µs × 1.454), against 129.7 µs for the two calls <code>master</code> needs. The
+&quot;187 µs&quot; of the first version of 26.8 was the cost of two calls of the branch (127.6 µs × 1.471 = 187.7 µs); its one-call figure
+was 169.5 µs (112.3 µs × 1.51).</p>
+<p><strong>P3 — the four free cycles.</strong> gen#1807, gen#2243, gen#3089 and gen#3771 are pinned (<code>FreeParameterCycles_AreStableWhenBound</code>):
+with free parameters the result alternates with period 2 between two forms that only swap tied subtracted parameters, with the
+parameters bound by a lambda the first call is a fixed point. They are observable regressions on these inputs, of the pre-existing
+L-3 mechanism, attached to the L-3 work item; the canonical order of free parameters is unchanged here.</p>
+<p><strong>The local history</strong> of the states of a level (26.10) is not integrated; its design and the audit stay as written.</p>
+<p><strong>Validation after the review.</strong> Campaigns on the branch after the review (<code>E:\projets\knf-audit</code>, round-1 outputs in
+<code>round1</code>): the eight variants and <code>reference</code> give the records of the first version (the table of 26.6 and the residues of 26.9
+are unchanged: KNF <code>fixed@2</code> 175 free / 173 bound, 52 free cycles, 0 bound, 0 bound association-dependent placement of <code>signs</code>,
+comparer 0 violation, canon the same 19 anomalies); the dual replay too (0 bound placement, the ten placements of §25.12 and gen#643
+resolved, gen#3391 unchanged; dual + KNF fails only five texts pinned for the branch). The 308 complexity points have every counter of the first version (286 of the 304 points common with the baseline identical to
+<code>master</code>, the 18 points of <code>negsum</code> and <code>subneg</code> changed by N as in 26.8); the DAG probes are identical (43 points common with the
+baseline, 45 with the first version); the families of 26.8 keep their visits, comparer simplifications and results, with fewer
+allocations (<code>dagfactor 64</code> 1.17 → 1.12 MB, <code>knfsharedsum 64</code> 791 → 733 KB, below the 761 KB of <code>master</code>). Suites: Unit Release 15,252
+passed (1 pre-existing ignore), Security 500, Functional 383; Debug: the expression tests 1,735, Security 500.</p>
 
 </article>
 
