@@ -4475,13 +4475,14 @@ unchanged; no key ignoring the orientation is ever stored as an ordinary structu
 - **F3-A, relative recognition of two factors (retained).** The relation is decided for a pair of sums, relative to the reference
   of a group, on the signed terms collected from the prepared sums. To avoid a quadratic comparison, the candidates are first
   bucketed by an order-independent hash of their other factors `R` (which does not depend on the orientation, since the sum is not
-  part of it); the sums are collected only in buckets of two candidates or more, and a candidate is compared with at most
-  `OppositeFactorGroups` = 8 group references (a candidate that matches none of them once eight groups exist stays on its own). Each
-  comparison is bounded by `OppositeSumTerms`² hashed comparisons, a raw structural equality confirming every hash match.
-- **F3-B, orientation-independent key.** A sign-free hash of the sum (a sum of the hashes of its terms) would let a dictionary group
-  `S` and `-S` directly. It is not needed: the bucket of the other factors and the cap of eight groups already bound the work, and
-  a sign-free key would have to be computed for every product of a sum factor, matched or not, and kept apart from the ordinary
-  keys (its equality is not an equality). Not implemented; the relation of F3-A is what such a key would have to confirm.
+  part of it); the sums are collected only in buckets of two candidates or more, then sub-bucketed by an orientation-independent
+  signature of the sum (27.16), and a candidate is compared with at most `OppositeFactorGroups` = 8 group references of its
+  signature. Each comparison is bounded by `OppositeSumTerms`² hashed comparisons, a raw structural equality confirming every hash
+  match.
+- **F3-B, orientation-independent key.** A key shared by `S` and `-S` lets a dictionary group them directly. The first version did
+  without it, the bucket of the other factors and the cap of eight groups bounding the work; the review (27.16) showed that the cap
+  then made the result depend on the order past eight logical factors, and the retained design now uses such a key as a
+  **prefilter** of F3-A (the signature of 27.16): never stored as an ordinary key, never a proof, the relation still deciding.
 - **F3-C, physical orientation of every sum factor** (the fix §26.13 anticipated). Every product of a sum factor would be rebuilt
   with a canonical orientation of its sum, the sign moved to the coefficient or to a negation. Rejected without implementation: it
   rewrites every simple product `2 * (x - y)` that takes part in no factoring (every result holding such a product changes, against
@@ -4503,7 +4504,8 @@ unchanged; no key ignoring the orientation is ever stored as an ordinary structu
   `OppositeSumNodes` = 68 nodes (a canonical sum writes each subtracted term `0 - t`). Zero constants are skipped.
 - The merge: only groups holding both orientations (a group of identical products keeps the historical merges and the
   cancellation of F2); a merged magnitude that is not representable (`int.MinValue`), not finite, or equal to `1` with no other
-  factor keeps the group (27.9).
+  factor keeps the group (27.9); so does a group whose members of the retained orientation are not written identically, or one of
+  whose sums holds two terms of one sign whose canonical keys tie although they differ (free parameters of one type, L-3; 27.16).
 
 ### 27.6 Numeric obligations
 
@@ -4559,8 +4561,10 @@ terms and a later level could no longer relate it; measured, `(2S + 3(-S)) + 2S`
 
 Per canonicalization of `n` terms: the recognition of each term reads at most 8 factors of its right spine (no DAG unfolded, §24);
 the sums are collected only in buckets of two candidates or more, at most 68 nodes each, counted against the structural budget; a
-candidate is compared with at most 8 group references, a comparison costing at most 16² hashed term comparisons and a raw structural
-equality per hash match; the merge is linear in the group. Worst case `O(n · 8 · 16²)` hash comparisons per canonicalization, no
+candidate is compared with at most 8 group references of its signature, a comparison costing at most 16² hashed term comparisons
+and a raw structural equality per hash match; the signature costs one pass over the collected terms; a merging group checks its
+sums for tied keys (at most 16² key comparisons per sum, keys from the operation's table) and its retained members for one writing;
+the merge is linear in the group. Worst case `O(n · 8 · 16²)` hash comparisons per canonicalization, no
 quadratic term in `n`. No cache, no retained metadata: the hashes come from the operation's metadata table (`record: false`), the
 collected terms live for one canonicalization.
 
@@ -4653,18 +4657,19 @@ them. No correction specific to the dual is left on these shapes; the dual stays
 
 ### 27.14 Tests
 
-- `ExpressionSimplifierOppositeFactorTests` (Unit, 18 tests): identity, non-equality of opposite factors for the comparer, the
+- `ExpressionSimplifierOppositeFactorTests` (Unit, 20 methods, 24 results with the data rows; review additions in 27.16): identity, non-equality of opposite factors for the comparer, the
   orientation of the result whatever member comes first, different factors, the relation itself (`RelateSumFactorsForTesting`:
   associations, orders, negations, constants, `MinValue`, repeated terms counted per occurrence, `NaN`, two constants, non-finite
   constants, 16 against 17 terms, the node cap), cancellations in an addition and not in a subtraction, coefficient merges, the
   unit-merge refusal in three associations, multiplicities with shared references and copies, the five families of 27.1 and #728 in
   left, right and balanced shapes with shared references and copies, scopes (bound against free parameters of the same name),
-  minimum integers with compiled values on extreme inputs, the inadmissible operands, resource bounds (comparison counters), thread
-  isolation of the switch, and the switch restoring `master`.
+  minimum integers with compiled values on extreme inputs, the inadmissible operands, thread isolation of the switch, and the switch
+  restoring `master`.
 - `ExpressionSimplifierFactoringSignBoundsTests.OrientedGroupMetAgainLater_IsMerged` replaces the limit characterization
   `OrientedGroupMetAgainLater_StaysUnmerged` with its three sources (and checks the result of #728 with F3 off); the 39
   characterizations of #727, the K/N/F tests and the four L-3 characterizations are unchanged.
-- `ExpressionSimplifierOppositeFactorSecurityTests` (Security, 8 tests): 27.7.
+- `ExpressionSimplifierOppositeFactorSecurityTests` (Security, 9 tests): 27.7, and the resource bounds (comparison counters) moved
+  from the Unit class by the review (27.16).
 - Mutations (each applied alone, then restored): ignoring the orientation, inverting the sign of an opposition, taking identity for
   opposition, removing the structural confirmation, removing the factor guard, removing the comparer gate, removing the budget
   charge, removing the multiplicity flags, removing the node cap: each fails at least one test (diff#3627 catches the comparer gate).
@@ -4677,6 +4682,8 @@ them. No correction specific to the dual is left on these shapes; the dual stays
   `t - 4 * (x - y)` folds the negative coefficient `-2` into a lone product, which has no partner. Pre-existing (the orientation of
   added products with a negative coefficient was measured and rejected in §26.13); pinned in `OppositeFactors_AreIndependentOfAssociation`.
 - **Unit merges**: a group whose merged magnitude is `1` with no other factor keeps its terms (`2*(x - y) + 3*(y - x)`), 27.9.
+- **Tied free parameters** (27.16): a sum holding two free parameters of one type with the same sign (`z - a - b`) has more than one
+  canonical writing (L-3), and its group is kept, as without F3; bound, the parameters do not tie and the group merges.
 - **Not recognized**: two sum factors in one product (`(x - y)*(a - b) + (y - x)*(b - a)`), quotients and powers of sums, a sum inside
   a call, sums of more than 16 terms, different other factors (`a*(x - y) + b*(y - x)`, which would need the global factoring).
 - **The comparer** does not identify a source with its F3 result (`Equals(source, S(source))` is `false` on the three regressions; the
@@ -4685,3 +4692,66 @@ them. No correction specific to the dual is left on these shapes; the dual stays
   not an F3 shape.
 - Cost: +3.7 % to +3.9 % on chains of sum-factor products without a partner (27.12).
 - Unchanged and out of scope: the four free L-3 cycles, the `NaN` fold (gen#3391, gen#983), the dual convention.
+
+### 27.16 Review corrections (PR #729)
+
+The review kept F3-A, the relative recognition and the reconstruction conventions, and asked for four corrections.
+
+**P1 — classification.** `OppositeFactorRecognition_IsResourceBounded` protects a resource-exhaustion limit (the comparisons stay
+bounded for many candidates and shared opposite factors): it moved to `ExpressionSimplifierOppositeFactorSecurityTests` with its
+assertions, following the Security > Functional > Unit order of AGENTS.md. The other new tests were reviewed: the Security class
+holds the hostile operands, the observable evaluations, the refused canonicalizations, the budgets and the stack; the Unit class
+keeps the canonicity, relation, multiplicity, boundary, representative and numeric tests, whose invariants are not security ones.
+
+**P2.1 — temporary arrays.** The `stackalloc` spans of `HaveSameFactors` and `RelateSums.Matches` are cleared explicitly
+(`used.Clear()`) before use, instead of relying on the zeroing of the stack (no `SkipLocalsInit` is set today, but nothing guaranteed
+it). The multiplicity tests and their mutation still catch a missing flag.
+
+**P2.2 — the boundary of the eight groups.** Reproduced: in one bucket (products of a coefficient and a sum only), past eight
+distinct logical factors the ninth could not open a group, so a pair of its occurrences merged or not depending on the order of
+collection. With nine and sixteen factors, four orders and three associations gave two structures, and six of the twelve
+combinations needed a second call; seven and eight factors gave one. The level responsible is the first one where both
+orientations of the ninth factor meet while eight other factors already hold the groups (a flat chain in the source order, or the
+canonical order of a level plus the terms it adds). Correction: the candidates of a bucket are sub-bucketed by an
+**orientation-independent signature** of their sum, the raw hash of each non-constant term signed relative to the sign of the term
+of smallest hash, summed (a sum and its opposite invert every sign, the reference's included; the order and association do not
+matter; a smallest hash held by terms of both signs falls back to the unsigned sum, a tie no order can break). The signature is a
+prefilter only: the relation still decides, a collision relates nothing. Every occurrence of a logical factor reaches the same
+sub-bucket whatever the order, and the cap of eight groups now applies to colliding signatures only (adversarial hash collisions;
+the cost bound is unchanged). `OppositeFactorGroups_AreIndependentOfTheCollectionOrder` builds 7, 8, 9, 16 and 32 logical factors with
+a merged partner (magnitude above 1), a cancelling one, a refused unit merge or none, in seven orders (partners at once, late, the
+partner of the last group first, reversed, three seeded permutations) and three associations, with a shared occurrence counted
+twice, free and bound: one structure, a fixed point, the source's values, at most one comparison per candidate and
+canonicalization. Without the signature it fails at nine factors.
+
+**P2.3 — the representative.** Two candidates related Same are not always written identically: free parameters of one type with
+the same sign tie in the canonical order (L-3), so `z - a - b` and `z - b - a` stay two writings. Reproduced: `q + 2*r + 5*s1 + 4*s2`
+(`r` the opposite sum) merged `2*r` and `5*s1` at the second level, before `4*s2` arrived, while the two other orders kept the three
+terms, as `master` does in all three: a new order dependence (not a historical residue). Corrections: the members of the retained
+orientation must be written identically (raw equality of the sums and of the other factors, in order), and a group one of whose sums
+holds two terms of one sign with tied canonical keys although they differ is kept, as without F3; the global canonical order is not
+touched and no identity or address breaks a tie. Bound, the parameters do not tie and the group merges in every order.
+`Representative_DoesNotDependOnTheFirstMember` checks the two families in every order, free (the result of `master`) and bound (one
+merged product), groups of several members of each orientation, shared and copied, and a historical residue of the binary merge
+(`7*r1 + 7*r2` keeps the first writing) identical with F3 off. Consequence: `f3big` (a sum of free parameters subtracted together)
+is no longer merged for 3 < n ≤ 16 with free parameters.
+
+**P2.4 — numeric obligations.** `OppositeMerges_TakeTheLatitudeOfTheHistoricalMerges` evaluates the result of four opposite merges
+(a merged coefficient, a cancellation, the reversed order, coefficients near the overflow) and the result of the same logical terms
+written with one orientation, merged by the historical rules, on 13 values (signed zeros, ±1e308, `MaxValue`, `MinValue`, the
+smallest subnormals, the infinities, `NaN`) for every pair, under three policies: bit for bit identical (`NaN` against `NaN`). F3 takes
+no latitude the historical cancellations and factorings do not take (against the source, an infinite or overflowing intermediate
+gives `NaN` on one side, the S3 latitude both already take); the integer cases of `OppositeFactorRecognition_HandlesMinimumIntegers`
+are exact (modular). No change of the `NaN` policy or of S3 was needed.
+
+**Validation after the review.** Campaigns (`E:\projets\f3-audit\f3d`): the anomaly sets of terminate, inventory, converge, canon,
+comparer, diff, effects, s3, stability free and bound and signs are identical record by record to `master` `7ac4a329` (the 3,000
+grouped seeds included); `reference`: gen#2758 and its `diff` twin, and 16 of the 40 F3 family cases, are improved fixed points; the
+40 F3 family cases are fixed points after one call. The three regressions of F2 and `(4*(y - x)) + (2*(x - y))` stay resolved. Dual
+replayed (`E:\wt\f3-dual` rebuilt on the review): anomaly sets identical to the dual on `master`, 0 bound placement, §25.12 and
+gen#643 resolved, gen#3391 `fixed@2` as before. Complexity: the 307 points and the 45 DAG probes identical. Families: the historical
+ones keep their visits and comparer simplifications; `f3pair 48` 69,461 → 18,640 visits (53,113 before the signature, the ninth and
+later pairs now merge), `f3shared`, `f3cancel`, `f3partial` as in 27.12. Benchmarks: the machine was loaded during the review
+campaign (A/A from −16.9 % to +40.8 %), so the targeted scenarios were measured in one process, F3 on and off interleaved, median of
+six rounds: `f3nomatch16` +2.2 %, `bfsum16` +2.2 %, `knfnegsum8` +1.3 %, `knfprod` +1.0 %; `f3regress` −41 %, `f3pairs16` −93 %
+(12.2 MB against 52.9 MB). Suites: Unit Release 15,276 passed (1 pre-existing ignore), Security 509 (3 pre-existing platform ignores), Functional 383; Debug: the expression tests 2,211, Security 509; both harnesses build.

@@ -15,7 +15,10 @@ All notable changes to this project will be documented in this file.
   own simplifications. Values, exceptions, evaluation order and types are unchanged; one first result of the S5 corpus changes
   (gen#2758, now `x*(x - 1) + x*(1 - x)` cancels), no new multi-pass case, cycle or association-dependent placement.
   `docs/expressions/SimplifierFlatten.md` §27.
-- Known limits (§27.15): a merge leaving a sum alone (`2*(x - y) + 3*(y - x)`) keeps its terms; `q + (t - (t + t))` keeps the
+- The groups are indexed by an orientation-independent signature of their sum, so the result no longer depends on the order past
+  eight logical factors, and a sum holding two free parameters of one type with the same sign (tied canonical keys, L-3) keeps its
+  group, so no merge depends on which writing a level met first (review, §27.16).
+- Known limits (§27.15): a merge leaving a sum alone (`2*(x - y) + 3*(y - x)`) keeps its terms; tied free parameters keep the group; `q + (t - (t + t))` keeps the
   negative coefficient the binary factoring folds (`q + (-2 * ((0 - y) + x))`, as before); products of two sum factors, quotients
   and powers of sums are not recognized.
 

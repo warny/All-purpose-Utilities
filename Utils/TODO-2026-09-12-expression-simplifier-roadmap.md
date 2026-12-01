@@ -5464,7 +5464,10 @@ capped at eight groups, the coefficients summed with their orientation and rebui
 the merged coefficient is positive. Only groups holding both orientations; `int`, `long`, `float`, `double`; inert terms; nothing in
 the comparer's own simplifications. Campaigns: the anomaly sets of every campaign identical to `master`, one first result changed
 (gen#2758, an improvement), complexity counters identical; the dual convention replayed keeps 0 bound placement and fixes the three
-shapes under it too. Record: `docs/expressions/SimplifierFlatten.md` §27.
+shapes under it too. Review (§27.16): groups sub-bucketed by an orientation-independent signature (the result depended on the order
+past eight logical factors), the retained members written identically and sums with tied free parameters kept (L-3), cleared spans,
+the resource test moved to Security, numeric obligations checked bit for bit against the historical merges. Record:
+`docs/expressions/SimplifierFlatten.md` §27.
 
 ## Execution-optimizer stages
 
