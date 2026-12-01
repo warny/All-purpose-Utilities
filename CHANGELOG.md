@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed — `omy.Utils` (`ExpressionSimplifier` recognition of opposite sum factors, F3)
+- Two products of the same other factors whose single sum factors are opposite merge their coefficients in one canonicalization:
+  `(4 * (y - x)) + (2 * (x - y))` gives `2 * ((0 - x) + y)`, `2*(x - y) + 2*(y - x)` gives `0`, `a*(x - y) + 2*a*(y - x)` gives
+  `a * ((0 - x) + y)`. The three shapes F2 left unmerged between levels (`((q - t) - t) + t`, `(q - (t + t)) + t`,
+  `(q + t) - (t + t)` with `t = 2*(x - y)`) now give the structure of `q - t`.
+- Domain: `int`, `long`, `float`, `double`; a product of ordinary multiplications holding one sum (at most 16 terms, one finite
+  constant, no `NaN`) and at most one numeric coefficient; inert terms only; groups holding both orientations only. The comparer,
+  the factor probe and every equality are unchanged (an opposition is never an equality), and nothing merges inside the comparer's
+  own simplifications. Values, exceptions, evaluation order and types are unchanged; one first result of the S5 corpus changes
+  (gen#2758, now `x*(x - 1) + x*(1 - x)` cancels), no new multi-pass case, cycle or association-dependent placement.
+  `docs/expressions/SimplifierFlatten.md` §27.
+- The groups are indexed by an orientation-independent signature of their sum, so the result no longer depends on the order past
+  eight logical factors, and a sum holding two free parameters of one type with the same sign (tied canonical keys, L-3) keeps its
+  group, so no merge depends on which writing a level met first (review, §27.16).
+- Known limits (§27.15): a merge leaving a sum alone (`2*(x - y) + 3*(y - x)`) keeps its terms; tied free parameters keep the group; `q + (t - (t + t))` keeps the
+  negative coefficient the binary factoring folds (`q + (-2 * ((0 - y) + x))`, as before); products of two sum factors, quotients
+  and powers of sums are not recognized.
+
 ### Fixed — `omy.Utils` (`ExpressionSimplifier` consistency of factoring finalization and orientation, K/N/F)
 - **K.** The coefficient of a binary factoring whose terms are all added (`a*s + b*s + c*s`, `2*(b + z) + 2*(c + z)`) is
   canonicalized, with its common factors, when it holds at most 16 atomic terms (parameters, constants, small products and
@@ -21,7 +39,7 @@ All notable changes to this project will be documented in this file.
   evaluation order and types are unchanged; inert terms only. Replayed with the experimental dual convention, the ten acceptance
   placements of §25.12 give one structure. `docs/expressions/SimplifierFlatten.md` §26.
 - Known limits (§26.12, §26.13): a subtracted group of identical mixed-sum products that a level orients and a later level meets
-  again added stays unmerged (`((q - t) - t) + t` with `t = 2*(x - y)`, merged on 1.x); four inputs of the S5 corpus alternate with
+  again added stays unmerged (`((q - t) - t) + t` with `t = 2*(x - y)`, merged on 1.x; fixed by F3, §27); four inputs of the S5 corpus alternate with
   free parameters (tied canonical keys, L-3), stable once bound; the targeted shapes cost up to +45 % (one call that is the fixed
   point against two calls before).
 

@@ -378,6 +378,11 @@ changed. Some simplified trees have another, equivalent shape:
 Code that compares simplified trees by their text or structure may need new expected values; the values computed are the same
 (signed zeros apart, the S3 latitude). The record is in `docs/expressions/SimplifierFlatten.md` §26.
 
+Products of opposite sum factors (F3) are merged as well: `(4 * (y - x)) + (2 * (x - y))` gives `2 * ((0 - x) + y)` and
+`x*(x - 1) + x*(1 - x)` gives `0`, where 1.x kept both terms; `((q - t) - t) + t` with `t = 2*(x - y)` gives the structure of
+`q - t` again. `ExpressionComparer` does not identify such a source with its merged result (its own simplification merges
+nothing, as for the binary finishing): compare simplified trees. The record is in `docs/expressions/SimplifierFlatten.md` §27.
+
 ## Expression engine: injectable transformation tracing (additive)
 
 New public API in `Utils.Expressions`, without behavior change for code that does not use it: `ExpressionTransformTracing`

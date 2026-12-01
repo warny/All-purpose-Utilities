@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -743,8 +743,14 @@ internal static class KnfVariant
     /// <summary>The variant name, or <see langword="null"/>.</summary>
     public static readonly string? Name = Environment.GetEnvironmentVariable("S5_KNF_VARIANT") is { Length: > 0 } text ? text.Trim() : null;
 
-    /// <summary>The switches, in the order K, N, F; each one is <see langword="true"/> when its correction is off.</summary>
-    private static readonly string[] Switches = ["FactoredCoefficientFinishingDisabled", "NegatedSumOrientationDisabled", "FactorOrientationDisabled"];
+    /// <summary>
+    /// The switches, in the order K, N, F and 3 (mission F3, the recognition of opposite sum factors); each one is
+    /// <see langword="true"/> when its correction is off. <c>KNF</c> is the engine of #728 (F3 off), <c>KNF3</c> the default.
+    /// </summary>
+    private static readonly string[] Switches = ["FactoredCoefficientFinishingDisabled", "NegatedSumOrientationDisabled", "FactorOrientationDisabled", "OppositeFactorRecognitionDisabled"];
+
+    /// <summary>The letters of <see cref="Switches"/>.</summary>
+    private const string Letters = "KNF3";
 
     /// <summary>Sets the switches of <see cref="Name"/> on the current thread; nothing when no variant is requested.</summary>
     /// <exception cref="ArgumentException">The variant is unknown.</exception>
@@ -761,10 +767,10 @@ internal static class KnfVariant
     public static void Apply(string name)
     {
         string letters = name.Equals("ref", StringComparison.OrdinalIgnoreCase) ? "" : name.ToUpperInvariant();
-        if (letters.Any(letter => "KNF".IndexOf(letter) < 0) || letters.Distinct().Count() != letters.Length) throw new ArgumentException("Unknown S5_KNF_VARIANT: " + name);
+        if (letters.Any(letter => Letters.IndexOf(letter) < 0) || letters.Distinct().Count() != letters.Length) throw new ArgumentException("Unknown S5_KNF_VARIANT: " + name);
         for (int i = 0; i < Switches.Length; i++)
         {
-            bool enabled = letters.Contains("KNF"[i]);
+            bool enabled = letters.Contains(Letters[i]);
             PropertyInfo? property = typeof(ExpressionSimplifier).GetProperty(Switches[i], BindingFlags.NonPublic | BindingFlags.Static);
             if (property is null)
             {
@@ -796,7 +802,7 @@ internal static class KnfVariant
             }
 
             bool disabled = (bool)property.GetValue(null)!;
-            if (!disabled) effective.Append("KNF"[i]);
+            if (!disabled) effective.Append(Letters[i]);
             values.Add(Switches[i] + "=" + disabled);
         }
 

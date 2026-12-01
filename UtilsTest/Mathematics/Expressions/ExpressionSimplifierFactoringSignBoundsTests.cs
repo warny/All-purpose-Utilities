@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
@@ -264,13 +264,13 @@ public class ExpressionSimplifierFactoringSignBoundsTests
     }
 
     /// <summary>
-    /// The limit of F2 between levels (§26.9): a subtracted group that a level orients and that a later level meets again added
-    /// stays unmerged, because the factorings compare factors structurally and never equalize opposite sums (master merged these
-    /// shapes into <c>-2 * ((0 - y) + x)</c>, a canonicity loss of the branch). Pinned: a fixed point with the source's values, two
-    /// terms of opposite factor parts. A complete fix needs a sign-independent orientation of every sum factor (§26.12).
+    /// The limit of F2 between levels (§26.13), fixed by F3 (§27): a subtracted group that a level orients and that a later level
+    /// meets again added gave two products of opposite sum factors, <c>2 * (x - y)</c> and <c>4 * (y - x)</c>, which no factoring
+    /// related. F3 merges their coefficients, so the three sources give the structure of <c>q - t</c>, a fixed point with the
+    /// source's values; with F3 switched off they keep the two terms of #728.
     /// </summary>
     [TestMethod]
-    public void OrientedGroupMetAgainLater_StaysUnmerged()
+    public void OrientedGroupMetAgainLater_IsMerged()
     {
         Expression t = Expression.Multiply(K(2), Expression.Subtract(X, Y));
         Expression q = Expression.Divide(A, Q);
@@ -280,12 +280,24 @@ public class ExpressionSimplifierFactoringSignBoundsTests
             Expression.Add(Expression.Subtract(q, Expression.Add(t, t)), t),
             Expression.Subtract(Expression.Add(q, t), Expression.Add(t, t)),
         ];
+        Expression expected = S(Expression.Subtract(q, t));
+        Assert.AreEqual("(a / q) + (2 * ((0 - x) + y))", Text(expected));
         foreach (Expression source in sources)
         {
             Expression once = S(source);
-            Assert.AreEqual("(a / q) + ((2 * ((0 - y) + x)) + (4 * ((0 - x) + y)))", Text(once), Text(source));
+            Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(expected, once), Text(source) + " gave " + Text(once));
             Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(once, S(once)));
             AssertSameValues(source, once);
+
+            ExpressionSimplifier.OppositeFactorRecognitionDisabled = true;
+            try
+            {
+                Assert.AreEqual("(a / q) + ((2 * ((0 - y) + x)) + (4 * ((0 - x) + y)))", Text(S(source)), "F3 off: the result of #728");
+            }
+            finally
+            {
+                ExpressionSimplifier.OppositeFactorRecognitionDisabled = false;
+            }
         }
     }
 

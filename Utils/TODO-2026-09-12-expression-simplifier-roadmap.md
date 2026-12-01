@@ -5454,6 +5454,21 @@ independence, K is independent. KNF: 0 bound association-dependent placement of 
 gen#643. No local level history: the 51 cycles are between public calls. Next: the `NaN` fold (gen#3391), then the dual convention.
 Record: `docs/expressions/SimplifierFlatten.md` §26.
 
+### Recognition of opposite sum factors F3 (2026-11-30)
+
+Branch `fix/expression-opposite-factor-recognition`, base `7ac4a329`. F2 left three shapes unmerged between levels
+(`((q - t) - t) + t`, `(q - (t + t)) + t`, `(q + t) - (t + t)`): a level oriented a subtracted group and its parent met two products
+of opposite sum factors, which no factoring related. F3 relates them inside the canonicalization, after F: a three-valued relation
+(`Same`, `Opposite`, `Different`) of the prepared sums, relative to the first member of a group, bucketed by the other factors and
+capped at eight groups, the coefficients summed with their orientation and rebuilt on the orientation present in the group in which
+the merged coefficient is positive. Only groups holding both orientations; `int`, `long`, `float`, `double`; inert terms; nothing in
+the comparer's own simplifications. Campaigns: the anomaly sets of every campaign identical to `master`, one first result changed
+(gen#2758, an improvement), complexity counters identical; the dual convention replayed keeps 0 bound placement and fixes the three
+shapes under it too. Review (§27.16): groups sub-bucketed by an orientation-independent signature (the result depended on the order
+past eight logical factors), the retained members written identically and sums with tied free parameters kept (L-3), cleared spans,
+the resource test moved to Security, numeric obligations checked bit for bit against the historical merges. Record:
+`docs/expressions/SimplifierFlatten.md` §27.
+
 ## Execution-optimizer stages
 
 These remain separate from the simplifier stages above.

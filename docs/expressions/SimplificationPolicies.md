@@ -737,6 +737,11 @@ signed-zero latitude of every canonical `0 - t` apart); the finishing of a facto
 They evaluate nothing new, so they run identically under every policy (`ExpressionSimplifierFactoringSignSecurityTests` checks
 the values, evaluation logs and exceptions under four policies).
 
+The recognition of opposite sum factors (F3, `SimplifierFlatten.md` §27) needs no permission either: it relates inert terms only
+(the pinned ones were split off), by type tests, raw hashes and raw structural equalities, refuses checked, lifted, decimal,
+unsigned and custom arithmetic, every `NaN` and non-finite coefficient, and merges coefficients with the folding identical
+monomials use. It evaluates nothing, so it runs identically under every policy (`ExpressionSimplifierOppositeFactorSecurityTests`).
+
 ## 14. Level and whole-chain factoring (C3c consistency)
 
 The boundary finishing of `SimplifierFlatten.md` §21 needs no permission and no new admission: the result of a refused chain is

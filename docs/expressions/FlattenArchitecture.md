@@ -704,6 +704,12 @@ opposite canonical sum (in `FinalizeExpression` and at the rules that build a ne
 product of a mixed sum is rebuilt in the canonicalization. The transformer is unchanged; §26.10 records why no local history of
 the states of a level was added (no cycle exists within one call, the measured cycles are between public calls).
 
+`SimplifierFlatten.md` §27 (F3) adds no engine hook either. Once F has oriented the subtracted products, the canonicalization
+relates the added products whose single sum factors are opposite (a three-valued relation, `Same`, `Opposite`, `Different`, decided
+on the prepared sums, never an equality) and merges their coefficients, so a group oriented by a level and met again by its parent
+gives the structure the flat collection gives. No state crosses levels, no second pass runs, and the comparer's own simplifications
+merge nothing (as the binary finishing of §23).
+
 ## C3c consistency note
 
 The boundary finishing of `SimplifierFlatten.md` §21 adds one engine hook, `ExpressionTransformer.FinishRefusedChain`
