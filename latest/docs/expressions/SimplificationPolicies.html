@@ -1560,6 +1560,10 @@ term that is not inert; the orientation of a factor negates a factor and a resid
 signed-zero latitude of every canonical <code>0 - t</code> apart); the finishing of a factored coefficient only canonicalizes atomic terms.
 They evaluate nothing new, so they run identically under every policy (<code>ExpressionSimplifierFactoringSignSecurityTests</code> checks
 the values, evaluation logs and exceptions under four policies).</p>
+<p>The recognition of opposite sum factors (F3, <code>SimplifierFlatten.md</code> §27) needs no permission either: it relates inert terms only
+(the pinned ones were split off), by type tests, raw hashes and raw structural equalities, refuses checked, lifted, decimal,
+unsigned and custom arithmetic, every <code>NaN</code> and non-finite coefficient, and merges coefficients with the folding identical
+monomials use. It evaluates nothing, so it runs identically under every policy (<code>ExpressionSimplifierOppositeFactorSecurityTests</code>).</p>
 <h2 id="14-level-and-whole-chain-factoring-c3c-consistency">14. Level and whole-chain factoring (C3c consistency)</h2>
 <p>The boundary finishing of <code>SimplifierFlatten.md</code> §21 needs no permission and no new admission: the result of a refused chain is
 factored only when the factorable family admits it, whose terms are all inert under every policy, exactly as the next call

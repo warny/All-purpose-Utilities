@@ -410,6 +410,10 @@ changed. Some simplified trees have another, equivalent shape:</p>
 </ul>
 <p>Code that compares simplified trees by their text or structure may need new expected values; the values computed are the same
 (signed zeros apart, the S3 latitude). The record is in <code>docs/expressions/SimplifierFlatten.md</code> §26.</p>
+<p>Products of opposite sum factors (F3) are merged as well: <code>(4 * (y - x)) + (2 * (x - y))</code> gives <code>2 * ((0 - x) + y)</code> and
+<code>x*(x - 1) + x*(1 - x)</code> gives <code>0</code>, where 1.x kept both terms; <code>((q - t) - t) + t</code> with <code>t = 2*(x - y)</code> gives the structure of
+<code>q - t</code> again. <code>ExpressionComparer</code> does not identify such a source with its merged result (its own simplification merges
+nothing, as for the binary finishing): compare simplified trees. The record is in <code>docs/expressions/SimplifierFlatten.md</code> §27.</p>
 <h2 id="expression-engine-injectable-transformation-tracing-additive">Expression engine: injectable transformation tracing (additive)</h2>
 <p>New public API in <code>Utils.Expressions</code>, without behavior change for code that does not use it: <code>ExpressionTransformTracing</code>
 (<code>Begin(tracer, detail)</code> opens a disposable <code>ExpressionTraceScope</code>), <code>IExpressionTransformTracer</code>,
