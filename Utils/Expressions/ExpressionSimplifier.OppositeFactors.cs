@@ -142,7 +142,7 @@ public partial class ExpressionSimplifier
         int recognized = 0;
         for (int index = 0; index < terms.Count; index++)
         {
-            if (!TryRecognizeOppositeCandidate(terms[index].Term, index, type, out OppositeCandidate? candidate)) continue;
+            if (!HoldsSumFactor(terms[index].Term) || !TryRecognizeOppositeCandidate(terms[index].Term, index, type, out OppositeCandidate? candidate)) continue;
             buckets ??= [];
             if (!buckets.TryGetValue(candidate.RestHash, out List<OppositeCandidate>? bucket)) buckets.Add(candidate.RestHash, bucket = []);
             bucket.Add(candidate);
@@ -222,6 +222,26 @@ public partial class ExpressionSimplifier
     /// <param name="term">A term.</param>
     /// <returns><see langword="true"/> for a candidate.</returns>
     internal static bool RecognizesOppositeCandidateForTesting(Expression term) => TryRecognizeOppositeCandidate(term, 0, term.Type, out _);
+
+    /// <summary>
+    /// The pre-test of the recognition, without allocating: whether the right spine of ordinary multiplications of
+    /// <paramref name="term"/> (at most <see cref="OrientedProductFactors"/> factors, the walk of <see cref="TryCollectCanonicalFactors"/>)
+    /// holds an addition or a subtraction among its factors. Most products have no sum factor and stop here.
+    /// </summary>
+    /// <param name="term">An inert term.</param>
+    /// <returns><see langword="true"/> when the term may be a candidate.</returns>
+    private static bool HoldsSumFactor(Expression term)
+    {
+        Expression node = term;
+        int factors = 0;
+        while (node is BinaryExpression { NodeType: ExpressionType.Multiply } multiply && ++factors < OrientedProductFactors)
+        {
+            if (multiply.Left is BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.Subtract }) return true;
+            node = multiply.Right;
+        }
+
+        return factors > 0 && node is BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.Subtract };
+    }
 
     /// <summary>
     /// Recognizes a product of one sum factor (<see cref="TryFindSingleSumFactor"/>) and splits its factors into its single numeric
