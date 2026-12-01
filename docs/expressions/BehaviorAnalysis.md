@@ -28,7 +28,7 @@ and every comparer answer is unchanged.
 | Rule gate `AllowsRules` | `ExpressionSimplifier.cs` | A node's rules run only when its operands are inert (or the node is an invocation, handled by the inlining analysis). |
 | `CanonicalizesOperator` | `ExpressionSimplifier.cs` | Reassociation only for operators without effects (excludes `decimal`). |
 | `SplitPinnedTerms` | `ExpressionSimplifier.cs` | Terms that are not inert keep their source order and occurrences. |
-| `IsEliminableFloatingOperand` | `ExpressionSimplifier.cs` | Narrow whitelist for the NaN fold (S5 P11). |
+| `IsEliminableFloatingOperand` | `ExpressionSimplifier.NaNFolding.cs` | Narrow whitelist for the NaN fold (S5 P11); since mission NAN only the fast path of `CanAbsorbIntoNaN`, which asks this analysis otherwise (and, under `NaNFoldingMode.Mathematical`, walks the call structure with the same classifications, `SimplificationPolicies.md` §18.4). |
 | `InvocationInliningAnalysis` | `InvocationInliningAnalysis.cs` | Decides whether `Invoke(lambda, args)` can be inlined (evaluation count and order of arguments). |
 | Opacity | `ExpressionOpacity.cs` | Extension nodes are recognized by class only and never read. |
 

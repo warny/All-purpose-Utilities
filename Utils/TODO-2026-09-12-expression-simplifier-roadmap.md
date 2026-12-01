@@ -5469,6 +5469,19 @@ past eight logical factors), the retained members written identically and sums w
 the resource test moved to Security, numeric obligations checked bit for bit against the historical merges. Record:
 `docs/expressions/SimplifierFlatten.md` §27.
 
+
+### `NaN` fold policy and finalization, mission NAN (2026-12-01)
+
+Branch `fix/expression-nan-fold-finalization`, base `4b9a5c4e`. The last prerequisite identified before the dual convention. Two
+distinct causes: gen#983, a reassociation (`SubstractionWithAddition`) rebuilt `(NaN - 10) - R` without folding (the canonicalization
+kept `NaN` terms for the next call), then the whitelist refused the inert power left at the end (five calls); gen#3391, under the
+dual convention, `DivisionOfDivision` transformed `NaN * x` inside its rule (finalized, never folded) and wrapped it in `/ 1`. The
+fold is now one authorization (`CanAbsorbIntoNaN`) applied at the preparation, the root, lambda bodies, the finalization of kept
+nodes and inside the additive and multiplicative canonicalizations (explicit and produced `NaN`); refusals are records of the
+operation owned by the instance. New public axis `ExpressionSimplifierOptions.NaNFoldingMode` (`Conservative` default,
+`Mathematical`, `Aggressive`), validated by the owner, read by the fold alone. Multi-pass cases 179 → 127 free / 177 → 125 bound,
+no new anomaly; dual convention: gen#3391 fixed at the first call, the ten placements and gen#643 unchanged. Next: the dual
+convention. Record: `docs/expressions/SimplifierFlatten.md` §28, `docs/expressions/SimplificationPolicies.md` §18.
 ## Execution-optimizer stages
 
 These remain separate from the simplifier stages above.

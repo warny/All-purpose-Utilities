@@ -50,7 +50,7 @@ public enum ExpressionExceptionPreservation
 /// The mode is specific to the <c>NaN</c> fold: no other rule reads it, and it neither implies nor is implied by
 /// <see cref="ExpressionSimplifierOptions.AggressiveSimplification"/>. Whatever the mode, the engine itself stays safe while it
 /// simplifies: it runs no user code to decide, reads no member of an opaque extension node, reduces none, and stays within its
-/// resource limits. See <c>docs/expressions/SimplificationPolicies.md</c> §10.
+/// resource limits. See <c>docs/expressions/SimplificationPolicies.md</c> §18.
 /// </para>
 /// </remarks>
 public enum ExpressionNaNFoldingMode

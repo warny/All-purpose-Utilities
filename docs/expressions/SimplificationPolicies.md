@@ -1,9 +1,10 @@
 # Simplification policies — design note (S5 P18 Architecture B)
 
 Status: public configuration (Architecture B), **consumed by the zero and one identities since Architecture C, stages C1 and
-C2** (§8), **and by the `NaN` fold since stage C2b** (§9). The default policy gives exactly the historical results, user calls,
-exceptions and resource consumption; the canonicalization, the other rules, the comparer and the inlining do not consult the
-policy yet.
+C2** (§8), **and by the `NaN` fold since stage C2b** (§9), **which has its own axis, `NaNFoldingMode`, since mission NAN** (§18).
+The default policy keeps the historical rule admission; since mission NAN its `NaN` fold drops every operand whose evaluation may
+be discarded (§18.2), which the historical whitelist did not. The canonicalization, the other rules, the comparer and the
+inlining do not consult the policy otherwise.
 Base of B: `master` `f4bb85ec` (after PR #682, A-10). Architecture C: audit and plan in
 [ArchitectureC-Audit.md](ArchitectureC-Audit.md).
 
@@ -30,7 +31,10 @@ public sealed record ExpressionSimplifierOptions
     public ExpressionTrustPolicy TrustPolicy { get; init; }                        // Verified
     public bool AggressiveSimplification { get; init; }                            // false
     public ExpressionExceptionPreservation ExceptionPreservation { get; init; }    // All
+    public ExpressionNaNFoldingMode NaNFoldingMode { get; init; }                  // Conservative (mission NAN, §18)
 }
+
+public enum ExpressionNaNFoldingMode { Conservative = 0, Mathematical = 1, Aggressive = 2 }   // mission NAN
 
 // Utils.Mathematics.Expressions
 public partial class ExpressionSimplifier
@@ -482,6 +486,10 @@ levels: its quadratic structural work (see the security test) is small next to t
 
 ## 9. Architecture C, stage C2b — the `NaN` fold consumes the policy
 
+> **Superseded by mission NAN (§18).** The two paths below, the whitelist as the only decision of the default, the inert
+> arithmetic step and the presence-based refusal shortcut no longer exist; the decision is `CanAbsorbIntoNaN` under the
+> `NaNFoldingMode` axis, and nested refusals are records of the operation. The measurements of §9.6 describe C2b.
+
 ### 9.1 Two paths
 
 IEEE-754 makes `+`, `-`, `*` and `/` return `NaN` when an operand is `NaN`, so `t + NaN -> NaN` is numerically exact whatever `t`
@@ -783,3 +791,119 @@ evaluation (a compiled tree evaluates it once per occurrence): the calls of a te
 a product whose occurrences multiply is refused by the family and left to the levels, which transform it occurrence by
 occurrence under the effect gate of the policy. The provenance of a call is checked before any of its members is read (S5 A-10)
 and the type tests come first (ETC R4), so `Verified` and `TrustDeclarations` see the nodes the default policy sees.
+
+## 18. Mission NAN — the `NaN` fold has its own policy
+
+The owner of the project validated three levels of `NaN` fold. They form a fourth axis of `ExpressionSimplifierOptions`, read by
+the `NaN` fold alone. Implementation and measurements: [SimplifierFlatten.md](SimplifierFlatten.md) §28.
+
+### 18.1 API
+
+```csharp
+public enum ExpressionNaNFoldingMode { Conservative = 0, Mathematical = 1, Aggressive = 2 }
+
+public sealed record ExpressionSimplifierOptions
+{
+    // …
+    public ExpressionNaNFoldingMode NaNFoldingMode { get; init; }   // Conservative; ArgumentOutOfRangeException otherwise
+}
+```
+
+Immutable, validated by its `init` accessor (a `with` copy too), part of the record's equality and hash, frozen in the instance at
+construction like the other axes. `UsesHistoricalAdmission` is computed on the options with `NaNFoldingMode` reset to
+`Conservative`: an instance that only changes this axis keeps the historical admission of every other rule
+(`NaNFoldingMode_DoesNotChangeOtherRuleAdmissions`). `AggressiveSimplification` keeps its contract; `CanDiscard` is unchanged.
+
+```csharp
+// Conservative (default): drops what the other axes let be discarded.
+new ExpressionSimplifier().Simplify(NaN + Math.Sin(x));                    // NaN
+new ExpressionSimplifier().Simplify(NaN + F(x));                           // NaN + F(x)
+
+// Mathematical: also drops admissible deterministic functions that may throw.
+new ExpressionSimplifier { Options = new() { NaNFoldingMode = ExpressionNaNFoldingMode.Mathematical } }
+    .Simplify(NaN + Math.Round(x, digits));                                // NaN
+new ExpressionSimplifier { Options = new() { NaNFoldingMode = ExpressionNaNFoldingMode.Mathematical,
+                                              TrustPolicy = ExpressionTrustPolicy.TrustDeclarations } }
+    .Simplify(NaN + S(x));                                                 // NaN ([Deterministic] S, even if it throws)
+
+// Aggressive: drops anything the NaN absorbs; F(x) no longer runs.
+new ExpressionSimplifier { Options = new() { NaNFoldingMode = ExpressionNaNFoldingMode.Aggressive } }
+    .Simplify(NaN + F(x));                                                 // NaN
+```
+
+### 18.2 Order of the decision (`CanAbsorbIntoNaN`)
+
+1. Recognition (no permission involved): an ordinary, method-less, unchecked, non-lifted `double`/`float` `+ - * /` with a `NaN`
+   operand (the constant, its negation, or a candidate operation of two constants one of which is `NaN`), or an ordinary sum or
+   product holding a `NaN` constant term or factor, explicit or produced by the aggregation of constants. Never `Power`,
+   remainders, comparisons, conversions, `Min`/`Max` or other functions, custom, lifted, nullable or checked operators.
+2. `Aggressive`: the operand may be dropped. Nothing is analyzed.
+3. A refusal this instance recorded in the running operation for the operand (or for a `NaN` node it directly evaluates) is
+   final (§18.5).
+4. The historical whitelist (constants, parameters, IEEE `+ - * /`, negations) accepts without analysis.
+5. The ordinary permission: `CanDiscard(AnalyzeWithinOperation(t), Options)`.
+6. `Mathematical`, when step 5 refused and the effective flags hold no side effect and no unknown code: the derogation walk
+   (§18.4).
+7. Otherwise the operand is kept and the refusal recorded.
+
+### 18.3 Matrix (other axes at their defaults; checked by evaluation in `ExpressionSimplifierNaNPolicyTests`)
+
+| Other operand | Conservative | Mathematical | Aggressive |
+|---|---|---|---|
+| numeric constant, parameter | fold | fold | fold |
+| inert arithmetic (`x ^ y` included) | fold | fold | fold |
+| widening conversion, checked floating-point addition | fold | fold | fold |
+| total trusted function (`Sin`, `Abs`, `Exp`, `Sqrt`) | fold | fold | fold |
+| nondeterministic read without effect (clock) | fold | fold | fold |
+| trusted partial function (`Math.Round(x, i)`) | refuse | fold | fold |
+| `[Deterministic]` function, `TrustDeclarations` | refuse | fold | fold |
+| `[Deterministic]` function, `Verified` | refuse | refuse | fold |
+| unknown function, unknown getter, delegate invocation | refuse | refuse | fold |
+| assignment, call with an observable effect | refuse | refuse | fold |
+| observable or unknown argument of a pure function | refuse | refuse | fold |
+| argument raising a preserved exception (`S((double)(10 / i))`) | refuse | refuse | fold |
+| possibly null receiver of a deterministic method (runtime preserved) | refuse | refuse | fold |
+| allocation (array, boxed result) | refuse | refuse (fold with `AggressiveSimplification` and the exception lifted) | fold |
+| throw, integral division, checked narrowing conversion | refuse | refuse | fold |
+| opaque extension node | refuse | refuse | fold (never read nor reduced) |
+
+The other axes keep their effect under `Conservative` and `Mathematical`: `ExceptionPreservation` without `Arithmetic` folds the
+integral division, `AggressiveSimplification` lifts allocations, `TrustDeclarations` makes declarations facts. `Mathematical`
+overrides `ExceptionPreservation` for the exceptions of the called member only; `Aggressive` overrides every axis for the absorbed
+operand.
+
+### 18.4 The mathematical derogation
+
+An aggregated classification cannot tell whether the exception of `S((double)(10 / i))` comes from `S` or from its argument. The
+walk (`CanDiscardMathematically`) classifies the call structure node by node with the classifications the analysis itself uses
+(`ExpressionMethodBehaviors.Classify`, `ExpressionBehaviorRules.IntrinsicBinary`/`IntrinsicUnary`): a call, an operator method or a
+conversion method is admitted when its own classification is discardable, or when it is an admissible deterministic function
+(under the trust policy: no side effect, no unknown code, no nondeterminism, no allocation unless `AggressiveSimplification`;
+exceptions of any category lifted). Its receiver and arguments are walked the same way; an intrinsic operator keeps its own
+exceptions (an integral division is never derogated); a possibly null receiver keeps its runtime exception unless the category is
+not preserved; any other node family (member read, block, lambda, conditional…) needs the ordinary permission for its whole
+subtree. Each node is visited once and charged to the structural budget; no function is executed to check it; the provenance check
+of A-10 applies (an impersonating method is unknown code).
+
+Determinism alone is not enough: a `[Deterministic]` function next to an assignment of the same block is kept. In a flat sum each
+term is asked on its own, so `NaN + (S(x) + (w = x))` gives `NaN + (w = x)` under `Mathematical`.
+
+### 18.5 Records of refusals
+
+C2b assumed that a `NaN` node still present had been refused (`HoldsRefusedNaNFold`). A node a rule rebuilds after its own
+preparation contradicts it (gen#3391). A refusal is now recorded in the operation's metadata table (`ExpressionMetadataTable`,
+field `NaNRefusalOwner`), owned by the deciding instance: the same node under the same policy is refused in constant time for the
+rest of the public call, a node without a record is analyzed, and no other instance (the comparer's included) reads it. The
+monotonicity argument of §9.5 still makes a recorded refusal final for any operand that evaluates the node. The records live as long
+as the resource session of the public operation and are released with it.
+
+### 18.6 Guarantees under every mode
+
+The modes relax what runs when the simplified tree runs, never the safety of the engine while it simplifies: no user code is run
+to decide, no member of an opaque node or of a custom reflection object is read beyond what the conservative mode reads, the
+input is validated and the visit and stack budgets apply, a dropped operand's control flow cannot break compilation (a label
+inside an operand cannot be the target of a jump from outside it). The comparer (`ExpressionComparer.Default`) always simplifies
+with the default policy: `NaN + F(x)` never equals `NaN` for it, whatever instance ran before. The `effects` campaign under a
+non-conservative mode accepts a difference only when the simplified evaluation returns `NaN` without exception and its evaluation
+log is a subsequence of the source's (`nan-absorbed`).
+

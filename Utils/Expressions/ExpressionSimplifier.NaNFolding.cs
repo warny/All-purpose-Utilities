@@ -10,7 +10,7 @@ namespace Utils.Mathematics.Expressions;
 /// The <c>NaN</c> fold of <see cref="ExpressionSimplifier"/> (S5 P11b, S5 P18 C2b, mission NAN): the recognition of an operation
 /// whose result is necessarily <c>NaN</c>, the single decision of whether the evaluations it absorbs may disappear
 /// (<see cref="ExpressionSimplifierOptions.NaNFoldingMode"/>), and the reconstruction of the result. See
-/// <c>docs/expressions/SimplifierFlatten.md</c> §28 and <c>docs/expressions/SimplificationPolicies.md</c> §10.
+/// <c>docs/expressions/SimplifierFlatten.md</c> §28 and <c>docs/expressions/SimplificationPolicies.md</c> §18.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -47,6 +47,42 @@ public partial class ExpressionSimplifier
         => expression is BinaryExpression binary && TryFoldNaNOperation(binary, binary.Left, binary.Right, out ConstantExpression? nan)
             ? nan
             : expression;
+
+    /// <summary>
+    /// The priority recognition of mission NAN (phase I): a prepared <c>NaN</c> operation whose other operand the policy lets
+    /// disappear is folded before its rules are dispatched, for the built-in type only.
+    /// </summary>
+    /// <param name="node">The prepared node.</param>
+    /// <param name="result">Receives the <c>NaN</c> constant.</param>
+    /// <returns><see langword="true"/> when the node folds.</returns>
+    /// <remarks>
+    /// <para>
+    /// The fold used to run after the rules only. A rule may then distribute the <c>NaN</c> into a node it builds without
+    /// finishing it: on <c>(x / y) / NaN</c>, <c>DivisionOfDivision</c> builds <c>x / (y * NaN)</c>, the commutation rebuilds
+    /// <c>NaN * y</c> as built (a non-finite constant is not finished), and the next call folded it (32 two-call cases of the S5
+    /// corpus). Deciding first leaves no such node behind. It is not a rule: no candidate is added to the dispatch, and the path
+    /// without <c>NaN</c> is one virtual call and the type tests of <see cref="TryGetNaNOperand"/>.
+    /// </para>
+    /// <para>
+    /// The symbolic identities of a parameter that may be <c>NaN</c> at run time are untouched: only a <c>NaN</c> constant
+    /// operand is recognized. A derived simplifier keeps the historical order (its own rules see the <c>NaN</c> node, then the
+    /// fold runs after them), so the rules it declares observe the same nodes as before.
+    /// </para>
+    /// </remarks>
+    internal override bool TryShortCircuitPrepared(Expression node, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Expression? result)
+    {
+        if (node is BinaryExpression binary
+            && (TryGetNaNOperand(binary.Left, out _) || TryGetNaNOperand(binary.Right, out _))
+            && StabilizesRebuiltForms
+            && TryFoldNaNOperation(binary, binary.Left, binary.Right, out ConstantExpression? nan))
+        {
+            result = nan;
+            return true;
+        }
+
+        result = null;
+        return false;
+    }
 
     /// <summary>
     /// The fold of one binary node whose operands are <paramref name="left"/> and <paramref name="right"/>: recognition, the
