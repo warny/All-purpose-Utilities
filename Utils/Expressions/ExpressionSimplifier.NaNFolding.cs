@@ -360,16 +360,16 @@ public partial class ExpressionSimplifier
     /// (mission NAN, phases G and H): the sum is <c>NaN</c>, every term the policy lets disappear (<see cref="CanAbsorbIntoNaN"/>)
     /// is dropped, and the others are kept with their signs, in source order, after the <c>NaN</c> constant.
     /// </summary>
-    /// <param name="terms">The signed terms of the sum, in collection order (the inert ones only once <paramref name="pinned"/> is split).</param>
+    /// <param name="terms">The inert signed terms of the sum, constants aggregated (a constant is never pinned).</param>
     /// <param name="pinned">The pinned terms split from <paramref name="terms"/>, in source order, or <see langword="null"/>.</param>
     /// <param name="type">The type of the sum.</param>
     /// <param name="result">Receives the <c>NaN</c> constant, or the <c>NaN</c> constant followed by the kept terms.</param>
     /// <returns><see langword="true"/> when a <c>NaN</c> term was found.</returns>
     /// <remarks>
     /// <para>
-    /// Called by <see cref="CanonicalizeAdditiveTerms"/> on the terms it collected, before the pinned terms are split (an
-    /// explicit <c>NaN</c>, whatever the order of the terms) and after the constants are aggregated (a <c>NaN</c> produced by
-    /// <c>Infinity - Infinity</c>, then over the aggregated inert terms and the pinned ones). So a reassociation that rebuilds a
+    /// Called by <see cref="CanonicalizeAdditiveTerms"/> once the pinned terms are split and the constants aggregated: an explicit
+    /// <c>NaN</c> is an inert constant, so it is among the inert terms, and so is a <c>NaN</c> produced by the aggregation
+    /// (<c>Infinity - Infinity</c>); the pinned terms are asked after the inert ones, in source order. So a reassociation that rebuilds a
     /// sum (<c>NaN - (10 + R)</c>, gen#983) is finalized at once, and no symbolic identity of the canonicalization (monomial
     /// merges, cancellations, factorings, F3) ever sees a <c>NaN</c> term.
     /// </para>
@@ -424,13 +424,13 @@ public partial class ExpressionSimplifier
     /// is dropped, and the others are kept in source order after the <c>NaN</c> constant. The sign of the product, which only
     /// changes the sign bit of a <c>NaN</c>, is not kept.
     /// </summary>
-    /// <param name="factors">The factors (the inert ones only once <paramref name="pinned"/> is split).</param>
+    /// <param name="factors">The inert factors, constants folded (a constant is never pinned).</param>
     /// <param name="pinned">The pinned factors split from <paramref name="factors"/>, in source order, or <see langword="null"/>.</param>
     /// <param name="result">Receives the <c>NaN</c> constant, or the <c>NaN</c> constant times the kept factors.</param>
     /// <returns><see langword="true"/> when a <c>NaN</c> factor was found.</returns>
     /// <remarks>
-    /// Called by <see cref="BuildCanonicalProduct"/> before the pinned factors are split and after its constants are folded
-    /// (<c>0 * Infinity</c>). The type of the product is that of the <c>NaN</c> constant: the factors of an ordinary product all
+    /// Called by <see cref="BuildCanonicalProduct"/> once the pinned factors are split and the constants folded (an explicit
+    /// <c>NaN</c>, or one produced by <c>0 * Infinity</c>). The type of the product is that of the <c>NaN</c> constant: the factors of an ordinary product all
     /// have the product's type, and no other factor's type is read (an opaque node's never is).
     /// </remarks>
     private bool TryAbsorbMultiplicativeNaN(List<Expression> factors, List<Expression>? pinned, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Expression? result)

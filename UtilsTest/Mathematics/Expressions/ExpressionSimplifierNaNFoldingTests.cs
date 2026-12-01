@@ -172,6 +172,20 @@ public class ExpressionSimplifierNaNFoldingTests
             Expression simplified = Simplify(source);
             Assert.IsTrue(IsNaN(simplified, typeof(double)), $"{Text(source)} -> {Text(simplified)}");
         }
+
+        // With an observable term, the produced NaN absorbs the inert terms of the canonicalization and keeps the call.
+        Expression[] pinned =
+        [
+            Expression.Subtract(Expression.Add(Expression.Add(Log(1, X), inf), Y), inf),
+            Expression.Multiply(Expression.Multiply(Expression.Multiply(Log(1, X), zero), Y), inf),
+        ];
+        foreach (Expression source in pinned)
+        {
+            Expression simplified = Simplify(source);
+            Assert.AreEqual(1, CountNaNNodes(simplified), $"{Text(source)} -> {Text(simplified)}");
+            Assert.AreEqual(1, CountCalls(simplified), Text(simplified));
+            Assert.IsFalse(Text(simplified).Contains('y'), $"{Text(source)} -> {Text(simplified)}");
+        }
     }
 
     /// <summary>
@@ -269,6 +283,104 @@ public class ExpressionSimplifierNaNFoldingTests
         var observing = new ObservingSimplifier();
         observing.Simplify(Expression.Divide(Expression.Divide(X, Y), NaN));
         Assert.IsTrue(observing.Seen.Any(e => e.Right is ConstantExpression right && IsNaN(right, typeof(double))), string.Join(", ", observing.Seen.Select(Text)));
+    }
+
+    /// <summary>
+    /// A derived simplifier, which keeps the historical order of the rules and the fold, still folds at the first call a node a
+    /// rule transforms and wraps (gen#3391's <c>0.1 * (NaN / (1 / x))</c>): the finalization of the kept node folds it.
+    /// </summary>
+    [TestMethod]
+    public void NaN_FinalizedNode_IsFoldedForDerivedSimplifiers()
+    {
+        Expression wrapped = Expression.Multiply(Expression.Constant(0.1), Expression.Divide(NaN, Expression.Divide(Expression.Constant(1.0), X)));
+        Expression simplified = new ObservingSimplifier().Simplify(wrapped);
+        Assert.IsTrue(IsNaN(simplified, typeof(double)), Text(simplified));
+    }
+
+    /// <summary>
+    /// A refusal is the decision of one instance: inside one operation, a conservative instance refuses <c>NaN + S(x)</c> (a
+    /// declared function that may throw) and records it on the very node, then a nested mathematical instance simplifies the same
+    /// node and folds it, and the reverse nesting gives each its own answer too.
+    /// </summary>
+    [TestMethod]
+    public void NaN_RefusalRecords_AreNotShared()
+    {
+        MethodInfo scale = typeof(Coverage.BehaviorMethods).GetMethod(nameof(Coverage.BehaviorMethods.Scale))!;
+        Expression shared = Expression.Add(NaN, Expression.Call(scale, X));
+        var conservative = new ExpressionSimplifierOptions { TrustPolicy = ExpressionTrustPolicy.TrustDeclarations };
+        var mathematical = conservative with { NaNFoldingMode = ExpressionNaNFoldingMode.Mathematical };
+        Assert.IsFalse(IsNaN(new ExpressionSimplifier { Options = conservative }.Simplify(shared), typeof(double)));
+        Assert.IsTrue(IsNaN(new ExpressionSimplifier { Options = mathematical }.Simplify(shared), typeof(double)));
+
+        foreach ((ExpressionSimplifierOptions outer, ExpressionSimplifierOptions inner) in new[] { (conservative, mathematical), (mathematical, conservative) })
+        {
+            var nesting = new NestingSimplifier(new ExpressionSimplifier { Options = inner }, shared) { Options = outer };
+            nesting.Simplify(Expression.Add(shared, Expression.Negate(Y)));
+            Assert.IsTrue(nesting.Results.Count > 0, $"{outer} / {inner}");
+            bool expected = inner.NaNFoldingMode == ExpressionNaNFoldingMode.Mathematical;
+            Assert.IsTrue(nesting.Results.All(r => IsNaN(r, typeof(double)) == expected), $"{outer} / {inner}: {string.Join(", ", nesting.Results.Select(Text))}");
+        }
+    }
+
+    /// <summary>
+    /// The refusal recorded by one instance on a node is not read by another instance working on that very node: a conservative
+    /// simplifier refuses <c>NaN + S(x)</c> (a declared function that may throw) and hands the kept node, from its finalization, to a
+    /// nested mathematical simplifier, which folds it (a nested public operation starts with an empty metadata table, and a record
+    /// is owned by its instance besides).
+    /// </summary>
+    [TestMethod]
+    public void NaN_RefusalRecord_OfTheSameNode_IsNotShared()
+    {
+        MethodInfo scale = typeof(Coverage.BehaviorMethods).GetMethod(nameof(Coverage.BehaviorMethods.Scale))!;
+        var conservative = new ExpressionSimplifierOptions { TrustPolicy = ExpressionTrustPolicy.TrustDeclarations };
+        var mathematical = conservative with { NaNFoldingMode = ExpressionNaNFoldingMode.Mathematical };
+        Expression source = Expression.Negate(Expression.Add(NaN, Expression.Call(scale, X)));
+        foreach ((ExpressionSimplifierOptions outer, ExpressionSimplifierOptions inner) in new[] { (conservative, mathematical), (conservative, conservative) })
+        {
+            var handing = new HandingSimplifier(new ExpressionSimplifier { Options = inner }) { Options = outer };
+            handing.Simplify(source);
+            Assert.IsTrue(handing.Results.Count > 0, $"{outer} / {inner}");
+            bool expected = inner.NaNFoldingMode == ExpressionNaNFoldingMode.Mathematical;
+            Assert.IsTrue(handing.Results.All(r => IsNaN(r, typeof(double)) == expected), $"{outer} / {inner}: {string.Join(", ", handing.Results.Select(Text))}");
+        }
+    }
+
+    /// <summary>A derived simplifier whose finalization of a negation simplifies the prepared operand with another instance.</summary>
+    /// <param name="inner">The nested simplifier.</param>
+    private sealed class HandingSimplifier(ExpressionSimplifier inner) : ExpressionSimplifier
+    {
+        /// <summary>Gets the nested results.</summary>
+        public List<Expression> Results { get; } = [];
+
+        /// <inheritdoc/>
+        protected override Expression FinalizeExpression(Expression e, Expression[] parameters)
+        {
+            if (e.NodeType == ExpressionType.Negate) Results.Add(inner.Simplify(parameters[0]));
+            return base.FinalizeExpression(e, parameters);
+        }
+    }
+
+    /// <summary>
+    /// A node a derived rule transforms and wraps is folded by its finalization: the rule returns <c>2 * T(NaN / y)</c>, and the
+    /// division, kept by the finalization, folds there, so the wrapper folds at the parent.
+    /// </summary>
+    [TestMethod]
+    public void NaN_NodeWrappedByADerivedRule_IsFoldedByTheFinalization()
+    {
+        Expression simplified = new WrappingSimplifier().Simplify(Expression.Negate(X));
+        Assert.IsTrue(IsNaN(simplified, typeof(double)) || (simplified is UnaryExpression { Operand: ConstantExpression operand } && IsNaN(operand, typeof(double))), Text(simplified));
+    }
+
+    /// <summary>A derived simplifier whose rule on a negation of a parameter returns <c>2 * T(NaN / y)</c>.</summary>
+    private sealed class WrappingSimplifier : ExpressionSimplifier
+    {
+        /// <summary>Wraps a transformed NaN division.</summary>
+        /// <param name="e">The negation.</param>
+        /// <param name="operand">Its operand.</param>
+        /// <returns>The wrapped division, or <see langword="null"/>.</returns>
+        [ExpressionSignature(ExpressionType.Negate)]
+        public Expression Wrap(UnaryExpression e, ParameterExpression operand)
+            => Expression.Multiply(Expression.Constant(2.0), TransformCore(Expression.Divide(Expression.Constant(double.NaN), Y)));
     }
 
     /// <summary>A derived simplifier with a declining rule on divisions that records the nodes it sees.</summary>
@@ -385,13 +497,14 @@ public class ExpressionSimplifierNaNFoldingTests
     [TestMethod]
     public void NaN_RefusedFold_PreservesEvaluationOrder()
     {
-        Expression sum = Expression.Add(Expression.Add(Expression.Add(Expression.Add(X, NaN), Log(1, X)), Y), Log(2, Y));
-        Expression product = Expression.Multiply(Expression.Multiply(Expression.Multiply(Log(3, X), Y), NaN), Log(4, Y));
+        Expression sum = Expression.Add(Expression.Add(Expression.Add(Expression.Add(X, NaN), Log(1, X)), Y), Log(2, X));
+        Expression product = Expression.Multiply(Expression.Multiply(Expression.Multiply(Log(3, X), Y), NaN), Log(4, X));
         foreach ((Expression source, int[] expected) in new[] { (sum, new[] { 1, 2 }), (product, new[] { 3, 4 }) })
         {
             Expression simplified = Simplify(source);
             Assert.AreEqual(1, CountNaNNodes(simplified), Text(simplified));
             Assert.AreEqual(2, CountCalls(simplified), Text(simplified));
+            Assert.IsFalse(Text(simplified).Contains('y'), $"the inert terms are absorbed: {Text(simplified)}");
             _log = [];
             Assert.IsTrue(double.IsNaN(Expression.Lambda<Func<double, double, double>>(simplified, X, Y).Compile()(1, 2)));
             CollectionAssert.AreEqual(expected, _log, Text(simplified));

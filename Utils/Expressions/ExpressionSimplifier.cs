@@ -3100,16 +3100,14 @@ namespace Utils.Mathematics.Expressions
             // chain, or a lone sum, and storing its metadata would mostly cost a table no other canonicalization reads.
             recordMetadata &= terms.Count > 2;
 
-            // Mission NAN: a floating-point sum holding a NaN term is NaN; the terms the policy lets disappear go with it.
-            if (TryAbsorbAdditiveNaN(terms, null, type, out Expression? absorbed)) return absorbed;
-
             // ETC R1b (C-06): a term whose evaluation is observable is never grouped, cancelled or moved past another one.
             List<(Expression Term, bool IsNegative)>? pinned = SplitPinnedTerms(terms, static term => term.Term);
             terms.RemoveAll(static term => IsOrdinaryZeroConstant(term.Term));
             AggregateAdditiveConstants(terms, type);
 
-            // Mission NAN (phase H): the aggregation itself may produce NaN (Infinity - Infinity).
-            if (TryAbsorbAdditiveNaN(terms, pinned, type, out absorbed)) return absorbed;
+            // Mission NAN: a floating-point sum holding a NaN term, explicit (a constant is never pinned) or produced by the
+            // aggregation (Infinity - Infinity), is NaN; the terms the policy lets disappear go with it, the others keep their order.
+            if (TryAbsorbAdditiveNaN(terms, pinned, type, out Expression? absorbed)) return absorbed;
 
             ParameterExpression[][] scopes = CaptureLexicalScopeSnapshot();
 
@@ -3504,17 +3502,15 @@ namespace Utils.Mathematics.Expressions
         /// <returns>The right-associated product of the factors in canonical order, the pinned ones last.</returns>
         private Expression BuildCanonicalProduct(List<Expression> factors, bool? record)
         {
-            // Mission NAN: a floating-point product holding a NaN factor is NaN; the factors the policy lets disappear go with it.
-            if (TryAbsorbMultiplicativeNaN(factors, null, out Expression? absorbed)) return absorbed;
-
             // ETC R1b (C-06): a factor whose evaluation is observable keeps its place after the sorted inert factors.
             List<Expression>? pinned = SplitPinnedTerms(factors, static factor => factor);
 
             // Mission C3d: the negations and the constants of the inert factors are normalized as the next call normalized them.
             bool negated = StabilizesRebuiltForms && NormalizeProductFactors(factors);
 
-            // Mission NAN (phase H): folding the constants may produce NaN (0 * Infinity).
-            if (TryAbsorbMultiplicativeNaN(factors, pinned, out absorbed)) return absorbed;
+            // Mission NAN: a floating-point product holding a NaN factor, explicit or produced by folding the constants
+            // (0 * Infinity), is NaN; the factors the policy lets disappear go with it.
+            if (TryAbsorbMultiplicativeNaN(factors, pinned, out Expression? absorbed)) return absorbed;
 
             ParameterExpression[][] scopes = CaptureLexicalScopeSnapshot();
 

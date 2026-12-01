@@ -183,6 +183,47 @@ public class ExpressionSimplifierNaNPolicySecurityTests
         }
     }
 
+    /// <summary>A declared deterministic function (for the walk of the mathematical mode).</summary>
+    /// <param name="x">The argument.</param>
+    /// <returns><c>x</c>.</returns>
+    [Deterministic]
+    public static double Declared(double x) => x;
+
+    /// <summary>
+    /// The walk of the mathematical mode is charged to the structural budget, one visit per node: on <c>NaN + S(S(… S(p)))</c>
+    /// (a declared function, trusted), it costs at least two structural visits per call more than the aggressive mode, which folds
+    /// the same tree without analysis (one for the ordinary analysis, one for the walk), and a limit one visit below its cost is
+    /// refused.
+    /// </summary>
+    [TestMethod]
+    public void MathematicalWalk_IsCountedInTheBudget()
+    {
+        MethodInfo declared = typeof(ExpressionSimplifierNaNPolicySecurityTests).GetMethod(nameof(Declared))!;
+        const int depth = 20;
+        Expression tree = Expression.Add(NaN, Chain(depth, e => Expression.Call(declared, e)));
+        var conservative = new ExpressionSimplifierOptions { TrustPolicy = ExpressionTrustPolicy.TrustDeclarations };
+        var mathematical = conservative with { NaNFoldingMode = ExpressionNaNFoldingMode.Mathematical };
+        long unanalyzedVisits = StructuralVisits(new ExpressionSimplifier(ExpressionResourceLimits.Unlimited) { Options = conservative with { NaNFoldingMode = ExpressionNaNFoldingMode.Aggressive } }, tree);
+        long mathematicalVisits = StructuralVisits(new ExpressionSimplifier(ExpressionResourceLimits.Unlimited) { Options = mathematical }, tree);
+        Assert.IsTrue(mathematicalVisits >= unanalyzedVisits + 2 * depth, $"{mathematicalVisits} against {unanalyzedVisits}");
+        var exact = ExpressionResourceLimits.Default with { MaxStructuralVisits = mathematicalVisits };
+        Assert.IsTrue(new ExpressionSimplifier(exact) { Options = mathematical }.Simplify(tree) is ConstantExpression);
+        Assert.AreEqual(ExpressionResourceLimitKind.StructuralWork, Assert.ThrowsExactly<ExpressionResourceLimitException>(
+            () => new ExpressionSimplifier(exact with { MaxStructuralVisits = mathematicalVisits - 1 }) { Options = mathematical }.Simplify(tree)).Kind);
+    }
+
+    /// <summary>Measures the structural visits of one simplification.</summary>
+    /// <param name="simplifier">The simplifier.</param>
+    /// <param name="tree">The tree.</param>
+    /// <returns>The structural visits.</returns>
+    private static long StructuralVisits(ExpressionSimplifier simplifier, Expression tree)
+        => ExpressionResourceBudget.Run(ExpressionResourceLimits.Unlimited, null, null, null, (simplifier, tree), static state =>
+        {
+            long before = ExpressionResourceBudget.StructuralVisits;
+            state.simplifier.Simplify(state.tree);
+            return ExpressionResourceBudget.StructuralVisits - before;
+        });
+
     /// <summary>
     /// No mode bypasses the structural security of the operation: an input over the node limit or the depth limit is refused before
     /// any fold, a transformation budget below the cost of the absorbed operand's preparation is refused, a hostile nesting on a
