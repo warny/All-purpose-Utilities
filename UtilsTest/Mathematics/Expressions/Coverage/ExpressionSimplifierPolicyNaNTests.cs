@@ -12,10 +12,12 @@ using Utils.Mathematics.Expressions;
 namespace UtilsTest.Mathematics.Expressions.Coverage;
 
 /// <summary>
-/// S5 P18 Architecture C, stage C2b: the <c>NaN</c> fold consumes the simplification policy. Under the default policy the
-/// historical whitelist decides alone; under any other policy an ordinary <see cref="double"/>/<see cref="float"/> addition,
-/// subtraction, multiplication or division with a <c>NaN</c> operand also drops an operand whose behavior may be discarded under
-/// the policy, and keeps every other one, over the 32 policies, the exact and derived simplifiers, every operator and side.
+/// S5 P18 Architecture C, stage C2b, revised by mission NAN: the <c>NaN</c> fold consumes the simplification policy. Under every
+/// policy, the default included (<see cref="ExpressionNaNFoldingMode.Conservative"/>), an ordinary <see cref="double"/>/<see cref="float"/>
+/// addition, subtraction, multiplication or division with a <c>NaN</c> operand drops an operand whose behavior may be discarded under
+/// the policy, and keeps every other one, over the 32 policies, the exact and derived simplifiers, every operator and side. Until
+/// mission NAN the default kept the historical whitelist alone; the operands it refused although they may be discarded (a power, a
+/// total function, a clock read, a local block) are now folded by the default too.
 /// </summary>
 [TestClass]
 [TestCategory("S5-P18C2b")]
@@ -178,15 +180,16 @@ public class ExpressionSimplifierPolicyNaNTests
     // ---------------------------------------------------------------- operand families
 
     /// <summary>
-    /// An operand family: its <see cref="double"/> operand, whether the default policy folds it (the historical whitelist), and
-    /// whether a non-default policy folds it, spelled out from the contract of Architecture B rather than computed by the engine.
+    /// An operand family: its <see cref="double"/> operand, whether the historical whitelist accepts it (the fast path of the fold),
+    /// and whether a policy folds it under <see cref="ExpressionNaNFoldingMode.Conservative"/>, spelled out from the contract of
+    /// Architecture B rather than computed by the engine.
     /// </summary>
     /// <param name="Name">The family.</param>
     /// <param name="Operand">The operand.</param>
-    /// <param name="Historical">Whether the default policy drops it.</param>
-    /// <param name="Expected">Whether a non-default policy drops it.</param>
+    /// <param name="Whitelisted">Whether the historical whitelist accepts it (every policy then drops it).</param>
+    /// <param name="Expected">Whether a policy drops it.</param>
     /// <param name="Analyzed">Whether the decision comes from the behavior analysis (its flags are then cross-checked).</param>
-    private sealed record Family(string Name, Expression Operand, bool Historical, Func<ExpressionSimplifierOptions, bool> Expected, bool Analyzed = true);
+    private sealed record Family(string Name, Expression Operand, bool Whitelisted, Func<ExpressionSimplifierOptions, bool> Expected, bool Analyzed = true);
 
     /// <summary>Whether <paramref name="options"/> does not preserve arithmetic exceptions.</summary>
     /// <param name="options">The policy.</param>
@@ -222,7 +225,7 @@ public class ExpressionSimplifierPolicyNaNTests
         [
             new("parameter", X, true, Always, Analyzed: false),
             new("pure arithmetic", Expression.Add(Expression.Multiply(X, Y), Expression.Constant(1.0)), true, Always, Analyzed: false),
-            new("inert power", Expression.Power(X, Y), false, Never, Analyzed: false),
+            new("inert power", Expression.Power(X, Y), false, Always),
             new("total function", Expression.Call(typeof(Math).GetMethod(nameof(Math.Sin), [typeof(double)])!, X), false, Always),
             new("clock", clock, false, Always),
             new("local block", Expression.Block(typeof(double), [local], Expression.Assign(local, X), Expression.Multiply(local, Expression.Constant(2.0))), false, Always),
@@ -312,9 +315,8 @@ public class ExpressionSimplifierPolicyNaNTests
 
     /// <summary>
     /// Every family's expectation agrees with the permission it stands for: for the analyzed families, the expectation spelled out
-    /// from the contract equals <c>CanDiscard(Analyze(t), options)</c> under every non-default policy; the whitelisted families are
-    /// discardable under every policy (the fast path never admits what a policy would refuse); the inert power is discardable too,
-    /// but keeps the historical decision on purpose (see <see cref="InertPower_KeepsTheHistoricalDecision"/>).
+    /// from the contract equals <c>CanDiscard(Analyze(t), options)</c> under every policy, the default included; the whitelisted
+    /// families are discardable under every policy (the fast path never admits what a policy would refuse).
     /// </summary>
     [TestMethod]
     public void Families_MatchThePermissionMatrix()
@@ -322,7 +324,7 @@ public class ExpressionSimplifierPolicyNaNTests
         foreach (Family family in Families().Concat(FloatFamilies()))
         {
             ExpressionBehavior behavior = ExpressionBehaviorAnalysis.Analyze(family.Operand);
-            foreach (ExpressionSimplifierOptions options in Policies().Skip(1))
+            foreach (ExpressionSimplifierOptions options in Policies())
             {
                 bool permitted = ExpressionBehaviorPermissions.CanDiscard(behavior, options);
                 if (family.Analyzed) Assert.AreEqual(family.Expected(options), permitted, $"{family.Name} {options}: {behavior.Flags}");
@@ -333,11 +335,10 @@ public class ExpressionSimplifierPolicyNaNTests
 
     /// <summary>
     /// The full matrix: for each <see cref="double"/> family, each of the eight binary forms and the three wrapped forms, each of
-    /// the 32 policies and the exact, derived and rule-declaring simplifiers. A family the whitelist accepts gives the default's
-    /// tree under every policy (the fast path decides alone; some forms are not folded even by the default, because the
-    /// canonicalization merges the constants first, <c>NaN - (x*y + 1)</c> becoming <c>(NaN - 1) - x*y</c>, a shape the historical
-    /// recognition does not cover and C2b does not widen). Any other family gives a <c>NaN</c> constant of the node's type exactly
-    /// when a non-default policy drops it (the expectation of the family), and a non-constant tree otherwise.
+    /// the 32 policies and the exact, derived and rule-declaring simplifiers: a <c>NaN</c> constant of the node's type exactly when
+    /// the policy drops the operand (the expectation of the family, the default included), and a non-constant tree otherwise. The
+    /// forms the canonicalization regroups first (<c>NaN - (x*y + 1)</c>, which C2b left as <c>(NaN - 1) - x*y</c> for the next
+    /// call) are absorbed by the canonicalization since mission NAN, so the whitelisted families fold in every form too.
     /// </summary>
     [TestMethod]
     public void Matrix_Double_FoldsExactlyWhatThePolicyAllows()
@@ -357,16 +358,14 @@ public class ExpressionSimplifierPolicyNaNTests
         {
             foreach ((string form, Expression source) in BinaryForms(nan, family.Operand).Concat(WrappedForms(nan, family.Operand)))
             {
-                string historical = Text(new ExpressionSimplifier().Simplify(source));
                 foreach (ExpressionSimplifierOptions options in Policies())
                 {
-                    bool expected = options != ExpressionSimplifierOptions.Default && family.Expected(options);
+                    bool expected = family.Expected(options);
                     foreach (ExpressionSimplifier simplifier in Simplifiers(options))
                     {
                         Expression simplified = simplifier.Simplify(source);
                         string context = $"{simplifier.GetType().Name} {form} with {family.Name} {options}: {Text(simplified)}";
-                        if (family.Historical) Assert.AreEqual(historical, Text(simplified), context);
-                        else if (expected) Assert.IsTrue(IsNaN(simplified, nan.Type), context);
+                        if (expected) Assert.IsTrue(IsNaN(simplified, nan.Type), context);
                         else Assert.IsNotInstanceOfType<ConstantExpression>(simplified, context);
                     }
                 }
@@ -405,20 +404,26 @@ public class ExpressionSimplifierPolicyNaNTests
     }
 
     /// <summary>
-    /// An operand of inert arithmetic that the whitelist refuses (<c>x ^ y</c>, whose behavior may be discarded) keeps the
-    /// historical decision under every policy: the S5 P16 reuse of the comparer's forms requires that preparing an inert operand
-    /// again builds the tree the default simplification builds. The same power behind a total function call is dropped.
+    /// An operand of inert arithmetic that the whitelist refuses (<c>x ^ y</c>, whose behavior may be discarded) is dropped under
+    /// every policy and every <c>NaN</c> mode, the comparer's default included (mission NAN): the S5 P16 reuse of the comparer's forms
+    /// requires that preparing an inert operand again builds the tree the default simplification builds, which a fold common to
+    /// every policy guarantees. Before mission NAN every policy kept it, for the same reason. The same power behind a total
+    /// function call is dropped.
     /// </summary>
     [TestMethod]
-    public void InertPower_KeepsTheHistoricalDecision()
+    public void InertPower_IsFoldedUnderEveryPolicy()
     {
         Expression power = Expression.Power(X, Y);
         Expression source = Expression.Add(Expression.Constant(double.NaN), power);
-        string historical = Text(new ExpressionSimplifier().Simplify(source));
         foreach (ExpressionSimplifierOptions options in Policies())
         {
-            Assert.AreEqual(historical, Text(new ExpressionSimplifier { Options = options }.Simplify(source)), options.ToString());
+            foreach (ExpressionNaNFoldingMode mode in Enum.GetValues<ExpressionNaNFoldingMode>())
+            {
+                Assert.IsTrue(IsNaN(new ExpressionSimplifier { Options = options with { NaNFoldingMode = mode } }.Simplify(source), typeof(double)), $"{options} {mode}");
+            }
         }
+
+        Assert.IsTrue(ExpressionComparer.Default.Equals(source, Expression.Constant(double.NaN)));
 
         Expression wrapped = Expression.Add(Expression.Constant(double.NaN), Expression.Call(typeof(Math).GetMethod(nameof(Math.Abs), [typeof(double)])!, power));
         Assert.IsTrue(IsNaN(new ExpressionSimplifier { Options = Policies()[1] }.Simplify(wrapped), typeof(double)));
@@ -434,7 +439,7 @@ public class ExpressionSimplifierPolicyNaNTests
     public void NestedRefusal_DecidesAsTheAnalysis()
     {
         ConstantExpression nan = Expression.Constant(double.NaN);
-        foreach (ExpressionSimplifierOptions options in Policies().Skip(1))
+        foreach (ExpressionSimplifierOptions options in Policies())
         {
             foreach (Family family in Families().Where(f => f.Analyzed))
             {
@@ -576,12 +581,13 @@ public class ExpressionSimplifierPolicyNaNTests
     // ---------------------------------------------------------------- default compatibility
 
     /// <summary>
-    /// The default keeps the historical structure exactly: every <c>NaN</c> form over every family gives, with the exact
-    /// simplifier and every policy equal to the default by value, the same tree as a fresh default simplifier, and that tree is
-    /// folded only for the whitelisted families. A non-default policy gives the default's tree whenever it drops nothing more.
+    /// The default is the conservative mode of the policy matrix (mission NAN): every <c>NaN</c> form over every family gives, with
+    /// the exact simplifier and every policy equal to the default by value, the same tree as a fresh default simplifier, and that
+    /// tree is folded exactly for the families the default lets be discarded. A non-default policy gives the default's tree
+    /// whenever it drops nothing more.
     /// </summary>
     [TestMethod]
-    public void Default_KeepsTheHistoricalStructure()
+    public void Default_IsTheConservativeMode()
     {
         ExpressionSimplifierOptions[] defaults = [ExpressionSimplifierOptions.Default, new ExpressionSimplifierOptions(), ExpressionSimplifierOptions.Default with { }];
         ConstantExpression nan = Expression.Constant(double.NaN);
@@ -591,7 +597,7 @@ public class ExpressionSimplifierPolicyNaNTests
             {
                 Expression historicalTree = new ExpressionSimplifier().Simplify(source);
                 string historical = Text(historicalTree);
-                if (!family.Historical) Assert.IsNotInstanceOfType<ConstantExpression>(historicalTree, $"{form} {family.Name}: {historical}");
+                Assert.AreEqual(family.Expected(ExpressionSimplifierOptions.Default), IsNaN(historicalTree, typeof(double)), $"{form} {family.Name}: {historical}");
                 foreach (ExpressionSimplifierOptions options in defaults)
                 {
                     Assert.AreEqual(historical, Text(new ExpressionSimplifier { Options = options }.Simplify(source)), $"{form} {family.Name}");
@@ -606,26 +612,30 @@ public class ExpressionSimplifierPolicyNaNTests
     }
 
     /// <summary>
-    /// <see cref="ExpressionComparer.Default"/> keeps the default policy: <c>NaN + Sin(x)</c> does not compare equal to <c>NaN</c>,
-    /// although a non-default policy simplifies the first into the second, and the hashes of the comparer are unchanged by the
-    /// simplifications of other policies run before.
+    /// <see cref="ExpressionComparer.Default"/> keeps the default policy: <c>NaN + (double)(10 / i)</c> does not compare equal to
+    /// <c>NaN</c>, although every policy that does not preserve arithmetic exceptions, and every aggressive <c>NaN</c> mode,
+    /// simplifies the first into the second, and the hashes of the comparer are unchanged by the simplifications of other policies
+    /// run before. The conservative folds of the default are part of the comparer (<c>NaN + Sin(x)</c>, mission NAN).
     /// </summary>
     [TestMethod]
     public void Comparer_KeepsTheDefaultPolicy()
     {
+        Expression division = Expression.Convert(Expression.Divide(Expression.Constant(10), I), typeof(double));
         Expression sin = Expression.Call(typeof(Math).GetMethod(nameof(Math.Sin), [typeof(double)])!, X);
         ConstantExpression nan = Expression.Constant(double.NaN);
-        Expression source = Expression.Add(nan, sin);
+        Expression source = Expression.Add(nan, division);
         int hash = ExpressionComparer.Default.GetHashCode(source);
         Assert.IsFalse(ExpressionComparer.Default.Equals(source, nan));
-        foreach (ExpressionSimplifierOptions options in Policies().Skip(1))
+        foreach (ExpressionSimplifierOptions options in Policies().Where(Arithmetic))
         {
             Assert.IsTrue(IsNaN(new ExpressionSimplifier { Options = options }.Simplify(source), typeof(double)), options.ToString());
         }
 
+        Assert.IsTrue(IsNaN(new ExpressionSimplifier { Options = new() { NaNFoldingMode = ExpressionNaNFoldingMode.Aggressive } }.Simplify(source), typeof(double)));
         Assert.IsFalse(ExpressionComparer.Default.Equals(source, nan));
         Assert.AreEqual(hash, ExpressionComparer.Default.GetHashCode(source));
         Assert.IsTrue(ExpressionComparer.Default.Equals(Expression.Add(nan, X), nan), "the historical fold is part of the comparer");
+        Assert.IsTrue(ExpressionComparer.Default.Equals(Expression.Add(nan, sin), nan), "the conservative fold is part of the comparer");
     }
 
     // ---------------------------------------------------------------- roots, lambdas, blocks, quotes
@@ -633,16 +643,16 @@ public class ExpressionSimplifierPolicyNaNTests
     /// <summary>
     /// The three call sites of the fold apply the policy: at the root (<c>Transform</c>), on a direct operand
     /// (<c>PrepareExpression</c>: <c>Abs(NaN + Sin(x))</c>), in a lambda body (<c>RebuildLambdaExpression</c>, the body is not
-    /// prepared), in nested lambdas and in a block. Each is folded under a non-default policy and kept by the default, and the
-    /// lambdas keep their delegate type, name, tail-call flag and parameters.
+    /// prepared), in nested lambdas and in a block. With an unknown call, each is folded under the aggressive <c>NaN</c> mode and
+    /// kept by the default, and the lambdas keep their delegate type, name, tail-call flag and parameters.
     /// </summary>
     [TestMethod]
     public void CallSites_ApplyThePolicy()
     {
-        Expression sin = Expression.Call(typeof(Math).GetMethod(nameof(Math.Sin), [typeof(double)])!, X);
-        Expression folding = Expression.Add(Expression.Constant(double.NaN), sin);
+        MethodInfo count = typeof(ExpressionSimplifierPolicyNaNTests).GetMethod(nameof(CountDouble))!;
+        Expression folding = Expression.Add(Expression.Constant(double.NaN), Expression.Call(count, X));
         MethodInfo abs = typeof(Math).GetMethod(nameof(Math.Abs), [typeof(double)])!;
-        var relaxed = new ExpressionSimplifierOptions { AggressiveSimplification = true };
+        var relaxed = new ExpressionSimplifierOptions { NaNFoldingMode = ExpressionNaNFoldingMode.Aggressive };
         var defaultSimplifier = new ExpressionSimplifier();
         var policySimplifier = new ExpressionSimplifier { Options = relaxed };
 
@@ -672,7 +682,7 @@ public class ExpressionSimplifierPolicyNaNTests
 
         // Block.
         ParameterExpression v = Expression.Variable(typeof(double), "v");
-        Expression block = Expression.Block(typeof(double), [v], Expression.Assign(v, X), Expression.Add(Expression.Constant(double.NaN), Expression.Call(typeof(Math).GetMethod(nameof(Math.Sin), [typeof(double)])!, v)));
+        Expression block = Expression.Block(typeof(double), [v], Expression.Assign(v, X), Expression.Add(Expression.Constant(double.NaN), Expression.Call(count, v)));
         var simplifiedBlock = (BlockExpression)policySimplifier.Simplify(block);
         Assert.IsTrue(IsNaN(simplifiedBlock.Expressions[^1], typeof(double)), Text(simplifiedBlock));
         Assert.IsFalse(IsNaN(((BlockExpression)defaultSimplifier.Simplify(block)).Expressions[^1], typeof(double)));
@@ -681,7 +691,7 @@ public class ExpressionSimplifierPolicyNaNTests
     /// <summary>
     /// A quote stays a strict boundary when <see cref="ExpressionSimplifier.SimplifyQuotedExpressions"/> is off, under every
     /// policy: the very same node is returned at the root and kept as a call argument. When it is on, the quoted body is folded
-    /// under a non-default policy and kept by the default.
+    /// under every policy (a total function, mission NAN).
     /// </summary>
     [TestMethod]
     public void Quotes_AreBoundariesUnlessEnabled()
@@ -700,7 +710,7 @@ public class ExpressionSimplifierPolicyNaNTests
             var enabled = new ExpressionSimplifier { Options = options, SimplifyQuotedExpressions = true };
             var simplifiedQuote = (UnaryExpression)enabled.Simplify(quote);
             Assert.AreEqual(ExpressionType.Quote, simplifiedQuote.NodeType);
-            Assert.AreEqual(options != ExpressionSimplifierOptions.Default, IsNaN(((LambdaExpression)simplifiedQuote.Operand).Body, typeof(double)), options.ToString());
+            Assert.IsTrue(IsNaN(((LambdaExpression)simplifiedQuote.Operand).Body, typeof(double)), options.ToString());
         }
     }
 
@@ -737,11 +747,11 @@ public class ExpressionSimplifierPolicyNaNTests
     [TestMethod]
     public void NestedSimplifications_FoldWithTheirOwnPolicy()
     {
-        Expression sin = Expression.Call(typeof(Math).GetMethod(nameof(Math.Sin), [typeof(double)])!, X);
-        Expression innerSource = Expression.Lambda<Func<double, double>>(Expression.Add(Expression.Constant(double.NaN), sin), X);
+        MethodInfo count = typeof(ExpressionSimplifierPolicyNaNTests).GetMethod(nameof(CountDouble))!;
+        Expression innerSource = Expression.Lambda<Func<double, double>>(Expression.Add(Expression.Constant(double.NaN), Expression.Call(count, X)), X);
         Expression outerSource = Expression.Lambda<Func<double, double>>(
-            Expression.Multiply(Expression.Negate(X), Expression.Add(Expression.Constant(double.NaN), Expression.Call(typeof(Math).GetMethod(nameof(Math.Cos), [typeof(double)])!, Expression.Negate(X)))), X);
-        ExpressionSimplifierOptions[] policies = [ExpressionSimplifierOptions.Default, new() { AggressiveSimplification = true }];
+            Expression.Multiply(Expression.Negate(X), Expression.Add(Expression.Constant(double.NaN), Expression.Call(count, Expression.Negate(X)))), X);
+        ExpressionSimplifierOptions[] policies = [ExpressionSimplifierOptions.Default, new() { NaNFoldingMode = ExpressionNaNFoldingMode.Aggressive }];
         foreach (ExpressionSimplifierOptions outerOptions in policies)
         {
             string outerAlone = Text(new ExpressionSimplifier { Options = outerOptions }.Simplify(outerSource));
@@ -772,10 +782,10 @@ public class ExpressionSimplifierPolicyNaNTests
     [TestMethod]
     public void ConcurrentSimplifications_KeepTheirOwnPolicy()
     {
-        Expression sin = Expression.Call(typeof(Math).GetMethod(nameof(Math.Sin), [typeof(double)])!, X);
-        Expression source = Expression.Add(Expression.Constant(double.NaN), Expression.Multiply(sin, Expression.Add(Expression.Constant(double.NaN), sin)));
+        Expression call = Expression.Call(typeof(ExpressionSimplifierPolicyNaNTests).GetMethod(nameof(CountDouble))!, X);
+        Expression source = Expression.Add(Expression.Constant(double.NaN), Expression.Multiply(call, Expression.Add(Expression.Constant(double.NaN), call)));
         var defaultSimplifier = new ExpressionSimplifier();
-        var policySimplifier = new ExpressionSimplifier { Options = new ExpressionSimplifierOptions { AggressiveSimplification = true } };
+        var policySimplifier = new ExpressionSimplifier { Options = new ExpressionSimplifierOptions { NaNFoldingMode = ExpressionNaNFoldingMode.Aggressive } };
         string expectedDefault = Text(defaultSimplifier.Simplify(source));
         string expectedPolicy = Text(policySimplifier.Simplify(source));
         Assert.AreNotEqual(expectedDefault, expectedPolicy);

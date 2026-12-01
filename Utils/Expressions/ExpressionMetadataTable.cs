@@ -6,10 +6,11 @@ namespace Utils.Expressions;
 
 /// <summary>
 /// Open-addressing table mapping expression nodes, by reference, to the metadata the simplifier's canonicalizations already
-/// computed for them during the running public operation (mission C3a): the raw structural hash
+/// computed for them during the running public operation (mission C3a), and the refusals of the <c>NaN</c> fold (mission NAN): the raw structural hash
 /// (<see cref="ExpressionComparer.StructuralHashRaw(Expression?)"/>), the canonical-order key
 /// (<see cref="ExpressionCanonicalOrder.BuildKeyFromSnapshot(Expression?, ParameterExpression[][])"/>) with the lexical scope
-/// snapshot it was built under, and the canonicalization state recorded by one simplifier instance. Modeled on
+/// snapshot it was built under, the canonicalization state recorded by one simplifier instance, and the instance whose <c>NaN</c>
+/// fold refused to drop the other operand of a <c>NaN</c> node. Modeled on
 /// <see cref="ExpressionEffectTable"/>: no comparer dispatch, linear probing over a power-of-two array, no removal. Owned by
 /// one resource session, hence by one thread.
 /// </summary>
@@ -18,8 +19,9 @@ namespace Utils.Expressions;
 /// <b>Validity.</b> Expression nodes are immutable. The raw hash is a function of the node alone (it starts from an empty
 /// scope stack and identifies free parameters and unsupported nodes by identity), so a stored hash stays valid for the whole
 /// chain. A key also depends on the enclosing lexical scopes (a parameter bound by an enclosing lambda is keyed by its
-/// position): it is reused only under a snapshot made of the very same scope frames (<see cref="SameScopes"/>). A state is
-/// read only by the instance that recorded it.
+/// position): it is reused only under a snapshot made of the very same scope frames (<see cref="SameScopes"/>). A state and a
+/// <c>NaN</c> refusal are read only by the instance that recorded them: the refusal depends on that instance's policy, and on the
+/// node alone otherwise (the behavior analysis reads the node out of its lexical context).
 /// </para>
 /// <para>
 /// <b>Budgets.</b> Computing a value consumes the structural visits of its walk, as before; reusing it consumes nothing,
@@ -64,6 +66,12 @@ internal sealed class ExpressionMetadataTable
 
         /// <summary>The simplifier instance that recorded <see cref="State"/>, or <see langword="null"/>.</summary>
         public object? StateOwner;
+
+        /// <summary>
+        /// The simplifier instance whose <c>NaN</c> fold refused to drop the other operand of this <c>NaN</c> node (mission NAN), or
+        /// <see langword="null"/> when no instance decided a refusal for it. A refusal is the decision of one instance's policy only.
+        /// </summary>
+        public object? NaNRefusalOwner;
     }
 
     /// <summary>Looks up the metadata stored for <paramref name="key"/>.</summary>
@@ -114,6 +122,15 @@ internal sealed class ExpressionMetadataTable
         ref Entry entry = ref GetOrAdd(key);
         entry.State = state;
         entry.StateOwner = owner;
+    }
+
+    /// <summary>Records that the <c>NaN</c> fold of <paramref name="owner"/> refused to drop the other operand of <paramref name="key"/>.</summary>
+    /// <param name="key">The <c>NaN</c> node kept.</param>
+    /// <param name="owner">The deciding simplifier.</param>
+    public void SetNaNRefusal(Expression key, object owner)
+    {
+        ref Entry entry = ref GetOrAdd(key);
+        entry.NaNRefusalOwner = owner;
     }
 
     /// <summary>

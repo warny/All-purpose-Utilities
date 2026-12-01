@@ -39,16 +39,61 @@ public enum ExpressionExceptionPreservation
 }
 
 /// <summary>
-/// The rewrite policy of an <c>ExpressionSimplifier</c> (S5 P18 Architecture B): three independent axes that a later stage
-/// (Architecture C) will let the rules consult through the behavior permissions. <b>No rule consults them yet</b>: every value
-/// gives the same simplification results, the same user calls and the same comparer answers as the default.
+/// How far the <c>NaN</c> fold of an <c>ExpressionSimplifier</c> may drop the evaluation of the operand a <c>NaN</c> absorbs
+/// (mission NAN, <see cref="ExpressionSimplifierOptions.NaNFoldingMode"/>). The fold only applies where the result is
+/// necessarily <c>NaN</c>: an ordinary, unchecked, non-lifted <see cref="double"/> or <see cref="float"/> addition, subtraction,
+/// multiplication or division (or an ordinary sum or product of such terms) with a <c>NaN</c> operand. The mode decides
+/// which evaluations of the other operand may disappear with it; it never widens the operators.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The mode is specific to the <c>NaN</c> fold: no other rule reads it, and it neither implies nor is implied by
+/// <see cref="ExpressionSimplifierOptions.AggressiveSimplification"/>. Whatever the mode, the engine itself stays safe while it
+/// simplifies: it runs no user code to decide, reads no member of an opaque extension node, reduces none, and stays within its
+/// resource limits. See <c>docs/expressions/SimplificationPolicies.md</c> §10.
+/// </para>
+/// </remarks>
+public enum ExpressionNaNFoldingMode
+{
+    /// <summary>
+    /// The default: the absorbed operand is dropped only when its evaluation may be discarded under the other axes of the
+    /// policy (<see cref="ExpressionSimplifierOptions.TrustPolicy"/>, <see cref="ExpressionSimplifierOptions.AggressiveSimplification"/>,
+    /// <see cref="ExpressionSimplifierOptions.ExceptionPreservation"/>): constants, parameters, inert arithmetic, total trusted
+    /// functions such as <c>Math.Sin</c>, and whatever those axes let be discarded. Side effects, unknown code and preserved
+    /// exceptions are kept.
+    /// </summary>
+    Conservative = 0,
+
+    /// <summary>
+    /// <see cref="Conservative"/>, and the exceptions a deterministic, side-effect-free function may raise itself are no obstacle:
+    /// a call of a trusted partial numeric function, or of a <see cref="DeterministicAttribute"/> method under
+    /// <see cref="ExpressionTrustPolicy.TrustDeclarations"/>, is dropped even when it may throw. The evaluation of its receiver
+    /// and arguments still needs the ordinary permissions (or, for a nested call, this one): an argument that has a side effect,
+    /// runs unknown code or may raise a preserved exception keeps the whole call.
+    /// </summary>
+    Mathematical = 1,
+
+    /// <summary>
+    /// The result is <c>NaN</c>, so the absorbed operand is dropped whatever it does: side effects, assignments, user and unknown
+    /// calls, allocations, nondeterministic reads and every exception category disappear with it. The simplified expression is
+    /// then no longer behaviorally equivalent to its source when it runs; the engine stays safe while it simplifies.
+    /// </summary>
+    Aggressive = 2,
+}
+
+/// <summary>
+/// The rewrite policy of an <c>ExpressionSimplifier</c> (S5 P18 Architecture B): three independent behavior axes that the audited
+/// rules consult through the behavior permissions (Architecture C), and the <c>NaN</c> fold mode (mission NAN), a fourth axis read
+/// by the <c>NaN</c> fold only.
 /// </summary>
 /// <remarks>
 /// <para>
 /// <b>Axes.</b> <see cref="TrustPolicy"/> decides whether <see cref="DeterministicAttribute"/> declarations count as facts;
 /// <see cref="AggressiveSimplification"/> lifts a closed list of evaluation guarantees on analyzed code;
 /// <see cref="ExceptionPreservation"/> lists the exception categories that must stay observable. None of them implies another,
-/// and none makes unknown code (<see cref="ExpressionBehaviors.Unknown"/>) or side effects rewritable.
+/// and none makes unknown code (<see cref="ExpressionBehaviors.Unknown"/>) or side effects rewritable. <see cref="NaNFoldingMode"/>
+/// only widens what the <c>NaN</c> fold may drop: <see cref="ExpressionNaNFoldingMode.Mathematical"/> the exceptions of
+/// deterministic functions, <see cref="ExpressionNaNFoldingMode.Aggressive"/> every evaluation of the absorbed operand.
 /// </para>
 /// <para>
 /// <b>Immutability.</b> The type is an immutable record, validated by its <c>init</c> accessors (so a <c>with</c> expression is
@@ -65,9 +110,12 @@ public sealed record ExpressionSimplifierOptions
     /// <summary>Backing field of <see cref="ExceptionPreservation"/>.</summary>
     private readonly ExpressionExceptionPreservation _exceptionPreservation = ExpressionExceptionPreservation.All;
 
+    /// <summary>Backing field of <see cref="NaNFoldingMode"/>.</summary>
+    private readonly ExpressionNaNFoldingMode _nanFoldingMode = ExpressionNaNFoldingMode.Conservative;
+
     /// <summary>
     /// Gets the conservative defaults: <see cref="ExpressionTrustPolicy.Verified"/>, no aggressive simplification, every exception
-    /// category preserved.
+    /// category preserved, <see cref="ExpressionNaNFoldingMode.Conservative"/> <c>NaN</c> fold.
     /// </summary>
     public static ExpressionSimplifierOptions Default { get; } = new();
 
@@ -126,5 +174,35 @@ public sealed record ExpressionSimplifierOptions
         init => _exceptionPreservation = (value & ~ExpressionExceptionPreservation.All) == 0
             ? value
             : throw new ArgumentOutOfRangeException(nameof(ExceptionPreservation), value, "Undefined exception category.");
+    }
+
+    /// <summary>
+    /// Gets how far the <c>NaN</c> fold may drop the evaluation of the operand a <c>NaN</c> absorbs. Defaults to
+    /// <see cref="ExpressionNaNFoldingMode.Conservative"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The fold recognizes an ordinary <see cref="double"/> or <see cref="float"/> addition, subtraction, multiplication or
+    /// division with a <c>NaN</c> operand, whose result is <c>NaN</c> whatever the other operand is, and the ordinary sums and
+    /// products holding a <c>NaN</c> term. A power is never folded (<c>Math.Pow(NaN, 0)</c> is
+    /// <c>1</c>), nor are checked, lifted or user-defined operators, comparisons, conversions or functions.
+    /// </para>
+    /// <para>
+    /// This axis is read by the <c>NaN</c> fold alone: it lifts no obstacle for any other rule, and the other rules keep their
+    /// admission (an instance whose options differ from <see cref="Default"/> by this property only keeps the historical rule
+    /// admission). <see cref="ExpressionNaNFoldingMode.Mathematical"/> overrides <see cref="ExceptionPreservation"/> for the
+    /// exceptions of an admissible deterministic function, and <see cref="ExpressionNaNFoldingMode.Aggressive"/> overrides every
+    /// other axis for the absorbed operand: the simplified expression then no longer runs the evaluations, nor raises the
+    /// exceptions, of the operands a <c>NaN</c> absorbed. Neither mode makes the engine run user code, read an opaque node or
+    /// exceed its resource limits while it simplifies.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not a defined <see cref="ExpressionNaNFoldingMode"/>.</exception>
+    public ExpressionNaNFoldingMode NaNFoldingMode
+    {
+        get => _nanFoldingMode;
+        init => _nanFoldingMode = value is ExpressionNaNFoldingMode.Conservative or ExpressionNaNFoldingMode.Mathematical or ExpressionNaNFoldingMode.Aggressive
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(NaNFoldingMode), value, "Undefined NaN folding mode.");
     }
 }

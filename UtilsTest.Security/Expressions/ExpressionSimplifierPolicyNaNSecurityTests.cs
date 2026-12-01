@@ -284,14 +284,15 @@ public class ExpressionSimplifierPolicyNaNSecurityTests
     /// User code reached during a simplification (the <see cref="Expression.NodeType"/> of an opaque node, the members of an
     /// impersonating method) may run another simplification, of another policy, on the same thread. Every combination of the
     /// default and the most permissive policy, outer and inner, gives the nested operation the result its instance gives alone
-    /// (<c>NaN + clock</c> kept by the default, folded by the permissive policy), and leaves the outer result, the operation depth,
-    /// and the outside-gate flag as without the nesting.
+    /// (<c>NaN + (double)(10 / (int)p)</c> kept by the default, which preserves its arithmetic exception, folded by the permissive
+    /// policy; a clock read, used before mission NAN, is folded by the default too now), and leaves the outer result, the operation
+    /// depth, and the outside-gate flag as without the nesting.
     /// </summary>
     [TestMethod]
     public void UserCode_RunningAnotherPolicy_KeepsEachFold()
     {
-        Expression clock = Expression.Convert(Expression.Call(typeof(System.Diagnostics.Stopwatch).GetMethod(nameof(System.Diagnostics.Stopwatch.GetTimestamp))!), typeof(double));
-        Expression innerSource = Expression.Add(NaN, clock);
+        Expression division = Expression.Convert(Expression.Divide(Expression.Constant(10), Expression.Convert(P, typeof(int))), typeof(double));
+        Expression innerSource = Expression.Add(NaN, division);
         ExpressionSimplifierOptions[] policies = [ExpressionSimplifierOptions.Default, Permissive];
         Assert.AreNotEqual(
             ExpressionTraceFormatter.Format(new ExpressionSimplifier().Simplify(innerSource)),
@@ -361,63 +362,84 @@ public class ExpressionSimplifierPolicyNaNSecurityTests
     }
 
     /// <summary>
-    /// The behavior analysis of the fold is counted in the operation: under a non-default policy <c>NaN + F(…)</c> (an unknown
-    /// <c>F</c>: the drop is refused after the analysis) costs more structural visits than under the default, and as many
-    /// transformation visits; an admitted drop (<c>NaN + Abs(…)</c>) is counted as well. Each simplification is refused exactly one
-    /// structural or transformation visit below its measured cost, for the exact and a derived simplifier.
+    /// The behavior analysis of the fold is counted in the operation: under the default and the permissive policy <c>NaN + F(…)</c>
+    /// (an unknown <c>F</c>: the drop is refused after the analysis) costs more structural visits than under the aggressive
+    /// <c>NaN</c> mode, which drops it without analysis (mission NAN; before it, the default was that unanalyzed reference), and as
+    /// many transformation visits; an admitted drop (<c>NaN + Abs(…)</c>) is counted as well. Each simplification is refused exactly
+    /// one structural or transformation visit below its measured cost, for the exact and a derived simplifier.
     /// </summary>
     [TestMethod]
     public void FoldAnalysis_IsCountedInTheBudget()
     {
         Expression refused = Expression.Add(NaN, CallChain(20));
         Expression admitted = Expression.Add(NaN, Chain(20, static e => Expression.Call(AbsMethod, e)));
+        var unanalyzed = new ExpressionSimplifierOptions { NaNFoldingMode = ExpressionNaNFoldingMode.Aggressive };
         foreach (Expression tree in new[] { refused, admitted })
         {
             for (int kind = 0; kind < 2; kind++)
             {
-                (long defaultTransform, long defaultStructural) = Measure(Simplifiers(ExpressionResourceLimits.Unlimited, ExpressionSimplifierOptions.Default)[kind], tree);
-                (long transform, long structural) = Measure(Simplifiers(ExpressionResourceLimits.Unlimited, Permissive)[kind], tree);
-                if (ReferenceEquals(tree, refused))
+                (long referenceTransform, long referenceStructural) = Measure(Simplifiers(ExpressionResourceLimits.Unlimited, unanalyzed)[kind], tree);
+                foreach (ExpressionSimplifierOptions options in new[] { ExpressionSimplifierOptions.Default, Permissive })
                 {
-                    Assert.AreEqual(defaultTransform, transform, "the refused drop transforms nothing more");
-                    Assert.IsTrue(structural > defaultStructural, $"{structural} > {defaultStructural}: the analysis is counted");
-                }
+                    (long transform, long structural) = Measure(Simplifiers(ExpressionResourceLimits.Unlimited, options)[kind], tree);
+                    if (ReferenceEquals(tree, refused))
+                    {
+                        Assert.AreEqual(referenceTransform, transform, $"{options}: the refused drop transforms nothing more");
+                        Assert.IsTrue(structural > referenceStructural, $"{options}: {structural} > {referenceStructural}: the analysis is counted");
+                    }
 
-                ExpressionResourceLimits exact = ExpressionResourceLimits.Default with { MaxTransformVisits = transform, MaxStructuralVisits = structural };
-                Simplifiers(exact, Permissive)[kind].Simplify(tree);
-                Assert.AreEqual(ExpressionResourceLimitKind.StructuralWork, Assert.ThrowsExactly<ExpressionResourceLimitException>(
-                    () => Simplifiers(exact with { MaxStructuralVisits = structural - 1 }, Permissive)[kind].Simplify(tree)).Kind);
-                Assert.AreEqual(ExpressionResourceLimitKind.Work, Assert.ThrowsExactly<ExpressionResourceLimitException>(
-                    () => Simplifiers(exact with { MaxTransformVisits = transform - 1 }, Permissive)[kind].Simplify(tree)).Kind);
-                Assert.AreEqual(0, ExpressionResourceBudget.OperationDepth);
-                Assert.IsFalse(ExpressionTransformer.RuleRunsOutsideGate);
+                    ExpressionResourceLimits exact = ExpressionResourceLimits.Default with { MaxTransformVisits = transform, MaxStructuralVisits = structural };
+                    Simplifiers(exact, options)[kind].Simplify(tree);
+                    Assert.AreEqual(ExpressionResourceLimitKind.StructuralWork, Assert.ThrowsExactly<ExpressionResourceLimitException>(
+                        () => Simplifiers(exact with { MaxStructuralVisits = structural - 1 }, options)[kind].Simplify(tree)).Kind);
+                    Assert.AreEqual(ExpressionResourceLimitKind.Work, Assert.ThrowsExactly<ExpressionResourceLimitException>(
+                        () => Simplifiers(exact with { MaxTransformVisits = transform - 1 }, options)[kind].Simplify(tree)).Kind);
+                    Assert.AreEqual(0, ExpressionResourceBudget.OperationDepth);
+                    Assert.IsFalse(ExpressionTransformer.RuleRunsOutsideGate);
+                }
             }
         }
     }
 
     /// <summary>
     /// The nestings of refused folds <c>NaN + (NaN * (NaN + … F()))</c> and <c>NaN + S * (NaN + S * (… F()))</c>, with an unknown
-    /// <c>F</c> and an admissible <c>S</c>, analyze only the bottom level: every other level directly evaluates a <c>NaN</c> node the
-    /// policy left unfolded, and is refused without analysis. The structural work of the most permissive policy exceeds the
-    /// default's by the same constant at every depth (without the shortcut the excess grew quadratically), the transformation work
-    /// is the default's, and the default limits accept the 250-level nestings (the product nesting has two nodes per level).
+    /// <c>F</c> and an admissible <c>S</c>, analyze a bounded number of operands whatever the depth: every level above the bottom
+    /// directly evaluates a <c>NaN</c> node whose refusal the instance recorded, and is refused without analysis (mission NAN: a
+    /// record of the operation, no longer the mere presence of the node). Under the default and the most permissive policy the
+    /// number of behavior analyses is the same at 64, 128 and 250 levels (without the records it grew with the depth, and each
+    /// analysis walked every level below), every level above the bottom hits a record, both policies cost the same structural and
+    /// transformation work, and the default limits accept the 250-level nestings (the product nesting has two nodes per level).
     /// </summary>
     [TestMethod]
     public void NestedRefusedFolds_StayBounded()
     {
         foreach (Func<int, Expression> build in new Func<int, Expression>[] { RefusedNaNChain, RefusedNaNProductChain })
         {
-            long? excess = null;
+            long? analyses = null;
             foreach (int depth in new[] { 64, 128, 250 })
             {
                 Expression tree = build(depth);
                 (long defaultTransform, long defaultStructural) = Measure(new ExpressionSimplifier(ExpressionResourceLimits.Unlimited), tree);
                 (long transform, long structural) = Measure(new ExpressionSimplifier(ExpressionResourceLimits.Unlimited) { Options = Permissive }, tree);
                 Assert.AreEqual(defaultTransform, transform, $"depth {depth}");
-                Assert.IsTrue(structural > defaultStructural, $"depth {depth}: the bottom analysis is counted");
-                excess ??= structural - defaultStructural;
-                Assert.AreEqual(excess, structural - defaultStructural, $"depth {depth}: {structural} against {defaultStructural}");
-                new ExpressionSimplifier { Options = Permissive }.Simplify(tree);
+                Assert.AreEqual(defaultStructural, structural, $"depth {depth}");
+                foreach (ExpressionSimplifierOptions options in new[] { ExpressionSimplifierOptions.Default, Permissive })
+                {
+                    var statistics = new SimplificationMetadataStatistics();
+                    ExpressionSimplifier.MetadataStatistics = statistics;
+                    try
+                    {
+                        new ExpressionSimplifier { Options = options }.Simplify(tree);
+                    }
+                    finally
+                    {
+                        ExpressionSimplifier.MetadataStatistics = null;
+                    }
+
+                    analyses ??= statistics.NaNFoldAnalyses;
+                    Assert.AreEqual(analyses, statistics.NaNFoldAnalyses, $"{options} depth {depth}: analyses");
+                    Assert.IsTrue(statistics.NaNRefusalRecordHits >= depth - 1, $"{options} depth {depth}: {statistics.NaNRefusalRecordHits} record hits");
+                }
             }
         }
     }

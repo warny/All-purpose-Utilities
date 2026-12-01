@@ -463,8 +463,9 @@ public class ExpressionSimplifierNumericRobustnessTests
     }
 
     /// <summary>
-    /// An integral division (which can throw) behind a conversion, a checked operation and a checked conversion are
-    /// kept, so the compiled result still throws where the source throws.
+    /// An integral division (which can throw) behind a conversion, a checked integral operation and a checked conversion are
+    /// kept, so the compiled result still throws where the source throws; a checked floating-point addition, which cannot throw,
+    /// is dropped by the conservative <c>NaN</c> fold (mission NAN).
     /// </summary>
     [TestMethod]
     public void Simplify_NaNWithThrowingOrCheckedOperands_KeepsThem()
@@ -479,12 +480,22 @@ public class ExpressionSimplifierNumericRobustnessTests
         Assert.ThrowsExactly<DivideByZeroException>(() => compiled(0));
         Assert.IsTrue(double.IsNaN(compiled(2)));
 
+        // Mission NAN: a checked floating-point addition cannot throw (IEEE-754 overflows to infinity), so the default policy may
+        // drop it; the checked integral operations below still throw and are kept.
         Expression checkedSum = Simplify(Expression.Add(Expression.AddChecked(x, x), nan));
-        Assert.AreEqual(ExpressionType.Add, checkedSum.NodeType);
+        Assert.AreEqual(ExpressionType.Constant, checkedSum.NodeType);
+        Expression checkedIntegral = Simplify(Expression.Add(Expression.Convert(Expression.AddChecked(i, Expression.Constant(int.MaxValue)), typeof(double)), nan));
+        Assert.AreNotEqual(ExpressionType.Constant, checkedIntegral.NodeType);
+        Assert.ThrowsExactly<OverflowException>(() => Expression.Lambda<Func<int, double>>(checkedIntegral, i).Compile()(1));
 
-        Expression checkedConversion = Expression.ConvertChecked(Expression.Multiply(i, Expression.Constant(int.MaxValue)), typeof(double));
+        // A checked int-to-double conversion cannot overflow, so the conservative fold drops it (mission NAN); a checked
+        // double-to-int conversion can, and is kept with its exception.
+        Expression wideningConversion = Expression.ConvertChecked(Expression.Multiply(i, Expression.Constant(int.MaxValue)), typeof(double));
+        Assert.AreEqual(ExpressionType.Constant, Simplify(Expression.Subtract(wideningConversion, nan)).NodeType);
+        Expression checkedConversion = Expression.Convert(Expression.ConvertChecked(Expression.Multiply(x, Expression.Constant(1e12)), typeof(int)), typeof(double));
         Expression conversionSimplified = Simplify(Expression.Subtract(checkedConversion, nan));
         Assert.AreNotEqual(ExpressionType.Constant, conversionSimplified.NodeType);
+        Assert.ThrowsExactly<OverflowException>(() => Expression.Lambda<Func<double, double>>(conversionSimplified, x).Compile()(1.0));
     }
 
     /// <summary>Deciding whether to fold runs no user code: a constant payload's equality members are never called.</summary>

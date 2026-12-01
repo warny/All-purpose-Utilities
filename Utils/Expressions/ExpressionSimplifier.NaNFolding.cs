@@ -1,0 +1,549 @@
+using System;
+using System.Collections.Generic;
+using System.Linq.Expressions;
+using System.Reflection;
+using Utils.Expressions;
+
+namespace Utils.Mathematics.Expressions;
+
+/// <summary>
+/// The <c>NaN</c> fold of <see cref="ExpressionSimplifier"/> (S5 P11b, S5 P18 C2b, mission NAN): the recognition of an operation
+/// whose result is necessarily <c>NaN</c>, the single decision of whether the evaluations it absorbs may disappear
+/// (<see cref="ExpressionSimplifierOptions.NaNFoldingMode"/>), and the reconstruction of the result. See
+/// <c>docs/expressions/SimplifierFlatten.md</c> §28 and <c>docs/expressions/SimplificationPolicies.md</c> §10.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>Three separate decisions.</b> (1) Recognition: an ordinary (method-less, unchecked, non-lifted) <see cref="double"/> or
+/// <see cref="float"/> addition, subtraction, multiplication or division with a <c>NaN</c> operand
+/// (<see cref="TryGetNaNOperand"/>), or an ordinary sum or product of such terms holding a <c>NaN</c> constant, explicit or
+/// produced by the aggregation of its constants. IEEE-754 makes these results <c>NaN</c> whatever the other operands are. A power
+/// is never recognized (<c>Math.Pow(NaN, 0)</c> and <c>Math.Pow(1, NaN)</c> are <c>1</c>), nor a remainder, a comparison, a
+/// conversion, a function, a checked, lifted or user-defined operator. (2) Authorization: <see cref="CanAbsorbIntoNaN"/>, the one
+/// place that decides, under the instance's policy, whether the evaluation of an absorbed operand may disappear. (3)
+/// Reconstruction: the <c>NaN</c> constant itself (its payload, which IEEE-754 leaves unspecified, may differ from the hardware's,
+/// as the symbolic-equivalence contract allows), or, when some absorbed terms must be kept, the <c>NaN</c> constant followed by
+/// those terms in source order.
+/// </para>
+/// <para>
+/// <b>Where it applies.</b> On every prepared operand (<see cref="PrepareExpression"/>), the root (<c>TransformWithinBoundary</c>),
+/// a lambda body (<see cref="RebuildLambdaExpression"/>), the flatten paths, and, since mission NAN, on every node the
+/// finalization keeps (<see cref="FinalizeExpression"/>: a node a rule transformed with <c>TransformCore</c> and then wrapped, as
+/// <c>DivisionOfDivision</c> does in gen#3391) and inside the additive and multiplicative canonicalizations
+/// (<see cref="TryAbsorbAdditiveNaN"/>, <see cref="TryAbsorbMultiplicativeNaN"/>: the reassociations of gen#983, and the
+/// <c>NaN</c> an aggregation of constants produces). It is not a rule: a rule is a dispatch candidate of every arithmetic node,
+/// whose cost S5 P11 measured; here the path without <c>NaN</c> is a few type tests.
+/// </para>
+/// </remarks>
+public partial class ExpressionSimplifier
+{
+    /// <summary>
+    /// Replaces an ordinary <see cref="double"/>/<see cref="float"/> addition, subtraction, multiplication or division that has a
+    /// <c>NaN</c> operand by that constant, when the policy lets the other operand disappear (<see cref="CanAbsorbIntoNaN"/>).
+    /// </summary>
+    /// <param name="expression">A transformed expression.</param>
+    /// <returns>The <c>NaN</c> operand, or <paramref name="expression"/> unchanged.</returns>
+    private Expression FoldNaNOperand(Expression expression)
+        => expression is BinaryExpression binary && TryFoldNaNOperation(binary, binary.Left, binary.Right, out ConstantExpression? nan)
+            ? nan
+            : expression;
+
+    /// <summary>
+    /// The fold of one binary node whose operands are <paramref name="left"/> and <paramref name="right"/>: recognition, the
+    /// operation's own refusal record, then the authorization of the other operand; a refusal is recorded for the node.
+    /// </summary>
+    /// <param name="binary">The node (its operator, type and method are read; its operands are <paramref name="left"/> and <paramref name="right"/>).</param>
+    /// <param name="left">The left operand of the node.</param>
+    /// <param name="right">The right operand of the node.</param>
+    /// <param name="nan">Receives the <c>NaN</c> constant of the result.</param>
+    /// <returns><see langword="true"/> when the node folds to <paramref name="nan"/>.</returns>
+    /// <remarks>
+    /// The operand shapes are tested first, so a node without a <c>NaN</c> operand costs two type switches. The operator is
+    /// checked only then (<see cref="IsNaNCandidateOperation"/>): a power, a remainder, a checked, lifted or user-defined operator
+    /// is never folded. A refusal recorded by this instance for the very node is final within the operation
+    /// (<see cref="IsRecordedNaNRefusal"/>): the same node under the same policy gets the same answer.
+    /// </remarks>
+    private bool TryFoldNaNOperation(BinaryExpression binary, Expression left, Expression right, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ConstantExpression? nan)
+    {
+        Expression other;
+        if (TryGetNaNOperand(left, out nan)) other = right;
+        else if (TryGetNaNOperand(right, out nan)) other = left;
+        else return false;
+
+        if (!IsNaNCandidateOperation(binary) || IsRecordedNaNRefusal(binary))
+        {
+            nan = null;
+            return false;
+        }
+
+        if (CanAbsorbIntoNaN(other)) return true;
+        RecordNaNRefusal(binary);
+        nan = null;
+        return false;
+    }
+
+    /// <summary>
+    /// The single authorization of the <c>NaN</c> fold: whether the evaluation of <paramref name="operand"/>, absorbed by an
+    /// operation whose result is necessarily <c>NaN</c>, may disappear under <see cref="ExpressionSimplifierOptions.NaNFoldingMode"/>.
+    /// </summary>
+    /// <param name="operand">The prepared operand (or term, or factor) the fold would drop.</param>
+    /// <returns><see langword="true"/> when it may be dropped.</returns>
+    /// <remarks>
+    /// <para>
+    /// The checks run from the cheapest, following §3.1 of the mission. <see cref="ExpressionNaNFoldingMode.Aggressive"/> drops
+    /// any operand without analyzing it: the numeric property was established by the caller, and the user chose to lose the
+    /// evaluations. Otherwise a <c>NaN</c> node whose fold this instance already refused in the running operation is refused
+    /// again in constant time (<see cref="HoldsRecordedNaNRefusal"/>), which keeps nested refusals linear (C2b); then the historical
+    /// whitelist (<see cref="IsEliminableFloatingOperand"/>) accepts IEEE arithmetic over constants and parameters without
+    /// analysis; then the operand, and it alone, is classified by <see cref="ExpressionBehaviorAnalysis"/> and asked the ordinary
+    /// permission (<c>ExpressionBehaviorPermissions.CanDiscard</c>: no side effect, no unknown code, no untrusted declaration, an
+    /// allocation only under aggressive simplification, an exception only of a category the policy does not preserve). Under
+    /// <see cref="ExpressionNaNFoldingMode.Mathematical"/>, an operand that permission refuses and that has neither a side effect
+    /// nor unknown code is walked once more by <see cref="CanDiscardMathematically"/>, which lifts the exceptions of admissible
+    /// deterministic functions only.
+    /// </para>
+    /// <para>
+    /// The analysis runs no user code, reads no member of an opaque node, and joins the running operation through
+    /// <c>AnalyzeWithinOperation</c>, whose structural budget counts its visits. The operand is analyzed out of its lexical
+    /// context, which is conservative and makes the answer a function of the node and of the policy only.
+    /// </para>
+    /// </remarks>
+    private bool CanAbsorbIntoNaN(Expression operand)
+    {
+        SimplificationMetadataStatistics? statistics = t_metadataStatistics;
+        if (statistics is not null) statistics.NaNFoldDecisions++;
+        ExpressionNaNFoldingMode mode = _options.NaNFoldingMode;
+        if (mode == ExpressionNaNFoldingMode.Aggressive) return true;
+        if (HoldsRecordedNaNRefusal(operand))
+        {
+            if (statistics is not null) statistics.NaNRefusalRecordHits++;
+            return false;
+        }
+
+        if (IsEliminableFloatingOperand(operand)) return true;
+
+        if (statistics is not null) statistics.NaNFoldAnalyses++;
+        ExpressionBehavior behavior = ExpressionBehaviorAnalysis.AnalyzeWithinOperation(operand, ResourceLimits);
+        if (ExpressionBehaviorPermissions.CanDiscard(behavior, _options)) return true;
+        if (mode != ExpressionNaNFoldingMode.Mathematical
+            || (ExpressionBehaviorPermissions.Effective(behavior, _options.TrustPolicy) & (ExpressionBehaviors.SideEffects | ExpressionBehaviors.Unknown)) != 0)
+        {
+            return false;
+        }
+
+        if (statistics is not null) statistics.NaNMathematicalWalks++;
+        return CanDiscardMathematically(operand);
+    }
+
+    #region Refusal records
+
+    /// <summary>
+    /// Determines whether <paramref name="operand"/> is, or directly evaluates, a <c>NaN</c> node whose fold this instance refused
+    /// in the running operation, so that it cannot be dropped either.
+    /// </summary>
+    /// <param name="operand">The operand the fold would drop.</param>
+    /// <returns><see langword="true"/> when the drop is known to be refused without analyzing <paramref name="operand"/>.</returns>
+    /// <remarks>
+    /// <para>
+    /// A refused <c>NaN</c> node keeps an operand whose evaluation may not disappear under this policy. Every permission the fold
+    /// asks is monotone: an operand that is that node, or an ordinary method-less arithmetic node evaluating it, evaluates that
+    /// operand too, so the analysis (and the mathematical walk, which descends ordinary arithmetic) would refuse it as well.
+    /// </para>
+    /// <para>
+    /// Before mission NAN the presence of a <c>NaN</c> node was itself taken as the proof of a refusal (C2b,
+    /// <c>HoldsRefusedNaNFold</c>), which a node rebuilt after its own preparation contradicts: it has not been through the fold.
+    /// The refusal is now a record (<see cref="RecordNaNRefusal"/>) of the operation's metadata table, owned by this instance; a
+    /// node without a record is analyzed. Only the operand itself and its direct operands are looked up: constant work.
+    /// </para>
+    /// </remarks>
+    private bool HoldsRecordedNaNRefusal(Expression operand)
+    {
+        if (operand is not BinaryExpression binary || !IsNaNCandidateOperation(binary)) return false;
+        if (IsRecordedNaNRefusal(binary)) return true;
+        return (binary.Left is BinaryExpression left && IsRecordedNaNRefusal(left))
+            || (binary.Right is BinaryExpression right && IsRecordedNaNRefusal(right));
+    }
+
+    /// <summary>Whether this instance recorded a refusal of the <c>NaN</c> fold for <paramref name="node"/> in the running operation.</summary>
+    /// <param name="node">The node.</param>
+    /// <returns><see langword="true"/> for a recorded refusal.</returns>
+    private bool IsRecordedNaNRefusal(Expression node)
+        => ExpressionResourceBudget.ActiveSession?.SimplificationMetadata is { } table
+            && table.TryGetValue(node, out ExpressionMetadataTable.Entry entry)
+            && ReferenceEquals(entry.NaNRefusalOwner, this);
+
+    /// <summary>
+    /// Records that the <c>NaN</c> fold of this instance refused to drop the other operand of <paramref name="node"/>, for the
+    /// rest of the running operation (its metadata table, released with its resource session). Outside an operation nothing is
+    /// recorded.
+    /// </summary>
+    /// <param name="node">The kept <c>NaN</c> node.</param>
+    /// <remarks>
+    /// The record is bound to the node (immutable), to this instance (its policy is immutable) and to the operation: a nested
+    /// simplification by another instance, the comparer's included, neither reads nor writes it, and no record survives the
+    /// public call. It is not a cache of a result that could change: the same node under the same policy is refused again.
+    /// </remarks>
+    private void RecordNaNRefusal(Expression node)
+    {
+        if (ExpressionResourceBudget.ActiveSession is { } session) (session.SimplificationMetadata ??= new ExpressionMetadataTable()).SetNaNRefusal(node, this);
+    }
+
+    #endregion
+
+    #region Mathematical derogation
+
+    /// <summary>
+    /// The derogation of <see cref="ExpressionNaNFoldingMode.Mathematical"/>: whether the evaluation of <paramref name="expression"/>
+    /// may disappear when the exceptions an admissible deterministic function raises itself are no obstacle.
+    /// </summary>
+    /// <param name="expression">A node of the absorbed operand.</param>
+    /// <returns><see langword="true"/> when every evaluation of the node may disappear under the derogation.</returns>
+    /// <remarks>
+    /// <para>
+    /// An aggregated classification of the whole operand cannot tell where an exception comes from: in <c>S((double)(10 / i))</c>
+    /// it may come from <c>S</c> or from its argument. This walk therefore classifies each node of the call structure on its own
+    /// (<see cref="ExpressionMethodBehaviors"/>, <see cref="ExpressionBehaviorRules"/>, the classifications the analysis uses, no
+    /// second infrastructure) and lifts the exception flags of the called member only, never those of its receiver, of its
+    /// arguments or of an intrinsic operator (an integral division keeps its exception). A method node is admitted when its own
+    /// classification is discardable, or when it is an admissible deterministic function (<see cref="IsDeterministicFunction"/>);
+    /// a receiver must not be a possible null reference unless runtime exceptions are not preserved. Any other node family (a
+    /// member read, a block, a lambda, a conditional…) is classified with its whole subtree by the ordinary analysis and needs the
+    /// ordinary permission.
+    /// </para>
+    /// <para>
+    /// Each node is visited once and charged to the structural budget; the walk reads no member of an opaque node (it is refused
+    /// by the ordinary analysis without being read) and runs no user code: a function is never executed to check it.
+    /// </para>
+    /// </remarks>
+    private bool CanDiscardMathematically(Expression expression)
+    {
+        // Recursive helper: guard the execution stack (ETC R1a-Security).
+        ExpressionResourceBudget.EnsureStack();
+        switch (expression)
+        {
+            case ConstantExpression or DefaultExpression or ParameterExpression:
+                ExpressionResourceBudget.ConsumeStructuralVisit();
+                return true;
+
+            case MethodCallExpression call:
+                ExpressionResourceBudget.ConsumeStructuralVisit();
+                if (!IsAdmissibleMember(call.Method) || !CanDiscardReceiverMathematically(call.Object)) return false;
+                for (int index = 0; index < call.Arguments.Count; index++)
+                {
+                    if (!CanDiscardMathematically(call.Arguments[index])) return false;
+                }
+
+                return true;
+
+            case BinaryExpression binary when binary.Conversion is null
+                && binary.NodeType != ExpressionType.Coalesce
+                && ExpressionBehaviorRules.CompoundOperator(binary.NodeType) is null:
+                ExpressionResourceBudget.ConsumeStructuralVisit();
+                bool ownBinary = binary.Method is { } binaryMethod
+                    ? IsAdmissibleMember(binaryMethod)
+                    : CanDiscardOwnBehavior(ExpressionBehaviorRules.IntrinsicBinary(binary.NodeType, binary.Type, binary.Right));
+                return ownBinary && CanDiscardMathematically(binary.Left) && CanDiscardMathematically(binary.Right);
+
+            case UnaryExpression unary when unary.NodeType is not (ExpressionType.Quote or ExpressionType.Throw
+                or ExpressionType.PreIncrementAssign or ExpressionType.PreDecrementAssign
+                or ExpressionType.PostIncrementAssign or ExpressionType.PostDecrementAssign)
+                && !ExpressionOpacity.IsOpaque(unary.Operand):
+                ExpressionResourceBudget.ConsumeStructuralVisit();
+                bool ownUnary = unary.Method is { } unaryMethod
+                    ? IsAdmissibleMember(unaryMethod)
+                    : CanDiscardOwnBehavior(ExpressionBehaviorRules.IntrinsicUnary(unary.NodeType, unary.Operand.Type, unary.Type));
+                return ownUnary && CanDiscardMathematically(unary.Operand);
+
+            default:
+                return ExpressionBehaviorPermissions.CanDiscard(ExpressionBehaviorAnalysis.AnalyzeWithinOperation(expression, ResourceLimits), _options);
+        }
+    }
+
+    /// <summary>
+    /// Whether the execution of <paramref name="method"/>, its receiver and arguments excluded, may disappear under the
+    /// mathematical derogation: its own classification is discardable under the ordinary permissions, or it is an admissible
+    /// deterministic function (<see cref="IsDeterministicFunction"/>).
+    /// </summary>
+    /// <param name="method">The called method, operator method or conversion method.</param>
+    /// <returns><see langword="true"/> when its execution may disappear.</returns>
+    private bool IsAdmissibleMember(MethodInfo method)
+    {
+        ExpressionBehaviors own = ExpressionMethodBehaviors.Classify(method);
+        return CanDiscardOwnBehavior(own) || IsDeterministicFunction(own);
+    }
+
+    /// <summary>
+    /// Whether a member classified <paramref name="own"/> is an admissible deterministic function: under the trust policy it has
+    /// no side effect, no unknown code and no nondeterminism, and it allocates only when aggressive simplification allows it to
+    /// disappear. Its exceptions, whatever their category, are no obstacle: that is the derogation.
+    /// </summary>
+    /// <param name="own">The classification of the member alone (<see cref="ExpressionMethodBehaviors.Classify"/>).</param>
+    /// <returns><see langword="true"/> for an admissible deterministic function.</returns>
+    /// <remarks>
+    /// A trusted numeric function (<see cref="Math"/>, the numeric types) is verified; a <see cref="DeterministicAttribute"/>
+    /// declaration counts only under <see cref="ExpressionTrustPolicy.TrustDeclarations"/>, since under
+    /// <see cref="ExpressionTrustPolicy.Verified"/> it is widened to unknown code (<c>ExpressionBehaviorPermissions.Effective</c>).
+    /// Reading the state of its arguments is no obstacle: dropping a read is unobservable.
+    /// </remarks>
+    private bool IsDeterministicFunction(ExpressionBehaviors own)
+    {
+        ExpressionBehaviors flags = ExpressionBehaviorPermissions.Effective(new ExpressionBehavior(own), _options.TrustPolicy);
+        ExpressionBehaviors obstacles = ExpressionBehaviors.SideEffects | ExpressionBehaviors.Unknown | ExpressionBehaviors.Nondeterministic;
+        if (!_options.AggressiveSimplification) obstacles |= ExpressionBehaviors.Allocates;
+        return (flags & obstacles) == 0;
+    }
+
+    /// <summary>Whether the behavior of one node, its children excluded, may be discarded under the ordinary permissions.</summary>
+    /// <param name="own">The classification of the node alone.</param>
+    /// <returns><see langword="true"/> when it may be discarded.</returns>
+    private bool CanDiscardOwnBehavior(ExpressionBehaviors own)
+        => ExpressionBehaviorPermissions.CanDiscard(new ExpressionBehavior(own), _options);
+
+    /// <summary>
+    /// Whether the receiver of an instance call may disappear under the mathematical derogation: its evaluation, and the null
+    /// reference it may be (a runtime exception of the call site, not of the function), which only a policy that does not
+    /// preserve runtime exceptions lets disappear.
+    /// </summary>
+    /// <param name="receiver">The receiver, or <see langword="null"/> for a static call.</param>
+    /// <returns><see langword="true"/> when the receiver may disappear.</returns>
+    private bool CanDiscardReceiverMathematically(Expression? receiver)
+    {
+        if (receiver is null) return true;
+        if (ExpressionOpacity.IsOpaque(receiver)) return false;
+        bool mayBeNull = receiver is not ConstantExpression { Value: not null } && !receiver.Type.IsValueType;
+        if (mayBeNull && (ExpressionBehaviorPermissions.PreservedExceptions(_options.ExceptionPreservation) & ExpressionBehaviors.MayThrowRuntime) != 0) return false;
+        return CanDiscardMathematically(receiver);
+    }
+
+    #endregion
+
+    #region Canonicalizations
+
+    /// <summary>
+    /// Absorbs the terms of an ordinary <see cref="double"/>/<see cref="float"/> sum that holds a <c>NaN</c> constant term
+    /// (mission NAN, phases G and H): the sum is <c>NaN</c>, every term the policy lets disappear (<see cref="CanAbsorbIntoNaN"/>)
+    /// is dropped, and the others are kept with their signs, in source order, after the <c>NaN</c> constant.
+    /// </summary>
+    /// <param name="terms">The signed terms of the sum, in collection order (the inert ones only once <paramref name="pinned"/> is split).</param>
+    /// <param name="pinned">The pinned terms split from <paramref name="terms"/>, in source order, or <see langword="null"/>.</param>
+    /// <param name="type">The type of the sum.</param>
+    /// <param name="result">Receives the <c>NaN</c> constant, or the <c>NaN</c> constant followed by the kept terms.</param>
+    /// <returns><see langword="true"/> when a <c>NaN</c> term was found.</returns>
+    /// <remarks>
+    /// <para>
+    /// Called by <see cref="CanonicalizeAdditiveTerms"/> on the terms it collected, before the pinned terms are split (an
+    /// explicit <c>NaN</c>, whatever the order of the terms) and after the constants are aggregated (a <c>NaN</c> produced by
+    /// <c>Infinity - Infinity</c>, then over the aggregated inert terms and the pinned ones). So a reassociation that rebuilds a
+    /// sum (<c>NaN - (10 + R)</c>, gen#983) is finalized at once, and no symbolic identity of the canonicalization (monomial
+    /// merges, cancellations, factorings, F3) ever sees a <c>NaN</c> term.
+    /// </para>
+    /// <para>
+    /// A collection of terms is not a permission to drop the sum: each term is asked on its own. The kept terms evaluate in their
+    /// source order, with their exceptions; dropping a term the policy lets disappear moves no other evaluation. A kept result
+    /// is recorded as a refusal (<see cref="RecordNaNRefusal"/>), so its parent does not analyze the kept terms again.
+    /// </para>
+    /// </remarks>
+    private bool TryAbsorbAdditiveNaN(List<(Expression Term, bool IsNegative)> terms, List<(Expression Term, bool IsNegative)>? pinned, Type type, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Expression? result)
+    {
+        result = null;
+        if (type != typeof(double) && type != typeof(float)) return false;
+
+        ConstantExpression? nan = null;
+        for (int index = 0; index < terms.Count && nan is null; index++)
+        {
+            TryGetNaNOperand(terms[index].Term, out nan);
+        }
+
+        if (nan is null || nan.Type != type) return false;
+
+        var kept = new List<(Expression Term, bool IsNegative)>();
+        KeepUnabsorbedTerms(terms, kept);
+        if (pinned is not null) KeepUnabsorbedTerms(pinned, kept);
+        if (kept.Count == 0)
+        {
+            result = nan;
+            return true;
+        }
+
+        result = BuildPinnedAdditiveChain([nan], kept, type);
+        RecordNaNRefusal(result);
+        return true;
+    }
+
+    /// <summary>Appends to <paramref name="kept"/>, in order, the terms of <paramref name="terms"/> that are not <c>NaN</c> and may not be absorbed.</summary>
+    /// <param name="terms">The signed terms.</param>
+    /// <param name="kept">The kept terms.</param>
+    private void KeepUnabsorbedTerms(List<(Expression Term, bool IsNegative)> terms, List<(Expression Term, bool IsNegative)> kept)
+    {
+        foreach ((Expression Term, bool IsNegative) term in terms)
+        {
+            if (TryGetNaNOperand(term.Term, out _) || CanAbsorbIntoNaN(term.Term)) continue;
+            kept.Add(term);
+        }
+    }
+
+    /// <summary>
+    /// Absorbs the factors of an ordinary <see cref="double"/>/<see cref="float"/> product that holds a <c>NaN</c> factor (mission
+    /// NAN): the product is <c>NaN</c> (<c>NaN * 0</c> and <c>NaN * Infinity</c> included), every factor the policy lets disappear
+    /// is dropped, and the others are kept in source order after the <c>NaN</c> constant. The sign of the product, which only
+    /// changes the sign bit of a <c>NaN</c>, is not kept.
+    /// </summary>
+    /// <param name="factors">The factors (the inert ones only once <paramref name="pinned"/> is split).</param>
+    /// <param name="pinned">The pinned factors split from <paramref name="factors"/>, in source order, or <see langword="null"/>.</param>
+    /// <param name="result">Receives the <c>NaN</c> constant, or the <c>NaN</c> constant times the kept factors.</param>
+    /// <returns><see langword="true"/> when a <c>NaN</c> factor was found.</returns>
+    /// <remarks>
+    /// Called by <see cref="BuildCanonicalProduct"/> before the pinned factors are split and after its constants are folded
+    /// (<c>0 * Infinity</c>). The type of the product is that of the <c>NaN</c> constant: the factors of an ordinary product all
+    /// have the product's type, and no other factor's type is read (an opaque node's never is).
+    /// </remarks>
+    private bool TryAbsorbMultiplicativeNaN(List<Expression> factors, List<Expression>? pinned, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Expression? result)
+    {
+        result = null;
+        ConstantExpression? nan = null;
+        for (int index = 0; index < factors.Count && nan is null; index++)
+        {
+            TryGetNaNOperand(factors[index], out nan);
+        }
+
+        if (nan is null) return false;
+
+        var kept = new List<Expression> { nan };
+        KeepUnabsorbedFactors(factors, kept);
+        if (pinned is not null) KeepUnabsorbedFactors(pinned, kept);
+        if (kept.Count == 1)
+        {
+            result = nan;
+            return true;
+        }
+
+        result = BuildRightAssociative(kept, Expression.Multiply);
+        RecordNaNRefusal(result);
+        return true;
+    }
+
+    /// <summary>Appends to <paramref name="kept"/>, in order, the factors of <paramref name="factors"/> that are not <c>NaN</c> and may not be absorbed.</summary>
+    /// <param name="factors">The factors.</param>
+    /// <param name="kept">The kept factors.</param>
+    private void KeepUnabsorbedFactors(List<Expression> factors, List<Expression> kept)
+    {
+        foreach (Expression factor in factors)
+        {
+            if (TryGetNaNOperand(factor, out _) || CanAbsorbIntoNaN(factor)) continue;
+            kept.Add(factor);
+        }
+    }
+
+    #endregion
+
+    #region Recognition
+
+    /// <summary>
+    /// Determines whether <paramref name="node"/> is an ordinary, method-less <see cref="double"/> or <see cref="float"/>
+    /// addition, subtraction, multiplication or division with a <c>NaN</c> operand (<see cref="TryGetNaNOperand"/>).
+    /// </summary>
+    /// <param name="node">A node.</param>
+    /// <returns><see langword="true"/> for such a node.</returns>
+    private static bool IsNaNOperation(Expression node)
+        => node is BinaryExpression binary
+            && IsNaNCandidateOperation(binary)
+            && (TryGetNaNOperand(binary.Left, out _) || TryGetNaNOperand(binary.Right, out _));
+
+    /// <summary>
+    /// Determines whether <paramref name="binary"/> is an ordinary, method-less <see cref="double"/> or <see cref="float"/>
+    /// addition, subtraction, multiplication or division, which evaluates both operands, adds no behavior of its own and returns
+    /// <c>NaN</c> whenever an operand is <c>NaN</c>.
+    /// </summary>
+    /// <param name="binary">A binary node.</param>
+    /// <returns><see langword="true"/> for such a node.</returns>
+    private static bool IsNaNCandidateOperation(BinaryExpression binary)
+        => binary.Method is null
+            && binary.NodeType is ExpressionType.Add or ExpressionType.Subtract or ExpressionType.Multiply or ExpressionType.Divide
+            && (binary.Type == typeof(double) || binary.Type == typeof(float))
+            && IsOrdinaryBinaryArithmetic(binary);
+
+    /// <summary>
+    /// Recognizes an operand that is, or immediately wraps, a <c>NaN</c> constant: the constant itself, its
+    /// ordinary negation, or a candidate operation (<see cref="IsNaNCandidateOperation"/>) of two constants one of which is
+    /// <c>NaN</c>, such as <c>c - NaN</c> or <c>NaN - c</c>.
+    /// </summary>
+    /// <param name="operand">An operand of the node being folded.</param>
+    /// <param name="nan">Receives the <c>NaN</c> constant.</param>
+    /// <returns><see langword="true"/> when the operand evaluates to that <c>NaN</c> without any effect.</returns>
+    /// <remarks>
+    /// The wrapped shapes are the negative-term forms <see cref="CanonicalizeAdditiveExpression"/> and
+    /// <see cref="SubstractionWithZero(BinaryExpression, ConstantExpression, Expression)"/> build without passing
+    /// them back through <see cref="PrepareExpression"/> (<c>x - NaN</c> becomes <c>(0 - NaN) + x</c>), and the constant pairs a
+    /// reassociation of a derived simplifier rebuilds without finalizing them (<c>NaN - (x*y + 1)</c> gives
+    /// <c>(NaN - 1) - x*y</c>; mission NAN, the pair is generalized from <c>c - NaN</c> to every candidate operator and side).
+    /// The look-ahead is one level deep, so the common path stays a few type tests.
+    /// </remarks>
+    private static bool TryGetNaNOperand(Expression operand, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ConstantExpression? nan)
+    {
+        // Shape and value tests first; the ordinary-operator table is only consulted once a NaN is found.
+        nan = operand switch
+        {
+            ConstantExpression constant when IsNaNConstant(constant) => constant,
+            UnaryExpression { Operand: ConstantExpression constant } unary when IsNaNConstant(constant) && IsOrdinaryUnaryNegate(unary) => constant,
+            BinaryExpression { Left: ConstantExpression left, Right: ConstantExpression right } binary
+                when (IsNaNConstant(right) || IsNaNConstant(left)) && IsNaNCandidateOperation(binary) => IsNaNConstant(right) ? right : left,
+            _ => null,
+        };
+        return nan is not null;
+    }
+
+    /// <summary>Determines whether <paramref name="expression"/> is a <see cref="double"/> or <see cref="float"/> <c>NaN</c> constant.</summary>
+    /// <param name="expression">The operand to test.</param>
+    /// <returns><see langword="true"/> for a <c>NaN</c> constant, whatever its payload.</returns>
+    private static bool IsNaNConstant(Expression expression)
+        => expression is ConstantExpression constant
+            && constant.Value switch
+            {
+                double doubleValue => double.IsNaN(doubleValue),
+                float floatValue => float.IsNaN(floatValue),
+                _ => false,
+            };
+
+    /// <summary>
+    /// Determines whether evaluating <paramref name="expression"/> is free of observable effects and cannot throw, by type tests
+    /// only (S5 P11b): the fast path of <see cref="CanAbsorbIntoNaN"/>, which no policy refuses.
+    /// </summary>
+    /// <param name="expression">An operand of an ordinary <see cref="double"/>/<see cref="float"/> operation.</param>
+    /// <returns><see langword="true"/> when the operand may be dropped under every policy.</returns>
+    /// <remarks>
+    /// <para>
+    /// A whitelist, checked recursively: a <see cref="double"/>/<see cref="float"/> constant, a
+    /// <see cref="double"/>/<see cref="float"/> parameter or variable read, and an ordinary (non-lifted,
+    /// predefined, unchecked) addition, subtraction, multiplication, division or negation of such operands.
+    /// IEEE-754 arithmetic on these types never throws: division by zero and overflow produce infinities.
+    /// Until mission NAN it was the whole decision of the default policy; it is now a shortcut, and an operand it rejects (a
+    /// power, <c>Math.Sin(x)</c>, a conversion) is decided by <see cref="CanAbsorbIntoNaN"/>.
+    /// </para>
+    /// <para>
+    /// This is about running the simplified expression, not about simplifying it: it is distinct from
+    /// <see cref="MightInvokeUserCodeWhenSimplified"/>, which only predicts whether simplification reaches user
+    /// code. It only inspects node types and static types, so it runs no user code itself and allocates nothing.
+    /// </para>
+    /// </remarks>
+    private static bool IsEliminableFloatingOperand(Expression expression)
+    {
+        // Recursive helper: guard the execution stack (ETC R1a-Security).
+        ExpressionResourceBudget.EnsureStack();
+
+        // ETC R4: the class is tested first, so an extension node is rejected before its virtual Type is read.
+        if (expression is not (ConstantExpression or ParameterExpression or BinaryExpression or UnaryExpression)) return false;
+        if (expression.Type != typeof(double) && expression.Type != typeof(float)) return false;
+        return expression switch
+        {
+            ConstantExpression or ParameterExpression => true,
+            BinaryExpression binary => binary.NodeType is ExpressionType.Add or ExpressionType.Subtract or ExpressionType.Multiply or ExpressionType.Divide
+                && IsOrdinaryBinaryArithmetic(binary)
+                && IsEliminableFloatingOperand(binary.Left)
+                && IsEliminableFloatingOperand(binary.Right),
+            UnaryExpression unary => IsOrdinaryUnaryNegate(unary) && IsEliminableFloatingOperand(unary.Operand),
+            _ => false,
+        };
+    }
+
+    #endregion
+}
