@@ -511,53 +511,228 @@ public class ExpressionSimplifierOppositeFactorTests
         // Sixteen terms are within the bound.
         Expression sixteen = p.Take(16).Skip(1).Aggregate((Expression)p[0], (sum, next) => Expression.Subtract(sum, next));
         Expression sixteenOpposite = p.Take(16).Skip(1).Aggregate((Expression)Expression.Negate(p[0]), (sum, next) => Expression.Add(sum, next));
-        Expression merged = S(Expression.Add(Q, Expression.Add(M(K(2), sixteen), M(K(4), sixteenOpposite))));
-        Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(S(Expression.Add(Q, M(K(2), sixteenOpposite))), merged), Text(merged));
+        // Bound: free parameters of one type subtracted together tie in the canonical order (L-3), and F3 keeps such sums (27.5).
+        Expression merged = S(Expression.Lambda(Expression.Add(Q, Expression.Add(M(K(2), sixteen), M(K(4), sixteenOpposite))), p.Take(16).Prepend(Q)));
+        Expression expectedSixteen = S(Expression.Lambda(Expression.Add(Q, M(K(2), sixteenOpposite)), p.Take(16).Prepend(Q)));
+        Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(expectedSixteen, merged), Text(merged));
     }
 
     /// <summary>
-    /// The analysis is bounded: many products of distinct sums with no partner compare with at most
-    /// <see cref="ExpressionSimplifier.OppositeFactorGroups"/> groups each, and a group of many opposite occurrences is merged in one
-    /// canonicalization.
+    /// The boundary of the groups (P2.2): logical factors of one bucket (products of a coefficient and a sum only), 7, 8, 9, 16 and
+    /// 32 of them, each with a merged partner (magnitude above 1), a cancelling partner, a refused unit merge or no partner, met in
+    /// several orders (partners at once, late, the partner of the last group first, reversed, three seeded permutations) and
+    /// associations, with shared occurrences and copies, free and bound: one structure, a fixed point, the source's values. Before
+    /// the signature of the sums, past eight logical factors the ninth one could not open a group and the result depended on the
+    /// order (and needed a second call).
     /// </summary>
+    /// <param name="count">The number of logical factors.</param>
     [TestMethod]
-    public void OppositeFactorRecognition_IsResourceBounded()
+    [DataRow(7)]
+    [DataRow(8)]
+    [DataRow(9)]
+    [DataRow(16)]
+    [DataRow(32)]
+    public void OppositeFactorGroups_AreIndependentOfTheCollectionOrder(int count)
     {
-        const int Count = 64;
-        ParameterExpression[] p = Enumerable.Range(0, Count).Select(index => Expression.Parameter(typeof(double), "p" + index)).ToArray();
-        Expression distinct = Q;
-        for (int index = 0; index < Count; index++) distinct = Expression.Add(distinct, M(K(2), Expression.Subtract(p[index], Y)));
+        ParameterExpression[] xs = Enumerable.Range(0, count).Select(index => Expression.Parameter(typeof(double), "g" + index)).ToArray();
+        // Distinct coefficients across the groups (10 i + 2, its double, its successor), so the historical binary factoring never
+        // finds a common numeric factor between two groups: only the boundary of the groups is measured.
+        static double C(int index) => 10.0 * index + 2.0;
+        Expression sharedFirst = M(K(C(0)), Expression.Subtract(xs[0], Y));
 
+        // The occurrences of group i, by the pattern of i: a merged partner (magnitude C), a cancelling partner, a refused unit merge
+        // (C against C + 1), no partner.
+        (Expression First, Expression? Partner) Group(int index) => (index % 4) switch
+        {
+            0 => (index == 0 ? sharedFirst : M(K(C(index)), Expression.Subtract(xs[index], Y)), M(K(2 * C(index)), Expression.Subtract(Y, xs[index]))),
+            1 => (M(K(C(index)), Expression.Subtract(xs[index], Y)), M(K(C(index)), Expression.Subtract(Y, xs[index]))),
+            2 => (M(K(C(index)), Expression.Subtract(xs[index], Y)), M(K(C(index) + 1), Expression.Subtract(Y, xs[index]))),
+            _ => (M(K(C(index)), Expression.Subtract(xs[index], Y)), null),
+        };
+
+        var firsts = Enumerable.Range(0, count).Select(index => Group(index).First).ToList();
+        var partners = Enumerable.Range(0, count).Select(index => Group(index).Partner).Where(partner => partner is not null).Cast<Expression>().ToList();
+        var orders = new List<List<Expression>>
+        {
+            Enumerable.Range(0, count).SelectMany(index => Group(index) is var g && g.Partner is { } p ? new[] { g.First, p } : [g.First]).ToList(),
+            firsts.Concat(partners).ToList(),
+            partners.AsEnumerable().Reverse().Concat(firsts).ToList(),
+            Enumerable.Reverse(firsts.Concat(partners)).ToList(),
+        };
+
+        // The shared first occurrence appears twice, so its multiplicity counts.
+        foreach (List<Expression> order in orders) order.Add(sharedFirst);
+        for (int seed = 1; seed <= 3; seed++)
+        {
+            var random = new Random(seed);
+            orders.Add(orders[0].OrderBy(_ => random.Next()).ToList());
+        }
+
+        foreach (bool bound in new[] { false, true })
+        {
+            Expression? expected = null;
+            foreach (List<Expression> order in orders)
+            {
+                foreach (Shape shape in Enum.GetValues<Shape>())
+                {
+                    Expression body = Expression.Add(Q, Chain(order.Select(term => (false, term)).ToList(), shape));
+                    Expression source = bound ? Expression.Lambda(body, xs.Prepend(Y).Prepend(Q)) : body;
+                    Expression once = S(source);
+                    Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(once, S(once)), $"{count} {shape} bound={bound}: not a fixed point {Text(once)}");
+                    expected ??= once;
+                    Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(expected, once), $"{count} {shape} bound={bound}: {Text(once)}, {Text(expected)} expected");
+                    if (!bound) AssertSameValuesOver(body, once, xs);
+                }
+            }
+        }
+
+        // The comparisons: each candidate compares with the groups of its signature only (here, its own logical factor).
         var statistics = new SimplificationMetadataStatistics();
         ExpressionSimplifier.MetadataStatistics = statistics;
         try
         {
-            S(distinct);
+            S(Expression.Add(Q, Chain(orders[1].Select(term => (false, term)).ToList(), Shape.Left)));
         }
         finally
         {
             ExpressionSimplifier.MetadataStatistics = null;
         }
 
-        Assert.AreEqual(0, statistics.OppositeFactorMerges);
-        Assert.IsTrue(statistics.OppositeFactorComparisons <= (long)ExpressionSimplifier.OppositeFactorGroups * Count * Count, statistics.OppositeFactorComparisons.ToString());
+        Assert.IsTrue(statistics.OppositeFactorComparisons <= (long)orders[1].Count * statistics.AdditiveCanonicalizations, $"{statistics.OppositeFactorComparisons} comparisons");
+    }
 
-        // Many occurrences of one logical factor, half of them opposite, shared: they cancel, the comparisons stay linear per level.
-        Expression t = T(), u = M(K(2), SumR());
-        Expression chain = Q;
-        for (int index = 0; index < Count; index++) chain = Expression.Add(chain, index % 2 == 0 ? t : u);
-        statistics = new SimplificationMetadataStatistics();
-        ExpressionSimplifier.MetadataStatistics = statistics;
-        try
+    /// <summary>Asserts that two expressions over <see cref="Q"/>, <see cref="Y"/> and <paramref name="xs"/> compute the same values.</summary>
+    /// <param name="source">The source.</param>
+    /// <param name="result">Its simplification.</param>
+    /// <param name="xs">The other parameters.</param>
+    private static void AssertSameValuesOver(Expression source, Expression result, ParameterExpression[] xs)
+    {
+        ParameterExpression[] parameters = [Q, Y, .. xs];
+        Delegate before = Expression.Lambda(source, parameters).Compile();
+        Delegate after = Expression.Lambda(result, parameters).Compile();
+        object[] arguments = parameters.Select((_, index) => (object)(0.5 + 1.25 * index)).ToArray();
+        double p = (double)before.DynamicInvoke(arguments)!, r = (double)after.DynamicInvoke(arguments)!;
+        Assert.AreNotEqual(ExpressionSimplifierSignEquivarianceTests.ValueAgreement.Different, ExpressionSimplifierSignEquivarianceTests.CompareValues(p, r, 1e-9), $"{p} against {r}");
+    }
+
+    /// <summary>
+    /// The representative (P2.3): members related Same are taken as one only when they are written the same way. Two orders of free
+    /// parameters whose canonical keys tie (L-3) give two writings of one sum; a level that met one writing first could merge it
+    /// before the other arrived (<c>(q + 2*r) + 5*s1</c> merged, then <c>+ 4*s2</c> stayed apart), a result depending on the order.
+    /// A sum holding such a tie keeps its group, as without F3: every order gives the result of <c>master</c>. Bound, the keys do not
+    /// tie, and every order gives one merged result.
+    /// </summary>
+    [TestMethod]
+    public void Representative_DoesNotDependOnTheFirstMember()
+    {
+        ParameterExpression a = Expression.Parameter(typeof(double), "a"), b = Expression.Parameter(typeof(double), "b"), z = Expression.Parameter(typeof(double), "z");
+        Expression s1 = Expression.Subtract(Expression.Subtract(z, a), b), s2 = Expression.Subtract(Expression.Subtract(z, b), a);
+        Expression r1 = Expression.Subtract(Expression.Add(a, b), z);
+        Assert.IsFalse(ExpressionComparer.StructuralEqualsRaw(S(s1), S(s2)), "the two writings stay apart (L-3)");
+
+        Expression[][] families =
+        [
+            [
+                Expression.Add(Expression.Add(Expression.Add(Q, M(K(2), s1)), M(K(3), s2)), M(K(7), r1)),
+                Expression.Add(Expression.Add(Expression.Add(Q, M(K(3), s2)), M(K(2), s1)), M(K(7), r1)),
+                Expression.Add(Expression.Add(Expression.Add(Q, M(K(7), r1)), M(K(2), s1)), M(K(3), s2)),
+                Expression.Add(Q, Expression.Add(M(K(3), s2), Expression.Add(M(K(7), r1), M(K(2), s1)))),
+            ],
+            [
+                Expression.Add(Expression.Add(Expression.Add(Q, M(K(5), s1)), M(K(4), s2)), M(K(2), r1)),
+                Expression.Add(Expression.Add(Expression.Add(Q, M(K(4), s2)), M(K(5), s1)), M(K(2), r1)),
+                Expression.Add(Expression.Add(Expression.Add(Q, M(K(2), r1)), M(K(5), s1)), M(K(4), s2)),
+            ],
+        ];
+        foreach (Expression[] family in families)
         {
-            Assert.AreEqual("q", Text(S(chain)));
-        }
-        finally
-        {
-            ExpressionSimplifier.MetadataStatistics = null;
+            Expression first = S(family[0]);
+            Expression? firstBound = null;
+            foreach (Expression source in family)
+            {
+                Expression once = S(source);
+                Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(Off(source), once), $"free: {Text(once)} against {Text(Off(source))}");
+                Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(first, once), $"free: {Text(once)} against {Text(first)}");
+
+                Expression bound = S(Expression.Lambda(source, Q, a, b, z));
+                firstBound ??= bound;
+                Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(firstBound, bound), $"bound: {Text(bound)} against {Text(firstBound)}");
+                Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(bound, S(bound)));
+            }
+
+            Assert.IsTrue(Text(firstBound!).Split('*').Length == 2, $"bound, one merged product: {Text(firstBound!)}");
         }
 
-        Assert.IsTrue(statistics.OppositeFactorComparisons <= 4L * Count * ExpressionSimplifier.OppositeFactorGroups, statistics.OppositeFactorComparisons.ToString());
+        // Same writings on both sides, several members each, shared and copied: one result, the multiplicities counted (coefficients
+        // chosen so that no partial group is a unit merge, the accepted limit of 27.9).
+        Expression sShared = M(K(5), Expression.Subtract(X, Y));
+        Expression[] several =
+        [
+            Expression.Add(Expression.Add(Expression.Add(Expression.Add(Q, sShared), sShared), M(K(2), SumR())), M(K(2), SumR())),
+            Expression.Add(Expression.Add(Expression.Add(Expression.Add(Q, M(K(2), SumR())), sShared), M(K(2), SumR())), M(K(5), SumS())),
+            Expression.Add(Q, Expression.Add(Expression.Add(M(K(2), SumR()), M(K(5), SumS())), Expression.Add(sShared, M(K(2), SumR())))),
+        ];
+        Expression severalExpected = S(Expression.Add(Q, M(K(6), SumS())));
+        foreach (Expression source in several) Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(severalExpected, S(source)), Text(S(source)));
+
+        // A historical residue: the binary merge of two tied writings keeps the first one, with or without F3.
+        Expression r2 = Expression.Subtract(Expression.Add(b, a), z);
+        foreach (Expression source in new[]
+        {
+            Expression.Add(Expression.Add(Expression.Add(Q, M(K(2), s1)), M(K(7), r1)), M(K(7), r2)),
+            Expression.Add(Expression.Add(Expression.Add(Q, M(K(2), s1)), M(K(7), r2)), M(K(7), r1)),
+        })
+        {
+            string on = Text(S(source)), off = Text(Off(source));
+            Assert.AreEqual(off.Contains("(a + b)", StringComparison.Ordinal), on.Contains("(a + b)", StringComparison.Ordinal), $"{on} against {off}");
+        }
+    }
+
+    /// <summary>
+    /// The numeric obligations (P2.4): on extreme finite values, overflows, infinities, <c>NaN</c>, signed zeros and subnormals, the
+    /// result of an opposite merge computes exactly what the historical merge of the same logical terms written with one orientation
+    /// computes (bit for bit, <c>NaN</c> equal to <c>NaN</c>), under every policy: F3 takes no latitude the historical cancellations
+    /// and factorings do not already take. Against the source, the differences are those of S3 (an infinite or overflowing
+    /// intermediate gives <c>NaN</c> on one side).
+    /// </summary>
+    [TestMethod]
+    public void OppositeMerges_TakeTheLatitudeOfTheHistoricalMerges()
+    {
+        (Expression Opposite, Expression Historical)[] pairs =
+        [
+            (Expression.Add(Q, Expression.Add(M(K(2), SumS()), M(K(4), SumR()))), Expression.Add(Q, Expression.Subtract(M(K(2), SumS()), M(K(4), SumS())))),
+            (Expression.Add(Q, Expression.Add(M(K(2), SumS()), M(K(2), SumR()))), Expression.Add(Q, Expression.Subtract(M(K(2), SumS()), M(K(2), SumS())))),
+            (Expression.Add(Q, Expression.Add(M(K(4), SumR()), M(K(2), SumS()))), Expression.Add(Q, Expression.Subtract(M(K(2), SumS()), M(K(4), SumS())))),
+            (Expression.Add(Q, Expression.Add(M(K(1e308), SumS()), M(K(3e307), SumR()))), Expression.Add(Q, Expression.Subtract(M(K(1e308), SumS()), M(K(3e307), SumS())))),
+        ];
+        double[] specials = [0.0, -0.0, 1.0, -1.5, 5e-324, -5e-324, 1e308, -1e308, double.MaxValue, double.MinValue, double.PositiveInfinity, double.NegativeInfinity, double.NaN];
+        ExpressionSimplifierOptions[] policies =
+        [
+            ExpressionSimplifierOptions.Default,
+            new() { AggressiveSimplification = true },
+            new() { TrustPolicy = ExpressionTrustPolicy.TrustDeclarations, AggressiveSimplification = true, ExceptionPreservation = ExpressionExceptionPreservation.None },
+        ];
+        foreach (ExpressionSimplifierOptions policy in policies)
+        {
+            foreach ((Expression opposite, Expression historical) in pairs)
+            {
+                Expression merged = new ExpressionSimplifier { Options = policy }.Simplify(opposite);
+                Expression reference = new ExpressionSimplifier { Options = policy }.Simplify(historical);
+                var f = Expression.Lambda<Func<double, double, double, double>>(merged, Q, X, Y).Compile();
+                var g = Expression.Lambda<Func<double, double, double, double>>(reference, Q, X, Y).Compile();
+                foreach (double q in new[] { 0.0, 1.0 })
+                {
+                    foreach (double x in specials)
+                    {
+                        foreach (double y in specials)
+                        {
+                            double a = f(q, x, y), b = g(q, x, y);
+                            Assert.IsTrue(BitConverter.DoubleToInt64Bits(a) == BitConverter.DoubleToInt64Bits(b) || (double.IsNaN(a) && double.IsNaN(b)), $"{policy}: {Text(merged)} gives {a}, {Text(reference)} gives {b} for x={x}, y={y}");
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// <summary>The switch is per thread: another thread keeps F3 while this one runs the engine of <c>master</c>.</summary>

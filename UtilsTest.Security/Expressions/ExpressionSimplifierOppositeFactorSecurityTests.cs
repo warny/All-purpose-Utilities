@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Threading;
@@ -533,6 +534,51 @@ public class ExpressionSimplifierOppositeFactorSecurityTests
         var exact = new ExpressionSimplifier(ExpressionResourceLimits.Unlimited with { MaxStructuralVisits = high });
         Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(expected, exact.Simplify(chain)));
         Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(expected, exact.Simplify(chain)));
+    }
+
+    /// <summary>
+    /// The analysis is bounded: many products of distinct sums with no partner compare with at most
+    /// <see cref="ExpressionSimplifier.OppositeFactorGroups"/> groups each, and a group of many opposite occurrences is merged in one
+    /// canonicalization.
+    /// </summary>
+    [TestMethod]
+    public void OppositeFactorRecognition_IsResourceBounded()
+    {
+        const int Count = 64;
+        ParameterExpression[] p = Enumerable.Range(0, Count).Select(index => Expression.Parameter(typeof(double), "p" + index)).ToArray();
+        Expression distinct = Q;
+        for (int index = 0; index < Count; index++) distinct = Expression.Add(distinct, M(K(2), Expression.Subtract(p[index], Y)));
+
+        var statistics = new SimplificationMetadataStatistics();
+        ExpressionSimplifier.MetadataStatistics = statistics;
+        try
+        {
+            new ExpressionSimplifier().Simplify(distinct);
+        }
+        finally
+        {
+            ExpressionSimplifier.MetadataStatistics = null;
+        }
+
+        Assert.AreEqual(0, statistics.OppositeFactorMerges);
+        Assert.IsTrue(statistics.OppositeFactorComparisons <= (long)ExpressionSimplifier.OppositeFactorGroups * Count * Count, statistics.OppositeFactorComparisons.ToString());
+
+        // Many occurrences of one logical factor, half of them opposite, shared: they cancel, the comparisons stay linear per level.
+        Expression t = M(K(2), Expression.Subtract(X, Y)), u = M(K(2), Expression.Subtract(Y, X));
+        Expression chain = Q;
+        for (int index = 0; index < Count; index++) chain = Expression.Add(chain, index % 2 == 0 ? t : u);
+        statistics = new SimplificationMetadataStatistics();
+        ExpressionSimplifier.MetadataStatistics = statistics;
+        try
+        {
+            Assert.AreEqual("q", Text(new ExpressionSimplifier().Simplify(chain)));
+        }
+        finally
+        {
+            ExpressionSimplifier.MetadataStatistics = null;
+        }
+
+        Assert.IsTrue(statistics.OppositeFactorComparisons <= 4L * Count * ExpressionSimplifier.OppositeFactorGroups, statistics.OppositeFactorComparisons.ToString());
     }
 
     /// <summary>

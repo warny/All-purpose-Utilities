@@ -70,6 +70,12 @@ public partial class ExpressionSimplifier
 
         /// <summary>Whether the sum was collected and is admissible (bounded, no <c>NaN</c>, one finite constant at most).</summary>
         public bool? Admissible;
+
+        /// <summary>
+        /// The orientation-independent signature of the sum (<see cref="SumSignature"/>), once collected: equal for a sum and its
+        /// opposite, a prefilter only, never a proof of a relation.
+        /// </summary>
+        public int Signature;
     }
 
     /// <summary>
@@ -158,14 +164,22 @@ public partial class ExpressionSimplifier
         {
             if (bucket.Count < 2) continue;
 
-            // 2. The groups: each candidate joins the first group whose reference has the same other factors and a related sum.
+            // 2. The groups: each candidate joins the first group of its signature whose reference has the same other factors and a
+            // related sum. The signature (equal for a sum and its opposite) sends every occurrence of one logical factor to the same
+            // sub-bucket whatever the order of collection, so the cap of OppositeFactorGroups only applies to colliding signatures.
             var groups = new List<List<(OppositeCandidate Member, SumRelation Relation)>>();
+            var bySignature = new Dictionary<int, List<List<(OppositeCandidate Member, SumRelation Relation)>>>();
             foreach (OppositeCandidate candidate in bucket)
             {
                 if (!IsAdmissibleSum(candidate)) continue;
+                if (!bySignature.TryGetValue(candidate.Signature, out List<List<(OppositeCandidate Member, SumRelation Relation)>>? signatureGroups))
+                {
+                    bySignature.Add(candidate.Signature, signatureGroups = []);
+                }
+
                 List<(OppositeCandidate, SumRelation)>? joined = null;
                 SumRelation relation = SumRelation.Different;
-                foreach (List<(OppositeCandidate Member, SumRelation Relation)> group in groups)
+                foreach (List<(OppositeCandidate Member, SumRelation Relation)> group in signatureGroups)
                 {
                     OppositeCandidate reference = group[0].Member;
                     if (statistics is not null) statistics.OppositeFactorComparisons++;
@@ -176,8 +190,16 @@ public partial class ExpressionSimplifier
                     break;
                 }
 
-                if (joined is not null) joined.Add((candidate, relation));
-                else if (groups.Count < OppositeFactorGroups) groups.Add([(candidate, SumRelation.Same)]);
+                if (joined is not null)
+                {
+                    joined.Add((candidate, relation));
+                }
+                else if (signatureGroups.Count < OppositeFactorGroups)
+                {
+                    List<(OppositeCandidate Member, SumRelation Relation)> created = [(candidate, SumRelation.Same)];
+                    signatureGroups.Add(created);
+                    groups.Add(created);
+                }
             }
 
             // 3. The merge of each group holding both orientations, then 4. the reconstruction.
@@ -318,6 +340,7 @@ public partial class ExpressionSimplifier
 
         if (terms.Count == 0 || terms.Count > OppositeSumTerms) return false;
         candidate.Terms = terms;
+        candidate.Signature = SumSignature(terms);
         candidate.Admissible = true;
         return true;
     }
@@ -369,6 +392,67 @@ public partial class ExpressionSimplifier
         return true;
     }
 
+    /// <summary>
+    /// The orientation-independent signature of the non-constant signed terms of a sum: the raw hash of each term, signed relative to
+    /// the sign of the term of the smallest hash, summed. A sum and its opposite invert every sign, the reference's included, so they
+    /// have the same signature; the order and the association of the terms do not matter. When the smallest hash is held by terms of
+    /// both signs (a tie no order may break), the signs are ignored altogether. The constant is left out (the relation compares it).
+    /// </summary>
+    /// <param name="terms">The collected terms of an admissible sum.</param>
+    /// <returns>The signature: a prefilter of the groups, equal hashes never prove a relation.</returns>
+    private static int SumSignature(List<(Expression Term, bool IsNegative, int Hash)> terms)
+    {
+        int smallest = int.MaxValue;
+        bool? referenceIsNegative = null;
+        bool ambiguous = false;
+        foreach ((_, bool isNegative, int hash) in terms)
+        {
+            if (hash < smallest)
+            {
+                smallest = hash;
+                referenceIsNegative = isNegative;
+                ambiguous = false;
+            }
+            else if (hash == smallest && referenceIsNegative != isNegative)
+            {
+                ambiguous = true;
+            }
+        }
+
+        int signature = terms.Count * 486187739;
+        foreach ((_, bool isNegative, int hash) in terms)
+        {
+            signature = unchecked(signature + (ambiguous || isNegative == referenceIsNegative ? hash : -hash));
+        }
+
+        return ambiguous ? ~signature : signature;
+    }
+
+    /// <summary>
+    /// Whether the sum of a candidate holds two terms of the same sign whose canonical keys tie although they are written differently
+    /// (free parameters of one type, limitation L-3): such a sum has more than one canonical writing, chosen by the order of
+    /// collection, so a merge of its group could depend on which writing a level met first. The group then keeps its terms, as without
+    /// F3. At most <see cref="OppositeSumTerms"/>² key comparisons, the keys read from the operation's table when stored.
+    /// </summary>
+    /// <param name="candidate">An admissible candidate.</param>
+    /// <param name="scopes">The lexical scope snapshot of the keys.</param>
+    /// <returns><see langword="true"/> when two terms tie.</returns>
+    private static bool HasTiedTerms(OppositeCandidate candidate, ParameterExpression[][] scopes)
+    {
+        List<(Expression Term, bool IsNegative, int Hash)> terms = candidate.Terms!;
+        for (int first = 0; first < terms.Count; first++)
+        {
+            for (int second = first + 1; second < terms.Count; second++)
+            {
+                if (terms[first].IsNegative != terms[second].IsNegative) continue;
+                if (GetCanonicalKey(terms[first].Term, scopes, record: false).CompareTo(GetCanonicalKey(terms[second].Term, scopes, record: false)) != 0) continue;
+                if (!GroupEquals(terms[first].Term, terms[second].Term)) return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Whether two lists of factors are the same multiset: equal raw hashes first, then the raw structural equality.</summary>
     /// <param name="left">The first factors.</param>
     /// <param name="right">The second factors.</param>
@@ -378,6 +462,7 @@ public partial class ExpressionSimplifier
         if (left.Count != right.Count) return false;
         if (left.Count == 0) return true;
         Span<bool> used = left.Count <= OrientedProductFactors ? stackalloc bool[OrientedProductFactors] : new bool[left.Count];
+        used.Clear();
         foreach (Expression factor in right)
         {
             int hash = GetStructuralHash(factor, record: false);
@@ -422,6 +507,7 @@ public partial class ExpressionSimplifier
         static bool Matches(List<(Expression Term, bool IsNegative, int Hash)> left, List<(Expression Term, bool IsNegative, int Hash)> right, bool invert)
         {
             Span<bool> used = stackalloc bool[OppositeSumTerms];
+            used.Clear();
             foreach ((Expression term, bool isNegative, int hash) in right)
             {
                 bool found = false;
@@ -493,6 +579,26 @@ public partial class ExpressionSimplifier
         bool negative = !ReferenceEquals(magnitude, sum);
         if (IsNegativeValue(magnitude)) return false;
         OppositeCandidate oriented = negative ? opposite : group[0].Member;
+
+        // The representative must not depend on which member comes first: every member of the retained orientation has the same
+        // sum and the same other factors, structurally and in the same order (raw equality). Members related Same but written
+        // differently (two associations of one sum, free parameters whose canonical keys tie, L-3) keep the group as it is.
+        SumRelation retained = negative ? SumRelation.Opposite : SumRelation.Same;
+        ParameterExpression[][] scopes = CaptureLexicalScopeSnapshot();
+        foreach ((OppositeCandidate member, _) in group)
+        {
+            if (HasTiedTerms(member, scopes)) return false;
+        }
+
+        foreach ((OppositeCandidate member, SumRelation relation) in group)
+        {
+            if (relation != retained || ReferenceEquals(member, oriented)) continue;
+            if (!GroupEquals(member.Sum, oriented.Sum) || member.Rest.Count != oriented.Rest.Count) return false;
+            for (int factor = 0; factor < member.Rest.Count; factor++)
+            {
+                if (!GroupEquals(member.Rest[factor], oriented.Rest[factor])) return false;
+            }
+        }
 
         // The sum alone would be collected into its terms by the enclosing level and lose its identity of factor: a later level
         // then met x - y and 2 * (x - y) apart, a result that depended on the association ((2 * S + 3 * T) + 2 * S against
