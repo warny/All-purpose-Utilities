@@ -817,7 +817,9 @@ internal static class Simplification
     /// The simplification policy of the campaigns, read once from the <c>S5_AUDIT_POLICY</c> environment variable (S5 P18
     /// Architecture C): absent or <c>default</c> for <see cref="ExpressionSimplifierOptions.Default"/>, otherwise a comma-separated
     /// list of <c>trust</c>, <c>aggressive</c> and the exception categories still preserved, <c>arithmetic</c>, <c>runtime</c>,
-    /// <c>usercode</c> (none listed: no category preserved). <c>permissive</c> stands for <c>trust,aggressive</c>.
+    /// <c>usercode</c> (none listed: no category preserved), and the <c>NaN</c> fold mode <c>nan-conservative</c>,
+    /// <c>nan-mathematical</c> or <c>nan-aggressive</c> (mission NAN; for example <c>nan-aggressive,arithmetic,runtime,usercode</c> is
+    /// the default with the aggressive <c>NaN</c> mode). <c>permissive</c> stands for <c>trust,aggressive</c>.
     /// </summary>
     public static readonly ExpressionSimplifierOptions Policy = ParsePolicy(Environment.GetEnvironmentVariable("S5_AUDIT_POLICY"));
 
@@ -838,6 +840,9 @@ internal static class Simplification
                 "arithmetic" => options with { ExceptionPreservation = options.ExceptionPreservation | ExpressionExceptionPreservation.Arithmetic },
                 "runtime" => options with { ExceptionPreservation = options.ExceptionPreservation | ExpressionExceptionPreservation.Runtime },
                 "usercode" => options with { ExceptionPreservation = options.ExceptionPreservation | ExpressionExceptionPreservation.UserCode },
+                "nan-conservative" => options with { NaNFoldingMode = ExpressionNaNFoldingMode.Conservative },
+                "nan-mathematical" => options with { NaNFoldingMode = ExpressionNaNFoldingMode.Mathematical },
+                "nan-aggressive" => options with { NaNFoldingMode = ExpressionNaNFoldingMode.Aggressive },
                 _ => throw new ArgumentException("Unknown S5_AUDIT_POLICY item: " + item),
             };
         }

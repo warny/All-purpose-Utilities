@@ -196,10 +196,19 @@ internal static partial class Campaigns
                     EffectLeaves.Reset();
                     DiffEval.Outcome a = DiffEval.Evaluate(source, arguments);
                     string logA = string.Join(",", EffectLeaves.Log);
+                    List<string> sourceLog = [.. EffectLeaves.Log];
                     EffectLeaves.Reset();
                     DiffEval.Outcome b = DiffEval.Evaluate(target, arguments);
                     string logB = string.Join(",", EffectLeaves.Log);
                     string valueClass = DiffEval.Classify(a, b, arguments, DiffEval.HasExtremeConstant(body));
+                    if ((logA != logB || DifferentialAnomalies.Contains(valueClass)) && IsAdmittedNaNAbsorption(a, b, sourceLog, EffectLeaves.Log))
+                    {
+                        // Mission NAN: under a non-conservative NaN mode an absorbed operand may lose its evaluations and
+                        // exceptions; only drops are admitted (the target is NaN, its log a subsequence of the source's).
+                        cls = "nan-absorbed";
+                        continue;
+                    }
+
                     if (logA != logB)
                     {
                         cls = "EFFECTS-DIFFER";
@@ -219,7 +228,7 @@ internal static partial class Campaigns
             counts[cls] = counts.TryGetValue(cls, out int n) ? n + 1 : 1;
             var record = new { seed, cls, detail, source = AuditText.Format(body), simplified = simplified is null ? null : AuditText.Format(simplified) };
             writer.Record(record);
-            if (cls != "same" && cls != "refusal") writer.Anomaly(record);
+            if (cls != "same" && cls != "refusal" && cls != "nan-absorbed") writer.Anomaly(record);
             Worker.EndCase();
         }
 
@@ -237,6 +246,30 @@ internal static partial class Campaigns
         foreach (var scenario in scenarios) summary.Append("| ").Append(scenario.Name).Append(" | ").Append(scenario.Observed).Append(" | ").Append(scenario.Expected ? "yes" : "**no**").Append(" |\n");
         writer.Summary(summary.ToString());
         return writer.AnomalyCount;
+    }
+
+    /// <summary>
+    /// Whether a difference between the source and the simplified evaluation is an admitted <c>NaN</c> absorption (mission NAN):
+    /// the policy's <c>NaN</c> mode is not conservative, the simplified evaluation returns <c>NaN</c> without exception, and its
+    /// evaluation log is a subsequence of the source's (evaluations only dropped, never added, repeated or reordered).
+    /// </summary>
+    /// <param name="source">The source outcome.</param>
+    /// <param name="target">The simplified outcome.</param>
+    /// <param name="sourceLog">The source's evaluation log.</param>
+    /// <param name="targetLog">The simplified evaluation log.</param>
+    /// <returns><see langword="true"/> for an admitted absorption.</returns>
+    private static bool IsAdmittedNaNAbsorption(DiffEval.Outcome source, DiffEval.Outcome target, IReadOnlyList<string> sourceLog, IReadOnlyList<string> targetLog)
+    {
+        if (Simplification.Policy.NaNFoldingMode == ExpressionNaNFoldingMode.Conservative) return false;
+        if (target.Exception is not null || target.Value is not double value || !double.IsNaN(value)) return false;
+        if (source.Exception is null && (source.Value is not double sourceValue || !double.IsNaN(sourceValue))) return false;
+        int index = 0;
+        foreach (string entry in sourceLog)
+        {
+            if (index < targetLog.Count && targetLog[index] == entry) index++;
+        }
+
+        return index == targetLog.Count;
     }
 
     /// <summary>A user-code scenario result.</summary>
