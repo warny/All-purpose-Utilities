@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
 using Utils.Mathematics.Expressions;
@@ -66,13 +67,14 @@ internal sealed class ExpressionMetadataTable
 
         /// <summary>The simplifier instance that recorded <see cref="State"/>, or <see langword="null"/>.</summary>
         public object? StateOwner;
-
-        /// <summary>
-        /// The simplifier instance whose <c>NaN</c> fold refused to drop the other operand of this <c>NaN</c> node (mission NAN), or
-        /// <see langword="null"/> when no instance decided a refusal for it. A refusal is the decision of one instance's policy only.
-        /// </summary>
-        public object? NaNRefusalOwner;
     }
+
+    /// <summary>
+    /// The refusals of the <c>NaN</c> fold (mission NAN): each refused <c>NaN</c> node, by reference, with the simplifier instance
+    /// whose policy refused to drop its other operand. Kept apart from the entries and created by the first refusal, so that an
+    /// operation without a refused <c>NaN</c> fold pays nothing for it.
+    /// </summary>
+    private Dictionary<Expression, object>? _nanRefusals;
 
     /// <summary>Looks up the metadata stored for <paramref name="key"/>.</summary>
     /// <param name="key">The node.</param>
@@ -128,10 +130,14 @@ internal sealed class ExpressionMetadataTable
     /// <param name="key">The <c>NaN</c> node kept.</param>
     /// <param name="owner">The deciding simplifier.</param>
     public void SetNaNRefusal(Expression key, object owner)
-    {
-        ref Entry entry = ref GetOrAdd(key);
-        entry.NaNRefusalOwner = owner;
-    }
+        => (_nanRefusals ??= new Dictionary<Expression, object>(ReferenceEqualityComparer.Instance))[key] = owner;
+
+    /// <summary>Whether <paramref name="owner"/> recorded a refusal of the <c>NaN</c> fold for <paramref name="key"/>.</summary>
+    /// <param name="key">The node.</param>
+    /// <param name="owner">The simplifier asking.</param>
+    /// <returns><see langword="true"/> for a refusal recorded by <paramref name="owner"/>.</returns>
+    public bool HasNaNRefusal(Expression key, object owner)
+        => _nanRefusals is { } refusals && refusals.TryGetValue(key, out object? recorded) && ReferenceEquals(recorded, owner);
 
     /// <summary>
     /// Whether two lexical scope snapshots hold the very same scope frames, in the same order: a key built under one is the

@@ -475,6 +475,6 @@ The `NaN` fold got its own axis, `ExpressionSimplifierOptions.NaNFoldingMode` (`
 policy: the historical whitelist is only the fast path, and the inertness step of C2b, which kept `x ^ y` for the S5 P16 reuse of
 the comparer's forms, is gone because every mode drops inert arithmetic, so the comparer's forms and a preparation still agree.
 `UsesHistoricalAdmission` ignores `NaNFoldingMode`, so this axis never moves another rule outside the gate. The presence-based
-refusal shortcut is replaced by records of the operation (`ExpressionMetadataTable.NaNRefusalOwner`). The fold also runs on the
+refusal shortcut is replaced by records of the operation (a dictionary of `ExpressionMetadataTable`, created by the first refusal). The fold also runs on the
 nodes the finalization keeps and inside the additive and multiplicative canonicalizations. See
 [SimplificationPolicies.md](SimplificationPolicies.md) §18 and [SimplifierFlatten.md](SimplifierFlatten.md) §28.

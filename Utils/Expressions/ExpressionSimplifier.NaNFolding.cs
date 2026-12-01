@@ -188,7 +188,8 @@ public partial class ExpressionSimplifier
     /// <para>
     /// Before mission NAN the presence of a <c>NaN</c> node was itself taken as the proof of a refusal (C2b,
     /// <c>HoldsRefusedNaNFold</c>), which a node rebuilt after its own preparation contradicts: it has not been through the fold.
-    /// The refusal is now a record (<see cref="RecordNaNRefusal"/>) of the operation's metadata table, owned by this instance; a
+    /// The refusal is now a record (<see cref="RecordNaNRefusal"/>) of the operation's metadata table (a dictionary of its own,
+    /// created by the first refusal), owned by this instance; a
     /// node without a record is analyzed. Only the operand itself and its direct operands are looked up: constant work.
     /// </para>
     /// </remarks>
@@ -204,9 +205,7 @@ public partial class ExpressionSimplifier
     /// <param name="node">The node.</param>
     /// <returns><see langword="true"/> for a recorded refusal.</returns>
     private bool IsRecordedNaNRefusal(Expression node)
-        => ExpressionResourceBudget.ActiveSession?.SimplificationMetadata is { } table
-            && table.TryGetValue(node, out ExpressionMetadataTable.Entry entry)
-            && ReferenceEquals(entry.NaNRefusalOwner, this);
+        => ExpressionResourceBudget.ActiveSession?.SimplificationMetadata is { } table && table.HasNaNRefusal(node, this);
 
     /// <summary>
     /// Records that the <c>NaN</c> fold of this instance refused to drop the other operand of <paramref name="node"/>, for the

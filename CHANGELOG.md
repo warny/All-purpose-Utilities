@@ -20,9 +20,11 @@ All notable changes to this project will be documented in this file.
   (a reassociation such as `NaN - (10 + R)`, gen#983, which needed five calls). Kept terms keep their order and exceptions.
 - Refusals are records of the operation's metadata table owned by the deciding instance, instead of being inferred from the
   presence of a `NaN` node; nested refusals stay linear.
-- Effect on the S5 corpus: multi-pass cases 179 → 127 (free) / 177 → 125 (bound), gen#983 and gen#3391 (dual convention) are fixed
-  points after one call; no new anomaly, cycle, association-dependent placement or effect difference; three first results now
-  give `NaN`, the source's value, where a zero identity hid the `NaN`. `docs/expressions/SimplifierFlatten.md` §28.
+- A prepared `NaN` operation is folded before its rules (built-in type), so no rule distributes the `NaN` into a node it does not
+  finish (`(x / y) / (0 / 0)` gave `x / (NaN * y)`).
+- Effect on the S5 corpus: multi-pass cases 179 → 95 (free) / 177 → 93 (bound), none of the remaining ones holds a `NaN`; gen#983
+  and gen#3391 (dual convention) are fixed points after one call; no new anomaly, cycle, association-dependent placement or effect
+  difference; six first results now give `NaN`, the source's value, where a zero identity (`0 ^ t`, `t * 0`) hid it. `docs/expressions/SimplifierFlatten.md` §28.
 
 ### Fixed — `omy.Utils` (`ExpressionSimplifier` recognition of opposite sum factors, F3)
 - Two products of the same other factors whose single sum factors are opposite merge their coefficients in one canonicalization:

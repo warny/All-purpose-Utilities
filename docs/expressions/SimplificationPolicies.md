@@ -846,6 +846,10 @@ new ExpressionSimplifier { Options = new() { NaNFoldingMode = ExpressionNaNFoldi
    (§18.4).
 7. Otherwise the operand is kept and the refusal recorded.
 
+The decision is asked before the rules of a prepared node (built-in type: `TryShortCircuitPrepared`, so that no rule distributes
+the `NaN` into a node it does not finish), after them (a node the finalization keeps, the root, a prepared operand, a lambda body,
+the flatten paths), and for each term or factor of a floating-point sum or product holding a `NaN` (the canonicalizations).
+
 ### 18.3 Matrix (other axes at their defaults; checked by evaluation in `ExpressionSimplifierNaNPolicyTests`)
 
 | Other operand | Conservative | Mathematical | Aggressive |
@@ -891,8 +895,7 @@ term is asked on its own, so `NaN + (S(x) + (w = x))` gives `NaN + (w = x)` unde
 ### 18.5 Records of refusals
 
 C2b assumed that a `NaN` node still present had been refused (`HoldsRefusedNaNFold`). A node a rule rebuilds after its own
-preparation contradicts it (gen#3391). A refusal is now recorded in the operation's metadata table (`ExpressionMetadataTable`,
-field `NaNRefusalOwner`), owned by the deciding instance: the same node under the same policy is refused in constant time for the
+preparation contradicts it (gen#3391). A refusal is now recorded in the operation's metadata table (`ExpressionMetadataTable`, a dictionary of its own created by the first refusal, so that an operation without one allocates nothing more), owned by the deciding instance: the same node under the same policy is refused in constant time for the
 rest of the public call, a node without a record is analyzed, and no other instance (the comparer's included) reads it. The
 monotonicity argument of §9.5 still makes a recorded refusal final for any operand that evaluates the node. The records live as long
 as the resource session of the public operation and are released with it.

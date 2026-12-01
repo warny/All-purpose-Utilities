@@ -4755,3 +4755,289 @@ later pairs now merge), `f3shared`, `f3cancel`, `f3partial` as in 27.12. Benchma
 campaign (A/A from −16.9 % to +40.8 %), so the targeted scenarios were measured in one process, F3 on and off interleaved, median of
 six rounds: `f3nomatch16` +2.2 %, `bfsum16` +2.2 %, `knfnegsum8` +1.3 %, `knfprod` +1.0 %; `f3regress` −41 %, `f3pairs16` −93 %
 (12.2 MB against 52.9 MB). Suites: Unit Release 15,276 passed (1 pre-existing ignore), Security 509 (3 pre-existing platform ignores), Functional 383; Debug: the expression tests 2,211, Security 509; both harnesses build.
+
+## 28. Propagation, policies and finalization of `NaN` (mission NAN)
+
+Branch `fix/expression-nan-fold-finalization`, base `master` `4b9a5c4e` (#729, F3, verified as `origin/master`). The last
+prerequisite identified before the dual convention. The owner of the project validated three fold levels (§28.4); the dual
+convention is not integrated and L-3 is not touched.
+
+### 28.1 Baseline and reproductions
+
+The campaigns of #729 were replayed on a detached worktree of the base (`E:\projets\nan-audit\base`), 4,000 seeds and 4,000 nested
+compositions: `stability` free `fixed@2` 175 / `fixed@3` 3 / `fixed@5` 1 / 52 cycles (46 of period 2, 6 of period 3), bound 173 /
+3 / 1 / 0, `converge` 54 anomalies, `canon` 19, `diff`/`effects`/`s3` one each, `comparer` and `terminate` 0, `signs` 0 anomaly.
+The dual convention of §25 was rebuilt by cherry-picking the audit commit `a6e8c669` on each checkout (`S5_SIGN_VARIANT=dual`,
+`S5_KNF_VARIANT=KNF3`).
+
+**gen#983** (default engine, five calls):
+
+```text
+source:  (2 * (-((0 / 0) / (2 * x)))) - ((((y + 10) + (z * x)) + ((z - 1) ** ((1 - x) / (1 / x)))) + ((0.5 * (x - 1E+300)) ** 1))
+pass 1: (NaN - 10) - (y + ((0.5 * (-1E+300 + x)) + ((z * x) + ((-1 + z) ** (x * (1 + (0 - x)))))))
+pass 2: (NaN - y) - ((0.5 * (-1E+300 + x)) + ((z * x) + ((-1 + z) ** (x * (1 + (0 - x))))))
+pass 3: (NaN - (0.5 * (-1E+300 + x))) - ((z * x) + ((-1 + z) ** (x * (1 + (0 - x)))))
+pass 4: (NaN - (z * x)) - ((-1 + z) ** (x * (1 + (0 - x))))
+pass 5: NaN + (0 - ((-1 + z) ** (x * (1 + (0 - x)))))
+```
+
+`0 / 0` folds to a constant `NaN` (`DivisionOfConstants`), which reaches the root as the left operand of `NaN - (10 + (y + …))`.
+`SubstractionWithAddition` rebuilds `(NaN - 10) - R`: `FinishesRebuilt` refuses the non-finite constant, and
+`CanonicalizeReassociation` returned `null` on a `NaN` term, deliberately leaving it to the fold of the next preparation. Each call
+peels one term, then the whitelist refuses the last one, a power (inert, but outside `IsEliminableFloatingOperand`). Two causes:
+an **unfinalized reassociation** and a **historical refusal** of an inert operand. Minimal reproduction: `NaN - (a + (b + x ^ y))`.
+
+**gen#3391** (dual convention, `fixed@2`):
+
+```text
+source:  ((x - (((10 ** 1) ** -1) * ((0 / 0) / (1 / x)))) - x) - ((y * 10) - ((0 + y) - ((x / x) - z)))
+pass 1: z + ((0 - (x / x)) + ((-9 * y) + (-0.1 * ((NaN * x) / 1))))
+pass 2: NaN
+```
+
+`DivisionOfDivision` rewrites `NaN / (1 / x)` as `(NaN * x) / 1` and transforms the product with `TransformCore` inside the rule:
+the node `NaN * x` is finalized (`Rebuilt`) but never folded, because the fold only ran in `PrepareExpression`, and the rule wraps
+it. The wrapped product is two levels below the next fold, which only looks one level deep. A different cause: a **node a rule
+transforms and wraps** escapes the fold. Minimal reproduction: `0.1 * (NaN / (1 / x))`. The dual convention only moves the
+coefficient that exposes it; on `master` the same term was absorbed by an additive parent.
+
+A third mechanism appeared in the branch's own campaign (32 two-call cases, `(x / y) / (0 / 0)`): the rules run before the fold,
+so `DivisionOfDivision` distributes the prepared `NaN` into `y * NaN`, which the commutation rebuilds as `NaN * y` without finishing
+it (a **NaN distributed by a rule**, phase I).
+
+### 28.2 Map of the fold (phase B)
+
+| Site | Before | After |
+|---|---|---|
+| `TransformWithinBoundary` (root), `PrepareExpression`, `RebuildLambdaExpression` | `FoldNaNOperand`, two paths (historical / policy) | `FoldNaNOperand`, one path |
+| Flatten paths (`TransformLevel`, spine, grouped quotients) | `FoldNaNOperand` of the child results | unchanged |
+| `TransformPrepared` (every node, before the rules) | — | `TryShortCircuitPrepared` (built-in type only) |
+| `FinalizeExpression` (a kept binary node) | — | `TryFoldNaNOperation` |
+| `CanonicalizeAdditiveTerms` | `NaN` term kept, `CanonicalizeReassociation` gave up | `TryAbsorbAdditiveNaN` before the pinned split and after the constant aggregation |
+| `BuildCanonicalProduct` | `NaN` factor kept | `TryAbsorbMultiplicativeNaN` before the pinned split and after the constant fold |
+| `FinishReassociation`, `FinishProduct`, `FinishDivision` | non-finite constant refused (`IsFinishableOperand`) | unchanged: the nodes they build are reached by the above |
+| `TryOrientNegatedSum`, `IsAdmissibleSum`, `CollectOppositeSumTerms`, `CanonicalizeFactoredCoefficient` | refuse a `NaN` term | unchanged (never reached by a `NaN` term of a floating-point sum any more; kept as guards) |
+
+Removed: `FoldNaNOperandHistorical`, `FoldNaNOperandWithPolicy`, `HoldsRefusedNaNFold`, the `IsInertArithmetic` step of the fold,
+the `NaN` refusal of `CanonicalizeReassociation`. `IsEliminableFloatingOperand` stays as the fast path; `IsInertArithmetic` keeps its
+role in the S5 P16 reuse.
+
+### 28.3 Architecture (phase C)
+
+Three separate decisions, in `ExpressionSimplifier.NaNFolding.cs`:
+
+1. **Recognition** (`TryGetNaNOperand`, `IsNaNCandidateOperation`): an ordinary, method-less, unchecked, non-lifted `double`/`float`
+   `+ - * /` with a `NaN` operand (the constant, its negation, or a candidate operation of two constants one of which is `NaN`,
+   generalized from `c - NaN` for the derived simplifiers' rebuilt pairs), or a floating-point sum or product holding a `NaN`
+   term. `Power` is excluded structurally (`Expression.Power` carries `Math.Pow`, refused by `Method is null`), so is every
+   operator with a method.
+2. **Authorization** (`CanAbsorbIntoNaN`, the only one): aggressive → yes without analysis; recorded refusal → no; whitelist → yes;
+   ordinary permission (`CanDiscard(AnalyzeWithinOperation)`) → yes; mathematical derogation (§28.4) → yes; otherwise no, recorded.
+3. **Reconstruction**: the `NaN` constant (payload kept, as before), or the `NaN` constant followed by the kept terms or factors in
+   source order (`NaN + (F(1) + F(2))`), recorded as a refusal.
+
+The path without `NaN` adds one virtual call and two type switches per transformation visit (`TryShortCircuitPrepared`), and one
+scan of the collected terms per canonicalization (a type test per term).
+
+### 28.4 Policies (phases D, E)
+
+The API and the matrix are in [SimplificationPolicies.md](SimplificationPolicies.md) §18. `ExpressionNaNFoldingMode`
+`Conservative` (default) / `Mathematical` / `Aggressive`, property `ExpressionSimplifierOptions.NaNFoldingMode`, as proposed by the
+mission; no deviation. `UsesHistoricalAdmission` ignores the axis.
+
+**Conservative** asks the ordinary permission: the historical refusals of discardable operands disappear (inert powers, total
+trusted functions, widening conversions, checked floating-point arithmetic, clock reads, local blocks, invoked lambdas over pure
+code).
+
+**Mathematical** adds the walk `CanDiscardMathematically`: the infrastructure distinguishes the behavior of a member from that of
+its children only at the node level, so the walk visits the call structure once, classifying each node alone
+(`ExpressionMethodBehaviors.Classify`, `ExpressionBehaviorRules.IntrinsicBinary`/`IntrinsicUnary`) and lifting the exception flags
+of a called member that is deterministic, side-effect free, known (verified, or declared under `TrustDeclarations`) and, unless
+`AggressiveSimplification`, non-allocating. Arguments and receivers are walked with the same rule; an intrinsic operator keeps
+its exceptions; a possibly null receiver keeps its runtime exception unless that category is not preserved; every other node
+family needs the ordinary permission for its subtree. `S((double)(10 / i))` is kept (the division's exception), `S(F())` too,
+`Math.Round(x, i)` is dropped (verified partial function).
+
+**Aggressive** drops without analysis. The tests show by evaluation that the dropped evaluations no longer happen (calls,
+assignments, throws, allocations), and that the engine still validates its input, keeps its budgets and stack guard, runs no user
+code and reads no opaque node beyond the conservative mode.
+
+### 28.5 Operators (phase F)
+
+Folded: ordinary `+ - * /` of `double` and `float`, and the negation of a `NaN` (`TryFoldNegation`). Characterized and **not**
+folded under any mode (tests `AggressiveNaN_DoesNotFoldNonAbsorbingOperators`, `NaN_PowerExceptions_ArePreserved`): `Power`
+(`NaN ^ 0` and `1 ^ NaN` are `1`), `%`, comparisons (`NaN < t` is `false`), conversions, `Math.Min`/`Math.Max` and other
+functions, user-defined operators, lifted nullable operators. Checked floating-point addition is an operand the fold may drop (it
+cannot throw), not a recognized operator. The payload contract is unchanged (the source's constant is returned).
+
+### 28.6 Finalization of rebuilt nodes and canonicalization (phases G, H, I)
+
+The fold of a node the finalization keeps catches what a rule transforms and wraps (gen#3391). The canonicalizations absorb a
+`NaN` term before anything groups it: each other term is asked on its own (a collection is not a permission), the kept ones stay
+pinned in source order with their exceptions. A `NaN` produced while canonicalizing (`Infinity - Infinity` by
+`AggregateAdditiveConstants`, `0 * Infinity` by `NormalizeProductFactors`) is absorbed by the second call of each absorption,
+after the aggregation. `CanonicalizeReassociation` no longer gives up on a `NaN` term, so `NaN - (10 + R)` is `NaN` at the first
+call (gen#983). The priority recognition (`TryShortCircuitPrepared`) folds a prepared `NaN` operation before its rules, so no rule
+can distribute the `NaN` into a node it does not finish; only `NaN` constants are recognized, so the symbolic identities on
+parameters (`x * 0 → 0`, S3) are untouched. Constant pairs keep their primitive evaluation (`NaN * 0`, `0 / NaN`, `NaN - NaN`,
+`-(NaN)`, `0 - NaN` all give `NaN`). It is limited to the built-in type: a derived simplifier's rules keep observing the `NaN` node.
+No second general pass was added, and `TransformCore` is never run again on a whole expression for the fold.
+
+Effect on the values: three first results of the corpus that gave `0` now give `NaN`, the source's value
+(`0 ^ (x^-2 + (-1)^0.5)`: the inner `NaN` used to be kept, and `0 ^ t → 0` hid it).
+
+### 28.7 Refusals and complexity (phases K, O)
+
+A refusal is recorded in the operation's `ExpressionMetadataTable` (a dictionary created by the first refusal, keyed by node, holding the deciding instance): constant-time for
+the rest of the public call, never read by another instance (the comparer's own simplifier included), released with the resource
+session. An unrecorded `NaN` node is analyzed (no presumption of refusal). In aggressive mode nothing is recorded or refused but
+by the domain. The nested refused folds of C2b stay linear: on `NaN + (NaN * (… F()))` and `NaN + S * (NaN + S * (… F()))` the
+number of behavior analyses is the same at 64, 128 and 250 levels (`NestedRefusedFolds_StayBounded`, internal counters
+`NaNFoldAnalyses`, `NaNRefusalRecordHits`), and the structural visits of the default are **lower** than on the base (31,380 against
+92,884 at 250 levels for the first family, 248,762 against 373,259 for the second), because a level absorbs the terms it may drop
+instead of keeping them for every comparison above (measured on the first version of the branch, before the priority
+recognition). The mathematical walk visits each node once and is charged to the structural
+budget; the whitelist keeps its stack guard.
+
+### 28.8 Comparer (phase L)
+
+The comparer simplifies with the default policy, now the conservative mode: `NaN + Sin(x)` equals `NaN` for it, consistently in
+`Equals` and `GetHashCode`; `NaN + F(x)` never does, whatever instance ran before. The S5 P16 reuse of the comparer's forms remains
+valid without a new metadata: it requires inert arithmetic, which every mode drops, so a preparation by an instance of any mode
+builds the comparer's tree. The P19d memo is per operation and keyed by the comparer's own simplifications, unaffected.
+
+### 28.9 Interactions with K/N/F and F3 (phase M)
+
+The `NaN` refusals of `TryOrientNegatedSum`, `IsAdmissibleSum`, `CollectOppositeSumTerms` and `CanonicalizeFactoredCoefficient` are
+kept: a floating-point sum holding a `NaN` term is absorbed before the merges, orientations and F3 run, so they no longer see one
+from the canonicalization, but they still guard sums built elsewhere (factored coefficients). The three F2 corrections of #729,
+the 23 placements of #728, the F3 group selection, cancellations and multiplicities are unchanged (`signs` identical record by
+record, §28.10).
+
+### 28.10 Campaigns (phase R)
+
+Branch against base, comparing the **sets** of anomalies record by record (4,000 seeds, 4,000 nested compositions):
+
+| Campaign | Base | Branch | Difference |
+|---|---|---|---|
+| `terminate` (66,270), `comparer` | 0, 0 | 0, 0 | none |
+| `converge` (70,745) anomalies | 54 | 54 | same records (46 + 6 L-3 cycles, 2 `error@1`) |
+| `canon`, `diff`, `effects`, `s3` | 19, 1, 1, 1 | 19, 1, 1, 1 | same records |
+| `stability` free: `fixed@2` / `fixed@3` / `fixed@5` / cycles | 175 / 3 / 1 / 52 | 94 / 1 / 0 / 52 | 84 records resolved, none added; no remaining case holds a `NaN` |
+| `stability` bound | 173 / 3 / 1 / 0 | 92 / 1 / 0 / 0 | 84 records resolved, none added |
+| `signs` (102 records), with and without the dual convention | 0 anomaly | 0 anomaly | identical records |
+| `inventory` | 76 rules | 76 rules | same order |
+
+Changed first results: `converge` 270 of 70,745 (267 held a `NaN` in the base result), `terminate` 241 of 66,270 (238),
+`diff` 2, `effects` 2. Convergence categories that change: `fixed@2` → `fixed@1` 81, `fixed@3` → `fixed@1` 2, `fixed@5` → `fixed@1`
+1 (gen#983), `fixed@0` → `fixed@1` 10 (the `nanabs` and `nanpow` families, now folded at the first call); none in the other
+direction. The six results without a `NaN` in the base result go from `0` to `NaN`, each the value of the source (checked by
+hand: `0 ^ NaN`, `(±0 ^ NaN) ^ 2`, `1E+300 * (NaN + 2^z) * 0`), where the S3 identities `0 ^ t → 0` and `t * 0 → 0` used to hide the
+`NaN` the source computes. The first version of the branch, without the priority recognition, resolved 52 cases and left 32
+`(x / y) / (0 / 0)` cases at `fixed@2` (§28.1); the final version resolves 84.
+
+Classification of the differences: (1) **convergence**: every resolved multi-pass case held a `NaN` in its first result; (2) **new
+conservative folds**: `nanabs` and `nanpow` families (`fixed@0` → `fixed@1`: the source was a fixed point because the default
+refused the fold), `NaN + Sqrt(-(y*y))`, `NaN + (Next() ** 2 + (0 - x ** 2))` absorbing its inert term and keeping the effectful
+one; three value improvements (`0` → `NaN`, the source's value); (3) **mathematical**: none on the corpus (no deterministic throwing
+function in the generators; covered by the unit matrix); (4) **aggressive**: every changed record is one of the 10 `effects` seeds classified `nan-absorbed` (the simplified evaluation returns `NaN`
+without exception and its log is a subsequence of the source's: `NaN * EffectLeaves.Spy`, `NaN + Fail() + …`); the other campaigns
+are identical to the conservative mode. The permissive policy with the aggressive mode gives the same anomaly sets as the
+permissive policy and the same 10 admitted absorptions; (5) **unauthorized regressions**: none
+(no new cycle, multi-pass case, association divergence, comparer violation, type change, exception or effect difference). Under
+the permissive policy of P18C (`S5_AUDIT_POLICY=permissive`), base and branch give the same anomaly sets (`converge` 54, `diff` 46,
+`effects` 1, `terminate` 0).
+
+### 28.11 The dual convention replayed (phase S)
+
+`a6e8c669` cherry-picked on the branch (`E:\projets\nan-audit\dual`), against the dual on `master` (`E:\wt\f3-dual`):
+
+| | dual on `4b9a5c4e` | dual on the branch |
+|---|---|---|
+| gen#3391 | `fixed@2` | `fixed@1` (conservative mode) |
+| gen#983 | `fixed@5` | `fixed@1` |
+| gen#643 | resolved | resolved |
+| the ten placements of §25.12, bound association-dependent placements | one structure each, 0 | identical `signs` records |
+| `converge` multi-pass (`fixed@2` / `fixed@3` / `fixed@5`) | 175 / 3 / 1 | 93 / 1 / 0 |
+| cycles | 46 + 6 | 46 + 6 |
+
+No other anomaly appears under the dual; the dual stays outside the production engine.
+
+### 28.12 Complexity and performance (phase T)
+
+**Complexity points** (`run-audit.ps1 -Campaigns complexity -Unlimited -StopAfterSeconds 10`, the 35 families of the script):
+the 299 points both checkouts measured have identical counters (visits, rule applications, comparer simplifications, user calls,
+result size, re-entries). The base crashed once on `sharedneg` n = 14 (a transient process failure; replayed alone, both
+checkouts give 71 visits and 28 comparer simplifications), and stopped `e` at 18 and `r` at 14 on the 10-second wall clock, so the
+branch has five more points. **DAG probes** (`run-dagprobe.ps1`, the 12 families of §24): 51 common points, identical except
+`mdagnan`, where the `NaN` folds at the first level: transform visits −25 % (524,297 → 393,219 at n = 16), structural visits
+262,164 → 2, the same result; `mdagnan` 20 completes the unlimited run on the branch. `mdag2` 16 and 20 were killed by the watchdog
+on the base only, under load (timing, not attributed).
+
+**Families of the mission**: on the nested refused folds the number of behavior analyses is constant in the depth (§28.7); the
+mathematical walk costs one structural visit per node of the call structure (`MathematicalWalk_IsCountedInTheBudget`); the
+aggressive mode analyzes nothing.
+
+**Benchmarks** (`tests/ExpressionTracingBench/run-campaign.ps1`, baseline the worktree of `4b9a5c4e`, A/A copy of its binaries;
+34 scenarios over 3 rounds, then the scenarios without `NaN` again over 5 rounds after the allocation fix below):
+
+| Scenario | Baseline | A/A | Branch | Allocated |
+|---|---:|---:|---:|---:|
+| 17 scenarios without `NaN` (`scalar` … `bfsum16`, K/N/F, F3), 5 rounds | | −2.7 % to +1.2 % | +0.3 % to +4.4 % (median +2.1 %) | identical (+8 B: one field of the table) |
+| `nanpow16` (`NaN + w(NaN + …)` over powers) | 1,003 µs | +1.8 % | −98.8 % | 706,546 → 13,907 B |
+| `nanabs16` (over `Abs`) | 1,023 µs | +1.3 % | −98.8 % | 877,916 → 3,968 B |
+| `nanrefused64` (C2b family C, 64 levels), default / mathematical / aggressive | 299–306 µs | −2.0 % to +3.8 % | −15.5 % / −12.1 % / −96.3 % | 83,513 → 52,985 / 66,897 / 4,632 B |
+| `nanround-math` (`NaN + Round(x, 2)`, mathematical) | 1,874 ns | −0.2 % | −41.5 % | 2,144 → 288 B |
+| `nancall-aggr` (`NaN + F()`, aggressive) | 1,559 ns | −0.4 % | −53.4 % | 2,008 → 96 B |
+| `nansum16`, `nansumcalls8`, `nanprod8` | 49 / 49 / 27 µs | −2.0 % to +1.6 % | −60.1 % / −21.5 % / −65.2 % | fewer |
+| `nandag10` (`NaN + dag10`) | 965 µs | +0.7 % | +3.2 % | identical |
+| `nanreassoc` / `nanreassocx2` (gen#983 shape, one / two calls) | 265 µs / 372 µs | +0.8 % / −0.2 % | +2.8 % / −25.4 % | 320,745 → 319,441 B / 432,818 → 323,489 B |
+| `nandivdiv` / `nandivdivx2` (`(x / y) / (0 / 0)`) | 2,126 / 4,009 ns | −0.7 % / −3.5 % | −42.5 % / −66.3 % | 2,216 → 1,312 B |
+
+Reading: every `NaN` scenario costs less, often by an order of magnitude, and the cost of reaching the fixed point falls further
+(gen#983 shape −25 % over two calls). The first measurement showed deterministic extra allocations without any `NaN` (+448 B on
+`neg2sum16`, +16 KB on `f3ctrl16`): the refusal owner had been added as a field of every entry of the metadata table. It now lives
+in a dictionary of the table created by the first refusal, and the allocations are back to the baseline. The path without `NaN`
+keeps a small time cost, about +2 % (up to +4.4 % on `lambda`, `neg2sum16`, `negmul8`), beyond the A/A band: the priority hook is a
+virtual call per transformation visit, and every additive and multiplicative canonicalization scans its terms once for a `NaN`.
+
+### 28.13 Tests (phases P, U)
+
+- `ExpressionSimplifierNaNFoldingTests` (Unit, `S5-NaN`): numeric operands of every class for both types, inert arithmetic, pure
+  intrinsics, `NaN` produced by constant folding, gen#983 and gen#3391 fixed after one call, rebuilt nodes, priority recognition,
+  power exceptions, evaluation order of kept terms, non-absorbing operators under the aggressive mode, rule admission, option
+  validation, isolation (96 concurrent simplifications over the three modes), comparer.
+- `ExpressionSimplifierNaNPolicyTests` (Unit, `S5-NaN`): the conservative, mathematical and aggressive tests of the mission and the
+  matrix of §18.3, each checked by evaluation (outcome and call log).
+- `ExpressionSimplifierNaNPolicySecurityTests` (Security): no user code run, no opaque node read or reduced, impersonated trusted
+  function never trusted, structural limits (nodes, depth, work, stack) under the aggressive mode, dropped control flow compiles.
+- Adapted, because they pinned a historical refusal the mission removes (assertions kept or strengthened): the C2b matrix
+  (`ExpressionSimplifierPolicyNaNTests`: the default now follows the matrix; `InertPower_IsFoldedUnderEveryPolicy`,
+  `Default_IsTheConservativeMode`; the examples that no longer separate the policies use an unknown call and the aggressive mode),
+  `Simplify_NaNWithThrowingOrCheckedOperands_KeepsThem` (a checked double addition and a checked int-to-double conversion cannot
+  throw and fold; a checked integral addition and a checked double-to-int conversion are added and still throw), and three Security
+  tests of C2b, whose reference without analysis is now the aggressive mode or the internal analysis counter.
+- Mutations: nineteen targeted mutations, each applied alone and restored: the unconditional aggressive mode (14 Unit + 5 Security
+failures), the ordinary permission (31 + 7), the priority recognition (1), the argument walk (3), the derogation outside the
+mathematical mode (7), the null receiver (1), the refusal records taken as presence (8) or removed (Security 1), the uncharged
+mathematical walk (Security 1), the finalization fold (1, a derived rule wrapping a transformed node), the additive (3) and
+multiplicative (3) absorptions, the order of the kept terms (1) and the rule admission of the axis (1) are detected. Equivalent or
+masked, documented: removing the operator filter (`IsOrdinaryBinaryArithmetic` only covers the four operators, and
+`Expression.Power` carries a method), ignoring the declaration trust or the side effects inside the walk (the prefilter of
+`CanAbsorbIntoNaN` refuses unknown code and side effects of the whole operand first), sharing a refusal with another instance (a
+nested public operation starts with an empty metadata table, and the comparer's simplifier, the only other instance in an
+operation, applies the strictest policy, which every recorded refusal implies).
+
+### 28.14 Remaining limits
+
+- A derived simplifier keeps the historical order (rules, then the fold): its rules can still distribute a `NaN` that the next
+  call folds.
+- The mathematical walk treats a property getter, an indexer and a constructor as ordinary code (no derogation): a `[Deterministic]`
+  getter that may throw keeps its operand.
+- A `NaN` hidden behind more than one level of a node no fold sees (a rule building `(x * (y * NaN)) / z` raw) is folded by the
+  next call; none is left in the corpus.
+- The aggressive mode does not avoid preparing the operand it drops (phase J): the operand is prepared before the node's fold, as
+  in every mode. Avoiding it would need the transformer to decide before preparing the sibling, a change of `ExpressionTransformer`
+  deferred; the result is correct and the security validations apply.
+- The path without `NaN` costs about +2 % (§28.12).
+- L-3 (free-parameter ties) and the dual convention are out of scope.
