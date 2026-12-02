@@ -72,11 +72,14 @@ Remove-Item Env:\S5_AUDIT_POLICY
 Set `S5_AUDIT_BIND=1` to run the `stability` campaign on every case wrapped in a lambda that binds its free parameters (in order
 of first occurrence): the cycles that remain are not the free-parameter ties of the S4 order (documented limitation L-3).
 
-Set `S5_SIGN_VARIANT` to run any campaign under a sign normalization variant of `SimplifierFlatten.md` §25 (`ref`, `V1b`, `C1`,
-`V1bC1`, `V1`, `V1C1`, `V1C2`, `C2`, `dual`, `dualC2`). The variants live in an audit checkout only (their internal switches are not part
-of `master`). `ref` runs on any checkout; any other variant fails the run (exit code 3) when a switch it needs is missing or does
-not read back its value, and the summaries of `signs` and `reference` print the requested and the effective variant. Under a
-variant the `reference` campaign compares the variant with `ref` (every normalization off).
+Set `S5_SIGN_VARIANT` to run any campaign under a sign convention of `SimplifierFlatten.md` §25 and §29: `ref` (the dual convention
+switched off, the engine of `master` `faad13a2`) or `dual` (the default of the engine since mission DUAL; internal switch
+`DualSignConventionDisabled`). `ref` runs on any checkout; `dual` fails the run (exit code 3) on a checkout without the switch, and
+so does a switch that does not read back its value. The audit variants of §25 (`V1b`, `C1`, `V1bC1`, `V1`, `V1C1`, `V1C2`, `C2`,
+`dualC2`) are not part of the engine and are refused with an explicit error (harness failure, exit code 3). The summaries of `signs`
+and `reference` print the requested and the effective convention. Under a convention the `reference` campaign compares it with
+`ref`; without one it reads `DualSignConventionDisabled` when the checkout has it. The families `dualsubpos`, `dualsubneg`,
+`dualmix`, `dualnocoef`, `dualshared`, `dualfactored`, `dualquot` and `dualinv` measure the convention.
 
 Set `S5_KNF_VARIANT` to run any campaign under a combination of the corrections of `SimplifierFlatten.md` §26: `ref` (the three
 off, the engine of `master` `b44a1c07`), `K`, `N`, `F`, `KN`, `KF`, `NF` or `KNF` (the default of the branch). The switches are
