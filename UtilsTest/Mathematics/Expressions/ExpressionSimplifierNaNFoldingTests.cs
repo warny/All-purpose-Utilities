@@ -395,6 +395,7 @@ public class ExpressionSimplifierNaNFoldingTests
         Expression simplified = simplifier.Simplify(Expression.Divide(NaN, Log(1, X)));
         Assert.IsTrue(IsNaN(simplified, typeof(double)), Text(simplified));
         Assert.IsTrue(simplifier.FirstKept, "the node's own operands are refused first");
+        Assert.IsTrue(simplifier.SecondFolded, "the decision on other operands ignores the record of the node");
     }
 
     /// <summary>
@@ -406,12 +407,17 @@ public class ExpressionSimplifierNaNFoldingTests
         /// <summary>Gets whether the first decision kept the node.</summary>
         public bool FirstKept { get; private set; }
 
+        /// <summary>Gets whether the second decision, on other operands, folded the node.</summary>
+        public bool SecondFolded { get; private set; }
+
         /// <inheritdoc/>
         protected override Expression FinalizeExpression(Expression e, Expression[] parameters)
         {
             if (e.NodeType != ExpressionType.Divide) return base.FinalizeExpression(e, parameters);
             FirstKept = base.FinalizeExpression(e, parameters) is not ConstantExpression;
-            return base.FinalizeExpression(e, [parameters[0], Expression.Constant(2.0)]);
+            Expression second = base.FinalizeExpression(e, [parameters[0], Expression.Constant(2.0)]);
+            SecondFolded = second is ConstantExpression;
+            return second;
         }
     }
 
