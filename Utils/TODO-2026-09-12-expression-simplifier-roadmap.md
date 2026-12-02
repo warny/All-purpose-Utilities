@@ -5481,7 +5481,7 @@ nodes and inside the additive and multiplicative canonicalizations (explicit and
 operation owned by the instance. New public axis `ExpressionSimplifierOptions.NaNFoldingMode` (`Conservative` default,
 `Mathematical`, `Aggressive`), validated by the owner, read by the fold alone. Multi-pass cases 179 → 95 free / 177 → 93 bound,
 no new anomaly; dual convention: gen#3391 fixed at the first call, the ten placements and gen#643 unchanged. Next: the dual
-convention. Record: `docs/expressions/SimplifierFlatten.md` §28, `docs/expressions/SimplificationPolicies.md` §18.
+convention. Record: `docs/expressions/SimplifierFlatten.md` §28, `docs/expressions/SimplificationPolicies.md` §18. Review of #730 (2026-12-02): call-site behaviors of method-bearing nodes (lifted unwrapping, user short-circuits), exact-operand refusal records keyed by instance, bounded whitelist, structural oracle for the `effects` campaign (§28.15).
 ## Execution-optimizer stages
 
 These remain separate from the simplifier stages above.

@@ -887,7 +887,13 @@ exceptions of any category lifted). Its receiver and arguments are walked the sa
 exceptions (an integral division is never derogated); a possibly null receiver keeps its runtime exception unless the category is
 not preserved; any other node family (member read, block, lambda, conditional…) needs the ordinary permission for its whole
 subtree. Each node is visited once and charged to the structural budget; no function is executed to check it; the provenance check
-of A-10 applies (an impersonating method is unknown code).
+of A-10 applies (an impersonating method is unknown code). Review P1.1/P1.3: a method-bearing node keeps what its
+site does besides calling the method, under the ordinary permission (`ExpressionBehaviorRules.UnaryMethodSite`/`BinaryMethodSite`,
+shared with the analysis): the unwrapping of a nullable operand by a lifted conversion not lifted to null (`(double)m`, `m` of type
+`S?`) is a runtime exception of the site, never derogated, and a user short-circuit (`AndAlso`/`OrElse` over a user `&`/`|`, which
+also calls `op_False`/`op_True`) is unknown code. The walk is a short dispatch over named handlers
+(`CanDiscardMethodCallMathematically`, `CanDiscardBinaryMathematically`, `CanDiscardUnaryMathematically`), each stating the
+obligations of its node family.
 
 Determinism alone is not enough: a `[Deterministic]` function next to an assignment of the same block is kept. In a flat sum each
 term is asked on its own, so `NaN + (S(x) + (w = x))` gives `NaN + (w = x)` under `Mathematical`.
@@ -898,7 +904,12 @@ C2b assumed that a `NaN` node still present had been refused (`HoldsRefusedNaNFo
 preparation contradicts it (gen#3391). A refusal is now recorded in the operation's metadata table (`ExpressionMetadataTable`, a dictionary of its own created by the first refusal, so that an operation without one allocates nothing more), owned by the deciding instance: the same node under the same policy is refused in constant time for the
 rest of the public call, a node without a record is analyzed, and no other instance (the comparer's included) reads it. The
 monotonicity argument of §9.5 still makes a recorded refusal final for any operand that evaluates the node. The records live as long
-as the resource session of the public operation and are released with it.
+as the resource session of the public operation and are released with it. Review P2.3: a record is keyed by the pair
+(node, instance), so another instance (the comparer's simplifier, the only other one in an operation; a nested public operation starts
+with an empty table) neither reads nor overwrites it, and it is read and written only when the decision is about the node's own
+operands (a finalization handed other prepared operands decides without records). Review P2.2: the whitelist fast path visits at most
+64 nodes (`EliminableWhitelistVisits`), then the charged analysis decides, so the uncharged work per decision is constant whatever the
+sharing of the operand.
 
 ### 18.6 Guarantees under every mode
 

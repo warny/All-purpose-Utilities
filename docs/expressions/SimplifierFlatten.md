@@ -5041,3 +5041,66 @@ operation, applies the strictest policy, which every recorded refusal implies).
   deferred; the result is correct and the security validations apply.
 - The path without `NaN` costs about +2 % (§28.12).
 - L-3 (free-parameter ties) and the dual convention are out of scope.
+
+### 28.15 Review corrections (PR #730)
+
+The review kept the API, the three modes, `CanAbsorbIntoNaN` and the priority recognition, and asked for the following.
+
+**P1.1 / P1.3 — behaviors of a call site.** Confirmed historical defect of the behavior analysis, independent of the fold:
+`VisitUnary`/`VisitBinary` classified a method-bearing node by its method alone. A lifted conversion that is not lifted to null
+(`(double)m`, `m` of type `S?`, a declared conversion `S -> double`, checked or not) unwraps `m` and throws
+`InvalidOperationException` for `null` before the method runs, so under `TrustDeclarations` with runtime exceptions preserved the
+ordinary permission (not only the derogation) dropped it. A user short-circuit (`AndAlso`/`OrElse` over a user `&`/`|`) also runs
+`op_False`/`op_True`, which the node does not reference. Correction, shared by the analysis and the walk:
+`ExpressionBehaviorRules.UnaryMethodSite` (`MayThrowRuntime` for an unwrapping lifted node, nothing for a node lifted to null or not
+lifted) and `BinaryMethodSite` (unknown code for a user short-circuit; lifted comparisons and lifted arithmetic never unwrap into an
+exception). Custom conversions are not passed through `IntrinsicUnary`. Reproductions: `ExpressionBehaviorOperatorSiteTests`
+(analysis and permissions only) and `MathematicalNaN_PreservesNullableUnwrappingExceptions` (null and non-null inputs, checked and
+unchecked, lifted and not lifted, four preservation sets, three modes: the unwrapping exception stays unless runtime exceptions are
+not preserved or the mode is aggressive). Audited without change (P2.4): possibly null receivers, argument exceptions and nested
+deterministic functions (walked), user conditionals (classified by the analysis), checked custom operators (the method decides).
+
+**P2.1.** `CanDiscardMathematically` is a short dispatch over `CanDiscardMethodCallMathematically`, `CanDiscardBinaryMathematically`,
+`CanDiscardUnaryMathematically` and the leaf case, each documenting the obligations of its node family.
+
+**P2.2 — whitelist budget.** `IsEliminableFloatingOperand` walks occurrences without charging the budget; it now stops after 64
+visits (`EliminableWhitelistVisits`) and leaves the decision to the charged analysis. Shared additive and multiplicative DAGs under
+`NaN` end, in every mode and on a 256 KiB stack, with the fold or a controlled `Work`/`StructuralWork` refusal once the node limit is
+lifted, and with a `Nodes` refusal under the default limits (Security tests `WhitelistFastPath_IsBoundedThenCharged`,
+`SharedArithmeticDags_StayBounded`).
+
+**P2.3 — records.** `TryFoldNaNOperation` is called with the node's own operands everywhere but in `FinalizeExpression`, whose
+parameters are the prepared operands; a record is now read and written only when the operands are the node's own (by reference),
+and keyed by (node, instance), so the comparer's simplifier, the only other instance in an operation, neither overwrites nor reads
+it (a nested public operation starts with an empty table). Tests: `NaN_RefusalRecord_DescribesTheNodesOwnOperands` (the
+finalization's own decision), `NaN_RefusalTable_KeysByNodeAndOwner`.
+
+**P1.2 — the `effects` campaign.** The acceptance "`NaN` result and log subsequence" is removed. The conservative and mathematical
+modes keep the historical strict check (the generated leaves are unknown code, never derogated). The aggressive mode is checked
+against `NaNAbsorptionOracle`, built from the source alone: every necessarily-`NaN` node (a `NaN` constant, a closed subtree computed
+by the framework, an ordinary IEEE operation with a `NaN` operand, an additive or multiplicative chain whose constants combine to
+`NaN`, after the S3 identities `t - t`, `t * 0`, `0 / t` on inert terms) is replaced by `NaN`; an admitted difference has a log that is
+a subsequence of the source's and contains the reduction's, and the outcome of the source or of the reduction. Eleven fixed `NaN`
+scenarios state per mode what may change (the mathematical mode only the own `ArgumentOutOfRangeException` of a declared
+deterministic function under `TrustDeclarations`). Results: under every mode the 11 scenarios are as expected; under the aggressive
+mode the 10 corpus differences are all admitted by the oracle. Mutations detected by the campaign (each against the four controls,
+which stay at the pre-existing anomaly): the mathematical mode dropping `EffectLeaves.Next()` (6 corpus anomalies and 10
+scenarios), an unknown call dropped (2 and 9), an argument exception dropped (the scenario `NaN + Checked(10 / (int)x)`), an
+evaluation outside an absorbing operation dropped (the `%` scenarios), kept evaluations moved (2 and 2) or duplicated (4 and 5).
+
+**P3 — cost without `NaN`.** Component ablations (the branch against itself without one component, 14 scenarios, 5 rounds, A/A
+spread of several percent): the priority hook about 1 %, the additive absorption about 0.5 to 0.8 %, the multiplicative absorption
+and the finalization fold indistinguishable from noise. The double recognition of the hook is removed (`TryRecognizeNaNOperation`,
+then `DecideNaNFold`). No other safe gain was found; the cost of about 2 % is kept and documented.
+
+**Mutations (unit and Security suites).** The analysis without the unwrapping site (2 failures) or the short-circuit site (1), the
+walk without the unary site (1), records regardless of the operands (1), an unbounded whitelist (1 + 2 Security), records keyed by
+node only (1): all detected.
+
+**Validation and environment.** The campaigns under the mathematical, trusted mathematical and aggressive modes, replayed on the
+final code, give exactly the anomaly sets of the previous round (`stability` 94 / 1 / 0 multi-pass and 52 L-3 cycles, every other
+campaign identical to the base; `effects` as above). The replay of the default policy, the full test suites and the benchmarks of
+this round were disturbed by an unstable workstation (the antivirus service crashing repeatedly and the .NET runtime terminating
+processes with `InternalError`, including the base harness on unchanged `master` code, since 2026-11-30): host processes stopped
+before the end of a run and different tests failed at each run, while the same tests passed when replayed alone. Those
+validations are to be replayed on a stable machine; the pull-request CI runs them on its own runners.

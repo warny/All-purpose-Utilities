@@ -20,6 +20,11 @@ All notable changes to this project will be documented in this file.
   (a reassociation such as `NaN - (10 + R)`, gen#983, which needed five calls). Kept terms keep their order and exceptions.
 - Refusals are records of the operation's metadata table owned by the deciding instance, instead of being inferred from the
   presence of a `NaN` node; nested refusals stay linear.
+- Review of #730: the behavior analysis classifies what a method-bearing node does besides its method (a lifted conversion that
+  unwraps a `null` throws a runtime exception; a user `AndAlso`/`OrElse` is unknown code), so neither the ordinary permissions nor
+  the mathematical derogation drop a preserved unwrapping exception; refusal records are keyed by node and instance and used only
+  for the node's own operands; the whitelist fast path is bounded (64 visits) before the charged analysis; the `effects` campaign
+  checks the aggressive mode against a structural oracle and keeps the strict check for the other modes.
 - A prepared `NaN` operation is folded before its rules (built-in type), so no rule distributes the `NaN` into a node it does not
   finish (`(x / y) / (0 / 0)` gave `x / (NaN * y)`).
 - Effect on the S5 corpus: multi-pass cases 179 → 95 (free) / 177 → 93 (bound), none of the remaining ones holds a `NaN`; gen#983
