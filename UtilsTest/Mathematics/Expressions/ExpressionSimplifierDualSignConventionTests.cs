@@ -486,6 +486,27 @@ public class ExpressionSimplifierDualSignConventionTests
         Assert.AreEqual("2", Text(S(Add(Neg(Mul(K(2), X)), Mul(K(2), Add(K(1), X))))));
     }
 
+    /// <summary>A derived simplifier without overrides (it keeps the historical rules and canonicalization).</summary>
+    private sealed class DerivedSimplifier : ExpressionSimplifier
+    {
+    }
+
+    /// <summary>
+    /// The construction of <c>AdditionWithNegate</c> belongs to the convention: a derived simplifier keeps the historical rule
+    /// (<c>(-2 * x) + (-(2 * y))</c> stays a difference, <c>(-2 * x) + (0 - (2 * y))</c>), and so does the built-in type with the
+    /// convention switched off (the result of <c>master</c> <c>faad13a2</c>).
+    /// </summary>
+    [TestMethod]
+    public void DualConvention_ConstructionSiteKeepsDerivedAndSwitchedOffEngines()
+    {
+        Expression pair = Add(Mul(K(-2), X), Neg(Mul(K(2), Y)));
+        Expression refused = Add(Expression.Divide(B, E), Add(Mul(K(-2), Add(X, Z)), Neg(Mul(K(2), Add(Y, Z)))));
+        Assert.AreEqual("(-2 * x) + (0 - (2 * y))", Text(new DerivedSimplifier().Simplify(pair)));
+        Assert.AreEqual("(b / e) + ((-2 * (x + z)) + (0 - (2 * (y + z))))", Text(new DerivedSimplifier().Simplify(refused)));
+        Assert.AreEqual("(b / e) + ((-2 * (x + z)) + (0 - (2 * (y + z))))", Text(WithoutDual(refused)));
+        Assert.AreEqual("(b / e) + (-2 * (x + (y + (2 * z))))", Text(S(refused)));
+    }
+
     /// <summary>
     /// The recognition of opposite sum factors (F3) and the orientation of factored products (F2): the three shapes F2 left
     /// unmerged and the opposite pair give the structure of the merged term, with <c>t = 2 * (x - y)</c>.
