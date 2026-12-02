@@ -402,8 +402,9 @@ public static class ExpressionBehaviorAnalysis
                 return binary.Conversion is null ? operands : operands | VisitConversion(binary.Conversion);
             }
 
+            // Mission NAN (review P1.3): a method-bearing node may do more than call its method (BinaryMethodSite).
             ExpressionBehaviors own = binary.Method is { } method
-                ? ExpressionMethodBehaviors.Classify(method)
+                ? ExpressionMethodBehaviors.Classify(method) | ExpressionBehaviorRules.BinaryMethodSite(binary)
                 : ExpressionBehaviorRules.IntrinsicBinary(nodeType, binary.Type, binary.Right);
             return own | operands;
         }
@@ -483,7 +484,8 @@ public static class ExpressionBehaviorAnalysis
             }
 
             ExpressionBehaviors operand = Visit(unary.Operand);
-            if (unary.Method is { } method) return ExpressionMethodBehaviors.Classify(method) | operand;
+            // Mission NAN (review P1.3): a lifted node that is not lifted to null unwraps its operand before the method runs.
+            if (unary.Method is { } method) return ExpressionMethodBehaviors.Classify(method) | ExpressionBehaviorRules.UnaryMethodSite(unary) | operand;
 
             // The intrinsic rules read the operand's type, which an extension node must not be asked for.
             return ExpressionOpacity.IsOpaque(unary.Operand)

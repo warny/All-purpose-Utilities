@@ -225,6 +225,96 @@ public class ExpressionSimplifierNaNPolicySecurityTests
         });
 
     /// <summary>
+    /// Review P2.2: the historical whitelist of the fold is not charged to the budget, so it stops after a constant number of
+    /// visits and leaves the decision to the charged behavior analysis. <c>NaN + (x1 + x2 + … + xn)</c> folds under every mode;
+    /// with 16 terms the whitelist decides alone (no analysis), with 200 terms (more nodes than the whitelist visits) the conservative
+    /// and mathematical modes analyze the operand once, and the aggressive mode never does.
+    /// </summary>
+    [TestMethod]
+    public void WhitelistFastPath_IsBoundedThenCharged()
+    {
+        foreach ((int terms, bool analyzed) in new[] { (16, false), (200, true) })
+        {
+            ParameterExpression[] parameters = Enumerable.Range(0, terms).Select(i => Expression.Parameter(typeof(double), "x" + i)).ToArray();
+            Expression sum = parameters.Skip(1).Aggregate((Expression)parameters[0], Expression.Add);
+            foreach (ExpressionSimplifierOptions options in Modes())
+            {
+                var statistics = new SimplificationMetadataStatistics();
+                ExpressionSimplifier.MetadataStatistics = statistics;
+                Expression simplified;
+                try
+                {
+                    simplified = new ExpressionSimplifier(ExpressionResourceLimits.Unlimited) { Options = options }.Simplify(Expression.Add(NaN, sum));
+                }
+                finally
+                {
+                    ExpressionSimplifier.MetadataStatistics = null;
+                }
+
+                Assert.IsTrue(simplified is ConstantExpression, $"{terms} {options}");
+                bool expected = analyzed && options.NaNFoldingMode != ExpressionNaNFoldingMode.Aggressive;
+                Assert.AreEqual(expected, statistics.NaNFoldAnalyses > 0, $"{terms} {options}: {statistics.NaNFoldAnalyses} analyses");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Review P2.2: <c>NaN + Sin(d)</c> over shared arithmetic DAGs whose occurrences grow exponentially with their distinct nodes
+    /// (additive <c>d + d</c>, multiplicative <c>d * (d + 1)</c>), under every mode, with the node limit lifted so that the input
+    /// passes the validation: each simplification folds or ends with a controlled refusal of a visit budget, within the time
+    /// bound, also on a small stack; with the default limits the input is refused before any fold.
+    /// </summary>
+    [TestMethod]
+    public void SharedArithmeticDags_StayBounded()
+    {
+        MethodInfo sin = typeof(Math).GetMethod(nameof(Math.Sin), [typeof(double)])!;
+        var limits = ExpressionResourceLimits.Default with { MaxNodes = long.MaxValue, MaxDepth = 100_000 };
+        Exception? failure = null;
+        var thread = new System.Threading.Thread(() =>
+        {
+            try
+            {
+                foreach (bool multiplicative in new[] { false, true })
+                {
+                    foreach (int depth in new[] { 8, 20 })
+                    {
+                        Expression dag = P;
+                        for (int level = 0; level < depth; level++) dag = multiplicative ? Expression.Multiply(dag, Expression.Add(dag, Expression.Constant(1.0))) : Expression.Add(dag, dag);
+                        Expression source = Expression.Add(NaN, Expression.Call(sin, dag));
+                        foreach (ExpressionSimplifierOptions options in Modes())
+                        {
+                            var watch = System.Diagnostics.Stopwatch.StartNew();
+                            try
+                            {
+                                new ExpressionSimplifier(limits) { Options = options }.Simplify(source);
+                            }
+                            catch (ExpressionResourceLimitException exception)
+                            {
+                                Assert.IsTrue(exception.Kind is ExpressionResourceLimitKind.Work or ExpressionResourceLimitKind.StructuralWork, $"{exception.Kind}");
+                            }
+
+                            Assert.IsTrue(watch.Elapsed < TimeSpan.FromSeconds(30), $"{multiplicative} {depth} {options}: {watch.Elapsed}");
+                            Assert.AreEqual(0, ExpressionResourceBudget.OperationDepth);
+                            if (depth == 20)
+                            {
+                                Assert.AreEqual(ExpressionResourceLimitKind.Nodes, Assert.ThrowsExactly<ExpressionResourceLimitException>(
+                                    () => new ExpressionSimplifier { Options = options }.Simplify(source)).Kind);
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                failure = exception;
+            }
+        }, 256 * 1024);
+        thread.Start();
+        Assert.IsTrue(thread.Join(TimeSpan.FromMinutes(5)));
+        if (failure is not null) throw failure;
+    }
+
+    /// <summary>
     /// No mode bypasses the structural security of the operation: an input over the node limit or the depth limit is refused before
     /// any fold, a transformation budget below the cost of the absorbed operand's preparation is refused, a hostile nesting on a
     /// small stack ends with a controlled stack refusal, and the thread simplifies again afterwards.

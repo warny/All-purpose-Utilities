@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
@@ -70,11 +71,13 @@ internal sealed class ExpressionMetadataTable
     }
 
     /// <summary>
-    /// The refusals of the <c>NaN</c> fold (mission NAN): each refused <c>NaN</c> node, by reference, with the simplifier instance
-    /// whose policy refused to drop its other operand. Kept apart from the entries and created by the first refusal, so that an
-    /// operation without a refused <c>NaN</c> fold pays nothing for it.
+    /// The refusals of the <c>NaN</c> fold (mission NAN): each pair of a refused <c>NaN</c> node and the simplifier instance whose
+    /// policy refused to drop its other operand, both by reference. Kept apart from the entries and created by the first refusal,
+    /// so that an operation without a refused <c>NaN</c> fold pays nothing for it. Keyed by the pair (review P2.3), so a refusal
+    /// of one instance is neither read by nor overwritten by another instance working on the same node in the operation (the
+    /// comparer's simplifier).
     /// </summary>
-    private Dictionary<Expression, object>? _nanRefusals;
+    private HashSet<(Expression Node, object Owner)>? _nanRefusals;
 
     /// <summary>Looks up the metadata stored for <paramref name="key"/>.</summary>
     /// <param name="key">The node.</param>
@@ -130,14 +133,29 @@ internal sealed class ExpressionMetadataTable
     /// <param name="key">The <c>NaN</c> node kept.</param>
     /// <param name="owner">The deciding simplifier.</param>
     public void SetNaNRefusal(Expression key, object owner)
-        => (_nanRefusals ??= new Dictionary<Expression, object>(ReferenceEqualityComparer.Instance))[key] = owner;
+        => (_nanRefusals ??= new HashSet<(Expression Node, object Owner)>(ReferencePairComparer.Instance)).Add((key, owner));
 
     /// <summary>Whether <paramref name="owner"/> recorded a refusal of the <c>NaN</c> fold for <paramref name="key"/>.</summary>
     /// <param name="key">The node.</param>
     /// <param name="owner">The simplifier asking.</param>
     /// <returns><see langword="true"/> for a refusal recorded by <paramref name="owner"/>.</returns>
     public bool HasNaNRefusal(Expression key, object owner)
-        => _nanRefusals is { } refusals && refusals.TryGetValue(key, out object? recorded) && ReferenceEquals(recorded, owner);
+        => _nanRefusals is { } refusals && refusals.Contains((key, owner));
+
+    /// <summary>Compares pairs of a node and an owner by the references of both.</summary>
+    private sealed class ReferencePairComparer : IEqualityComparer<(Expression Node, object Owner)>
+    {
+        /// <summary>The single instance.</summary>
+        public static readonly ReferencePairComparer Instance = new();
+
+        /// <inheritdoc/>
+        public bool Equals((Expression Node, object Owner) x, (Expression Node, object Owner) y)
+            => ReferenceEquals(x.Node, y.Node) && ReferenceEquals(x.Owner, y.Owner);
+
+        /// <inheritdoc/>
+        public int GetHashCode((Expression Node, object Owner) obj)
+            => HashCode.Combine(RuntimeHelpers.GetHashCode(obj.Node), RuntimeHelpers.GetHashCode(obj.Owner));
+    }
 
     /// <summary>
     /// Whether two lexical scope snapshots hold the very same scope frames, in the same order: a key built under one is the

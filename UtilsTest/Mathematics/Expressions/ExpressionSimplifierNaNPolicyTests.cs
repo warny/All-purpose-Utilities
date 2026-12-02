@@ -334,6 +334,53 @@ public class ExpressionSimplifierNaNPolicyTests
         AssertFold(allocation, runtimeFree with { AggressiveSimplification = true }, true);
     }
 
+    /// <summary>
+    /// Review P1.1: the unwrapping of a nullable operand by a lifted conversion is a runtime exception of the conversion site,
+    /// not of the declared conversion method, so the mathematical derogation never lifts it. For <c>NaN + (double)m</c> with
+    /// <c>m</c> of type <c>Meters?</c> and a declared conversion, checked or not: with runtime exceptions preserved, the conservative
+    /// and the mathematical modes keep it (it still throws for <see langword="null"/>), the aggressive mode drops it; with runtime
+    /// exceptions not preserved, the mathematical mode drops it, and so does the conservative mode once user-code exceptions are not
+    /// preserved either. The same conversion of a <c>Meters</c> (not lifted) is dropped by the mathematical mode whatever is
+    /// preserved. Both inputs, <see langword="null"/> and a value, are evaluated.
+    /// </summary>
+    [TestMethod]
+    public void MathematicalNaN_PreservesNullableUnwrappingExceptions()
+    {
+        MethodInfo toDouble = typeof(Coverage.ExpressionBehaviorOperatorSiteTests.Meters).GetMethod("op_Explicit", [typeof(Coverage.ExpressionBehaviorOperatorSiteTests.Meters)])!;
+        ParameterExpression nullable = Expression.Parameter(typeof(Coverage.ExpressionBehaviorOperatorSiteTests.Meters?), "m");
+        ParameterExpression value = Expression.Parameter(typeof(Coverage.ExpressionBehaviorOperatorSiteTests.Meters), "v");
+        var rows = new (ExpressionExceptionPreservation Preserved, ExpressionNaNFoldingMode Mode, bool LiftedFolds, bool DirectFolds)[]
+        {
+            (ExpressionExceptionPreservation.All, ExpressionNaNFoldingMode.Conservative, false, false),
+            (ExpressionExceptionPreservation.All, ExpressionNaNFoldingMode.Mathematical, false, true),
+            (ExpressionExceptionPreservation.All, ExpressionNaNFoldingMode.Aggressive, true, true),
+            (ExpressionExceptionPreservation.Runtime, ExpressionNaNFoldingMode.Conservative, false, true),
+            (ExpressionExceptionPreservation.Runtime, ExpressionNaNFoldingMode.Mathematical, false, true),
+            (ExpressionExceptionPreservation.Arithmetic | ExpressionExceptionPreservation.UserCode, ExpressionNaNFoldingMode.Conservative, false, false),
+            (ExpressionExceptionPreservation.Arithmetic | ExpressionExceptionPreservation.UserCode, ExpressionNaNFoldingMode.Mathematical, true, true),
+            (ExpressionExceptionPreservation.None, ExpressionNaNFoldingMode.Conservative, true, true),
+        };
+        foreach (Func<Expression, Type, MethodInfo, UnaryExpression> convert in new Func<Expression, Type, MethodInfo, UnaryExpression>[] { Expression.Convert, Expression.ConvertChecked })
+        {
+            Expression lifted = Expression.Add(NaN, convert(nullable, typeof(double), toDouble));
+            Expression direct = Expression.Add(NaN, convert(value, typeof(double), toDouble));
+            foreach ((ExpressionExceptionPreservation preserved, ExpressionNaNFoldingMode mode, bool liftedFolds, bool directFolds) in rows)
+            {
+                var options = new ExpressionSimplifierOptions { TrustPolicy = ExpressionTrustPolicy.TrustDeclarations, ExceptionPreservation = preserved, NaNFoldingMode = mode };
+                string context = $"{options}";
+                Expression simplifiedLifted = new ExpressionSimplifier { Options = options }.Simplify(lifted);
+                Assert.AreEqual(liftedFolds, IsNaN(simplifiedLifted), $"lifted {context}: {ExpressionTraceFormatter.Format(simplifiedLifted)}");
+                var function = Expression.Lambda<Func<Coverage.ExpressionBehaviorOperatorSiteTests.Meters?, double>>(simplifiedLifted, nullable).Compile();
+                Assert.IsTrue(double.IsNaN(function(new Coverage.ExpressionBehaviorOperatorSiteTests.Meters(2.0))), context);
+                if (liftedFolds) Assert.IsTrue(double.IsNaN(function(null)), context);
+                else Assert.ThrowsExactly<InvalidOperationException>(() => function(null), context);
+
+                Expression simplifiedDirect = new ExpressionSimplifier { Options = options }.Simplify(direct);
+                Assert.AreEqual(directFolds, IsNaN(simplifiedDirect), $"direct {context}: {ExpressionTraceFormatter.Format(simplifiedDirect)}");
+            }
+        }
+    }
+
     /// <summary>The aggressive mode drops observable calls: unknown, declared and lying functions no longer run.</summary>
     [TestMethod]
     public void AggressiveNaN_DropsObservableCalls()

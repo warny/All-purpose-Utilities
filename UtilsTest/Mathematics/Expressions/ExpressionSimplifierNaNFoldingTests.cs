@@ -383,6 +383,57 @@ public class ExpressionSimplifierNaNFoldingTests
             => Expression.Multiply(Expression.Constant(2.0), TransformCore(Expression.Divide(Expression.Constant(double.NaN), Y)));
     }
 
+    /// <summary>
+    /// Review P2.3: a refusal is recorded by node reference only for the node's own operands. A derived finalization asks
+    /// <c>NaN / F(x)</c> with its own operands (refused, recorded), then the same node with the prepared operands <c>NaN</c> and
+    /// <c>2</c>: the second decision ignores the record of the first and folds.
+    /// </summary>
+    [TestMethod]
+    public void NaN_RefusalRecord_DescribesTheNodesOwnOperands()
+    {
+        var simplifier = new SubstitutingSimplifier();
+        Expression simplified = simplifier.Simplify(Expression.Divide(NaN, Log(1, X)));
+        Assert.IsTrue(IsNaN(simplified, typeof(double)), Text(simplified));
+        Assert.IsTrue(simplifier.FirstKept, "the node's own operands are refused first");
+    }
+
+    /// <summary>
+    /// A derived simplifier whose finalization of a division decides once with the node's operands, then with the divisor
+    /// replaced by the constant <c>2</c>.
+    /// </summary>
+    private sealed class SubstitutingSimplifier : ExpressionSimplifier
+    {
+        /// <summary>Gets whether the first decision kept the node.</summary>
+        public bool FirstKept { get; private set; }
+
+        /// <inheritdoc/>
+        protected override Expression FinalizeExpression(Expression e, Expression[] parameters)
+        {
+            if (e.NodeType != ExpressionType.Divide) return base.FinalizeExpression(e, parameters);
+            FirstKept = base.FinalizeExpression(e, parameters) is not ConstantExpression;
+            return base.FinalizeExpression(e, [parameters[0], Expression.Constant(2.0)]);
+        }
+    }
+
+    /// <summary>
+    /// Review P2.3: the refusal table keys a refusal by the pair of the node and the deciding instance, so a second instance
+    /// recording a refusal for the same node neither overwrites nor reads the first instance's.
+    /// </summary>
+    [TestMethod]
+    public void NaN_RefusalTable_KeysByNodeAndOwner()
+    {
+        var table = new ExpressionMetadataTable();
+        Expression node = Expression.Add(NaN, X);
+        object first = new(), second = new();
+        table.SetNaNRefusal(node, first);
+        Assert.IsTrue(table.HasNaNRefusal(node, first));
+        Assert.IsFalse(table.HasNaNRefusal(node, second));
+        table.SetNaNRefusal(node, second);
+        Assert.IsTrue(table.HasNaNRefusal(node, first));
+        Assert.IsTrue(table.HasNaNRefusal(node, second));
+        Assert.IsFalse(table.HasNaNRefusal(Expression.Add(NaN, X), first), "by reference, not by structure");
+    }
+
     /// <summary>A derived simplifier with a declining rule on divisions that records the nodes it sees.</summary>
     private sealed class ObservingSimplifier : ExpressionSimplifier
     {

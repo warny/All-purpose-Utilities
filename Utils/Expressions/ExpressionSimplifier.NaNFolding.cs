@@ -71,10 +71,11 @@ public partial class ExpressionSimplifier
     /// </remarks>
     internal override bool TryShortCircuitPrepared(Expression node, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Expression? result)
     {
+        // The recognition (two type switches) comes first and is not repeated by the decision (review P3).
         if (node is BinaryExpression binary
-            && (TryGetNaNOperand(binary.Left, out _) || TryGetNaNOperand(binary.Right, out _))
+            && TryRecognizeNaNOperation(binary, binary.Left, binary.Right, out ConstantExpression? nan, out Expression? other)
             && StabilizesRebuiltForms
-            && TryFoldNaNOperation(binary, binary.Left, binary.Right, out ConstantExpression? nan))
+            && DecideNaNFold(binary, other, recordable: true))
         {
             result = nan;
             return true;
@@ -88,33 +89,64 @@ public partial class ExpressionSimplifier
     /// The fold of one binary node whose operands are <paramref name="left"/> and <paramref name="right"/>: recognition, the
     /// operation's own refusal record, then the authorization of the other operand; a refusal is recorded for the node.
     /// </summary>
-    /// <param name="binary">The node (its operator, type and method are read; its operands are <paramref name="left"/> and <paramref name="right"/>).</param>
-    /// <param name="left">The left operand of the node.</param>
-    /// <param name="right">The right operand of the node.</param>
+    /// <param name="binary">The node (its operator, type and method are read).</param>
+    /// <param name="left">The left operand the decision is about: the node's own, or the prepared operand that replaces it.</param>
+    /// <param name="right">The right operand the decision is about.</param>
     /// <param name="nan">Receives the <c>NaN</c> constant of the result.</param>
     /// <returns><see langword="true"/> when the node folds to <paramref name="nan"/>.</returns>
     /// <remarks>
     /// The operand shapes are tested first, so a node without a <c>NaN</c> operand costs two type switches. The operator is
     /// checked only then (<see cref="IsNaNCandidateOperation"/>): a power, a remainder, a checked, lifted or user-defined operator
-    /// is never folded. A refusal recorded by this instance for the very node is final within the operation
-    /// (<see cref="IsRecordedNaNRefusal"/>): the same node under the same policy gets the same answer.
+    /// is never folded. A refusal is recorded by node reference, so it is read and written only when <paramref name="left"/> and
+    /// <paramref name="right"/> are the very operands of <paramref name="binary"/> (review P2.3): a record then always describes
+    /// the node's effective operands. With other operands (a finalization handed prepared operands that are not the node's), the
+    /// decision is made without any record.
     /// </remarks>
     private bool TryFoldNaNOperation(BinaryExpression binary, Expression left, Expression right, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ConstantExpression? nan)
     {
-        Expression other;
+        if (!TryRecognizeNaNOperation(binary, left, right, out nan, out Expression? other)) return false;
+        if (DecideNaNFold(binary, other, recordable: ReferenceEquals(left, binary.Left) && ReferenceEquals(right, binary.Right))) return true;
+        nan = null;
+        return false;
+    }
+
+    /// <summary>
+    /// The recognition of a <c>NaN</c> operation: one operand is a <c>NaN</c> (<see cref="TryGetNaNOperand"/>) and the node is an
+    /// ordinary floating-point addition, subtraction, multiplication or division (<see cref="IsNaNCandidateOperation"/>).
+    /// </summary>
+    /// <param name="binary">The node.</param>
+    /// <param name="left">Its left operand.</param>
+    /// <param name="right">Its right operand.</param>
+    /// <param name="nan">Receives the <c>NaN</c> constant.</param>
+    /// <param name="other">Receives the operand the fold would drop.</param>
+    /// <returns><see langword="true"/> for a recognized <c>NaN</c> operation.</returns>
+    private static bool TryRecognizeNaNOperation(BinaryExpression binary, Expression left, Expression right,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ConstantExpression? nan, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Expression? other)
+    {
         if (TryGetNaNOperand(left, out nan)) other = right;
         else if (TryGetNaNOperand(right, out nan)) other = left;
-        else return false;
-
-        if (!IsNaNCandidateOperation(binary) || IsRecordedNaNRefusal(binary))
+        else
         {
-            nan = null;
+            other = null;
             return false;
         }
 
-        if (CanAbsorbIntoNaN(other)) return true;
-        RecordNaNRefusal(binary);
+        if (IsNaNCandidateOperation(binary)) return true;
         nan = null;
+        other = null;
+        return false;
+    }
+
+    /// <summary>The decision on a recognized <c>NaN</c> operation, with its refusal record when <paramref name="recordable"/>.</summary>
+    /// <param name="binary">The recognized node.</param>
+    /// <param name="other">The operand the fold would drop.</param>
+    /// <param name="recordable">Whether the decision is about the node's own operands, so that a record describes it.</param>
+    /// <returns><see langword="true"/> when the node folds.</returns>
+    private bool DecideNaNFold(BinaryExpression binary, Expression other, bool recordable)
+    {
+        if (recordable && IsRecordedNaNRefusal(binary)) return false;
+        if (CanAbsorbIntoNaN(other)) return true;
+        if (recordable) RecordNaNRefusal(binary);
         return false;
     }
 
@@ -156,7 +188,8 @@ public partial class ExpressionSimplifier
             return false;
         }
 
-        if (IsEliminableFloatingOperand(operand)) return true;
+        int whitelistVisits = EliminableWhitelistVisits;
+        if (IsEliminableFloatingOperand(operand, ref whitelistVisits)) return true;
 
         if (statistics is not null) statistics.NaNFoldAnalyses++;
         ExpressionBehavior behavior = ExpressionBehaviorAnalysis.AnalyzeWithinOperation(operand, ResourceLimits);
@@ -254,44 +287,97 @@ public partial class ExpressionSimplifier
     {
         // Recursive helper: guard the execution stack (ETC R1a-Security).
         ExpressionResourceBudget.EnsureStack();
-        switch (expression)
+        return expression switch
         {
-            case ConstantExpression or DefaultExpression or ParameterExpression:
-                ExpressionResourceBudget.ConsumeStructuralVisit();
-                return true;
+            ConstantExpression or DefaultExpression or ParameterExpression => CanDiscardLeafMathematically(),
+            MethodCallExpression call => CanDiscardMethodCallMathematically(call),
+            BinaryExpression binary when IsWalkedBinary(binary) => CanDiscardBinaryMathematically(binary),
+            UnaryExpression unary when IsWalkedUnary(unary) => CanDiscardUnaryMathematically(unary),
+            _ => ExpressionBehaviorPermissions.CanDiscard(ExpressionBehaviorAnalysis.AnalyzeWithinOperation(expression, ResourceLimits), _options),
+        };
+    }
 
-            case MethodCallExpression call:
-                ExpressionResourceBudget.ConsumeStructuralVisit();
-                if (!IsAdmissibleMember(call.Method) || !CanDiscardReceiverMathematically(call.Object)) return false;
-                for (int index = 0; index < call.Arguments.Count; index++)
-                {
-                    if (!CanDiscardMathematically(call.Arguments[index])) return false;
-                }
+    /// <summary>A constant, a default value or a parameter read: nothing to preserve (a read of mutable state may be dropped).</summary>
+    /// <returns><see langword="true"/>, after charging the visit.</returns>
+    private static bool CanDiscardLeafMathematically()
+    {
+        ExpressionResourceBudget.ConsumeStructuralVisit();
+        return true;
+    }
 
-                return true;
+    /// <summary>
+    /// A method call under the derogation. Obligations: the called member is discardable or an admissible deterministic function
+    /// (<see cref="IsAdmissibleMember"/>, the derogation itself); the receiver keeps its own obligations, including the null
+    /// reference it may be (<see cref="CanDiscardReceiverMathematically"/>); every argument is walked with the same rule, so an
+    /// argument's exception, side effect or unknown code keeps the call.
+    /// </summary>
+    /// <param name="call">The call.</param>
+    /// <returns><see langword="true"/> when the call may disappear.</returns>
+    private bool CanDiscardMethodCallMathematically(MethodCallExpression call)
+    {
+        ExpressionResourceBudget.ConsumeStructuralVisit();
+        if (!IsAdmissibleMember(call.Method) || !CanDiscardReceiverMathematically(call.Object)) return false;
+        for (int index = 0; index < call.Arguments.Count; index++)
+        {
+            if (!CanDiscardMathematically(call.Arguments[index])) return false;
+        }
 
-            case BinaryExpression binary when binary.Conversion is null
-                && binary.NodeType != ExpressionType.Coalesce
-                && ExpressionBehaviorRules.CompoundOperator(binary.NodeType) is null:
-                ExpressionResourceBudget.ConsumeStructuralVisit();
-                bool ownBinary = binary.Method is { } binaryMethod
-                    ? IsAdmissibleMember(binaryMethod)
-                    : CanDiscardOwnBehavior(ExpressionBehaviorRules.IntrinsicBinary(binary.NodeType, binary.Type, binary.Right));
-                return ownBinary && CanDiscardMathematically(binary.Left) && CanDiscardMathematically(binary.Right);
+        return true;
+    }
 
-            case UnaryExpression unary when unary.NodeType is not (ExpressionType.Quote or ExpressionType.Throw
+    /// <summary>Whether the walk descends a binary node: not an assignment, a coalescing or a node with a conversion lambda.</summary>
+    /// <param name="binary">The node.</param>
+    /// <returns><see langword="true"/> for a walked node; the others need the ordinary permission for their subtree.</returns>
+    private static bool IsWalkedBinary(BinaryExpression binary)
+        => binary.Conversion is null
+            && binary.NodeType != ExpressionType.Coalesce
+            && ExpressionBehaviorRules.CompoundOperator(binary.NodeType) is null;
+
+    /// <summary>
+    /// A binary node under the derogation. Obligations: an intrinsic operator keeps its own behavior under the ordinary
+    /// permission (an integral division keeps its exception); a method-bearing node keeps what its site does besides the method
+    /// (<see cref="ExpressionBehaviorRules.BinaryMethodSite"/>: a user short-circuit is unknown code) under the ordinary permission,
+    /// and only the method itself may be derogated; both operands are walked.
+    /// </summary>
+    /// <param name="binary">The node.</param>
+    /// <returns><see langword="true"/> when the node may disappear.</returns>
+    private bool CanDiscardBinaryMathematically(BinaryExpression binary)
+    {
+        ExpressionResourceBudget.ConsumeStructuralVisit();
+        bool own = binary.Method is { } method
+            ? CanDiscardOwnBehavior(ExpressionBehaviorRules.BinaryMethodSite(binary)) && IsAdmissibleMember(method)
+            : CanDiscardOwnBehavior(ExpressionBehaviorRules.IntrinsicBinary(binary.NodeType, binary.Type, binary.Right));
+        return own && CanDiscardMathematically(binary.Left) && CanDiscardMathematically(binary.Right);
+    }
+
+    /// <summary>
+    /// Whether the walk descends a unary node: not a quote, a throw or an increment, and its operand is not opaque (an opaque
+    /// operand's type is never read; the ordinary analysis classifies it as unknown code).
+    /// </summary>
+    /// <param name="unary">The node.</param>
+    /// <returns><see langword="true"/> for a walked node.</returns>
+    private static bool IsWalkedUnary(UnaryExpression unary)
+        => unary.NodeType is not (ExpressionType.Quote or ExpressionType.Throw
                 or ExpressionType.PreIncrementAssign or ExpressionType.PreDecrementAssign
                 or ExpressionType.PostIncrementAssign or ExpressionType.PostDecrementAssign)
-                && !ExpressionOpacity.IsOpaque(unary.Operand):
-                ExpressionResourceBudget.ConsumeStructuralVisit();
-                bool ownUnary = unary.Method is { } unaryMethod
-                    ? IsAdmissibleMember(unaryMethod)
-                    : CanDiscardOwnBehavior(ExpressionBehaviorRules.IntrinsicUnary(unary.NodeType, unary.Operand.Type, unary.Type));
-                return ownUnary && CanDiscardMathematically(unary.Operand);
+            && !ExpressionOpacity.IsOpaque(unary.Operand);
 
-            default:
-                return ExpressionBehaviorPermissions.CanDiscard(ExpressionBehaviorAnalysis.AnalyzeWithinOperation(expression, ResourceLimits), _options);
-        }
+    /// <summary>
+    /// A unary node under the derogation. Obligations: an intrinsic operator or conversion keeps its own behavior under the
+    /// ordinary permission; a method-bearing node keeps what its site does before the method (review P1.1:
+    /// <see cref="ExpressionBehaviorRules.UnaryMethodSite"/>, the unwrapping of a nullable operand by a lifted conversion, a
+    /// runtime exception of the site) under the ordinary permission, and only the method itself may be derogated; the operand is
+    /// walked.
+    /// </summary>
+    /// <param name="unary">The node.</param>
+    /// <returns><see langword="true"/> when the node may disappear.</returns>
+    private bool CanDiscardUnaryMathematically(UnaryExpression unary)
+    {
+        ExpressionResourceBudget.ConsumeStructuralVisit();
+        bool own = unary.Method is { } method
+            ? CanDiscardOwnBehavior(ExpressionBehaviorRules.UnaryMethodSite(unary)) && IsAdmissibleMember(method)
+            : CanDiscardOwnBehavior(ExpressionBehaviorRules.IntrinsicUnary(unary.NodeType, unary.Operand.Type, unary.Type));
+        return own && CanDiscardMathematically(unary.Operand);
     }
 
     /// <summary>
@@ -544,7 +630,8 @@ public partial class ExpressionSimplifier
     /// only (S5 P11b): the fast path of <see cref="CanAbsorbIntoNaN"/>, which no policy refuses.
     /// </summary>
     /// <param name="expression">An operand of an ordinary <see cref="double"/>/<see cref="float"/> operation.</param>
-    /// <returns><see langword="true"/> when the operand may be dropped under every policy.</returns>
+    /// <param name="visits">The visits left to the fast path; at zero it answers <see langword="false"/> (undecided).</param>
+    /// <returns><see langword="true"/> when the operand may be dropped under every policy; <see langword="false"/> when it may not, or is undecided.</returns>
     /// <remarks>
     /// <para>
     /// A whitelist, checked recursively: a <see cref="double"/>/<see cref="float"/> constant, a
@@ -560,10 +647,14 @@ public partial class ExpressionSimplifier
     /// code. It only inspects node types and static types, so it runs no user code itself and allocates nothing.
     /// </para>
     /// </remarks>
-    private static bool IsEliminableFloatingOperand(Expression expression)
+    private static bool IsEliminableFloatingOperand(Expression expression, ref int visits)
     {
         // Recursive helper: guard the execution stack (ETC R1a-Security).
         ExpressionResourceBudget.EnsureStack();
+
+        // Review P2.2: the fast path walks occurrences, not distinct nodes, and is not charged to the budget; past a constant
+        // number of visits it gives up, and the charged behavior analysis decides (a shared DAG is then walked under the budget).
+        if (--visits < 0) return false;
 
         // ETC R4: the class is tested first, so an extension node is rejected before its virtual Type is read.
         if (expression is not (ConstantExpression or ParameterExpression or BinaryExpression or UnaryExpression)) return false;
@@ -573,12 +664,19 @@ public partial class ExpressionSimplifier
             ConstantExpression or ParameterExpression => true,
             BinaryExpression binary => binary.NodeType is ExpressionType.Add or ExpressionType.Subtract or ExpressionType.Multiply or ExpressionType.Divide
                 && IsOrdinaryBinaryArithmetic(binary)
-                && IsEliminableFloatingOperand(binary.Left)
-                && IsEliminableFloatingOperand(binary.Right),
-            UnaryExpression unary => IsOrdinaryUnaryNegate(unary) && IsEliminableFloatingOperand(unary.Operand),
+                && IsEliminableFloatingOperand(binary.Left, ref visits)
+                && IsEliminableFloatingOperand(binary.Right, ref visits),
+            UnaryExpression unary => IsOrdinaryUnaryNegate(unary) && IsEliminableFloatingOperand(unary.Operand, ref visits),
             _ => false,
         };
     }
+
+    /// <summary>
+    /// The number of nodes the whitelist fast path (<see cref="IsEliminableFloatingOperand"/>) may visit for one operand before it
+    /// leaves the decision to the charged behavior analysis (review P2.2). A constant, so the uncharged work per decision is
+    /// constant whatever the sharing of the operand.
+    /// </summary>
+    internal const int EliminableWhitelistVisits = 64;
 
     #endregion
 }
