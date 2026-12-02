@@ -587,8 +587,12 @@ public partial class ExpressionSimplifier
         // The terms of the operand, inverted: what an additive parent collects from the negation (counted, stopped at a NaN term).
         var terms = new List<(Expression Term, bool IsNegative)>();
         if (!CollectAdditiveTermsCounted(terms, sum, true, rejectNaN: true)) return false;
+
+        // Mission DUAL: an inverted term whose admitted coefficient will carry its sign is added by the canonicalization
+        // (-(q + (2 * s)) collects 0 - q and 0 - (2 * s), canonicalized as (0 - q) + (-2 * s)), so it counts as added here, and the
+        // decision stays the one IsNegatedSum takes after the normalization (§29).
         bool added = false;
-        foreach ((_, bool isNegative) in terms) added |= !isNegative;
+        foreach ((Expression term, bool isNegative) in terms) added |= !isNegative || CarriesDualSign(term);
 
         // Every term of the operand is added: the negation is the canonical negated sum, kept as it is before any effect analysis
         // (-(x + y), and -(1 + x), whose constant the canonicalization folds into -1 + (0 - x), a form no level builds from it).

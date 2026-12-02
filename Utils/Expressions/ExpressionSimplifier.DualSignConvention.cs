@@ -61,12 +61,21 @@ public partial class ExpressionSimplifier
     /// The factor of the product keeps its instance and its side, and is evaluated once, after the constant as before.
     /// </para>
     /// <para>
-    /// <b>Placement.</b> After the merges, the factorings and the orientation of the factored products (F2), whose analyses already
-    /// read signed coefficients whatever their physical form (§20.2), so the cancellations that depend on the structural identity of
-    /// two terms have been decided on the source representation; before the merge of opposite sum factors (F3), which then sees the
-    /// sign of every recognized product in its coefficient, and before <see cref="IsNegatedSum"/>, the keys and the sort, so the
-    /// keys are computed for the rebuilt product and no metadata computed for the old one is reused. It is not part of
-    /// <see cref="BuildAdditiveExpression"/>, which also rebuilds the pinned terms.
+    /// <b>Placement.</b> After the merges, the factorings, the orientation of the factored products (F2) and the merge of opposite
+    /// sum factors (F3), whose analyses read signed coefficients whatever their physical form (§20.2), so every cancellation that
+    /// depends on the structural identity of two terms is decided on the source representation and no orientation chosen by F2 or
+    /// F3 is revisited; before <see cref="IsNegatedSum"/>, the keys and the sort, so the keys are computed for the rebuilt product
+    /// and no metadata computed for the old one is reused. It is not part of <see cref="BuildAdditiveExpression"/>, which also
+    /// rebuilds the pinned terms.
+    /// </para>
+    /// <para>
+    /// <b>A term left alone.</b> The convention applies whatever the number of terms left: <c>0 - (2 * x)</c> gives <c>-2 * x</c>.
+    /// Exempting a single term (to keep the <c>-(2 * x)</c> of <see cref="IsNegatedSum"/>) would make the result depend on the
+    /// association: <c>(1 - (2 * d)) - 1</c> collected flat leaves the subtracted <c>2 * d</c> alone, while its inner level, of two
+    /// terms, would already have normalized it to <c>-2 * d</c> (measured, §29). The negation of a source product keeps its node
+    /// (C2 is not part of the engine), and so does the negation of a sum reduced to one product with a negative coefficient:
+    /// <c>-((-2 * x) - (2 * y))</c> keeps <c>-(-2 * (x + y))</c>, the form <c>-(-2 * x)</c> already keeps (C1 is not part of the
+    /// engine either).
     /// </para>
     /// <para>
     /// <b>Cost.</b> A few type tests and one constant read per subtracted term: the recognition never walks a factor
@@ -204,6 +213,21 @@ public partial class ExpressionSimplifier
         orderingKey = derived;
         return true;
     }
+
+    /// <summary>
+    /// Determines whether the dual convention carries the sign of <paramref name="term"/> in its coefficient once it is subtracted:
+    /// the convention is on and the term is a product with an admitted direct coefficient (<see cref="TryFindDualCoefficient"/>).
+    /// </summary>
+    /// <param name="term">A collected term, not yet analyzed for its effects (the recognition reads type tests and runtime
+    /// reflection objects only).</param>
+    /// <returns><see langword="true"/> when a canonicalization would add the term subtracted.</returns>
+    /// <remarks>
+    /// The decisions taken on the additive signs of collected terms before a canonicalization (the orientation of a negated sum,
+    /// <see cref="TryOrientNegatedSum"/>) read it, so they agree with <see cref="IsNegatedSum"/>, which runs after the
+    /// normalization: a sum whose terms are all subtracted is a negated sum only when none of them carries an admitted coefficient.
+    /// </remarks>
+    private static bool CarriesDualSign(Expression term)
+        => !t_dualSignConventionDisabled && TryFindDualCoefficient(term, out _, out _, out _);
 
     /// <summary>Determines whether an admitted coefficient (<see cref="IsDualCoefficient"/>) is negative.</summary>
     /// <param name="coefficient">An admitted coefficient.</param>

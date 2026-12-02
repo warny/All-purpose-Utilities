@@ -209,8 +209,8 @@ public class ExpressionSimplifierRefusedSuffixFactoringTests
     public void Nested1179Reduced_NegatedSumOfQuotientAndSuffix()
     {
         Expression source = Expression.Subtract(M(K(-2), Y), Expression.Add(Q(Y, K(0)), M(K(2), Z)));
-        Assert.AreEqual("(0 - (y / 0)) + ((-2 * y) + (0 - (2 * z)))", Text(H(source)));
-        AssertSecondCallInOne(source, "-((y / 0) + (2 * (y + z)))");
+        Assert.AreEqual("(0 - (y / 0)) + ((-2 * y) + (-2 * z))", Text(H(source)));
+        AssertSecondCallInOne(source, "(0 - (y / 0)) + (-2 * (y + z))");
     }
 
     /// <summary>
@@ -268,7 +268,7 @@ public class ExpressionSimplifierRefusedSuffixFactoringTests
     public void SignedCoefficients_FactorAsTheWholeChainFactoring()
     {
         AssertSecondCallInOne(Expression.Subtract(Expression.Add(Q(X, Y), M(K(2), A)), M(K(2), B)), "(x / y) + (2 * ((0 - b) + a))");
-        AssertSecondCallInOne(Expression.Subtract(Expression.Subtract(Q(X, Y), M(K(2), A)), M(K(2), B)), "(x / y) + (0 - (2 * (a + b)))");
+        AssertSecondCallInOne(Expression.Subtract(Expression.Subtract(Q(X, Y), M(K(2), A)), M(K(2), B)), "(x / y) + (-2 * (a + b))");
         AssertSecondCallInOne(Expression.Add(Expression.Add(Q(X, Y), M(K(-2), A)), M(K(2), B)), "(x / y) + (2 * ((0 - a) + b))");
         AssertHistorical(Expression.Subtract(Expression.Add(Q(X, Y), M(K(2), A)), M(K(2), A)));
     }

@@ -9,15 +9,15 @@ namespace UtilsTest.Mathematics.Expressions;
 
 /// <summary>
 /// Additive sign audit (<c>docs/expressions/SimplifierFlatten.md</c> §20): the permanent reproducers of the physical placement
-/// of the sign of an additive term. They pin the behavior of <c>master</c> <c>1c7cec21</c>, which this audit keeps.
+/// of the sign of an additive term. Since mission DUAL (§29) they pin the dual sign convention of the engine.
 /// </summary>
 /// <remarks>
 /// <para>
-/// The logical analysis is already sign-consistent: the merge of identical monomials combines signed coefficients whatever
-/// their physical form (<c>(x - (-2 * y)) - 2 * y</c> gives <c>x</c>). The reconstruction is not: one sum still has two canonical
-/// forms depending on where its sign sits (<c>x + (-2 * y)</c> and <c>x + (0 - (2 * y))</c>). Every normalization of the
-/// reconstruction that was measured makes some first results unstable: it equalizes coefficients that only the factoring of whole
-/// chains then factors, at the next call. A change of these tests must therefore come with a change of the level factoring.
+/// The logical analysis is sign-consistent: the merge of identical monomials combines signed coefficients whatever their
+/// physical form (<c>(x - (-2 * y)) - 2 * y</c> gives <c>x</c>). Until mission DUAL the reconstruction was not: one sum had two
+/// canonical forms depending on where its sign sat (<c>x + (-2 * y)</c> and <c>x + (0 - (2 * y))</c>). The dual convention carries
+/// the sign of a product with an admitted coefficient in its coefficient, so a sum has one form; a lone negated product keeps its
+/// node (C2 is not part of the engine), and terms without a coefficient keep their additive sign.
 /// </para>
 /// </remarks>
 [TestClass]
@@ -80,18 +80,21 @@ public class ExpressionSimplifierAdditiveSignTests
         }
     }
 
-    /// <summary>The matrix of the mission on <c>master</c>: every result is a fixed point, the sign keeps its physical place.</summary>
+    /// <summary>
+    /// The matrix of the mission: every result is a fixed point; a lone negation keeps its node, the sign of a product inside a
+    /// sum is carried by its coefficient (mission DUAL), a term without a coefficient keeps its additive sign.
+    /// </summary>
     [TestMethod]
     public void SignMatrix_IsPinned()
     {
         AssertForm(Expression.Negate(Product(2, X)), "-(2 * x)");
         AssertForm(Expression.Negate(Product(-2, X)), "-(-2 * x)");
-        AssertForm(Expression.Subtract(C(0), Product(-2, X)), "-(-2 * x)");
-        AssertForm(Expression.Subtract(C(0), Product(2, X)), "-(2 * x)");
-        AssertForm(Expression.Add(X, Expression.Negate(Product(2, Y))), "x + (0 - (2 * y))");
+        AssertForm(Expression.Subtract(C(0), Product(-2, X)), "2 * x");
+        AssertForm(Expression.Subtract(C(0), Product(2, X)), "-2 * x");
+        AssertForm(Expression.Add(X, Expression.Negate(Product(2, Y))), "x + (-2 * y)");
         AssertForm(Expression.Subtract(X, Expression.Negate(Product(2, Y))), "x + (2 * y)");
         AssertForm(Expression.Add(X, Product(-2, Y)), "x + (-2 * y)");
-        AssertForm(Expression.Subtract(X, Product(-2, Y)), "x + (0 - (-2 * y))");
+        AssertForm(Expression.Subtract(X, Product(-2, Y)), "x + (2 * y)");
         AssertForm(Expression.Add(Expression.Negate(Expression.Multiply(A, B)), Expression.Multiply(A, B)), "0");
         AssertForm(Expression.Subtract(Expression.Negate(Expression.Multiply(A, B)), Expression.Multiply(A, B)), "-2 * (a * b)");
         AssertForm(Expression.Subtract(Expression.Multiply(A, X), Expression.Multiply(A, Y)), "a * ((0 - y) + x)");
@@ -114,27 +117,36 @@ public class ExpressionSimplifierAdditiveSignTests
     }
 
     /// <summary>
-    /// The competing canonical forms the audit keeps: one value, two sums, which the comparer does not identify. The
-    /// normalization that would unify them is the deferred change of §20.4.
+    /// The competing canonical forms of §20.1 inside a sum are unified by the dual sign convention (mission DUAL, §29): the sum
+    /// with a negative coefficient, with a negated product and with a subtracted product give one form. A lone product is not a
+    /// sum: its negation keeps its node (C2 is not part of the engine), so <c>-(2 * y)</c> and <c>-2 * y</c> stay two forms.
     /// </summary>
     [TestMethod]
-    public void CompetingForms_AreDocumented()
+    public void CompetingForms_AreUnifiedInSums()
     {
         Expression negativeCoefficient = Expression.Add(X, Product(-2, Y));
         Expression negatedProduct = Expression.Add(X, Expression.Negate(Product(2, Y)));
-        Assert.AreNotEqual(Text(S(negativeCoefficient)), Text(S(negatedProduct)));
-        Assert.IsFalse(ExpressionComparer.Default.Equals(negativeCoefficient, negatedProduct));
+        Expression subtractedProduct = Expression.Subtract(X, Product(2, Y));
+        Assert.AreEqual(Text(S(negativeCoefficient)), Text(S(negatedProduct)));
+        Assert.AreEqual(Text(S(negativeCoefficient)), Text(S(subtractedProduct)));
+        Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(S(negativeCoefficient), S(negatedProduct)));
+
+        Assert.AreEqual("-(2 * y)", Text(S(Expression.Negate(Product(2, Y)))));
+        Assert.AreEqual("-2 * y", Text(S(Product(-2, Y))));
     }
 
-    /// <summary>Associations, repeated terms and quotients with negative coefficients: the forms of <c>master</c>.</summary>
+    /// <summary>
+    /// Associations, repeated terms and quotients with negative coefficients: the forms of the dual convention, ordered as the
+    /// magnitudes of the coefficients (mission DUAL).
+    /// </summary>
     [TestMethod]
     public void Associations_ArePinned()
     {
-        AssertForm(Expression.Add(Expression.Add(X, Product(-2, Y)), Product(-3, A)), "x + ((-3 * a) + (-2 * y))");
-        AssertForm(Expression.Add(X, Expression.Add(Product(-2, Y), Product(-3, A))), "x + ((-3 * a) + (-2 * y))");
-        AssertForm(Expression.Add(Expression.Add(X, Product(-2, Y)), Expression.Add(A, Product(-3, B))), "x + (a + ((-3 * b) + (-2 * y)))");
+        AssertForm(Expression.Add(Expression.Add(X, Product(-2, Y)), Product(-3, A)), "x + ((-2 * y) + (-3 * a))");
+        AssertForm(Expression.Add(X, Expression.Add(Product(-2, Y), Product(-3, A))), "x + ((-2 * y) + (-3 * a))");
+        AssertForm(Expression.Add(Expression.Add(X, Product(-2, Y)), Expression.Add(A, Product(-3, B))), "x + (a + ((-2 * y) + (-3 * b)))");
         AssertForm(Expression.Subtract(Expression.Subtract(X, Product(-2, Y)), Product(-2, Y)), "x + (4 * y)");
-        AssertForm(Expression.Subtract(X, Product(-2, Expression.Divide(Y, A))), "x + (0 - (-2 * (y / a)))");
+        AssertForm(Expression.Subtract(X, Product(-2, Expression.Divide(Y, A))), "x + (2 * (y / a))");
     }
 
     /// <summary>
@@ -167,7 +179,7 @@ public class ExpressionSimplifierAdditiveSignTests
 
         // Bound parameters give the same form as free ones.
         var bound = Expression.Lambda<Func<double, double, double>>(Expression.Subtract(X, Product(-2, Y)), X, Y);
-        Assert.AreEqual("(x, y) => x + (0 - (-2 * y))", Text(S(bound)));
+        Assert.AreEqual("(x, y) => x + (2 * y)", Text(S(bound)));
     }
 
     /// <summary>An observable call with a negative coefficient keeps its single evaluation, under every policy.</summary>

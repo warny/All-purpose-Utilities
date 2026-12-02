@@ -157,6 +157,25 @@ public class ExpressionSimplifierNumericChainGrowthTests
     private static Expression TailSortedChain(int n, Type? type = null)
         => Chain(Terms(Parameters(n, type ?? typeof(double))), Expression.Subtract);
 
+    /// <summary>
+    /// Simplifies <paramref name="expression"/> with a new built-in simplifier whose dual sign convention is switched off on this
+    /// thread (the historical canonicalization a derived simplifier keeps), and returns its text.
+    /// </summary>
+    /// <param name="expression">The expression.</param>
+    /// <returns>The simplified expression's text.</returns>
+    private static string SimplifiedWithoutDualConvention(Expression expression)
+    {
+        ExpressionSimplifier.DualSignConventionDisabled = true;
+        try
+        {
+            return Simplified(expression);
+        }
+        finally
+        {
+            ExpressionSimplifier.DualSignConventionDisabled = false;
+        }
+    }
+
     /// <summary>Simplifies <paramref name="expression"/> with a new built-in simplifier and returns its text.</summary>
     /// <param name="expression">The expression.</param>
     /// <returns>The simplified expression's text.</returns>
@@ -225,10 +244,10 @@ public class ExpressionSimplifierNumericChainGrowthTests
     /// <param name="n">The number of terms.</param>
     /// <param name="expected">The simplified tree.</param>
     [TestMethod]
-    [DataRow(2, "((0 - (3 * x1)) + (100 * x0))")]
-    [DataRow(4, "((0 - (3 * x1)) + ((0 - (4 * x2)) + ((0 - (5 * x3)) + (100 * x0))))")]
-    [DataRow(6, "((0 - (3 * x1)) + ((0 - (4 * x2)) + ((0 - (5 * x3)) + ((0 - (6 * x4)) + ((0 - (7 * x5)) + (100 * x0))))))")]
-    [DataRow(9, "((0 - (3 * x1)) + ((0 - (4 * x2)) + ((0 - (5 * x3)) + ((0 - (6 * x4)) + ((0 - (7 * x5)) + ((0 - (8 * x6)) + ((0 - (9 * x7)) + ((0 - (10 * x8)) + (100 * x0)))))))))")]
+    [DataRow(2, "((-3 * x1) + (100 * x0))")]
+    [DataRow(4, "((-3 * x1) + ((-4 * x2) + ((-5 * x3) + (100 * x0))))")]
+    [DataRow(6, "((-3 * x1) + ((-4 * x2) + ((-5 * x3) + ((-6 * x4) + ((-7 * x5) + (100 * x0))))))")]
+    [DataRow(9, "((-3 * x1) + ((-4 * x2) + ((-5 * x3) + ((-6 * x4) + ((-7 * x5) + ((-8 * x6) + ((-9 * x7) + ((-10 * x8) + (100 * x0)))))))))")]
     public void TailSortedChain_SimplifiedForm(int n, string expected)
         => Assert.AreEqual(expected, Simplified(TailSortedChain(n)));
 
@@ -241,19 +260,21 @@ public class ExpressionSimplifierNumericChainGrowthTests
     /// give the canonical form of the left-associated one, the equal coefficients are factored out as a canonical product, and
     /// the two terms of <c>x3</c> of the negated lambda merge into <c>-7 * x3</c>. Since the C3c consistency fix
     /// (<c>docs/expressions/SimplifierFlatten.md</c> §21.3) <c>-7 * x3</c> and <c>-(7 * x5)</c> share the coefficient <c>7</c>,
-    /// which the global factoring compares by magnitude: <c>0 - (7 * (x3 + x5))</c>. Every form is a fixed point.
+    /// which the global factoring compares by magnitude: <c>-7 * (x3 + x5)</c>. Since mission DUAL (§29) the sign of a product with
+    /// a coefficient is carried by the coefficient (<c>-3 * x1</c>, not <c>0 - (3 * x1)</c>), in the order of the magnitudes, so the
+    /// negated head no longer leaves a sum whose terms are all subtracted, and gives the flat sum. Every form is a fixed point.
     /// </remarks>
     /// <param name="shape">The shape.</param>
     /// <param name="expected">The simplified tree.</param>
     [TestMethod]
-    [DataRow("negatedHead", "-((3 * x1) + ((4 * x2) + ((5 * x3) + ((6 * x4) + ((7 * x5) + ((8 * x6) + (100 * x0)))))))")]
-    [DataRow("reversed", "((0 - (3 * x1)) + ((0 - (4 * x2)) + ((0 - (5 * x3)) + ((0 - (6 * x4)) + ((0 - (7 * x5)) + ((0 - (8 * x6)) + (100 * x0)))))))")]
-    [DataRow("rightAssociated", "((0 - (3 * x1)) + ((0 - (4 * x2)) + ((0 - (5 * x3)) + ((0 - (6 * x4)) + ((0 - (7 * x5)) + ((0 - (8 * x6)) + (100 * x0)))))))")]
+    [DataRow("negatedHead", "((-3 * x1) + ((-4 * x2) + ((-5 * x3) + ((-6 * x4) + ((-7 * x5) + ((-8 * x6) + (-100 * x0)))))))")]
+    [DataRow("reversed", "((-3 * x1) + ((-4 * x2) + ((-5 * x3) + ((-6 * x4) + ((-7 * x5) + ((-8 * x6) + (100 * x0)))))))")]
+    [DataRow("rightAssociated", "((-3 * x1) + ((-4 * x2) + ((-5 * x3) + ((-6 * x4) + ((-7 * x5) + ((-8 * x6) + (100 * x0)))))))")]
     [DataRow("addition", "((3 * x1) + ((4 * x2) + ((5 * x3) + ((6 * x4) + ((7 * x5) + ((8 * x6) + (100 * x0)))))))")]
     [DataRow("equalCoefficients", "(3 * ((0 - x1) + ((0 - x2) + ((0 - x3) + ((0 - x4) + ((0 - x5) + ((0 - x6) + x0)))))))")]
-    [DataRow("permutedCoefficients", "((2 * x0) + ((0 - (16 * x3)) + ((0 - (30 * x6)) + ((0 - (39 * x1)) + ((0 - (53 * x4)) + ((0 - (76 * x2)) + (0 - (90 * x5))))))))")]
-    [DataRow("lambda", "(x0, x1, x2, x3, x4, x5, x6) => ((0 - (3 * x1)) + ((0 - (4 * x2)) + ((0 - (5 * x3)) + ((0 - (6 * x4)) + ((0 - (7 * x5)) + ((0 - (8 * x6)) + (100 * x0)))))))")]
-    [DataRow("negatedInLambda", "(x0, x1, x2, x3, x4, x5, x6) => ((0 - (3 * x1)) + ((0 - (4 * x2)) + ((0 - (6 * x4)) + ((0 - (7 * (x3 + x5))) + ((0 - (8 * x6)) + (100 * x0))))))")]
+    [DataRow("permutedCoefficients", "((2 * x0) + ((-16 * x3) + ((-30 * x6) + ((-39 * x1) + ((-53 * x4) + ((-76 * x2) + (-90 * x5)))))))")]
+    [DataRow("lambda", "(x0, x1, x2, x3, x4, x5, x6) => ((-3 * x1) + ((-4 * x2) + ((-5 * x3) + ((-6 * x4) + ((-7 * x5) + ((-8 * x6) + (100 * x0)))))))")]
+    [DataRow("negatedInLambda", "(x0, x1, x2, x3, x4, x5, x6) => ((-3 * x1) + ((-4 * x2) + ((-6 * x4) + ((-7 * (x3 + x5)) + ((-8 * x6) + (100 * x0))))))")]
     public void ChainShapes_SimplifiedForm(string shape, string expected)
     {
         ParameterExpression[] xs = Parameters(7, typeof(double));
@@ -299,7 +320,7 @@ public class ExpressionSimplifierNumericChainGrowthTests
 
         Assert.AreEqual(48, forms.Count);
 
-        Assert.AreEqual("CA6C37D46C52DC7D", Digest(string.Join("|", forms)));
+        Assert.AreEqual("4A5FD4D15CCF3AE6", Digest(string.Join("|", forms)));
     }
 
     /// <summary>Enumerates the permutations of <paramref name="items"/> in lexicographic order of positions.</summary>
@@ -342,7 +363,7 @@ public class ExpressionSimplifierNumericChainGrowthTests
     [DataRow("differencePlusPart", "a")]
     [DataRow("plusZero", "0")]
     [DataRow("timesOne", "c")]
-    [DataRow("partiallyFactorable", "((-7 * a) + ((0 - (5 * b)) + (100 * c)))")]
+    [DataRow("partiallyFactorable", "((-5 * b) + ((-7 * a) + (100 * c)))")]
     [DataRow("repeatedTerm", "((-9 * a) + (100 * c))")]
     [DataRow("notEqual", "((0 - a) + ((0 - c) + b))")]
     public void NegatedAdditions_SimplifiedForm(string shape, string expected)
@@ -390,7 +411,7 @@ public class ExpressionSimplifierNumericChainGrowthTests
         }
 
         string sharedForm = Simplified(Chain(shared, Expression.Subtract));
-        Assert.AreEqual("((0 - (12 * (x1 + x2))) + (100 * x0))", sharedForm);
+        Assert.AreEqual("((-12 * (x1 + x2)) + (100 * x0))", sharedForm);
         Assert.AreEqual(sharedForm, Simplified(Chain(copies, Expression.Subtract)));
     }
 
@@ -401,10 +422,10 @@ public class ExpressionSimplifierNumericChainGrowthTests
     /// <param name="typeName">The numeric type.</param>
     /// <param name="expected">The simplified tree.</param>
     [TestMethod]
-    [DataRow("Int32", "((0 - (3 * x1)) + ((0 - (4 * x2)) + ((0 - (5 * x3)) + ((0 - (6 * x4)) + (100 * x0)))))")]
-    [DataRow("Int64", "((0 - (3 * x1)) + ((0 - (4 * x2)) + ((0 - (5 * x3)) + ((0 - (6 * x4)) + (100 * x0)))))")]
+    [DataRow("Int32", "((-3 * x1) + ((-4 * x2) + ((-5 * x3) + ((-6 * x4) + (100 * x0)))))")]
+    [DataRow("Int64", "((-3 * x1) + ((-4 * x2) + ((-5 * x3) + ((-6 * x4) + (100 * x0)))))")]
     [DataRow("UInt32", "((0 - (3 * x1)) + ((0 - (4 * x2)) + ((0 - (5 * x3)) + ((0 - (6 * x4)) + (100 * x0)))))")]
-    [DataRow("Single", "((0 - (3 * x1)) + ((0 - (4 * x2)) + ((0 - (5 * x3)) + ((0 - (6 * x4)) + (100 * x0)))))")]
+    [DataRow("Single", "((-3 * x1) + ((-4 * x2) + ((-5 * x3) + ((-6 * x4) + (100 * x0)))))")]
     [DataRow("Decimal", "(((((100 * x0) - (3 * x1)) - (4 * x2)) - (5 * x3)) - (6 * x4))")]
     public void TypedChains_SimplifiedForm(string typeName, string expected)
         => Assert.AreEqual(expected, Simplified(TailSortedChain(5, Type.GetType("System." + typeName)!)));
@@ -422,8 +443,8 @@ public class ExpressionSimplifierNumericChainGrowthTests
     // S5A-05 PR B: -(NaN) is now the folded NaN constant, so the two NaN terms are no longer cancelled as equal terms: the
     // result is NaN, the value of the source for every input (it was 0).
     [DataRow("nan", "NaN")]
-    [DataRow("infinity", "((-Infinity * y) + ((0 - (3 * z)) + (100 * x)))")]
-    [DataRow("negativeZero", "((0 - (3 * z)) + (100 * x))")]
+    [DataRow("infinity", "((-Infinity * y) + ((-3 * z) + (100 * x)))")]
+    [DataRow("negativeZero", "((-3 * z) + (100 * x))")]
     [DataRow("decimalMax", "(-(79228162514264337593543950335 + x) + (((79228162514264337593543950335 + (79228162514264337593543950335 * x)) - (-7.25 * y)) - 79228162514264337593543950335))")]
     public void SpecialConstants_SimplifiedForm(string shape, string expected)
     {
@@ -487,7 +508,9 @@ public class ExpressionSimplifierNumericChainGrowthTests
 
     /// <summary>
     /// A subclass observes every preparation and finalization of the historical path: its hooks run exactly as many times
-    /// as before, and it builds the same trees.
+    /// as before, and it builds the same trees as the built-in type without the dual sign convention (mission DUAL: a derived
+    /// simplifier keeps the historical additive canonicalization, <c>MergesMonomials</c>, so its subtracted products keep their
+    /// additive sign).
     /// </summary>
     /// <param name="n">The number of terms.</param>
     /// <param name="negatedTerm">Whether the chain is added to <c>-(2 * y)</c>, so that the subclass's own pass runs <c>AdditionWithNegate</c>.</param>
@@ -507,7 +530,8 @@ public class ExpressionSimplifierNumericChainGrowthTests
 
         string result = simplifier.Simplify(source).ToString();
 
-        Assert.AreEqual(Simplified(source), result);
+        Assert.AreEqual(SimplifiedWithoutDualConvention(source), result);
+        Assert.AreNotEqual(Simplified(source), result, "the built-in type carries the signs in the coefficients");
         Assert.AreEqual(expectedPrepare, simplifier.PrepareCount);
         Assert.AreEqual(expectedFinalize, simplifier.FinalizeCount);
     }
@@ -544,9 +568,9 @@ public class ExpressionSimplifierNumericChainGrowthTests
     /// <param name="expectedDigest">The digest of the call log and the simplified tree.</param>
     /// <param name="expectedCalls">The number of calls.</param>
     [TestMethod]
-    [DataRow(3, false, "7CA167CBDAAE6DE0", 23)]
-    [DataRow(5, false, "7F5D265CD4120525", 563)]
-    [DataRow(5, true, "67AB880A10CAF173", 563)]
+    [DataRow(3, false, "401C4A44512D46FB", 15)]
+    [DataRow(5, false, "727697DE8161D6E1", 135)]
+    [DataRow(5, true, "57CACD569277D794", 135)]
     public void OpaqueNegatedAddition_UserCallsAndForm(int n, bool sameValue, string expectedDigest, int expectedCalls)
     {
         var log = new List<string>();
@@ -565,9 +589,9 @@ public class ExpressionSimplifierNumericChainGrowthTests
     /// <param name="expectedCalls">The number of calls made.</param>
     [TestMethod]
     [DataRow(1, "c0#1", 1)]
-    [DataRow(3, "c0#3", 3)]
-    [DataRow(40, "c0#40", 40)]
-    [DataRow(400, "c0#400", 400)]
+    [DataRow(3, "c1#3", 3)]
+    [DataRow(40, "c4#40", 40)]
+    [DataRow(400, "none", 135)]
     public void OpaqueNegatedAddition_ThrowingEquals(int throwAt, string expectedMessage, int expectedCalls)
     {
         var log = new List<string>();
@@ -597,8 +621,8 @@ public class ExpressionSimplifierNumericChainGrowthTests
 
         string result = Simplified(OpaqueNegatedAddition(negated, LoggingConstants(5, log)));
 
-        Assert.AreEqual(563, log.Count);
-        Assert.AreEqual("42C1BCB906E80466", Digest(string.Join(";", log) + "|" + string.Join(";", inner) + "|" + result));
+        Assert.AreEqual(135, log.Count);
+        Assert.AreEqual("856B39D4CCEC5F5C", Digest(string.Join(";", log) + "|" + string.Join(";", inner) + "|" + result));
     }
 
     /// <summary>The P9 strict keys of rebuilt P16 chains: equal for the same structure, distinct otherwise.</summary>
@@ -646,14 +670,15 @@ public class ExpressionSimplifierNumericChainGrowthTests
     /// session within the operation and activates on arithmetic from depth 1, so the three non-inert chains request 3,158 comparer
     /// simplifications instead of 17,718 - still exactly the same number for the three heads, and the opaque constant is
     /// still never called. Since mission C3c the canonical sub-chains the comparisons simplify are factorable chains,
-    /// simplified at once (2,720 requests for both opaque heads, still equal), and the chain headed by the inert call
+    /// simplified at once (2,720 requests for both opaque heads, still equal; 414 since mission DUAL, whose canonical sums carry
+    /// the signs in the coefficients, so the comparisons meet fewer distinct sub-chains), and the chain headed by the inert call
     /// <see cref="Math.Sin(double)"/> is itself a factorable chain, simplified at once (8 requests, as the decimal chain).
     /// </summary>
     /// <param name="head">The head term.</param>
     /// <param name="expected">The number of comparer simplifications.</param>
     [TestMethod]
-    [DataRow("opaque", 2_720)]
-    [DataRow("knownSafe", 2_720)]
+    [DataRow("opaque", 414)]
+    [DataRow("knownSafe", 414)]
     [DataRow("call", 8)]
     [DataRow("decimal", 8)]
     public void NonInertChains_KeepTheirComparerWork(string head, int expected)

@@ -22,6 +22,14 @@ namespace UtilsTest.Mathematics.Expressions;
 /// scenarios (an extension node is unknown code, never rewritten since R1b) assert the new read counts, bounded by their
 /// former baseline values.
 /// </para>
+/// <para>
+/// Mission DUAL (<c>docs/expressions/SimplifierFlatten.md</c> §29): the canonical sums carry the sign of a subtracted product
+/// in its coefficient, in the order of the magnitudes, so the trees, the comparisons and the user calls of the subtracted
+/// chains changed. Every count was re-measured and is lower than or equal to the former one (the subtracted chains now cost
+/// what the added chains already cost: 729 calls for 8 terms, against 1,077 and 7,813), every call sequence is still
+/// deterministic and identical between two independent simplifications, and a throwing call propagates on the same call
+/// number. The trees and digests were re-measured with the new forms.
+/// </para>
 /// </summary>
 [TestClass]
 public class ExpressionSimplifierOpaqueConstantInvariantTests
@@ -181,7 +189,7 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
 
         Assert.AreEqual("d0~d1 d0~d1 d0~d1 d1~d2 d1~d2 d1~d2 d1~d2 d1~d2 d1~d2", string.Join(" ", log));
         Assert.AreEqual(
-            "((2 * Truncate(((value(UtilsTest.Mathematics.Expressions.ExpressionSimplifierOpaqueConstantInvariantTests+LoggingConstant) As Nullable`1) ?? 1))) + ((0 - (3 * Truncate(((value(UtilsTest.Mathematics.Expressions.ExpressionSimplifierOpaqueConstantInvariantTests+LoggingConstant) As Nullable`1) ?? 1)))) + ((0 - (4 * Truncate(((value(UtilsTest.Mathematics.Expressions.ExpressionSimplifierOpaqueConstantInvariantTests+LoggingConstant) As Nullable`1) ?? 1)))) + (0 - (5 * Truncate(((value(UtilsTest.Mathematics.Expressions.ExpressionSimplifierOpaqueConstantInvariantTests+LoggingConstant) As Nullable`1) ?? 1)))))))",
+            "((2 * Truncate(((value(UtilsTest.Mathematics.Expressions.ExpressionSimplifierOpaqueConstantInvariantTests+LoggingConstant) As Nullable`1) ?? 1))) + ((-3 * Truncate(((value(UtilsTest.Mathematics.Expressions.ExpressionSimplifierOpaqueConstantInvariantTests+LoggingConstant) As Nullable`1) ?? 1))) + ((-4 * Truncate(((value(UtilsTest.Mathematics.Expressions.ExpressionSimplifierOpaqueConstantInvariantTests+LoggingConstant) As Nullable`1) ?? 1))) + (-5 * Truncate(((value(UtilsTest.Mathematics.Expressions.ExpressionSimplifierOpaqueConstantInvariantTests+LoggingConstant) As Nullable`1) ?? 1))))))",
             result.ToString());
     }
 
@@ -194,10 +202,10 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
     /// <param name="subtraction">Whether the chain subtracts (otherwise it adds).</param>
     /// <param name="expectedCalls">The baseline number of user calls.</param>
     [TestMethod]
-    [DataRow(6, false, true, 111)]
-    [DataRow(8, false, true, 1077)]
-    [DataRow(6, true, true, 313)]
-    [DataRow(8, true, true, 7813)]
+    [DataRow(6, false, true, 81)]
+    [DataRow(8, false, true, 729)]
+    [DataRow(6, true, true, 81)]
+    [DataRow(8, true, true, 729)]
     [DataRow(8, false, false, 729)]
     public void AllOpaqueChains_KeepUserCallCountAndOrder(int n, bool firstSortsLast, bool subtraction, int expectedCalls)
     {
@@ -221,7 +229,7 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
     /// <param name="expectedCalls">The baseline number of user calls.</param>
     /// <param name="expectedDigest">The baseline digest of the call log.</param>
     [TestMethod]
-    [DataRow(8, true, true, 2, 127, 960459701759300888UL)]
+    [DataRow(8, true, true, 2, 127, 11847312791946127256UL)]
     [DataRow(8, false, false, 3, 729, 1988502928281474364UL)]
     public void StatefulEquals_KeepsBaselineCallsAndOrder(int n, bool firstSortsLast, bool subtraction, int modulo, int expectedCalls, ulong expectedDigest)
     {
@@ -240,7 +248,7 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
     /// <param name="expectedMessage">The baseline message: <c>self~other#call</c>.</param>
     [TestMethod]
     [DataRow(6, false, 17, "t2~t3#17")]
-    [DataRow(8, true, 40, "t0~t3#40")]
+    [DataRow(8, true, 40, "t4~t0#40")]
     [DataRow(8, true, 1, "t0~t1#1")]
     public void ThrowingEquals_ThrowsOnTheSameCall(int n, bool firstSortsLast, int throwAt, string expectedMessage)
     {
@@ -267,7 +275,7 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
         int calls = 0;
         (Expression stateful, _) = MixedChain(10, new LoggingConstant("m0", log, (_, _) => ++calls % 2 == 0), new LoggingConstant("m1", log, (_, _) => ++calls % 2 == 0));
         Simplify(stateful);
-        CollectionAssert.AreEqual(new[] { "m0~m1", "m0~m1", "m0~m1" }, log);
+        CollectionAssert.AreEqual(new[] { "m0~m1", "m1~m0", "m1~m0" }, log, string.Join(" ", log));
 
         log.Clear();
         calls = 0;
@@ -276,8 +284,8 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
             new LoggingConstant("m1", log, (self, _) => ++calls == 2 ? throw new LoggingConstantException(self.Id + "#" + calls) : false));
         Exception exception = Innermost(() => Simplify(throwing));
 
-        Assert.AreEqual("m0#2", exception.Message);
-        CollectionAssert.AreEqual(new[] { "m0~m1", "m0~m1" }, log);
+        Assert.AreEqual("m1#2", exception.Message);
+        CollectionAssert.AreEqual(new[] { "m0~m1", "m1~m0" }, log, string.Join(" ", log));
     }
 
     /// <summary>A comparer call made from user code (re-entrant comparison) is made exactly as often as on the baseline.</summary>
@@ -297,8 +305,8 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
 
         Simplify(source);
 
-        Assert.AreEqual(1563, log.Count);
-        Assert.AreEqual(1563, innerComparisons);
+        Assert.AreEqual(243, log.Count);
+        Assert.AreEqual(243, innerComparisons);
     }
 
     /// <summary>A simplification started from user code, itself reaching user code, keeps its baseline calls.</summary>
@@ -317,8 +325,8 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
 
         Simplify(source);
 
-        Assert.AreEqual(111, nested);
-        Assert.AreEqual(444, log.Count);
+        Assert.AreEqual(81, nested);
+        Assert.AreEqual(324, log.Count);
     }
 
     /// <summary>An always-true <see cref="object.Equals(object?)"/> lets factoring merge every term, with the baseline calls.</summary>
@@ -352,9 +360,9 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
             OpaqueChain(7, true, i => values[i], Expression.Subtract));
 
         Assert.IsFalse(distinct, "Distinct reference-equality constants never compare equal.");
-        Assert.AreEqual(3127, distinctCalls);
+        Assert.AreEqual(487, distinctCalls);
         Assert.IsTrue(same, "The same constants on both sides compare equal.");
-        Assert.AreEqual(3133, log.Count);
+        Assert.AreEqual(493, log.Count);
     }
 
     /// <summary>
@@ -601,7 +609,7 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
         terms[1] = Expression.Condition(Expression.GreaterThan(xs[1], Expression.Constant(0.0)), xs[1], Expression.Constant(2.0));
         Expression conditional = Simplify(LeftChain(terms, Expression.Subtract));
 
-        Assert.AreEqual("((0 - (100 * Truncate(((value(System.Object) As Nullable`1) ?? 1)))) + ((2 * x0) + ((0 - (3 * x1)) + ((0 - (4 * x2)) + ((0 - (5 * x3)) + (0 - (6 * x4)))))))", custom.ToString());
-        Assert.AreEqual("((2 * x0) + ((0 - (4 * x2)) + ((0 - (5 * x3)) + ((0 - (6 * x4)) + ((0 - (100 * Truncate(((value(System.Object) As Nullable`1) ?? 1)))) + (0 - IIF((x1 > 0), x1, 2)))))))", conditional.ToString());
+        Assert.AreEqual("((-100 * Truncate(((value(System.Object) As Nullable`1) ?? 1))) + ((2 * x0) + ((0 - (3 * x1)) + ((0 - (4 * x2)) + ((0 - (5 * x3)) + (0 - (6 * x4)))))))", custom.ToString());
+        Assert.AreEqual("((2 * x0) + ((-4 * x2) + ((-5 * x3) + ((-6 * x4) + ((-100 * Truncate(((value(System.Object) As Nullable`1) ?? 1))) + (0 - IIF((x1 > 0), x1, 2)))))))", conditional.ToString());
     }
 }
