@@ -28,7 +28,7 @@ and every comparer answer is unchanged.
 | Rule gate `AllowsRules` | `ExpressionSimplifier.cs` | A node's rules run only when its operands are inert (or the node is an invocation, handled by the inlining analysis). |
 | `CanonicalizesOperator` | `ExpressionSimplifier.cs` | Reassociation only for operators without effects (excludes `decimal`). |
 | `SplitPinnedTerms` | `ExpressionSimplifier.cs` | Terms that are not inert keep their source order and occurrences. |
-| `IsEliminableFloatingOperand` | `ExpressionSimplifier.cs` | Narrow whitelist for the NaN fold (S5 P11). |
+| `IsEliminableFloatingOperand` | `ExpressionSimplifier.NaNFolding.cs` | Narrow whitelist for the NaN fold (S5 P11); since mission NAN only the fast path of `CanAbsorbIntoNaN`, which asks this analysis otherwise (and, under `NaNFoldingMode.Mathematical`, walks the call structure with the same classifications, `SimplificationPolicies.md` §18.4). |
 | `InvocationInliningAnalysis` | `InvocationInliningAnalysis.cs` | Decides whether `Invoke(lambda, args)` can be inlined (evaluation count and order of arguments). |
 | Opacity | `ExpressionOpacity.cs` | Extension nodes are recognized by class only and never read. |
 
@@ -216,7 +216,14 @@ Recognized by declaring type and name: `DateTime.Now`, `DateTime.UtcNow`, `DateT
 - **Operators.** Intrinsic operators (no method) follow `ExpressionBehaviorRules`: unchecked, bitwise, comparison and
   logical operators never throw; checked arithmetic overflows on integers only; integer division throws unless the divisor
   is a safe constant; IEEE division never throws. An operator method is classified like any method (trusted, declared or
-  unknown).
+  unknown), together with what its site does besides calling it (mission NAN, review P1.3, `ExpressionBehaviorRules.UnaryMethodSite`
+  and `BinaryMethodSite`): a lifted unary node whose result is not nullable (`(double)m` with `m` of type `S?` and a conversion
+  `S -> double`, checked or not) unwraps its operand and throws `InvalidOperationException` for `null` before the method runs, a
+  runtime exception of the site (`MayThrowRuntime`); a user short-circuit (`AndAlso`/`OrElse` over a user `&`/`|`) also calls
+  `op_False`/`op_True`, which the node does not reference, so the site is unknown code. A node lifted to null (a nullable result),
+  a lifted comparison and a non-lifted node add nothing. Before the review the method alone was classified, so a policy trusting
+  declarations could discard a lifted conversion that may still throw; `ExpressionBehaviorOperatorSiteTests` reproduces it
+  independently of any rule.
 - **Conversions.** Primitive and enumeration conversions never throw unchecked; checked ones may overflow an integral target;
   nullable wrapping is total, unwrapping may throw; boxing allocates; unboxing and non-widening reference casts may throw.
 - **Members.** A field reads mutable state unless read-only or constant; a property runs its getter, classified as a

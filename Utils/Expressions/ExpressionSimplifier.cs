@@ -57,11 +57,15 @@ namespace Utils.Mathematics.Expressions
     /// (see the previous paragraph).
     /// </para>
     /// <para>
-    /// The <c>NaN</c> propagation of S5 P11 (<see cref="FoldNaNOperand"/>) only drops, under the default policy, an operand
-    /// that <see cref="IsEliminableFloatingOperand"/> proves free of effects and exceptions, a narrower whitelist than the
-    /// inert evaluations of <see cref="ExpressionEffectAnalysis"/>; another policy also drops an operand whose behavior it
-    /// lets be discarded (S5 P18 Architecture C, stage C2b).
-    /// </para>    /// <para>
+    /// The <c>NaN</c> propagation (<see cref="FoldNaNOperand"/>, S5 P11, mission NAN) replaces an ordinary floating-point
+    /// operation whose result is necessarily <c>NaN</c> by that constant, dropping the absorbed operand only as far as
+    /// <see cref="ExpressionSimplifierOptions.NaNFoldingMode"/> allows: under the default
+    /// (<see cref="ExpressionNaNFoldingMode.Conservative"/>) an operand whose evaluation may be discarded under the other axes of
+    /// the policy (constants, parameters, inert arithmetic, total trusted functions); under
+    /// <see cref="ExpressionNaNFoldingMode.Mathematical"/> also the exceptions of admissible deterministic functions; under
+    /// <see cref="ExpressionNaNFoldingMode.Aggressive"/> any evaluation, which the user then accepts to lose when the result runs.
+    /// </para>
+    /// <para>
     /// <b>Domain-sensitive identities.</b> Rules with a mathematical precondition are valid only on their
     /// common domain. <c>Log(x) + Log(y) -&gt; Log(x*y)</c> (and the <c>Log10</c>/subtraction variants)
     /// assume <c>x</c> and <c>y</c> lie in the supported positive finite real domain; power identities such
@@ -431,7 +435,10 @@ namespace Utils.Mathematics.Expressions
         /// <summary>Backing field of <see cref="Options"/>.</summary>
         private readonly ExpressionSimplifierOptions _options = ExpressionSimplifierOptions.Default;
 
-        /// <summary>Backing field of <see cref="UsesHistoricalAdmission"/>, set with <see cref="Options"/>.</summary>
+        /// <summary>
+        /// Backing field of <see cref="UsesHistoricalAdmission"/>, set with <see cref="Options"/>: whether the options equal
+        /// <see cref="ExpressionSimplifierOptions.Default"/> on every axis but <see cref="ExpressionSimplifierOptions.NaNFoldingMode"/>.
+        /// </summary>
         private readonly bool _usesHistoricalAdmission = true;
 
         /// <summary>
@@ -440,9 +447,11 @@ namespace Utils.Mathematics.Expressions
         /// </summary>
         /// <remarks>
         /// <para>
-        /// <b>Default: historical behavior.</b> Under <see cref="ExpressionSimplifierOptions.Default"/> (or any equal value) the
-        /// simplifier gives exactly the results, user calls, exceptions and resource consumption it gave before the policies
-        /// existed: a node's rules run only when its operands are inert (ETC R1b, C-06).
+        /// <b>Default: historical admission.</b> Under <see cref="ExpressionSimplifierOptions.Default"/> (or any value equal to it
+        /// but for <see cref="ExpressionSimplifierOptions.NaNFoldingMode"/>) a node's rules run only when its operands are inert
+        /// (ETC R1b, C-06), as before the policies existed. The <c>NaN</c> fold is the one exception (mission NAN): its default
+        /// (<see cref="ExpressionNaNFoldingMode.Conservative"/>) also drops an operand whose evaluation may be discarded, such as
+        /// <c>x ^ y</c> or <c>Math.Sin(x)</c>, which the historical whitelist kept.
         /// </para>
         /// <para>
         /// <b>Any other policy (S5 P18 Architecture C).</b> When the operands of a node are not inert, the rules audited for it
@@ -470,14 +479,17 @@ namespace Utils.Mathematics.Expressions
             init
             {
                 _options = value ?? throw new ArgumentNullException(nameof(Options));
-                _usesHistoricalAdmission = value.Equals(ExpressionSimplifierOptions.Default);
+                // Mission NAN: the NaN fold mode is read by the NaN fold alone, so it never moves another rule outside the gate.
+                _usesHistoricalAdmission = (value with { NaNFoldingMode = ExpressionNaNFoldingMode.Conservative }).Equals(ExpressionSimplifierOptions.Default);
             }
         }
 
         /// <summary>
         /// Whether this instance keeps the historical rule admission alone (S5 P18 Architecture C): <see langword="true"/> when
-        /// <see cref="Options"/> equals <see cref="ExpressionSimplifierOptions.Default"/>, so the default behavior is strictly
-        /// preserved; otherwise the audited rules may also run outside the effect gate (<see cref="AllowsAuditedRulesOutsideGate"/>).
+        /// <see cref="Options"/> equals <see cref="ExpressionSimplifierOptions.Default"/> on every axis but
+        /// <see cref="ExpressionSimplifierOptions.NaNFoldingMode"/> (mission NAN: that axis is read by the <c>NaN</c> fold alone), so
+        /// the admission of the rules is strictly preserved; otherwise the audited rules may also run outside the effect gate
+        /// (<see cref="AllowsAuditedRulesOutsideGate"/>). The <c>NaN</c> fold does not read it.
         /// </summary>
         /// <remarks>
         /// This is the single switch between the historical compatibility of the default and the intrinsic admissibility of the
@@ -1029,265 +1041,6 @@ namespace Utils.Mathematics.Expressions
 
         #endregion
 
-        #region NaN propagation
-
-        /// <summary>
-        /// Replaces an ordinary <see cref="double"/>/<see cref="float"/> addition, subtraction, multiplication or
-        /// division that has a <c>NaN</c> constant operand by that constant, when the other operand can be dropped
-        /// without changing anything observable (S5 P11b).
-        /// </summary>
-        /// <param name="expression">A fully simplified expression.</param>
-        /// <returns>The <c>NaN</c> operand, or <paramref name="expression"/> unchanged.</returns>
-        /// <remarks>
-        /// <para>
-        /// IEEE-754 makes these four operations return <c>NaN</c> whenever an operand is <c>NaN</c>, whatever the
-        /// other operand is, so the result is numerically inevitable. Dropping the other operand is a separate
-        /// question. Under the default <see cref="Options"/> (<see cref="UsesHistoricalAdmission"/>) it is answered by
-        /// <see cref="IsEliminableFloatingOperand"/> alone (<see cref="FoldNaNOperandHistorical"/>): only operands whose
-        /// evaluation cannot throw, run user code or have any other effect qualify. Under any other policy (S5 P18
-        /// Architecture C, stage C2b) an operand the whitelist refuses may still be dropped when its behavior may be
-        /// discarded under that policy (<see cref="FoldNaNOperandWithPolicy"/>). The returned constant is the operand itself, so its
-        /// type is the node's; its payload may differ from the one the hardware would produce, which the
-        /// "Symbolic-equivalence contract" does not promise anyway. <see cref="ExpressionType.Power"/> is excluded:
-        /// <c>Math.Pow(NaN, 0)</c> and <c>Math.Pow(1, NaN)</c> are <c>1</c>.
-        /// </para>
-        /// <para>
-        /// Applied to the result of every node, after its rules, by <see cref="PrepareExpression"/> (each operand) and
-        /// <see cref="TransformWithinBoundary"/> (the root), rather than as a transformation rule: a rule is a dispatch
-        /// candidate of every arithmetic node, and the extra candidates cost up to 16% CPU on small multiplicative and
-        /// factored trees (see the S5 P11 roadmap entry). Here the common path is two type tests. Folding after the
-        /// rules is equivalent: a rewrite of the node keeps the <c>NaN</c> operand, and the folded result reaches the
-        /// parent's own rules as a constant.
-        /// </para>
-        /// </remarks>
-        private Expression FoldNaNOperand(Expression expression)
-            => _usesHistoricalAdmission ? FoldNaNOperandHistorical(expression) : FoldNaNOperandWithPolicy(expression);
-
-        /// <summary>
-        /// The historical <c>NaN</c> fold of S5 P11b, the only one of the default policy: the other operand is dropped only when
-        /// the whitelist <see cref="IsEliminableFloatingOperand"/> proves it free of effects and exceptions.
-        /// </summary>
-        /// <param name="expression">A fully simplified expression.</param>
-        /// <returns>The <c>NaN</c> operand, or <paramref name="expression"/> unchanged.</returns>
-        private static Expression FoldNaNOperandHistorical(Expression expression)
-        {
-            if (expression is not BinaryExpression binary) return expression;
-            ConstantExpression nan;
-            Expression other;
-            if (TryGetNaNOperand(binary.Left, out nan)) other = binary.Right;
-            else if (TryGetNaNOperand(binary.Right, out nan)) other = binary.Left;
-            else return expression;
-
-            return binary.NodeType is ExpressionType.Add or ExpressionType.Subtract or ExpressionType.Multiply or ExpressionType.Divide
-                && IsOrdinaryBinaryArithmetic(binary)
-                && IsEliminableFloatingOperand(other)
-                ? nan
-                : expression;
-        }
-
-        /// <summary>
-        /// The <c>NaN</c> fold of a non-default policy (S5 P18 Architecture C, stage C2b): same recognition as
-        /// <see cref="FoldNaNOperandHistorical"/>, and the other operand is also dropped when its behavior may be discarded
-        /// under <see cref="Options"/>.
-        /// </summary>
-        /// <param name="expression">A fully simplified expression.</param>
-        /// <returns>The <c>NaN</c> operand, or <paramref name="expression"/> unchanged.</returns>
-        /// <remarks>
-        /// <para>
-        /// The decision only drops one evaluation: it merges, duplicates and moves nothing, so
-        /// <c>ExpressionBehaviorPermissions.CanDiscard</c> is the only permission involved (a clock read may be dropped,
-        /// nondeterminism only forbids repeating or moving). Side effects and unknown code are never dropped, an exception
-        /// only when the policy does not preserve its category, an allocation only under aggressive simplification.
-        /// </para>
-        /// <para>
-        /// The checks run from the cheapest: the historical recognition (a node without a <c>NaN</c> operand, another
-        /// operator or a custom, lifted or checked operator is left before anything else); then the whitelist, which is
-        /// enough for every operand it accepts under every policy (constants, parameters and IEEE arithmetic have no
-        /// behavior flag that any policy treats as an obstacle); then an operand that is itself a <c>NaN</c> operation
-        /// (<see cref="IsNaNOperation"/>) is kept, inert or not (see below); then an operand made of inert arithmetic alone
-        /// (<see cref="IsInertArithmetic"/>, such as <c>x ^ y</c>) keeps the historical decision, so that preparing an
-        /// inert operand again builds the tree the comparer's default simplification builds, which the S5 P16 reuse of
-        /// <see cref="EqualsKeepingSimplifiedForms"/> relies on; then an operand that directly evaluates a <c>NaN</c>
-        /// node this policy left unfolded is refused without analysis (<see cref="HoldsRefusedNaNFold"/>; with the previous
-        /// check, it keeps nested refusals linear); only then is the dropped operand, and it alone, analyzed by
-        /// <see cref="ExpressionBehaviorAnalysis"/>. The analysis runs no user code, reads no member of an opaque node, and
-        /// joins the running operation through the internal entry <c>AnalyzeWithinOperation</c> (no nested operation, no
-        /// second shape validation), whose budget counts its visits.
-        /// </para>
-        /// <para>
-        /// The policy is read from this instance, never from <see cref="ExpressionTransformer.RuleRunsOutsideGate"/>: the fold
-        /// runs after the rules of a node, in whatever rule context prepared it, and a nested simplification by another
-        /// instance applies its own policy.
-        /// </para>
-        /// </remarks>
-        private Expression FoldNaNOperandWithPolicy(Expression expression)
-        {
-            if (expression is not BinaryExpression binary) return expression;
-            ConstantExpression nan;
-            Expression other;
-            if (TryGetNaNOperand(binary.Left, out nan)) other = binary.Right;
-            else if (TryGetNaNOperand(binary.Right, out nan)) other = binary.Left;
-            else return expression;
-
-            if (binary.NodeType is not (ExpressionType.Add or ExpressionType.Subtract or ExpressionType.Multiply or ExpressionType.Divide)
-                || !IsOrdinaryBinaryArithmetic(binary))
-            {
-                return expression;
-            }
-
-            if (IsEliminableFloatingOperand(other)) return nan;
-
-            // A NaN operation is kept whether it is inert (historical decision) or not (refused fold): tested before the walk.
-            if (IsNaNOperation(other)) return expression;
-            if (IsInertArithmetic(other)) return expression;
-            if (HoldsRefusedNaNFold(other)) return expression;
-            return ExpressionBehaviorPermissions.CanDiscard(ExpressionBehaviorAnalysis.AnalyzeWithinOperation(other, ResourceLimits), _options) ? nan : expression;
-        }
-
-        /// <summary>
-        /// Determines whether <paramref name="operand"/> is, or directly evaluates, a <c>NaN</c> node whose fold this policy has
-        /// already refused, so that it cannot be discarded either (S5 P18 C2b, performance audit).
-        /// </summary>
-        /// <param name="operand">The operand the fold would drop, neither in the whitelist nor inert arithmetic.</param>
-        /// <returns><see langword="true"/> when the drop is known to be refused without analyzing <paramref name="operand"/>.</returns>
-        /// <remarks>
-        /// <para>
-        /// Without this shortcut a nesting of refused folds, <c>NaN + (NaN * (… F()))</c> or <c>NaN + S * (NaN + S * (… F()))</c>,
-        /// analyzes at every level the whole operand below, that is the levels already refused: quadratic structural work.
-        /// </para>
-        /// <para>
-        /// A fully simplified <c>NaN</c> node (<see cref="TryGetNaNOperand"/> on either side of an ordinary <c>+</c>, <c>-</c>,
-        /// <c>*</c> or <c>/</c>) that is still there and is not inert arithmetic went through <see cref="FoldNaNOperandWithPolicy"/>
-        /// of this instance and its other operand was refused by the analysis. The behavior of an operand that is that node, or an
-        /// ordinary method-less arithmetic node evaluating it, includes the node's flags, and <c>CanDiscard</c> only tests the
-        /// absence of flags: the analysis would refuse it too. Only the operand itself and its direct operands are inspected, so
-        /// the check is constant work besides <see cref="IsInertArithmetic"/>, which stops at the first non-arithmetic node. The
-        /// caller tests <see cref="IsNaNOperation"/> before <see cref="IsInertArithmetic"/>: on <c>NaN + (NaN * (… F()))</c>
-        /// the inert walk would otherwise descend every level below, as the historical whitelist already does.
-        /// </para>
-        /// <para>
-        /// A <c>NaN</c> node rebuilt after its own preparation has not been through the fold; the shortcut then keeps a fold the
-        /// analysis might have allowed. That is a missed simplification, never an unsound one; the S5 campaigns under a
-        /// non-default policy give the same results with and without the shortcut.
-        /// </para>
-        /// </remarks>
-        private static bool HoldsRefusedNaNFold(Expression operand)
-        {
-            // The caller has already established that the operand is not inert arithmetic.
-            if (IsNaNOperation(operand)) return true;
-            return operand is BinaryExpression binary
-                && IsNaNCandidateOperation(binary)
-                && ((IsNaNOperation(binary.Left) && !IsInertArithmetic(binary.Left))
-                    || (IsNaNOperation(binary.Right) && !IsInertArithmetic(binary.Right)));
-        }
-
-        /// <summary>
-        /// Determines whether <paramref name="node"/> is an ordinary, method-less <see cref="double"/> or <see cref="float"/>
-        /// addition, subtraction, multiplication or division with a <c>NaN</c> operand (<see cref="TryGetNaNOperand"/>).
-        /// </summary>
-        /// <param name="node">A node.</param>
-        /// <returns><see langword="true"/> for such a node.</returns>
-        private static bool IsNaNOperation(Expression node)
-            => node is BinaryExpression binary
-                && IsNaNCandidateOperation(binary)
-                && (TryGetNaNOperand(binary.Left, out _) || TryGetNaNOperand(binary.Right, out _));
-
-        /// <summary>
-        /// Determines whether <paramref name="binary"/> is an ordinary, method-less <see cref="double"/> or <see cref="float"/>
-        /// addition, subtraction, multiplication or division, which evaluates both operands and adds no behavior of its own.
-        /// </summary>
-        /// <param name="binary">A binary node.</param>
-        /// <returns><see langword="true"/> for such a node.</returns>
-        private static bool IsNaNCandidateOperation(BinaryExpression binary)
-            => binary.Method is null
-                && binary.NodeType is ExpressionType.Add or ExpressionType.Subtract or ExpressionType.Multiply or ExpressionType.Divide
-                && (binary.Type == typeof(double) || binary.Type == typeof(float))
-                && IsOrdinaryBinaryArithmetic(binary);
-
-        /// <summary>
-        /// Recognizes an operand that is, or immediately wraps, a <c>NaN</c> constant: the constant itself, its
-        /// ordinary negation, or <c>c - NaN</c> with a constant <c>c</c>.
-        /// </summary>
-        /// <param name="operand">An operand of the node being folded.</param>
-        /// <param name="nan">Receives the <c>NaN</c> constant.</param>
-        /// <returns><see langword="true"/> when the operand evaluates to that <c>NaN</c> without any effect.</returns>
-        /// <remarks>
-        /// The two wrapped shapes are the negative-term forms <see cref="CanonicalizeAdditiveExpression"/> and
-        /// <see cref="SubstractionWithZero(BinaryExpression, ConstantExpression, Expression)"/> build without passing
-        /// them back through <see cref="PrepareExpression"/> (<c>x - NaN</c> becomes <c>(0 - NaN) + x</c>). The look-ahead
-        /// is one level deep, so the common path stays a few type tests.
-        /// </remarks>
-        private static bool TryGetNaNOperand(Expression operand, out ConstantExpression nan)
-        {
-            // Shape and value tests first; the ordinary-operator table is only consulted once a NaN is found.
-            nan = operand switch
-            {
-                ConstantExpression constant when IsNaNConstant(constant) => constant,
-                UnaryExpression { Operand: ConstantExpression constant } unary when IsNaNConstant(constant) && IsOrdinaryUnaryNegate(unary) => constant,
-                BinaryExpression { NodeType: ExpressionType.Subtract, Left: ConstantExpression, Right: ConstantExpression constant } binary
-                    when IsNaNConstant(constant) && IsOrdinaryBinaryArithmetic(binary) => constant,
-                _ => null,
-            };
-            return nan is not null;
-        }
-
-        /// <summary>Determines whether <paramref name="expression"/> is a <see cref="double"/> or <see cref="float"/> <c>NaN</c> constant.</summary>
-        /// <param name="expression">The operand to test.</param>
-        /// <returns><see langword="true"/> for a <c>NaN</c> constant, whatever its payload.</returns>
-        private static bool IsNaNConstant(Expression expression)
-            => expression is ConstantExpression constant
-                && constant.Value switch
-                {
-                    double doubleValue => double.IsNaN(doubleValue),
-                    float floatValue => float.IsNaN(floatValue),
-                    _ => false,
-                };
-
-        /// <summary>
-        /// Determines whether evaluating <paramref name="expression"/> is free of observable effects and cannot throw,
-        /// so that a rewrite may drop it from the compiled expression (S5 P11b).
-        /// </summary>
-        /// <param name="expression">An operand of an ordinary <see cref="double"/>/<see cref="float"/> operation.</param>
-        /// <returns><see langword="true"/> when the operand may be dropped.</returns>
-        /// <remarks>
-        /// <para>
-        /// A whitelist, checked recursively: a <see cref="double"/>/<see cref="float"/> constant, a
-        /// <see cref="double"/>/<see cref="float"/> parameter or variable read, and an ordinary (non-lifted,
-        /// predefined, unchecked) addition, subtraction, multiplication, division or negation of such operands.
-        /// IEEE-754 arithmetic on these types never throws: division by zero and overflow produce infinities.
-        /// Everything else is rejected, including method calls, member accesses, custom or lifted operators,
-        /// invocations, assignments, checked arithmetic, conversions (a conversion can throw or run a user-defined
-        /// operator), integral or decimal sub-expressions (division by zero and overflow throw there), other node
-        /// kinds, and extension nodes.
-        /// </para>
-        /// <para>
-        /// This is about running the simplified expression, not about simplifying it: it is distinct from
-        /// <see cref="MightInvokeUserCodeWhenSimplified"/>, which only predicts whether simplification reaches user
-        /// code. It only inspects node types and static types, so it runs no user code itself and allocates nothing.
-        /// </para>
-        /// </remarks>
-        private static bool IsEliminableFloatingOperand(Expression expression)
-        {
-            // Recursive helper: guard the execution stack (ETC R1a-Security).
-            ExpressionResourceBudget.EnsureStack();
-
-            // ETC R4: the class is tested first, so an extension node is rejected before its virtual Type is read.
-            if (expression is not (ConstantExpression or ParameterExpression or BinaryExpression or UnaryExpression)) return false;
-            if (expression.Type != typeof(double) && expression.Type != typeof(float)) return false;
-            return expression switch
-            {
-                ConstantExpression or ParameterExpression => true,
-                BinaryExpression binary => binary.NodeType is ExpressionType.Add or ExpressionType.Subtract or ExpressionType.Multiply or ExpressionType.Divide
-                    && IsOrdinaryBinaryArithmetic(binary)
-                    && IsEliminableFloatingOperand(binary.Left)
-                    && IsEliminableFloatingOperand(binary.Right),
-                UnaryExpression unary => IsOrdinaryUnaryNegate(unary) && IsEliminableFloatingOperand(unary.Operand),
-                _ => false,
-            };
-        }
-
-        #endregion
-
         #region Operations with 0 and 1
 
         /// <summary>
@@ -1578,8 +1331,9 @@ namespace Utils.Mathematics.Expressions
         /// does, while <see cref="PrepareExpression"/> orders bound parameters by the enclosing scopes. With an empty scope
         /// both compute <c>FoldNaNOperand(TransformCore(operand))</c> with the same instance type, a deterministic function
         /// of the operand when it calls no user code. The comparer simplifies with the default policy, this instance may not:
-        /// on inert arithmetic both agree, because no audited rule runs outside the gate there and the <c>NaN</c> fold of a
-        /// non-default policy keeps the historical decision for an inert operand (<see cref="FoldNaNOperandWithPolicy"/>).</item>
+        /// on inert arithmetic both agree, because no audited rule runs outside the gate there and every <c>NaN</c> fold mode
+        /// drops an inert operand (mission NAN: inert arithmetic may be discarded under every policy, so the mode of this
+        /// instance cannot make its forms differ from the comparer's).</item>
         /// <item>Both operands and both forms are inert arithmetic (<see cref="IsInertArithmetic"/>): ordinary arithmetic
         /// over numeric parameters and primitive numeric constants. Simplifying such a tree calls no user code and no rule
         /// can throw on it, so the second preparation would have built the same trees without any observable effect.
@@ -1764,8 +1518,8 @@ namespace Utils.Mathematics.Expressions
         /// <param name="last">The prepared operand the rule subtracts from <paramref name="inner"/>.</param>
         /// <returns>
         /// The canonical sum of the terms of <paramref name="inner"/> and <paramref name="last"/>, or <see langword="null"/> for a
-        /// derived simplifier, an operator the canonicalization does not reorder (<see cref="CanonicalizesOperator"/>) or a difference
-        /// with a <c>NaN</c> term, which keep the node as built.
+        /// derived simplifier or an operator the canonicalization does not reorder (<see cref="CanonicalizesOperator"/>), which keep
+        /// the node as built.
         /// </returns>
         /// <remarks>
         /// <para>
@@ -1779,10 +1533,10 @@ namespace Utils.Mathematics.Expressions
         /// The canonicalization applied here is the finalization of an ordinary <c>Add</c>/<c>Subtract</c> node
         /// (<see cref="FinalizeExpression"/>), on the same prepared terms: it dispatches no rule, compares no operand through the
         /// public comparer and runs no user code (terms that are not inert are pinned in source order, the others are keyed
-        /// structurally), and it does not fold <c>NaN</c>; a difference with a <c>NaN</c> term is kept as built, so the
-        /// policy-dependent <c>NaN</c> fold of <see cref="PrepareExpression"/> (S5 P18 C2b) still sees its operand where it saw it
-        /// before. It reorders and groups exactly as an additive parent of the rebuilt node already did at the same
-        /// call. The rule ran inside the effect gate (it is not audited for admission outside it), so every operand is inert.
+        /// structurally). Since mission NAN a difference with a <c>NaN</c> term is absorbed by that canonicalization under the
+        /// instance's <c>NaN</c> policy (<see cref="TryAbsorbAdditiveNaN"/>): before, it was kept as built and the next calls peeled
+        /// one term each (gen#983 needed five calls). It reorders and groups exactly as an additive parent of the rebuilt node
+        /// already did at the same call. The rule ran inside the effect gate (it is not audited for admission outside it), so every operand is inert.
         /// </para>
         /// </remarks>
         private Expression? CanonicalizeReassociation(BinaryExpression inner, Expression last)
@@ -1791,17 +1545,11 @@ namespace Utils.Mathematics.Expressions
             BinaryExpression outer = Expression.Subtract(inner, last);
             if (!CanCanonicalizeCommutativeBinary(outer) || !CanonicalizesOperator(outer)) return null;
 
-            // The terms the canonicalization collects anyway. A NaN term is left to the policy-dependent NaN fold of the next
-            // preparation (S5 P18 C2b), which recognizes a NaN operand of the node and must not see it regrouped first: the node is
-            // then kept as built, as before.
+            // The terms the canonicalization collects anyway. Mission NAN: a NaN term is absorbed by the canonicalization itself
+            // (TryAbsorbAdditiveNaN), under the instance's NaN policy, instead of being left to the next call (gen#983).
             var terms = new List<(Expression Term, bool IsNegative)>();
             CollectAdditiveTerms(terms, inner, false);
             CollectAdditiveTerms(terms, last, true);
-            foreach ((Expression term, _) in terms)
-            {
-                if (IsNaNConstant(term)) return null;
-            }
-
             return CanonicalizeAdditiveTerms(terms, outer.Type);
         }
 
@@ -3237,6 +2985,11 @@ namespace Utils.Mathematics.Expressions
                 {
                     return CanonicalizeMultiplicativeExpression(parameters[0], parameters[1]);
                 }
+
+                // Mission NAN: a node the finalization keeps (a division, or a node a rule transformed and then wraps, as
+                // DivisionOfDivision does in gen#3391) is folded here, before anything wraps it; sums and products are absorbed by
+                // their canonicalizations above.
+                if (TryFoldNaNOperation(binaryExpression, parameters[0], parameters[1], out ConstantExpression? nan)) return nan;
             }
 
             // The exact-runtime-type check deliberately excludes subclasses. FinalizeExpression is
@@ -3351,6 +3104,10 @@ namespace Utils.Mathematics.Expressions
             List<(Expression Term, bool IsNegative)>? pinned = SplitPinnedTerms(terms, static term => term.Term);
             terms.RemoveAll(static term => IsOrdinaryZeroConstant(term.Term));
             AggregateAdditiveConstants(terms, type);
+
+            // Mission NAN: a floating-point sum holding a NaN term, explicit (a constant is never pinned) or produced by the
+            // aggregation (Infinity - Infinity), is NaN; the terms the policy lets disappear go with it, the others keep their order.
+            if (TryAbsorbAdditiveNaN(terms, pinned, type, out Expression? absorbed)) return absorbed;
 
             ParameterExpression[][] scopes = CaptureLexicalScopeSnapshot();
 
@@ -3750,6 +3507,10 @@ namespace Utils.Mathematics.Expressions
 
             // Mission C3d: the negations and the constants of the inert factors are normalized as the next call normalized them.
             bool negated = StabilizesRebuiltForms && NormalizeProductFactors(factors);
+
+            // Mission NAN: a floating-point product holding a NaN factor, explicit or produced by folding the constants
+            // (0 * Infinity), is NaN; the factors the policy lets disappear go with it.
+            if (TryAbsorbMultiplicativeNaN(factors, pinned, out Expression? absorbed)) return absorbed;
 
             ParameterExpression[][] scopes = CaptureLexicalScopeSnapshot();
 

@@ -1148,6 +1148,14 @@ public abstract partial class ExpressionTransformer
         // ETC R4: an extension node (the only opaque context) never reaches rule dispatch, which reads the node's virtual
         // NodeType to select candidates and match signatures: no rule, not even one declared on ExpressionType.Extension, runs
         // on it. FinalizeExpression still receives it, with an empty child list, as before.
+        // Mission NAN: a prepared node whose result is already established (a NaN operation the policy lets absorb its other
+        // operand) is returned before any rule can distribute or rebuild it; see TryShortCircuitPrepared.
+        if (!context.IsOpaque && TryShortCircuitPrepared(context.Expression, out Expression? established))
+        {
+            trace?.Finalized(context.Expression, established);
+            return established;
+        }
+
         if (!context.IsOpaque && TryTransform(context, trace, out Expression? result))
         {
             // Preserves the pre-refactor behavior where a matching rule returning null (allowed for the
@@ -1726,6 +1734,25 @@ public abstract partial class ExpressionTransformer
     /// <param name="node">The prepared node the gate refused.</param>
     /// <returns><see langword="true"/> if the audited rules may run.</returns>
     internal virtual bool AllowsAuditedRulesOutsideGate(Expression node) => false;
+
+    /// <summary>
+    /// Lets a transformer return the result of a prepared node before its rules are dispatched, when that result is already
+    /// established from the prepared operands (mission NAN: the built-in simplifier's <c>NaN</c> fold). Called once per
+    /// transformation visit of a node that is neither a boundary nor opaque, after the visit is counted; the base implementation
+    /// declines.
+    /// </summary>
+    /// <param name="node">The prepared node (its operands are prepared).</param>
+    /// <param name="result">Receives the result when the method returns <see langword="true"/>.</param>
+    /// <returns><see langword="true"/> when the rules and the finalization must be skipped.</returns>
+    /// <remarks>
+    /// Not an extensibility point: an override must decide from type tests and the prepared operands only, run no user code and
+    /// never read a member of an opaque node. The traced event of a short circuit is a finalization of the node.
+    /// </remarks>
+    internal virtual bool TryShortCircuitPrepared(Expression node, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Expression? result)
+    {
+        result = null;
+        return false;
+    }
 
     /// <summary>
     /// Whether <paramref name="method"/>, a rule of this transformer's plan, declares the permissions of every evaluation it

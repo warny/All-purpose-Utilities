@@ -419,6 +419,29 @@ results, so code that does not set `Options` is unaffected, and so is `Expressio
   policy (it is left to the evaluation); under the default it never reached the rule.
 - Rules declared by a derived simplifier are unaffected (they keep the historical admission).
 
+## Expression engine: `NaN` fold policy (mission NAN)
+
+A new axis, `ExpressionSimplifierOptions.NaNFoldingMode` (`ExpressionNaNFoldingMode`: `Conservative`, the default,
+`Mathematical`, `Aggressive`), decides how far the `NaN` fold may drop the operand a `NaN` absorbs. It is additive: no signature
+changed. One behavior of the default changes on purpose:
+
+- **Default (`Conservative`).** An ordinary `double`/`float` `+ - * /` with a `NaN` operand, or an ordinary sum or product holding a
+  `NaN` term, now folds whenever the absorbed operands may be discarded under the other axes of the policy, not only when the
+  historical whitelist accepted them: `NaN + x ^ y`, `NaN + Math.Sin(x)`, `NaN * (double)i`, `NaN + checked(x + x)`, a clock read
+  or a block over local variables now give `NaN`, at the first call (reassociations and rebuilt nodes included: `NaN - (10 + R)`
+  needed up to five calls). Side effects, unknown code and preserved exceptions are still kept, with their order. A `NaN`
+  produced by the simplification (`0 / 0`, `Infinity - Infinity`, `0 * Infinity`) propagates the same way before a symbolic
+  identity can hide it (`0 ^ (x^-2 + (-1)^0.5)` now gives `NaN`, the source's value, instead of `0`). `ExpressionComparer.Default`
+  follows the default: `NaN + Math.Sin(x)` now equals `NaN` for it, and hashes accordingly.
+- **`Mathematical`** also drops admissible deterministic functions that may throw (trusted partial functions such as
+  `Math.Round(x, digits)`; `[Deterministic]` methods under `TrustDeclarations`), whatever `ExceptionPreservation` says, but never
+  their observable or throwing arguments, a possibly null receiver, side effects or unknown code.
+- **`Aggressive`** drops whatever a `NaN` absorbs, including side effects, assignments, unknown calls, allocations and every
+  exception: the simplified tree is no longer behaviorally equivalent to its source when it runs. The engine still runs no user
+  code while simplifying and keeps its resource limits.
+- Changing only `NaNFoldingMode` does not change the admission of any other rule (the instance keeps the historical admission);
+  `AggressiveSimplification` keeps its contract. A power is never folded (`NaN ^ 0` is `1`).
+
 <a id="omy-utils-fonts-2"></a>
 ## Expression engine: `ExpressionOptimiser` safety audit (A10-C)
 

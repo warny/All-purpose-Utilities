@@ -85,6 +85,18 @@ internal sealed class SimplificationMetadataStatistics
 
     /// <summary>Groups of products of opposite sum factors merged (mission F3).</summary>
     public long OppositeFactorMerges;
+
+    /// <summary>Authorizations asked of the <c>NaN</c> fold (<c>CanAbsorbIntoNaN</c>, mission NAN).</summary>
+    public long NaNFoldDecisions;
+
+    /// <summary><c>NaN</c> fold authorizations answered by a recorded refusal, without analysis (mission NAN).</summary>
+    public long NaNRefusalRecordHits;
+
+    /// <summary>Behavior analyses run by the <c>NaN</c> fold (mission NAN), the mathematical walk excluded.</summary>
+    public long NaNFoldAnalyses;
+
+    /// <summary>Mathematical walks run by the <c>NaN</c> fold (mission NAN).</summary>
+    public long NaNMathematicalWalks;
 }
 
 public partial class ExpressionSimplifier

@@ -100,6 +100,22 @@ public static class Program
         ["f3big16"] = () => Simplify(Expression.Add(Expression.Divide(Xs[0], Xs[63]), Expression.Add(Expression.Multiply(Expression.Constant(2.0), Enumerable.Range(2, 15).Select(i => (Expression)Xs[i]).Aggregate((Expression)Xs[1], Expression.Subtract)), Expression.Multiply(Expression.Constant(4.0), Enumerable.Range(2, 15).Select(i => (Expression)Xs[i]).Aggregate((Expression)Expression.Negate(Xs[1]), Expression.Add))))),
         ["f3ctrl16"] = () => Simplify(Enumerable.Range(1, 16).Select(i => (Expression)Expression.Multiply(Expression.Constant(2.0), Expression.Multiply(Xs[i], Xs[i + 20]))).Prepend(Expression.Divide(Xs[0], Xs[63])).Aggregate(Expression.Add)),
         ["prodsum16"] = () => Simplify(Enumerable.Range(1, 16).Select(i => (Expression)Expression.Multiply(Expression.Multiply(Xs[0], Xs[i]), Xs[i + 20])).Aggregate(Expression.Add)),
+        // Mission NAN: the NaN fold under the three modes (the mode is set by reflection, so a checkout without the axis runs the default).
+        ["nanpow16"] = () => Simplify(NaNNest(16, static e => Expression.Power(e, Xs[1]))),
+        ["nanabs16"] = () => Simplify(NaNNest(16, static e => Expression.Call(typeof(Math).GetMethod(nameof(Math.Abs), [typeof(double)])!, e))),
+        ["nanrefused64"] = () => Simplify(NaNRefusedChain(64)),
+        ["nanrefused64-math"] = () => SimplifyWithMode(NaNRefusedChain(64), "Mathematical"),
+        ["nanrefused64-aggr"] = () => SimplifyWithMode(NaNRefusedChain(64), "Aggressive"),
+        ["nanround-math"] = () => SimplifyWithMode(Expression.Add(Expression.Constant(double.NaN), Expression.Call(typeof(Math).GetMethod(nameof(Math.Round), [typeof(double), typeof(int)])!, Xs[0], Expression.Constant(2))), "Mathematical"),
+        ["nancall-aggr"] = () => SimplifyWithMode(Expression.Add(Expression.Constant(double.NaN), Expression.Call(typeof(Program).GetMethod(nameof(Observable))!)), "Aggressive"),
+        ["nansum16"] = () => Simplify(Enumerable.Range(1, 16).Select(i => (Expression)Expression.Multiply(Xs[i], Xs[i + 20])).Prepend(Expression.Constant(double.NaN)).Aggregate(Expression.Add)),
+        ["nansumcalls8"] = () => Simplify(Enumerable.Range(1, 8).SelectMany(i => new Expression[] { Expression.Multiply(Xs[i], Xs[i + 20]), Expression.Call(typeof(Program).GetMethod(nameof(Observable))!) }).Prepend(Expression.Constant(double.NaN)).Aggregate(Expression.Add)),
+        ["nanprod8"] = () => Simplify(Enumerable.Range(1, 8).Select(i => (Expression)Expression.Add(Xs[i], Xs[i + 20])).Prepend(Expression.Constant(double.NaN)).Aggregate(Expression.Multiply)),
+        ["nandag10"] = () => Simplify(Expression.Add(Expression.Constant(double.NaN), Dag(10))),
+        ["nanreassoc"] = () => Simplify(Expression.Subtract(Expression.Divide(Expression.Constant(0.0), Expression.Constant(0.0)), Enumerable.Range(1, 8).Select(i => (Expression)Expression.Power(Xs[i], Xs[i + 20])).Aggregate(Expression.Add))),
+        ["nanreassocx2"] = () => SimplifyTwice(Expression.Subtract(Expression.Divide(Expression.Constant(0.0), Expression.Constant(0.0)), Enumerable.Range(1, 8).Select(i => (Expression)Expression.Power(Xs[i], Xs[i + 20])).Aggregate(Expression.Add))),
+        ["nandivdiv"] = () => Simplify(Expression.Divide(Expression.Divide(Xs[0], Xs[1]), Expression.Divide(Expression.Constant(0.0), Expression.Constant(0.0)))),
+        ["nandivdivx2"] = () => SimplifyTwice(Expression.Divide(Expression.Divide(Xs[0], Xs[1]), Expression.Divide(Expression.Constant(0.0), Expression.Constant(0.0)))),
         ["mdag2x3"] = () => Simplify(MulDagSum(3, shared: true)),
         ["mdag2x7"] = () => Simplify(MulDagSum(7, shared: true)),
         ["mdag2x7tree"] = () => Simplify(MulDagSum(7, shared: false)),
@@ -216,6 +232,40 @@ public static class Program
     {
         var simplifier = new ExpressionSimplifier();
         return new Scenario(() => simplifier.Simplify(tree));
+    }
+
+    /// <summary>A simplification scenario under a NaN fold mode, set by reflection (mission NAN); the default where the axis is absent.</summary>
+    /// <param name="tree">The tree to simplify.</param>
+    /// <param name="mode">The name of the <c>ExpressionNaNFoldingMode</c> value.</param>
+    /// <returns>The scenario.</returns>
+    private static Scenario SimplifyWithMode(Expression tree, string mode)
+    {
+        var options = new ExpressionSimplifierOptions();
+        System.Reflection.PropertyInfo? property = typeof(ExpressionSimplifierOptions).GetProperty("NaNFoldingMode");
+        if (property is not null) property.SetValue(options, Enum.Parse(property.PropertyType, mode));
+        var simplifier = new ExpressionSimplifier { Options = options };
+        return new Scenario(() => simplifier.Simplify(tree));
+    }
+
+    /// <summary><c>NaN + w(NaN + w(… x0))</c>: a NaN nesting whose levels wrap an operand with <paramref name="wrap"/>.</summary>
+    /// <param name="depth">The number of levels.</param>
+    /// <param name="wrap">The wrapper of each level.</param>
+    /// <returns>The nesting.</returns>
+    private static Expression NaNNest(int depth, Func<Expression, Expression> wrap)
+    {
+        Expression tree = Xs[0];
+        for (int level = 0; level < depth; level++) tree = Expression.Add(Expression.Constant(double.NaN), wrap(tree));
+        return tree;
+    }
+
+    /// <summary><c>NaN + (NaN * (NaN + … Observable()))</c>: nested refused folds (C2b family C).</summary>
+    /// <param name="depth">The number of levels.</param>
+    /// <returns>The nesting.</returns>
+    private static Expression NaNRefusedChain(int depth)
+    {
+        Expression tree = Expression.Call(typeof(Program).GetMethod(nameof(Observable))!);
+        for (int level = 0; level < depth; level++) tree = level % 2 == 0 ? Expression.Add(Expression.Constant(double.NaN), tree) : Expression.Multiply(Expression.Constant(double.NaN), tree);
+        return tree;
     }
 
     /// <summary>A simplification scenario run twice: <c>Simplify(Simplify(tree))</c>, the cost of reaching the fixed point.</summary>

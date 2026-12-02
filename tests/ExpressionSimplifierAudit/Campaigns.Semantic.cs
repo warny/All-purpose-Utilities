@@ -196,10 +196,22 @@ internal static partial class Campaigns
                     EffectLeaves.Reset();
                     DiffEval.Outcome a = DiffEval.Evaluate(source, arguments);
                     string logA = string.Join(",", EffectLeaves.Log);
+                    List<string> sourceLog = [.. EffectLeaves.Log];
                     EffectLeaves.Reset();
                     DiffEval.Outcome b = DiffEval.Evaluate(target, arguments);
                     string logB = string.Join(",", EffectLeaves.Log);
                     string valueClass = DiffEval.Classify(a, b, arguments, DiffEval.HasExtremeConstant(body));
+                    List<string> targetLog = [.. EffectLeaves.Log];
+                    if ((logA != logB || DifferentialAnomalies.Contains(valueClass))
+                        && IsOracleAdmittedAbsorption(body, domain, arguments, a, b, sourceLog, targetLog))
+                    {
+                        // Mission NAN (review P1.2): only the aggressive mode may lose evaluations, and only those the structural
+                        // oracle places inside an absorbing NaN operation; the conservative and mathematical modes keep the
+                        // historical strict check (the generated leaves are unknown code, never derogated).
+                        cls = "nan-absorbed";
+                        continue;
+                    }
+
                     if (logA != logB)
                     {
                         cls = "EFFECTS-DIFFER";
@@ -219,8 +231,24 @@ internal static partial class Campaigns
             counts[cls] = counts.TryGetValue(cls, out int n) ? n + 1 : 1;
             var record = new { seed, cls, detail, source = AuditText.Format(body), simplified = simplified is null ? null : AuditText.Format(simplified) };
             writer.Record(record);
-            if (cls != "same" && cls != "refusal") writer.Anomaly(record);
+            if (cls != "same" && cls != "refusal" && cls != "nan-absorbed") writer.Anomaly(record);
             Worker.EndCase();
+        }
+
+        // Mission NAN (final review P1, P2): the oracle checks itself first; a failed self-check is an anomaly.
+        foreach (NaNAbsorptionOracle.SelfCheck check in NaNAbsorptionOracle.SelfChecks())
+        {
+            counts["oracle:" + (check.Passed ? "as expected" : "UNEXPECTED")] = counts.TryGetValue("oracle:" + (check.Passed ? "as expected" : "UNEXPECTED"), out int checkCount) ? checkCount + 1 : 1;
+            writer.Record(check);
+            if (!check.Passed) writer.Anomaly(check);
+        }
+
+        // Mission NAN (review P1.2): fixed NaN scenarios, checked against explicit expectations for the policy's mode.
+        foreach (NaNScenarioResult nanScenario in NaNScenarios(domain))
+        {
+            counts["nan:" + (nanScenario.Expected ? "as expected" : "UNEXPECTED")] = counts.TryGetValue("nan:" + (nanScenario.Expected ? "as expected" : "UNEXPECTED"), out int nanCount) ? nanCount + 1 : 1;
+            writer.Record(nanScenario);
+            if (!nanScenario.Expected) writer.Anomaly(nanScenario);
         }
 
         var scenarios = UserCodeScenarios().ToList();
@@ -237,6 +265,175 @@ internal static partial class Campaigns
         foreach (var scenario in scenarios) summary.Append("| ").Append(scenario.Name).Append(" | ").Append(scenario.Observed).Append(" | ").Append(scenario.Expected ? "yes" : "**no**").Append(" |\n");
         writer.Summary(summary.ToString());
         return writer.AnomalyCount;
+    }
+
+    /// <summary>
+    /// Whether a difference between the source and the simplified evaluation is an admitted <c>NaN</c> absorption (mission NAN,
+    /// review P1.2), decided by an oracle independent of the engine: the policy's mode is aggressive, and the simplified evaluation
+    /// lies between the source and its structural reduction (<see cref="NaNAbsorptionOracle.Reduce"/>, where every evaluation
+    /// inside a necessarily-<c>NaN</c> operation is replaced by <c>NaN</c>): its log is a subsequence of the source's (nothing added,
+    /// repeated or moved) and contains the reduction's (nothing outside an absorbed region lost), and its outcome is the source's or
+    /// the reduction's.
+    /// </summary>
+    /// <param name="body">The source tree.</param>
+    /// <param name="domain">Its numeric domain.</param>
+    /// <param name="arguments">The parameter values.</param>
+    /// <param name="source">The source outcome.</param>
+    /// <param name="target">The simplified outcome.</param>
+    /// <param name="sourceLog">The source's evaluation log.</param>
+    /// <param name="targetLog">The simplified evaluation log.</param>
+    /// <returns><see langword="true"/> for an admitted absorption.</returns>
+    internal static bool IsOracleAdmittedAbsorption(Expression body, NumericDomain domain, object?[] arguments, DiffEval.Outcome source, DiffEval.Outcome target,
+        IReadOnlyList<string> sourceLog, IReadOnlyList<string> targetLog)
+    {
+        if (Simplification.Policy.NaNFoldingMode != ExpressionNaNFoldingMode.Aggressive) return false;
+        Expression reduced = NaNAbsorptionOracle.Reduce(body);
+        if (ReferenceEquals(reduced, body)) return false;
+        EffectLeaves.Reset();
+        DiffEval.Outcome oracle = DiffEval.Evaluate(DiffEval.Compile(reduced, domain), arguments);
+        List<string> oracleLog = [.. EffectLeaves.Log];
+        return NaNAbsorptionOracle.IsSubsequence(targetLog, sourceLog)
+            && NaNAbsorptionOracle.IsSubsequence(oracleLog, targetLog)
+            && (SameOutcome(target, source) || SameOutcome(target, oracle));
+    }
+
+    /// <summary>Whether two outcomes are the same: the same exception type, or equal values (every <c>NaN</c> alike).</summary>
+    /// <param name="x">An outcome.</param>
+    /// <param name="y">Another outcome.</param>
+    /// <returns><see langword="true"/> when they are the same.</returns>
+    private static bool SameOutcome(DiffEval.Outcome x, DiffEval.Outcome y)
+        => x.Exception is not null || y.Exception is not null
+            ? x.Exception == y.Exception
+            : x.Value is double dx && y.Value is double dy ? (double.IsNaN(dx) && double.IsNaN(dy)) || dx.Equals(dy) : Equals(x.Value, y.Value);
+
+    /// <summary>The result of one <c>NaN</c> scenario.</summary>
+    /// <param name="Name">The scenario.</param>
+    /// <param name="Source">The source tree.</param>
+    /// <param name="Simplified">The simplified tree.</param>
+    /// <param name="Observed">The outcomes and logs, source then simplified, per input.</param>
+    /// <param name="Expected">Whether every input met the expectation of the policy's mode.</param>
+    internal sealed record NaNScenarioResult(string Name, string Source, string Simplified, string Observed, bool Expected);
+
+    /// <summary>
+    /// The fixed <c>NaN</c> scenarios of the effect campaign (mission NAN, review P1.2). Each one states what may change under each
+    /// mode, independently of the engine: the conservative mode changes nothing observable; the mathematical mode only lets the
+    /// own exception of an admissible deterministic function disappear (<see cref="NaNScenarioFunctions.Checked"/>, under
+    /// <see cref="ExpressionTrustPolicy.TrustDeclarations"/>), never an effect, an unknown call or an argument's exception; the
+    /// aggressive mode is checked by the structural oracle (<see cref="IsOracleAdmittedAbsorption"/>).
+    /// </summary>
+    /// <param name="domain">The <see cref="double"/> domain.</param>
+    /// <returns>The results.</returns>
+    private static IEnumerable<NaNScenarioResult> NaNScenarios(NumericDomain domain)
+    {
+        ParameterExpression x = domain.Parameters[0], y = domain.Parameters[1], z = domain.Parameters[2];
+        Expression nan = Expression.Constant(double.NaN);
+        Expression Leaf(string name) => Expression.Call(typeof(EffectLeaves).GetMethod(name)!);
+        MethodInfo checkedFunction = typeof(NaNScenarioFunctions).GetMethod(nameof(NaNScenarioFunctions.Checked))!;
+        Expression integerDivision = Expression.Convert(Expression.Divide(Expression.Constant(10), Expression.Convert(x, typeof(int))), typeof(double));
+        Expression next = Leaf(nameof(EffectLeaves.Next)), two = Leaf(nameof(EffectLeaves.Two)), fail = Leaf(nameof(EffectLeaves.Fail));
+        Expression infinity = Expression.Constant(double.PositiveInfinity);
+
+        // Final review P3: what each mode must do. Absorbed: the aggressive mode must drop exactly the oracle's absorbed region
+        // (a required fold); otherwise it must change nothing observable (a forbidden fold). Derogated: under the mathematical mode
+        // with trusted declarations the call must be folded to NaN (required). Absent: parameters every mode must drop, the inert
+        // terms the conservative fold absorbs (required). Anything else must keep every evaluation and exception (forbidden).
+        var scenarios = new (string Name, Expression Tree, bool Absorbed, bool Derogated, string[] Absent)[]
+        {
+            ("NaN + Next()", Expression.Add(nan, next), true, false, []),
+            ("Next() * (NaN + x)", Expression.Multiply(next, Expression.Add(nan, x)), true, false, ["x"]),
+            ("NaN + (Next() + Two())", Expression.Add(nan, Expression.Add(next, two)), true, false, []),
+            ("Next() + (Two() % NaN)", Expression.Add(next, Expression.Modulo(two, nan)), false, false, []),
+            ("Next() + ((Two() + NaN) % y)", Expression.Add(next, Expression.Modulo(Expression.Add(two, nan), y)), true, false, []),
+            ("NaN + Checked(x)", Expression.Add(nan, Expression.Call(checkedFunction, x)), true, true, []),
+            ("NaN + Checked(10 / (int)x)", Expression.Add(nan, Expression.Call(checkedFunction, integerDivision)), true, false, []),
+            ("NaN + Checked(Next())", Expression.Add(nan, Expression.Call(checkedFunction, next)), true, false, []),
+            ("(Fail() + Two()) * NaN", Expression.Multiply(Expression.Add(fail, two), nan), true, false, []),
+            ("x + (Next() * (y - (z + NaN)))", Expression.Add(x, Expression.Multiply(next, Expression.Subtract(y, Expression.Add(z, nan)))), true, false, ["y", "z"]),
+            ("Two() + ((x + Infinity) + (Next() - Infinity))", Expression.Add(two, Expression.Add(Expression.Add(x, infinity), Expression.Subtract(next, infinity))), true, false, ["x"]),
+        };
+        object?[][] inputs = [[2.0, 3.0, 4.0], [-1.0, 3.0, 4.0], [0.0, 3.0, 4.0]];
+        ExpressionSimplifierOptions policy = Simplification.Policy;
+        bool aggressive = policy.NaNFoldingMode == ExpressionNaNFoldingMode.Aggressive;
+        bool derogating = policy.NaNFoldingMode == ExpressionNaNFoldingMode.Mathematical && policy.TrustPolicy == ExpressionTrustPolicy.TrustDeclarations;
+        foreach ((string name, Expression tree, bool absorbed, bool derogated, string[] absent) in scenarios)
+        {
+            (Expression? simplified, Exception? error) = Simplification.Run(tree);
+            if (error is not null || simplified is null)
+            {
+                yield return new NaNScenarioResult(name, AuditText.Format(tree), "error", error is null ? "null" : AuditText.Describe(error), false);
+                continue;
+            }
+
+            string kind = aggressive ? (absorbed ? "required (oracle region)" : "forbidden")
+                : derogating && derogated ? "required (derogation)"
+                : "forbidden";
+            var observed = new List<string> { kind };
+            bool expected = absent.All(parameter => !ParameterNames(simplified).Contains(parameter));
+            if (!expected) observed.Add("an absorbed inert term is still there");
+            if (kind == "required (derogation)" && !NaNAbsorptionOracle.IsNaN(simplified))
+            {
+                expected = false;
+                observed.Add("the admissible deterministic call is not absorbed");
+            }
+
+            Delegate source = DiffEval.Compile(tree, domain), target = DiffEval.Compile(simplified, domain);
+            Expression reduced = NaNAbsorptionOracle.Reduce(tree);
+            Delegate oracleFunction = DiffEval.Compile(reduced, domain);
+            foreach (object?[] arguments in inputs)
+            {
+                EffectLeaves.Reset();
+                DiffEval.Outcome a = DiffEval.Evaluate(source, arguments);
+                List<string> logA = [.. EffectLeaves.Log];
+                EffectLeaves.Reset();
+                DiffEval.Outcome b = DiffEval.Evaluate(target, arguments);
+                List<string> logB = [.. EffectLeaves.Log];
+                EffectLeaves.Reset();
+                DiffEval.Outcome o = DiffEval.Evaluate(oracleFunction, arguments);
+                List<string> logO = [.. EffectLeaves.Log];
+                observed.Add($"{arguments[0]}: {a.Exception ?? a.Value} [{string.Join(",", logA)}] -> {b.Exception ?? b.Value} [{string.Join(",", logB)}], oracle [{string.Join(",", logO)}]");
+                bool ok = kind switch
+                {
+                    "required (oracle region)" => SameOutcome(b, o) && logB.SequenceEqual(logO),
+                    "required (derogation)" => logA.SequenceEqual(logB) && b.Exception is null && b.Value is double nanValue && double.IsNaN(nanValue),
+                    _ => SameOutcome(a, b) && logA.SequenceEqual(logB),
+                };
+                expected &= ok;
+            }
+
+            yield return new NaNScenarioResult(name, AuditText.Format(tree), AuditText.Format(simplified), string.Join(" | ", observed), expected);
+        }
+    }
+
+    /// <summary>The names of the parameters read by <paramref name="expression"/>.</summary>
+    /// <param name="expression">The tree.</param>
+    /// <returns>The names.</returns>
+    private static HashSet<string> ParameterNames(Expression expression)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        var stack = new Stack<Expression>();
+        stack.Push(expression);
+        while (stack.Count > 0)
+        {
+            switch (stack.Pop())
+            {
+                case ParameterExpression parameter:
+                    names.Add(parameter.Name ?? string.Empty);
+                    break;
+                case BinaryExpression binary:
+                    stack.Push(binary.Left);
+                    stack.Push(binary.Right);
+                    break;
+                case UnaryExpression unary:
+                    stack.Push(unary.Operand);
+                    break;
+                case MethodCallExpression call:
+                    foreach (Expression argument in call.Arguments) stack.Push(argument);
+                    if (call.Object is not null) stack.Push(call.Object);
+                    break;
+            }
+        }
+
+        return names;
     }
 
     /// <summary>A user-code scenario result.</summary>

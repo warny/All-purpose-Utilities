@@ -4,6 +4,33 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added — `omy.Utils` (`ExpressionSimplifier` `NaN` fold policy, mission NAN)
+- `ExpressionSimplifierOptions.NaNFoldingMode` and `ExpressionNaNFoldingMode` (`Conservative` default, `Mathematical`,
+  `Aggressive`): a fourth policy axis read by the `NaN` fold alone. `Mathematical` drops admissible deterministic functions that
+  may throw (their own exceptions only); `Aggressive` drops every evaluation a `NaN` absorbs, side effects and exceptions included,
+  by explicit choice of the user. The other rules keep their admission; `AggressiveSimplification` keeps its contract.
+  `docs/expressions/SimplificationPolicies.md` §18.
+
+### Fixed — `omy.Utils` (`ExpressionSimplifier` recognition, authorization and finalization of the `NaN` fold, mission NAN)
+- One authorization (`CanAbsorbIntoNaN`) for every place that folds a `NaN`: the default folds every operand whose evaluation may
+  be discarded under the policy (`x ^ y`, total trusted functions, widening conversions, clock reads, local blocks), not only the
+  historical whitelist.
+- The fold also runs on the nodes the finalization keeps (a `NaN * x` a rule transformed and wrapped, gen#3391) and inside the
+  additive and multiplicative canonicalizations, on explicit `NaN` terms and on the `NaN` an aggregation of constants produces
+  (a reassociation such as `NaN - (10 + R)`, gen#983, which needed five calls). Kept terms keep their order and exceptions.
+- Refusals are records of the operation's metadata table owned by the deciding instance, instead of being inferred from the
+  presence of a `NaN` node; nested refusals stay linear.
+- Review of #730: the behavior analysis classifies what a method-bearing node does besides its method (a lifted conversion that
+  unwraps a `null` throws a runtime exception; a user `AndAlso`/`OrElse` is unknown code), so neither the ordinary permissions nor
+  the mathematical derogation drop a preserved unwrapping exception; refusal records are keyed by node and instance and used only
+  for the node's own operands; the whitelist fast path is bounded (64 visits) before the charged analysis; the `effects` campaign
+  checks the aggressive mode against a structural oracle and keeps the strict check for the other modes.
+- A prepared `NaN` operation is folded before its rules (built-in type), so no rule distributes the `NaN` into a node it does not
+  finish (`(x / y) / (0 / 0)` gave `x / (NaN * y)`).
+- Effect on the S5 corpus: multi-pass cases 179 → 95 (free) / 177 → 93 (bound), none of the remaining ones holds a `NaN`; gen#983
+  and gen#3391 (dual convention) are fixed points after one call; no new anomaly, cycle, association-dependent placement or effect
+  difference; six first results now give `NaN`, the source's value, where a zero identity (`0 ^ t`, `t * 0`) hid it. `docs/expressions/SimplifierFlatten.md` §28.
+
 ### Fixed — `omy.Utils` (`ExpressionSimplifier` recognition of opposite sum factors, F3)
 - Two products of the same other factors whose single sum factors are opposite merge their coefficients in one canonicalization:
   `(4 * (y - x)) + (2 * (x - y))` gives `2 * ((0 - x) + y)`, `2*(x - y) + 2*(y - x)` gives `0`, `a*(x - y) + 2*a*(y - x)` gives

@@ -65,6 +65,36 @@ internal static class ExpressionBehaviorRules
         };
     }
 
+    /// <summary>
+    /// Classifies what a unary node bearing a method (a user-defined operator or conversion) does besides calling the method, its
+    /// operand excluded (mission NAN, review P1.3). A lifted node whose result is not nullable (<c>(double)s</c> with <c>s</c> of
+    /// type <c>S?</c> and a conversion <c>S -&gt; double</c>) unwraps the nullable operand first, and throws
+    /// <see cref="InvalidOperationException"/> for <see langword="null"/> before the method runs: a runtime exception of the call
+    /// site, not of the method. A lifted node whose result is nullable propagates <see langword="null"/> without calling the method
+    /// and adds nothing; so does a node that is not lifted.
+    /// </summary>
+    /// <param name="unary">A unary node with a method; its operand is not opaque (an opaque operand is unknown code anyway).</param>
+    /// <returns><see cref="ExpressionBehaviors.MayThrowRuntime"/> for an unwrapping site, <see cref="ExpressionBehaviors.None"/> otherwise.</returns>
+    internal static ExpressionBehaviors UnaryMethodSite(UnaryExpression unary)
+        => unary.Method is not null && !ExpressionOpacity.IsOpaque(unary.Operand) && unary.IsLifted && !unary.IsLiftedToNull
+            ? ExpressionBehaviors.MayThrowRuntime
+            : ExpressionBehaviors.None;
+
+    /// <summary>
+    /// Classifies what a binary node bearing a method does besides calling the method, its operands excluded (mission NAN, review
+    /// P1.3/P2.4). A short-circuit node (<see cref="ExpressionType.AndAlso"/>, <see cref="ExpressionType.OrElse"/>) with a
+    /// user-defined operator also calls the type's <c>op_False</c> or <c>op_True</c>, which the node does not reference: that code
+    /// cannot be classified from the node, so the site is unknown code. A lifted comparison or a lifted arithmetic operator never
+    /// unwraps a <see langword="null"/> into an exception (it returns <see langword="false"/> or <see langword="null"/> without
+    /// calling the method), so it adds nothing.
+    /// </summary>
+    /// <param name="binary">A binary node with a method, neither an assignment nor a coalescing.</param>
+    /// <returns><see cref="ExpressionBehaviors.UnknownCode"/> for a user short-circuit, <see cref="ExpressionBehaviors.None"/> otherwise.</returns>
+    internal static ExpressionBehaviors BinaryMethodSite(BinaryExpression binary)
+        => binary.Method is not null && binary.NodeType is ExpressionType.AndAlso or ExpressionType.OrElse
+            ? ExpressionBehaviors.UnknownCode
+            : ExpressionBehaviors.None;
+
     /// <summary>Classifies an intrinsic division or remainder.</summary>
     /// <param name="operand">The operand type, not nullable.</param>
     /// <param name="right">The divisor.</param>

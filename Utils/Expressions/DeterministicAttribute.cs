@@ -41,9 +41,12 @@ namespace Utils.Expressions;
 /// the state of the object it references, such a call is also reported as <see cref="ExpressionBehaviors.ReadsMutableState"/>.
 /// </para>
 /// <para>
-/// <b>Status.</b> No simplification policy consumes the declaration yet: <c>ExpressionSimplifier</c> keeps treating every
-/// user method as observable. A wrong declaration can therefore not change a simplification result today; it will be able to
-/// once a policy that trusts declarations is enabled explicitly. Annotate a property getter or an operator with the
+/// <b>Status.</b> The declaration is consumed only under an explicit
+/// <see cref="ExpressionSimplifierOptions.TrustPolicy"/> of <see cref="ExpressionTrustPolicy.TrustDeclarations"/>: the audited
+/// zero and one identities may then drop a declared call whose exceptions are not preserved, and the <c>NaN</c> fold of
+/// <see cref="ExpressionNaNFoldingMode.Mathematical"/> may drop it even when it may throw. Under the default policy every user
+/// method is treated as observable, so a wrong declaration cannot change a simplification result unless declarations are trusted
+/// explicitly. Annotate a property getter or an operator with the
 /// attribute on its accessor or operator method (<c>public double X { [Deterministic] get =&gt; …; }</c>).
 /// </para>
 /// </remarks>
