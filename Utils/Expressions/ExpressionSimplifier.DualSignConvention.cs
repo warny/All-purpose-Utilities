@@ -237,6 +237,13 @@ public partial class ExpressionSimplifier
     /// <c>(-(2 * u)) + (-(2 * v))</c> met <c>AdditionWithNegate</c> before the convention.
     /// </para>
     /// <para>
+    /// <b>Only equal coefficients.</b> The sum is built only when the coefficient of <c>a</c> is <c>-c</c>, so that the sum holds
+    /// two equal coefficients; when it is <c>c</c>, the historical difference <c>(c * u) - (c * v)</c> holds them and
+    /// <c>SubstractionOfEqualsElements</c> factors it (rebuilt as a sum, <c>(1E+300 * (1 + x)) + (-1E+300 * x)</c> was left
+    /// unfactored, measured); any other operand keeps the difference too, so the rules a sum would meet instead of a difference
+    /// never change the collection order of terms that tie (free parameters, measured on the anchored chains).
+    /// </para>
+    /// <para>
     /// <b>Exactness and effects.</b> <c>a + ((-c) * s)</c> is <c>a - (c * s)</c> and <c>a + (-(c * s))</c> (§29.5): the same ring
     /// element, the same bits; <c>a</c>, then <c>c</c>, then <c>s</c> are evaluated once, in the same order; no operator may
     /// throw. The recognition is <see cref="TryFindDualCoefficient"/>, provenance first; a derived simplifier keeps the historical
@@ -249,12 +256,15 @@ public partial class ExpressionSimplifier
         added = null;
         if (t_dualSignConventionDisabled || !StabilizesRebuiltForms) return false;
 
-        // Only a pair of products with admitted coefficients: the pair a binary factoring of equal coefficients may relate. Any
-        // other term keeps the historical difference, and the order in which its sum is collected.
+        // Only a pair of products whose coefficients are equal once the sign is moved, -c and -c: the pair the binary factoring of
+        // equal coefficients relates in the sum and not in the difference. Any other pair (c and c, which the difference relates)
+        // and any other term keep the historical difference, and the order in which its sum is collected.
         Expression other = simplifiedTerm ?? term;
-        if (!TryFindDualCoefficient(other, out _, out _, out _)) return false;
-        if (!TryNegateDirectCoefficient(simplifiedNegated ?? negated, out BinaryExpression? opposite)) return false;
+        if (!TryFindDualCoefficient(other, out _, out _, out ConstantExpression? otherCoefficient)) return false;
+        if (!TryFindDualCoefficient(simplifiedNegated ?? negated, out BinaryExpression? product, out bool onLeft, out ConstantExpression? coefficient)) return false;
+        if (!TryNegateConstant(coefficient, out ConstantExpression? oppositeCoefficient) || !Equals(oppositeCoefficient.Value, otherCoefficient.Value)) return false;
 
+        BinaryExpression opposite = onLeft ? Expression.Multiply(oppositeCoefficient, product.Right) : Expression.Multiply(product.Left, oppositeCoefficient);
         added = TransformCore(Expression.Add(other, opposite));
         return true;
     }

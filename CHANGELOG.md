@@ -16,7 +16,8 @@ All notable changes to this project will be documented in this file.
   …` keeps its order and its cost; on chains of opaque terms whose `Equals` is user code the simplifier calls it far less often
   (12 terms: 3 calls for both placements, where `x0 + (-3)*x1 + …` cost 59,048 calls before).
 - A negation built around a sum is flattened when the convention would add one of its terms (`(-q) - (2*z - (-2*y))` now gives the
-  flat sum every other association gives).
+  flat sum every other association gives), and `u + -(c * v)` with `u` a product with a coefficient is rebuilt as `u + ((-c) * v)`,
+  so a refused chain of subtracted factored products (`q - 2*(x1 + z) - 2*(x2 + z) - …`) is still factored in one call.
 - Unchanged: a lone negation keeps its node (`-(2 * x)`, `-(-2 * x)`, C2 is not part of the engine), a derived simplifier keeps the
   historical canonicalization, values, types, exceptions and evaluation order. Multi-pass cases 94 → 92 free / 92 → 90 bound, no
   new anomaly. `docs/expressions/SimplifierFlatten.md` §29.

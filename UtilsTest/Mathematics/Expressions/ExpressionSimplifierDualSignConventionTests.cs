@@ -477,6 +477,13 @@ public class ExpressionSimplifierDualSignConventionTests
             object[] arguments = Enumerable.Range(0, n + 3).Select(i => (object)(0.5 + i * 0.75)).ToArray();
             Assert.AreEqual(before.DynamicInvoke(arguments), after.DynamicInvoke(arguments), $"n = {n}");
         }
+
+        // The construction applies to the pair whose coefficients are equal once the sign is moved (-2 and -2); the pair whose
+        // coefficients are equal in the difference (2 and 2, nested#80 of the S5 corpus) keeps the difference that factors it.
+        Assert.AreEqual("-2 * (x + y)", Text(S(Add(Mul(K(-2), X), Neg(Mul(K(2), Y))))));
+        Assert.AreEqual("-2 * (x + y)", Text(S(Sub(Mul(K(-2), X), Mul(K(2), Y)))));
+        Assert.AreEqual("1E+300", Text(S(Add(Mul(K(1e300), Add(K(1), X)), Neg(Mul(K(1e300), X))))));
+        Assert.AreEqual("2", Text(S(Add(Neg(Mul(K(2), X)), Mul(K(2), Add(K(1), X))))));
     }
 
     /// <summary>
