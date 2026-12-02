@@ -189,6 +189,77 @@ public class ExpressionSimplifierDualSignConventionSecurityTests
         }
     }
 
+    /// <summary>A declared deterministic operator that is not the ordinary product: half the product.</summary>
+    /// <param name="x">The left operand.</param>
+    /// <param name="y">The right operand.</param>
+    /// <returns><c>x * y / 2</c>.</returns>
+    [Deterministic]
+    public static double HalfTimes(double x, double y) => x * y / 2;
+
+    /// <summary>
+    /// Checked, custom (a declared deterministic operator that is not the ordinary product) and lifted products are never
+    /// rewritten, under every policy, including those under which they are not pinned (trusted declarations, no exception
+    /// preserved): the result is the one of the engine without the convention and computes the source's value. Under the
+    /// default policy the pinning of C-06 already keeps them away from the convention; the recognition refuses them on its own.
+    /// </summary>
+    [TestMethod]
+    public void DualConvention_NeverRewritesCheckedCustomOrLiftedProducts()
+    {
+        ParameterExpression i = Expression.Parameter(typeof(int), "i"), j = Expression.Parameter(typeof(int), "j");
+        ParameterExpression p = Expression.Parameter(typeof(int?), "p"), q = Expression.Parameter(typeof(int?), "q");
+        MethodInfo halfTimes = typeof(ExpressionSimplifierDualSignConventionSecurityTests).GetMethod(nameof(HalfTimes))!;
+        (LambdaExpression Source, object[] Arguments)[] cases =
+        [
+            (Expression.Lambda(Expression.Subtract(Expression.Divide(A, B), Expression.Multiply(K(2), Y, halfTimes)), A, B, Y), [1.5, 2.0, 3.0]),
+            (Expression.Lambda(Expression.Subtract(Expression.Subtract(A, Expression.Multiply(K(3), X)), Expression.Multiply(K(2), Y, halfTimes)), A, X, Y), [1.5, 2.0, 3.0]),
+            (Expression.Lambda(Expression.Subtract(i, Expression.MultiplyChecked(Expression.Constant(2), j)), i, j), [7, 11]),
+            (Expression.Lambda(Expression.Subtract(Expression.Subtract(i, Expression.Multiply(Expression.Constant(3), i)), Expression.MultiplyChecked(Expression.Constant(2), j)), i, j), [7, 11]),
+            (Expression.Lambda(Expression.Subtract(p, Expression.Multiply(Expression.Constant(2, typeof(int?)), q)), p, q), [7, 11]),
+        ];
+        ExpressionSimplifierOptions[] policies =
+        [
+            .. Policies,
+            new() { TrustPolicy = ExpressionTrustPolicy.TrustDeclarations, ExceptionPreservation = ExpressionExceptionPreservation.None },
+        ];
+        foreach (ExpressionSimplifierOptions policy in policies)
+        {
+            foreach ((LambdaExpression source, object[] arguments) in cases)
+            {
+                var branch = (LambdaExpression)new ExpressionSimplifier { Options = policy }.Simplify(source);
+                var reference = (LambdaExpression)WithoutDual(() => new ExpressionSimplifier { Options = policy }.Simplify(source));
+                string checkedOrCustom = Text(source.Body);
+                Assert.AreEqual(source.Compile().DynamicInvoke(arguments), branch.Compile().DynamicInvoke(arguments), $"{policy}: {checkedOrCustom} -> {Text(branch)}");
+
+                // The checked, custom or lifted product itself is kept: the only terms the convention may move are the ordinary ones.
+                foreach (Expression product in Products(reference.Body).Where(e => e.NodeType == ExpressionType.MultiplyChecked || e.Method is not null || e.IsLifted))
+                {
+                    Assert.IsTrue(Products(branch.Body).Any(e => ExpressionComparer.StructuralEqualsRaw(e, product)), $"{policy}: {checkedOrCustom}: {Text(product)} missing from {Text(branch)}");
+                }
+            }
+        }
+
+        // The binary nodes of a tree, depth first.
+        static IEnumerable<BinaryExpression> Products(Expression expression)
+        {
+            var stack = new Stack<Expression>();
+            stack.Push(expression);
+            while (stack.Count > 0)
+            {
+                Expression node = stack.Pop();
+                if (node is BinaryExpression binary)
+                {
+                    if (binary.NodeType is ExpressionType.Multiply or ExpressionType.MultiplyChecked) yield return binary;
+                    stack.Push(binary.Left);
+                    stack.Push(binary.Right);
+                }
+                else if (node is UnaryExpression unary)
+                {
+                    stack.Push(unary.Operand);
+                }
+            }
+        }
+    }
+
     /// <summary>Records the evaluations of the observable members.</summary>
     public static class Probe
     {
