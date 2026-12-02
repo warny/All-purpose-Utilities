@@ -261,8 +261,9 @@ public class ExpressionSimplifierNaNPolicySecurityTests
     /// <summary>
     /// Review P2.2: <c>NaN + Sin(d)</c> over shared arithmetic DAGs whose occurrences grow exponentially with their distinct nodes
     /// (additive <c>d + d</c>, multiplicative <c>d * (d + 1)</c>), under every mode, with the node limit lifted so that the input
-    /// passes the validation: each simplification folds or ends with a controlled refusal of a visit budget, within the time
-    /// bound, also on a small stack; with the default limits the input is refused before any fold.
+    /// passes the validation: each simplification folds or ends with a controlled refusal of a visit budget or of the stack guard
+    /// (on the 256 KiB stack of the test, in Debug), within the time bound, and closes its operation; with the default limits the
+    /// input is refused before any fold.
     /// </summary>
     [TestMethod]
     public void SharedArithmeticDags_StayBounded()
@@ -290,7 +291,8 @@ public class ExpressionSimplifierNaNPolicySecurityTests
                             }
                             catch (ExpressionResourceLimitException exception)
                             {
-                                Assert.IsTrue(exception.Kind is ExpressionResourceLimitKind.Work or ExpressionResourceLimitKind.StructuralWork, $"{exception.Kind}");
+                                // A visit budget, or the stack guard on the small stack (Debug frames are larger).
+                                Assert.IsTrue(exception.Kind is ExpressionResourceLimitKind.Work or ExpressionResourceLimitKind.StructuralWork or ExpressionResourceLimitKind.Stack, $"{exception.Kind}");
                             }
 
                             Assert.IsTrue(watch.Elapsed < TimeSpan.FromSeconds(30), $"{multiplicative} {depth} {options}: {watch.Elapsed}");

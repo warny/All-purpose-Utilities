@@ -5097,10 +5097,51 @@ then `DecideNaNFold`). No other safe gain was found; the cost of about 2 % is ke
 walk without the unary site (1), records regardless of the operands (1), an unbounded whitelist (1 + 2 Security), records keyed by
 node only (1): all detected.
 
-**Validation and environment.** The campaigns under the mathematical, trusted mathematical and aggressive modes, replayed on the
-final code, give exactly the anomaly sets of the previous round (`stability` 94 / 1 / 0 multi-pass and 52 L-3 cycles, every other
-campaign identical to the base; `effects` as above). The replay of the default policy, the full test suites and the benchmarks of
-this round were disturbed by an unstable workstation (the antivirus service crashing repeatedly and the .NET runtime terminating
-processes with `InternalError`, including the base harness on unchanged `master` code, since 2026-11-30): host processes stopped
-before the end of a run and different tests failed at each run, while the same tests passed when replayed alone. Those
-validations are to be replayed on a stable machine; the pull-request CI runs them on its own runners.
+**Final review: the oracle.** P1: `t - t` is recognized by `ExpressionComparer.StructuralEqualsRaw` (the harness reaches it by
+reflection, as its other raw checks), never by text: free parameters by reference, operators, types, methods and constant values
+compared, no simplification, no user code; the inert domain is restricted to `double`/`float` parameters and constants combined by
+ordinary method-less unchecked arithmetic of one type (an integral division, a checked operation, a conversion or a call is not
+inert). P2: the constants of a chain are combined in the chain's type (a `float` chain in `float`), in collection order, the order
+of the engine's aggregation; another order is a reassociation the S3 contract allows, and the oracle then states one admissible
+result, a documented limit. Nineteen self-checks run with the campaign: the same parameter twice gives `0 / 0`, two distinct
+parameters named `x` do not, and the observable call next to them stays in the reduction; an integral division and a checked
+addition are not inert; `((xf + MaxF) + MaxF) - Infinity` is `NaN` in `float` and its `double` twin is not; `float` products and
+subnormals overflow or underflow where `double` ones do not; signed zeros, `Infinity - Infinity`, `Infinity + -Infinity`,
+`0 * Infinity`, explicit `NaN`, and a finite chain. P3: the eleven scenarios state a required fold (the aggressive mode must drop
+exactly the oracle's region; the mathematical mode with trusted declarations must fold `NaN + Checked(x)`; every mode must absorb
+the inert terms listed), and everything else is forbidden (no evaluation or exception may change). Mutations of the campaign, each
+against four clean controls: the oracle comparing `t - t` by text (2 self-checks fail), `float` chains aggregated in `double` (3),
+the mathematical mode dropping `Next()` (6 corpus anomalies, 10 scenarios), an unknown call dropped (2, 9), an argument exception
+dropped (1 scenario), the required aggressive fold disabled for calls (8 scenarios, accepted as "unchanged" before P3), the required
+mathematical derogation disabled (1), the required conservative absorption of a parameter term disabled (1): all detected, all
+restored.
+
+**Validation after the workstation was rebooted (2026-12-02).** The instability of 2026-11-30 to 2026-12-02 morning (antivirus
+service crashing, the .NET runtime ending processes with `InternalError`, including the base harness on unchanged `master` code)
+made the runs of that morning inconclusive; they are not counted. After a reboot, two full `comparer` and `stability` runs of the
+base harness on `master` gave identical results without any crash, and no runtime `InternalError` occurred afterwards. Replayed on
+the final code (4,000 seeds, 4,000 nested compositions, sets compared record by record):
+
+| Campaign | Base `4b9a5c4e` | Branch | Difference |
+|---|---|---|---|
+| `terminate`, `comparer` | 0, 0 | 0, 0 | none |
+| `converge` (70,745), `canon`, `diff`, `effects`, `s3` | 54, 19, 1, 1, 1 | the same records | none |
+| `stability` free (`fixed@2` / `fixed@3` / `fixed@5` / L-3 cycles) | 175 / 3 / 1 / 52 | 94 / 1 / 0 / 52 | 84 resolved, none added, none left with a `NaN` |
+| `stability` bound | 173 / 3 / 1 / 0 | 92 / 1 / 0 / 0 | 84 resolved, none added |
+| `signs`, with and without the dual convention | 0 anomaly | identical records | none (0 bound association-dependent placement) |
+| dual convention `converge` | gen#3391 `fixed@2`, gen#983 `fixed@5` | both `fixed@1`, gen#643 resolved | no new multi-pass case |
+| first results changed | | `converge` 270 (267 held a `NaN`), `terminate` 241 (238) | the six `0 -> NaN` corrections kept |
+| `effects` under the conservative, mathematical, trusted mathematical and aggressive modes | | 11 scenarios as expected, 19 oracle self-checks, 10 aggressive absorptions admitted | only the pre-existing `VALUE` anomaly |
+
+Complexity: the 304 points of both checkouts have identical counters. DAG probes: 54 points, identical but `mdagnan` (transform
+visits −25 %, structural visits to 2; `mdagnan` 20 completes); the same points are killed by the watchdog on both sides. Suites:
+Release Unit 15,318 passed (1 pre-existing ignore), Security 516 (3 platform ignores), Functional 383; Debug Unit 15,318, Security
+516, Functional 383. The Debug run first failed `SharedArithmeticDags_StayBounded`, a test of this review: on its 256 KiB stack the
+larger Debug frames reach the engine's stack guard, a controlled refusal, which the test now accepts beside the visit budgets (the
+other stack tests of the project accept it the same way).
+
+Benchmarks (`run-campaign.ps1`, 33 scenarios, 5 rounds, after the reboot): allocations are deterministic and identical to the base
+on every scenario without `NaN` (+8 B), and the `NaN` scenarios keep their gains (−17 % to −99 %, allocations divided as in §28.12).
+The times of this run are not conclusive: the A/A copy of the base spread from −38.9 % to +13.4 % (background load on the
+workstation), so the reference for the time cost without `NaN` remains the run of §28.12 (A/A −2.7 % to +1.2 %, branch +0.3 % to
++4.4 %, median about +2 %), which the review accepted.
