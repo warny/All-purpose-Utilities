@@ -201,10 +201,13 @@ internal static partial class Campaigns
                     DiffEval.Outcome b = DiffEval.Evaluate(target, arguments);
                     string logB = string.Join(",", EffectLeaves.Log);
                     string valueClass = DiffEval.Classify(a, b, arguments, DiffEval.HasExtremeConstant(body));
-                    if ((logA != logB || DifferentialAnomalies.Contains(valueClass)) && IsAdmittedNaNAbsorption(a, b, sourceLog, EffectLeaves.Log))
+                    List<string> targetLog = [.. EffectLeaves.Log];
+                    if ((logA != logB || DifferentialAnomalies.Contains(valueClass))
+                        && IsOracleAdmittedAbsorption(body, domain, arguments, a, b, sourceLog, targetLog))
                     {
-                        // Mission NAN: under a non-conservative NaN mode an absorbed operand may lose its evaluations and
-                        // exceptions; only drops are admitted (the target is NaN, its log a subsequence of the source's).
+                        // Mission NAN (review P1.2): only the aggressive mode may lose evaluations, and only those the structural
+                        // oracle places inside an absorbing NaN operation; the conservative and mathematical modes keep the
+                        // historical strict check (the generated leaves are unknown code, never derogated).
                         cls = "nan-absorbed";
                         continue;
                     }
@@ -232,6 +235,14 @@ internal static partial class Campaigns
             Worker.EndCase();
         }
 
+        // Mission NAN (review P1.2): fixed NaN scenarios, checked against explicit expectations for the policy's mode.
+        foreach (NaNScenarioResult nanScenario in NaNScenarios(domain))
+        {
+            counts["nan:" + (nanScenario.Expected ? "as expected" : "UNEXPECTED")] = counts.TryGetValue("nan:" + (nanScenario.Expected ? "as expected" : "UNEXPECTED"), out int nanCount) ? nanCount + 1 : 1;
+            writer.Record(nanScenario);
+            if (!nanScenario.Expected) writer.Anomaly(nanScenario);
+        }
+
         var scenarios = UserCodeScenarios().ToList();
         foreach (var scenario in scenarios)
         {
@@ -249,27 +260,121 @@ internal static partial class Campaigns
     }
 
     /// <summary>
-    /// Whether a difference between the source and the simplified evaluation is an admitted <c>NaN</c> absorption (mission NAN):
-    /// the policy's <c>NaN</c> mode is not conservative, the simplified evaluation returns <c>NaN</c> without exception, and its
-    /// evaluation log is a subsequence of the source's (evaluations only dropped, never added, repeated or reordered).
+    /// Whether a difference between the source and the simplified evaluation is an admitted <c>NaN</c> absorption (mission NAN,
+    /// review P1.2), decided by an oracle independent of the engine: the policy's mode is aggressive, and the simplified evaluation
+    /// lies between the source and its structural reduction (<see cref="NaNAbsorptionOracle.Reduce"/>, where every evaluation
+    /// inside a necessarily-<c>NaN</c> operation is replaced by <c>NaN</c>): its log is a subsequence of the source's (nothing added,
+    /// repeated or moved) and contains the reduction's (nothing outside an absorbed region lost), and its outcome is the source's or
+    /// the reduction's.
     /// </summary>
+    /// <param name="body">The source tree.</param>
+    /// <param name="domain">Its numeric domain.</param>
+    /// <param name="arguments">The parameter values.</param>
     /// <param name="source">The source outcome.</param>
     /// <param name="target">The simplified outcome.</param>
     /// <param name="sourceLog">The source's evaluation log.</param>
     /// <param name="targetLog">The simplified evaluation log.</param>
     /// <returns><see langword="true"/> for an admitted absorption.</returns>
-    private static bool IsAdmittedNaNAbsorption(DiffEval.Outcome source, DiffEval.Outcome target, IReadOnlyList<string> sourceLog, IReadOnlyList<string> targetLog)
+    internal static bool IsOracleAdmittedAbsorption(Expression body, NumericDomain domain, object?[] arguments, DiffEval.Outcome source, DiffEval.Outcome target,
+        IReadOnlyList<string> sourceLog, IReadOnlyList<string> targetLog)
     {
-        if (Simplification.Policy.NaNFoldingMode == ExpressionNaNFoldingMode.Conservative) return false;
-        if (target.Exception is not null || target.Value is not double value || !double.IsNaN(value)) return false;
-        if (source.Exception is null && (source.Value is not double sourceValue || !double.IsNaN(sourceValue))) return false;
-        int index = 0;
-        foreach (string entry in sourceLog)
-        {
-            if (index < targetLog.Count && targetLog[index] == entry) index++;
-        }
+        if (Simplification.Policy.NaNFoldingMode != ExpressionNaNFoldingMode.Aggressive) return false;
+        Expression reduced = NaNAbsorptionOracle.Reduce(body);
+        if (ReferenceEquals(reduced, body)) return false;
+        EffectLeaves.Reset();
+        DiffEval.Outcome oracle = DiffEval.Evaluate(DiffEval.Compile(reduced, domain), arguments);
+        List<string> oracleLog = [.. EffectLeaves.Log];
+        return NaNAbsorptionOracle.IsSubsequence(targetLog, sourceLog)
+            && NaNAbsorptionOracle.IsSubsequence(oracleLog, targetLog)
+            && (SameOutcome(target, source) || SameOutcome(target, oracle));
+    }
 
-        return index == targetLog.Count;
+    /// <summary>Whether two outcomes are the same: the same exception type, or equal values (every <c>NaN</c> alike).</summary>
+    /// <param name="x">An outcome.</param>
+    /// <param name="y">Another outcome.</param>
+    /// <returns><see langword="true"/> when they are the same.</returns>
+    private static bool SameOutcome(DiffEval.Outcome x, DiffEval.Outcome y)
+        => x.Exception is not null || y.Exception is not null
+            ? x.Exception == y.Exception
+            : x.Value is double dx && y.Value is double dy ? (double.IsNaN(dx) && double.IsNaN(dy)) || dx.Equals(dy) : Equals(x.Value, y.Value);
+
+    /// <summary>The result of one <c>NaN</c> scenario.</summary>
+    /// <param name="Name">The scenario.</param>
+    /// <param name="Source">The source tree.</param>
+    /// <param name="Simplified">The simplified tree.</param>
+    /// <param name="Observed">The outcomes and logs, source then simplified, per input.</param>
+    /// <param name="Expected">Whether every input met the expectation of the policy's mode.</param>
+    internal sealed record NaNScenarioResult(string Name, string Source, string Simplified, string Observed, bool Expected);
+
+    /// <summary>
+    /// The fixed <c>NaN</c> scenarios of the effect campaign (mission NAN, review P1.2). Each one states what may change under each
+    /// mode, independently of the engine: the conservative mode changes nothing observable; the mathematical mode only lets the
+    /// own exception of an admissible deterministic function disappear (<see cref="NaNScenarioFunctions.Checked"/>, under
+    /// <see cref="ExpressionTrustPolicy.TrustDeclarations"/>), never an effect, an unknown call or an argument's exception; the
+    /// aggressive mode is checked by the structural oracle (<see cref="IsOracleAdmittedAbsorption"/>).
+    /// </summary>
+    /// <param name="domain">The <see cref="double"/> domain.</param>
+    /// <returns>The results.</returns>
+    private static IEnumerable<NaNScenarioResult> NaNScenarios(NumericDomain domain)
+    {
+        ParameterExpression x = domain.Parameters[0], y = domain.Parameters[1], z = domain.Parameters[2];
+        Expression nan = Expression.Constant(double.NaN);
+        Expression Leaf(string name) => Expression.Call(typeof(EffectLeaves).GetMethod(name)!);
+        MethodInfo checkedFunction = typeof(NaNScenarioFunctions).GetMethod(nameof(NaNScenarioFunctions.Checked))!;
+        Expression integerDivision = Expression.Convert(Expression.Divide(Expression.Constant(10), Expression.Convert(x, typeof(int))), typeof(double));
+        var scenarios = new (string Name, Expression Tree, bool DerogatesChecked)[]
+        {
+            ("NaN + Next()", Expression.Add(nan, Leaf(nameof(EffectLeaves.Next))), false),
+            ("Next() * (NaN + x)", Expression.Multiply(Leaf(nameof(EffectLeaves.Next)), Expression.Add(nan, x)), false),
+            ("NaN + (Next() + Two())", Expression.Add(nan, Expression.Add(Leaf(nameof(EffectLeaves.Next)), Leaf(nameof(EffectLeaves.Two)))), false),
+            ("Next() + (Two() % NaN)", Expression.Add(Leaf(nameof(EffectLeaves.Next)), Expression.Modulo(Leaf(nameof(EffectLeaves.Two)), nan)), false),
+            ("Next() + ((Two() + NaN) % y)", Expression.Add(Leaf(nameof(EffectLeaves.Next)), Expression.Modulo(Expression.Add(Leaf(nameof(EffectLeaves.Two)), nan), y)), false),
+            ("NaN + Checked(x)", Expression.Add(nan, Expression.Call(checkedFunction, x)), true),
+            ("NaN + Checked(10 / (int)x)", Expression.Add(nan, Expression.Call(checkedFunction, integerDivision)), false),
+            ("NaN + Checked(Next())", Expression.Add(nan, Expression.Call(checkedFunction, Leaf(nameof(EffectLeaves.Next)))), false),
+            ("(Fail() + Two()) * NaN", Expression.Multiply(Expression.Add(Leaf(nameof(EffectLeaves.Fail)), Leaf(nameof(EffectLeaves.Two))), nan), false),
+            ("x + (Next() * (y - (z + NaN)))", Expression.Add(x, Expression.Multiply(Leaf(nameof(EffectLeaves.Next)), Expression.Subtract(y, Expression.Add(z, nan)))), false),
+            ("Two() + ((x + Infinity) + (Next() - Infinity))", Expression.Add(Leaf(nameof(EffectLeaves.Two)), Expression.Add(Expression.Add(x, Expression.Constant(double.PositiveInfinity)), Expression.Subtract(Leaf(nameof(EffectLeaves.Next)), Expression.Constant(double.PositiveInfinity)))), false),
+        };
+        object?[][] inputs = [[2.0, 3.0, 4.0], [-1.0, 3.0, 4.0], [0.0, 3.0, 4.0]];
+        ExpressionSimplifierOptions policy = Simplification.Policy;
+        foreach ((string name, Expression tree, bool derogatesChecked) in scenarios)
+        {
+            (Expression? simplified, Exception? error) = Simplification.Run(tree);
+            if (error is not null || simplified is null)
+            {
+                yield return new NaNScenarioResult(name, AuditText.Format(tree), "error", error is null ? "null" : AuditText.Describe(error), false);
+                continue;
+            }
+
+            Delegate source = DiffEval.Compile(tree, domain), target = DiffEval.Compile(simplified, domain);
+            bool expected = true;
+            var observed = new List<string>();
+            foreach (object?[] arguments in inputs)
+            {
+                EffectLeaves.Reset();
+                DiffEval.Outcome a = DiffEval.Evaluate(source, arguments);
+                List<string> logA = [.. EffectLeaves.Log];
+                EffectLeaves.Reset();
+                DiffEval.Outcome b = DiffEval.Evaluate(target, arguments);
+                List<string> logB = [.. EffectLeaves.Log];
+                observed.Add($"{arguments[0]}: {a.Exception ?? a.Value} [{string.Join(",", logA)}] -> {b.Exception ?? b.Value} [{string.Join(",", logB)}]");
+                bool same = SameOutcome(a, b) && logA.SequenceEqual(logB);
+                bool admitted = same || policy.NaNFoldingMode switch
+                {
+                    ExpressionNaNFoldingMode.Aggressive => IsOracleAdmittedAbsorption(tree, domain, arguments, a, b, logA, logB),
+                    ExpressionNaNFoldingMode.Mathematical => derogatesChecked
+                        && policy.TrustPolicy == ExpressionTrustPolicy.TrustDeclarations
+                        && logA.SequenceEqual(logB)
+                        && a.Exception == nameof(ArgumentOutOfRangeException)
+                        && b.Exception is null && b.Value is double nanValue && double.IsNaN(nanValue),
+                    _ => false,
+                };
+                expected &= admitted;
+            }
+
+            yield return new NaNScenarioResult(name, AuditText.Format(tree), AuditText.Format(simplified), string.Join(" | ", observed), expected);
+        }
     }
 
     /// <summary>A user-code scenario result.</summary>
