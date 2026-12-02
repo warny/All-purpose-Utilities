@@ -191,6 +191,48 @@ public class ExpressionSimplifierDualSignConventionSecurityTests
         }
     }
 
+    /// <summary>
+    /// The recognition itself, independently of the protections that keep hostile terms away from it on every path of the engine
+    /// (C-06 pinning, the opacity refusals of the canonicalization): a checked product, a custom or impersonated operator, a lifted
+    /// product and a product with an armed extension operand on either side are refused, reading no member of the extension and
+    /// no member of the impersonating method but its provenance; the ordinary products are admitted.
+    /// </summary>
+    [TestMethod]
+    public void DualConvention_RecognitionRefusesHostileProducts()
+    {
+        var extension = new ArmedExtension();
+        var operatorMethod = new ImpersonatingMethod(typeof(ExpressionSimplifierDualSignConventionSecurityTests).GetMethod(nameof(Times))!);
+        Expression left = Expression.Multiply(extension, K(2)), right = Expression.Multiply(K(2), extension);
+        Expression impersonated = Expression.Multiply(K(2), Y, operatorMethod);
+        Expression custom = Expression.Multiply(K(2), Y, typeof(ExpressionSimplifierDualSignConventionSecurityTests).GetMethod(nameof(HalfTimes)));
+        Expression checkedProduct = Expression.MultiplyChecked(Expression.Constant(2), Expression.Parameter(typeof(int), "j"));
+        Expression lifted = Expression.Multiply(Expression.Constant(2, typeof(int?)), Expression.Parameter(typeof(int?), "q"));
+        extension.Armed = true;
+        operatorMethod.Trap.Reset();
+        operatorMethod.Trap.Armed = true;
+        try
+        {
+            foreach (Expression hostile in new[] { left, right, impersonated, custom, checkedProduct, lifted })
+            {
+                Assert.IsFalse(ExpressionSimplifier.RecognizesDualCoefficient(hostile), hostile.NodeType.ToString());
+            }
+
+            Assert.AreEqual(0, extension.Calls, "extension reads");
+            Assert.AreEqual(0, operatorMethod.Trap.ArmedCalls, "operator method calls");
+        }
+        finally
+        {
+            operatorMethod.Trap.Armed = false;
+            extension.Armed = false;
+        }
+
+        Assert.IsTrue(ExpressionSimplifier.RecognizesDualCoefficient(Expression.Multiply(K(2), Y)));
+        Assert.IsTrue(ExpressionSimplifier.RecognizesDualCoefficient(Expression.Multiply(Y, K(-6.5))));
+        Assert.IsTrue(ExpressionSimplifier.RecognizesDualCoefficient(Expression.Multiply(Expression.Constant(int.MinValue + 1), Expression.Parameter(typeof(int), "i"))));
+        Assert.IsFalse(ExpressionSimplifier.RecognizesDualCoefficient(Expression.Multiply(Expression.Constant(int.MinValue), Expression.Parameter(typeof(int), "i"))));
+        Assert.IsFalse(ExpressionSimplifier.RecognizesDualCoefficient(Expression.Multiply(K(double.PositiveInfinity), Y)));
+    }
+
     /// <summary>A declared deterministic operator that is not the ordinary product: half the product.</summary>
     /// <param name="x">The left operand.</param>
     /// <param name="y">The right operand.</param>

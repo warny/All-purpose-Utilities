@@ -215,6 +215,14 @@ public partial class ExpressionSimplifier
     }
 
     /// <summary>
+    /// Tests only: whether the recognition of the dual convention admits <paramref name="term"/> (<see cref="TryFindDualCoefficient"/>),
+    /// whatever the earlier protections of the engine (pinning, opacity refusals) that keep such terms away from it.
+    /// </summary>
+    /// <param name="term">The candidate product.</param>
+    /// <returns><see langword="true"/> when the product has an admitted direct coefficient.</returns>
+    internal static bool RecognizesDualCoefficient(Expression term) => TryFindDualCoefficient(term, out _, out _, out _);
+
+    /// <summary>
     /// Determines whether the dual convention carries the sign of <paramref name="term"/> in its coefficient once it is subtracted:
     /// the convention is on and the term is a product with an admitted direct coefficient (<see cref="TryFindDualCoefficient"/>).
     /// </summary>
