@@ -456,6 +456,30 @@ public class ExpressionSimplifierDualSignConventionTests
     }
 
     /// <summary>
+    /// A refused chain of subtracted factored products (<c>q - 2*(x1 + z) - 2*(x2 + z) - …</c>, the <c>dualfactored</c> family): the
+    /// levels write each subtracted product with its sign in its coefficient, and a factoring rule writes a lone factored product
+    /// of subtracted residues as a negation; the sum <c>(-2 * u) + (-(2 * v))</c> of a level is built as <c>(-2 * u) + (-2 * v)</c>, so
+    /// the binary factoring of equal coefficients merges it in the same call. Every size gives one factored product, a fixed
+    /// point, with the values of the source; the result is the second call of the engine without that construction.
+    /// </summary>
+    [TestMethod]
+    public void DualConvention_FactoredChainsConvergeInOneCall()
+    {
+        foreach (int n in new[] { 3, 5, 8, 12 })
+        {
+            ParameterExpression[] xs = Enumerable.Range(1, n).Select(i => Expression.Parameter(typeof(double), "p" + i)).ToArray();
+            Expression source = xs.Aggregate((Expression)Expression.Divide(A, B), (chain, x) => Sub(chain, Mul(K(2), Add(x, Z))));
+            LambdaExpression lambda = Expression.Lambda(source, [A, B, Z, .. xs]);
+            var once = (LambdaExpression)S(lambda);
+            Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(once, S(once)), $"n = {n}: {Text(once)} -> {Text(S(once))}");
+            Assert.AreEqual(2, SignedTerms(once.Body).Count, $"n = {n}: {Text(once)}");
+            Delegate before = lambda.Compile(), after = once.Compile();
+            object[] arguments = Enumerable.Range(0, n + 3).Select(i => (object)(0.5 + i * 0.75)).ToArray();
+            Assert.AreEqual(before.DynamicInvoke(arguments), after.DynamicInvoke(arguments), $"n = {n}");
+        }
+    }
+
+    /// <summary>
     /// The recognition of opposite sum factors (F3) and the orientation of factored products (F2): the three shapes F2 left
     /// unmerged and the opposite pair give the structure of the merged term, with <c>t = 2 * (x - y)</c>.
     /// </summary>

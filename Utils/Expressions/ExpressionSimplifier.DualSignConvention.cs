@@ -215,6 +215,51 @@ public partial class ExpressionSimplifier
     }
 
     /// <summary>
+    /// The construction sites of <c>a + (-t)</c> (the two <c>AdditionWithNegate</c> rules) under the dual convention: when
+    /// <c>t</c> is a product with an admitted direct coefficient <c>c</c>, the rule builds <c>a + ((-c) * s)</c>, the form the
+    /// canonicalization gives the same terms, instead of <c>a - (c * s)</c>, and transforms it.
+    /// </summary>
+    /// <param name="term">The other operand <c>a</c>, already prepared.</param>
+    /// <param name="negated">The operand of the negation, <c>t</c>, already prepared.</param>
+    /// <param name="simplifiedTerm">The form of <paramref name="term"/> the comparison simplified, or <see langword="null"/>.</param>
+    /// <param name="simplifiedNegated">The form of <paramref name="negated"/> the comparison simplified, or <see langword="null"/>.</param>
+    /// <param name="added">Receives the transformed sum, or <see langword="null"/>.</param>
+    /// <returns><see langword="true"/> when the rule's result is <paramref name="added"/>.</returns>
+    /// <remarks>
+    /// <para>
+    /// <b>Why.</b> The canonical sums carry the sign of such a product in its coefficient, while a factoring rule writes a lone
+    /// factored product of subtracted residues as the negation <c>-(c * s)</c> (C2 is not part of the engine). A level that adds
+    /// that negation to a canonical product with the same coefficient, <c>(-2 * u) + (-(2 * v))</c>, was rewritten as
+    /// <c>(-2 * u) - (2 * v)</c>, whose coefficients no binary rule relates (<c>-2</c> and <c>2</c>), then finalized as the canonical
+    /// <c>(-2 * u) + (-2 * v)</c>, which <c>AdditionOfEqualsElements</c> factors only at the next call: a refused chain of subtracted
+    /// factored products (<c>q - 2*(x1 + z) - 2*(x2 + z) - …</c>, the <c>dualfactored</c> family) needed a second call from five
+    /// terms on. Built as <c>(-2 * u) + (-2 * v)</c>, the sum meets that rule in the same transformation, as
+    /// <c>(-(2 * u)) + (-(2 * v))</c> met <c>AdditionWithNegate</c> before the convention.
+    /// </para>
+    /// <para>
+    /// <b>Exactness and effects.</b> <c>a + ((-c) * s)</c> is <c>a - (c * s)</c> and <c>a + (-(c * s))</c> (§29.5): the same ring
+    /// element, the same bits; <c>a</c>, then <c>c</c>, then <c>s</c> are evaluated once, in the same order; no operator may
+    /// throw. The recognition is <see cref="TryFindDualCoefficient"/>, provenance first; a derived simplifier keeps the historical
+    /// rule (<see cref="StabilizesRebuiltForms"/>). The sum is transformed from its operands (they are prepared again, as the
+    /// difference is when the comparison kept no form).
+    /// </para>
+    /// </remarks>
+    private bool TryAddOppositeProduct(Expression term, Expression negated, Expression? simplifiedTerm, Expression? simplifiedNegated, [NotNullWhen(true)] out Expression? added)
+    {
+        added = null;
+        if (t_dualSignConventionDisabled || !StabilizesRebuiltForms) return false;
+
+        // Only a pair of products with admitted coefficients: the pair a binary factoring of equal coefficients may relate. Any
+        // other term keeps the historical difference, and the order in which its sum is collected.
+        Expression other = simplifiedTerm ?? term;
+        if (!TryFindDualCoefficient(other, out _, out _, out _)) return false;
+        if (!TryNegateDirectCoefficient(simplifiedNegated ?? negated, out BinaryExpression? opposite)) return false;
+
+        added = TransformCore(Expression.Add(other, opposite));
+        return true;
+    }
+
+    /// <summary>
     /// Tests only: whether the recognition of the dual convention admits <paramref name="term"/> (<see cref="TryFindDualCoefficient"/>),
     /// whatever the earlier protections of the engine (pinning, opacity refusals) that keep such terms away from it.
     /// </summary>

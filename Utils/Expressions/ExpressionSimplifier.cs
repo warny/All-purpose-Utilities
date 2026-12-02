@@ -1273,6 +1273,9 @@ namespace Utils.Mathematics.Expressions
                 return Expression.Constant(Convert.ChangeType(0, left.Type), left.Type);
             }
 
+            // Mission DUAL: the negation of a product with an admitted coefficient is added with the opposite coefficient.
+            if (TryAddOppositeProduct(left, right.Operand, simplifiedLeft, simplifiedOperand, out Expression? added)) return added;
+
             BinaryExpression difference = Expression.Subtract(left, right.Operand);
             return simplifiedLeft is null
                 ? TransformCore(difference)
@@ -1293,6 +1296,9 @@ namespace Utils.Mathematics.Expressions
             {
                 return Expression.Constant(Convert.ChangeType(0, right.Type), right.Type);
             }
+
+            // Mission DUAL: the negation of a product with an admitted coefficient is added with the opposite coefficient.
+            if (TryAddOppositeProduct(right, left.Operand, simplifiedRight, simplifiedOperand, out Expression? added)) return added;
 
             BinaryExpression difference = Expression.Subtract(right, left.Operand);
             return simplifiedRight is null
