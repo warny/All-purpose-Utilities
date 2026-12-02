@@ -109,60 +109,75 @@ internal static class NaNAbsorptionOracle
     /// </summary>
     /// <param name="binary">An absorbing node.</param>
     /// <returns><see langword="true"/> when the constants of the chain give <c>NaN</c>.</returns>
+    /// <remarks>
+    /// Review P2: the constants are combined in the type of the chain, <see cref="float"/> or <see cref="double"/>, so a
+    /// <see cref="float"/> chain overflows (and gives <c>Infinity - Infinity</c> or <c>0 * Infinity</c>) where a <see cref="double"/>
+    /// computation would not. They are combined in collection order (left to right, the subtracted ones negated), the order the
+    /// engine's own aggregation uses; another order is a reassociation the S3 contract allows (the oracle then states one of the
+    /// admissible results, see <c>SimplifierFlatten.md</c> §28.15).
+    /// </remarks>
     private static bool ChainConstantsAreNaN(BinaryExpression binary)
     {
-        if (binary.NodeType is ExpressionType.Add or ExpressionType.Subtract)
+        var constants = new List<ConstantExpression>();
+        var signs = new List<bool>();
+        if (binary.NodeType is ExpressionType.Add or ExpressionType.Subtract) CollectSigned(binary, false, constants, signs);
+        else if (binary.NodeType == ExpressionType.Multiply) CollectFactors(binary, constants);
+        else return false;
+        if (constants.Count < 2) return false;
+
+        bool additive = binary.NodeType != ExpressionType.Multiply;
+        if (binary.Type == typeof(float))
         {
-            var constants = new List<double>();
-            CollectSigned(binary, false, constants);
-            if (constants.Count < 2) return false;
-            double sum = 0;
-            foreach (double value in constants) sum += value;
-            return double.IsNaN(sum);
+            float accumulator = additive ? 0f : 1f;
+            for (int index = 0; index < constants.Count; index++)
+            {
+                float value = (float)constants[index].Value!;
+                if (additive) accumulator = signs[index] ? accumulator - value : accumulator + value;
+                else accumulator *= value;
+            }
+
+            return float.IsNaN(accumulator);
         }
 
-        if (binary.NodeType == ExpressionType.Multiply)
+        double total = additive ? 0.0 : 1.0;
+        for (int index = 0; index < constants.Count; index++)
         {
-            var constants = new List<double>();
-            CollectFactors(binary, constants);
-            if (constants.Count < 2) return false;
-            double product = 1;
-            foreach (double value in constants) product *= value;
-            return double.IsNaN(product);
+            double value = (double)constants[index].Value!;
+            if (additive) total = signs[index] ? total - value : total + value;
+            else total *= value;
         }
 
-        return false;
+        return double.IsNaN(total);
     }
 
-    /// <summary>Collects the signed constant terms of an ordinary additive chain.</summary>
+    /// <summary>Collects the constant terms of an ordinary additive chain of one type, with whether each is subtracted.</summary>
     /// <param name="node">A term or a chain node.</param>
     /// <param name="negative">Whether the node is subtracted.</param>
     /// <param name="constants">The constants.</param>
-    private static void CollectSigned(Expression node, bool negative, List<double> constants)
+    /// <param name="signs">Whether each constant is subtracted.</param>
+    private static void CollectSigned(Expression node, bool negative, List<ConstantExpression> constants, List<bool> signs)
     {
         switch (node)
         {
             case BinaryExpression { NodeType: ExpressionType.Add } add when IsAbsorbing(add):
-                CollectSigned(add.Left, negative, constants);
-                CollectSigned(add.Right, negative, constants);
+                CollectSigned(add.Left, negative, constants, signs);
+                CollectSigned(add.Right, negative, constants, signs);
                 break;
             case BinaryExpression { NodeType: ExpressionType.Subtract } subtract when IsAbsorbing(subtract):
-                CollectSigned(subtract.Left, negative, constants);
-                CollectSigned(subtract.Right, !negative, constants);
+                CollectSigned(subtract.Left, negative, constants, signs);
+                CollectSigned(subtract.Right, !negative, constants, signs);
                 break;
-            case ConstantExpression { Value: double d }:
-                constants.Add(negative ? -d : d);
-                break;
-            case ConstantExpression { Value: float f }:
-                constants.Add(negative ? -f : f);
+            case ConstantExpression { Value: double or float } constant:
+                constants.Add(constant);
+                signs.Add(negative);
                 break;
         }
     }
 
-    /// <summary>Collects the constant factors of an ordinary multiplicative chain.</summary>
+    /// <summary>Collects the constant factors of an ordinary multiplicative chain of one type.</summary>
     /// <param name="node">A factor or a chain node.</param>
     /// <param name="constants">The constants.</param>
-    private static void CollectFactors(Expression node, List<double> constants)
+    private static void CollectFactors(Expression node, List<ConstantExpression> constants)
     {
         switch (node)
         {
@@ -170,11 +185,8 @@ internal static class NaNAbsorptionOracle
                 CollectFactors(multiply.Left, constants);
                 CollectFactors(multiply.Right, constants);
                 break;
-            case ConstantExpression { Value: double d }:
-                constants.Add(d);
-                break;
-            case ConstantExpression { Value: float f }:
-                constants.Add(f);
+            case ConstantExpression { Value: double or float } constant:
+                constants.Add(constant);
                 break;
         }
     }
@@ -186,12 +198,18 @@ internal static class NaNAbsorptionOracle
     /// <param name="binary">An absorbing node, its operands reduced and neither a <c>NaN</c> constant.</param>
     /// <param name="zero">Receives the zero constant of the node's type.</param>
     /// <returns><see langword="true"/> when an identity applies.</returns>
+    /// <remarks>
+    /// Review P1: <c>t - t</c> requires the two operands to be the same term, decided by the engine's raw structural equality
+    /// (<c>ExpressionComparer.StructuralEqualsRaw</c>: no simplification, no user code, free parameters by reference, operators,
+    /// types, methods and numeric constant values compared, lambda-bound parameters by position), never by their text: two distinct
+    /// parameters named <c>x</c> print alike and are different terms.
+    /// </remarks>
     private static bool TryApplyContractIdentity(BinaryExpression binary, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Expression? zero)
     {
         zero = null;
         bool applies = binary.NodeType switch
         {
-            ExpressionType.Subtract => IsInert(binary.Left) && IsInert(binary.Right) && AuditText.Format(binary.Left) == AuditText.Format(binary.Right),
+            ExpressionType.Subtract => IsInert(binary.Left) && IsInert(binary.Right) && EngineInternals.StructuralEqualsRaw(binary.Left, binary.Right),
             ExpressionType.Multiply => (IsZero(binary.Left) && IsInert(binary.Right)) || (IsZero(binary.Right) && IsInert(binary.Left)),
             ExpressionType.Divide => IsZero(binary.Left) && IsInert(binary.Right),
             _ => false,
@@ -206,17 +224,28 @@ internal static class NaNAbsorptionOracle
     private static bool IsZero(Expression expression)
         => expression is ConstantExpression { Value: double d } ? d == 0 : expression is ConstantExpression { Value: float f } && f == 0;
 
-    /// <summary>Whether <paramref name="expression"/> is inert: parameters, constants and ordinary arithmetic only.</summary>
+    /// <summary>
+    /// Whether <paramref name="expression"/> is inert in the oracle's domain (review P1): parameters and constants of
+    /// <see cref="double"/> or <see cref="float"/>, combined by ordinary method-less negation, addition, subtraction, multiplication
+    /// and division of the same type, which IEEE-754 never makes throw. An integral or decimal division, a checked, lifted or
+    /// user-defined operator, a conversion, a call, a member read or any other node is not inert: its evaluation may throw or be
+    /// observable.
+    /// </summary>
     /// <param name="expression">The expression.</param>
     /// <returns><see langword="true"/> for an inert term.</returns>
     private static bool IsInert(Expression expression) => expression switch
     {
-        ParameterExpression or ConstantExpression => true,
-        UnaryExpression { NodeType: ExpressionType.Negate, Method: null } unary => IsInert(unary.Operand),
-        BinaryExpression binary => binary.Method is null && binary.NodeType is ExpressionType.Add or ExpressionType.Subtract or ExpressionType.Multiply or ExpressionType.Divide or ExpressionType.Power
-            && IsInert(binary.Left) && IsInert(binary.Right),
+        ParameterExpression parameter => IsFloating(parameter.Type),
+        ConstantExpression constant => constant.Value is double or float && IsFloating(constant.Type),
+        UnaryExpression { NodeType: ExpressionType.Negate, Method: null } unary => IsFloating(unary.Type) && !unary.IsLifted && IsInert(unary.Operand),
+        BinaryExpression binary => IsAbsorbing(binary) && IsInert(binary.Left) && IsInert(binary.Right),
         _ => false,
     };
+
+    /// <summary>Whether <paramref name="type"/> is <see cref="double"/> or <see cref="float"/>.</summary>
+    /// <param name="type">The type.</param>
+    /// <returns><see langword="true"/> for a binary floating-point type.</returns>
+    private static bool IsFloating(Type type) => type == typeof(double) || type == typeof(float);
 
     /// <summary>
     /// Computes a closed node (every operand a constant) when it only involves ordinary operators, primitive conversions and
@@ -257,6 +286,66 @@ internal static class NaNAbsorptionOracle
     /// <param name="type"><see cref="double"/> or <see cref="float"/>.</param>
     /// <returns>The constant.</returns>
     private static ConstantExpression NaN(Type type) => type == typeof(float) ? Expression.Constant(float.NaN) : Expression.Constant(double.NaN);
+
+    /// <summary>One self-check of the oracle.</summary>
+    /// <param name="Name">The check.</param>
+    /// <param name="Expected">What the check expects.</param>
+    /// <param name="Observed">What the oracle gave.</param>
+    /// <param name="Passed">Whether it matches.</param>
+    public sealed record SelfCheck(string Name, string Expected, string Observed, bool Passed);
+
+    /// <summary>
+    /// The self-checks of the oracle (review P1, P2), run by the effect campaign: structural identity of <c>t - t</c> (the same
+    /// parameter twice, two distinct parameters of one name and type, which print alike), the inert domain (an integral division,
+    /// a checked operation), the numeric domain of the aggregation (<see cref="float"/> chains overflow where <see cref="double"/>
+    /// ones do not, signed zeros, subnormals, explicit <c>NaN</c>, <c>Infinity - Infinity</c>, <c>0 * Infinity</c>), and that an
+    /// observable evaluation outside an absorbed region stays in the reduction (so its loss is reported).
+    /// </summary>
+    /// <returns>The results.</returns>
+    public static IEnumerable<SelfCheck> SelfChecks()
+    {
+        ParameterExpression x = Expression.Parameter(typeof(double), "x");
+        ParameterExpression sameNameX = Expression.Parameter(typeof(double), "x");
+        ParameterExpression xf = Expression.Parameter(typeof(float), "xf");
+        ParameterExpression i = Expression.Parameter(typeof(int), "i");
+        Expression next = Expression.Call(typeof(EffectLeaves).GetMethod(nameof(EffectLeaves.Next))!);
+        Expression ZeroOverZero(Expression numerator) => Expression.Divide(numerator, Expression.Divide(Expression.Constant(0.0), x));
+        Expression integerDivision = Expression.Convert(Expression.Divide(Expression.Constant(10), i), typeof(double));
+        Expression Inf(double sign = 1) => Expression.Constant(sign * double.PositiveInfinity);
+        var cases = new (string Name, Expression Tree, bool ExpectNaN)[]
+        {
+            ("same parameter twice: Next() * ((x - x) / (0 / x))", Expression.Multiply(next, ZeroOverZero(Expression.Subtract(x, x))), true),
+            ("two parameters named x: Next() * ((x - x') / (0 / x))", Expression.Multiply(next, ZeroOverZero(Expression.Subtract(x, sameNameX))), false),
+            ("integral division is not inert: Next() * ((d - d) / (0 / x)), d = (double)(10 / i)", Expression.Multiply(next, ZeroOverZero(Expression.Subtract(integerDivision, integerDivision))), false),
+            ("checked addition is not inert", Expression.Multiply(next, ZeroOverZero(Expression.Subtract(Expression.AddChecked(x, x), Expression.AddChecked(x, x)))), false),
+            ("float sum overflows: ((xf + MaxF) + MaxF) - Infinity", Expression.Subtract(Expression.Add(Expression.Add(xf, Expression.Constant(float.MaxValue)), Expression.Constant(float.MaxValue)), Expression.Constant(float.PositiveInfinity)), true),
+            ("double sum of the same values: ((x + MaxF) + MaxF) - Infinity", Expression.Subtract(Expression.Add(Expression.Add(x, Expression.Constant((double)float.MaxValue)), Expression.Constant((double)float.MaxValue)), Inf()), false),
+            ("double sum overflows: ((x + MaxD) + MaxD) - Infinity", Expression.Subtract(Expression.Add(Expression.Add(x, Expression.Constant(double.MaxValue)), Expression.Constant(double.MaxValue)), Inf()), true),
+            ("float product overflows: ((xf * MaxF) * 10f) * 0f", Expression.Multiply(Expression.Multiply(Expression.Multiply(xf, Expression.Constant(float.MaxValue)), Expression.Constant(10f)), Expression.Constant(0f)), true),
+            ("double product does not: ((x * MaxF) * 10) * 0", Expression.Multiply(Expression.Multiply(Expression.Multiply(x, Expression.Constant((double)float.MaxValue)), Expression.Constant(10.0)), Expression.Constant(0.0)), false),
+            ("double product overflows: ((x * MaxD) * 10) * 0", Expression.Multiply(Expression.Multiply(Expression.Multiply(x, Expression.Constant(double.MaxValue)), Expression.Constant(10.0)), Expression.Constant(0.0)), true),
+            ("signed zero: (x * -0) * Infinity", Expression.Multiply(Expression.Multiply(x, Expression.Constant(-0.0)), Inf()), true),
+            ("subnormals underflow: ((x * Epsilon) * Epsilon) * Infinity", Expression.Multiply(Expression.Multiply(Expression.Multiply(x, Expression.Constant(double.Epsilon)), Expression.Constant(double.Epsilon)), Inf()), true),
+            ("float subnormals underflow: ((xf * EpsilonF) * 0.5f) * InfinityF", Expression.Multiply(Expression.Multiply(Expression.Multiply(xf, Expression.Constant(float.Epsilon)), Expression.Constant(0.5f)), Expression.Constant(float.PositiveInfinity)), true),
+            ("Infinity - Infinity: (x + Infinity) - Infinity", Expression.Subtract(Expression.Add(x, Inf()), Inf()), true),
+            ("Infinity + -Infinity: (x + Infinity) + -Infinity", Expression.Add(Expression.Add(x, Inf()), Inf(-1)), true),
+            ("0 * Infinity: (x * 0) * Infinity (a constant pair)", Expression.Multiply(Expression.Multiply(x, Expression.Constant(0.0)), Inf()), true),
+            ("explicit NaN: (x * 2) + NaN", Expression.Add(Expression.Multiply(x, Expression.Constant(2.0)), Expression.Constant(double.NaN)), true),
+            ("finite constants: (x + 1) - 2", Expression.Subtract(Expression.Add(x, Expression.Constant(1.0)), Expression.Constant(2.0)), false),
+        };
+        foreach ((string name, Expression tree, bool expectNaN) in cases)
+        {
+            bool nan = IsNaN(Reduce(tree));
+            yield return new SelfCheck(name, expectNaN ? "NaN" : "not NaN", nan ? "NaN" : "not NaN", nan == expectNaN);
+        }
+
+        // The observable evaluation outside the false absorption stays in the reduction, so dropping it is reported.
+        Expression masked = Expression.Multiply(next, ZeroOverZero(Expression.Subtract(x, sameNameX)));
+        EffectLeaves.Reset();
+        Expression.Lambda<Func<double, double, double>>(Reduce(masked), x, sameNameX).Compile()(1.0, 2.0);
+        bool kept = EffectLeaves.Log.Contains("next");
+        yield return new SelfCheck("the effect next to two parameters named x stays in the reduction", "next", string.Join(",", EffectLeaves.Log), kept);
+    }
 
     /// <summary>Whether <paramref name="inner"/> is a subsequence of <paramref name="outer"/> (same order, possibly fewer entries).</summary>
     /// <param name="inner">The shorter sequence.</param>
