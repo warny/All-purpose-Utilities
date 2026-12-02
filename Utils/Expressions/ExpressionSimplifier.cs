@@ -3051,6 +3051,13 @@ namespace Utils.Mathematics.Expressions
         /// sub-chain can reach user code (so it is neither cached nor memoized) the work grows as 3^n (measured
         /// on a 12-term chain: 59,049 user <see cref="object.Equals(object?)"/> calls instead of 3).
         /// </para>
+        /// <para>
+        /// <b>Dual sign convention (mission DUAL).</b> For the built-in type, a subtracted product with an admitted direct
+        /// coefficient is not a negative group: its sign is carried by its coefficient (<c>a - (2 * x)</c> gives
+        /// <c>a + (-2 * x)</c>, <see cref="NormalizeSubtractedCoefficients"/>), and it is ordered as its magnitude subtracted
+        /// (<see cref="GetDualOrderingKey"/>), so a subtracted chain keeps the right-associated order above and its cost. Terms
+        /// without such a coefficient keep the <c>0 - term</c> representation.
+        /// </para>
         /// </remarks>
         private Expression CanonicalizeAdditiveExpression(ExpressionType nodeType, Expression left, Expression right, Type type)
         {

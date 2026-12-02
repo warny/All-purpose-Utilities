@@ -5482,6 +5482,18 @@ operation owned by the instance. New public axis `ExpressionSimplifierOptions.Na
 `Mathematical`, `Aggressive`), validated by the owner, read by the fold alone. Multi-pass cases 179 → 95 free / 177 → 93 bound,
 no new anomaly; dual convention: gen#3391 fixed at the first call, the ten placements and gen#643 unchanged. Next: the dual
 convention. Record: `docs/expressions/SimplifierFlatten.md` §28, `docs/expressions/SimplificationPolicies.md` §18. Review of #730 (2026-12-02): call-site behaviors of method-bearing nodes (lifted unwrapping, user short-circuits), exact-operand refusal records keyed by instance, bounded whitelist, structural oracle for the `effects` campaign (§28.15).
+
+### Dual sign convention, mission DUAL (2026-12-02)
+
+Branch `fix/expression-dual-sign-convention`, base `faad13a2`. The dual convention of §25.9 is part of the engine: in a sum of
+the built-in simplifier the sign of a subtracted product with an admitted direct coefficient (`short`, `int`, `long` with
+`|c| > 1` and not the minimal value, finite `float`/`double` other than `±0` and `±1`, ordinary unchecked products) is carried by
+the coefficient, after F3 and before `IsNegatedSum` and the keys. Two corrections beyond the experimental variant: the terms are
+ordered as the magnitude of their coefficient (the variant sorted new subtracted terms to the head of a level, and a refused chain
+of user-code terms cost 3^n `Equals` calls: 59,048 instead of 3 for 12 terms), and the orientation of a negated sum reads the
+convention (`CarriesDualSign`). `signs`: same records, distinct forms 52 → 28, 0 bound association-dependent placement; multi-pass
+cases 94 → 92 free / 92 → 90 bound, none added under the four `NaN` configurations and the permissive policy. C2 is not part of
+the engine; lone products keep their competing forms (§29.12). Record: `docs/expressions/SimplifierFlatten.md` §29.
 ## Execution-optimizer stages
 
 These remain separate from the simplifier stages above.

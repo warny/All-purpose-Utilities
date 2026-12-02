@@ -124,6 +124,11 @@ public class ExpressionSimplifierDualSignConventionSecurityTests
             Expression.Subtract(quotient, Expression.Multiply(K(2), Y, operatorMethod)),
             Expression.Subtract(quotient, Expression.Multiply(K(2), call)),
             Expression.Subtract(Expression.Subtract(quotient, Expression.Multiply(K(3), Y)), Expression.Multiply(K(2), extension)),
+
+            // The orientation of a negated sum reads the coefficients of its terms before their effect analysis (CarriesDualSign).
+            Expression.Negate(Expression.Add(quotient, Expression.Multiply(K(2), extension))),
+            Expression.Negate(Expression.Add(quotient, Expression.Multiply(K(2), Y, operatorMethod))),
+            Expression.Subtract(Expression.Negate(quotient), Expression.Subtract(Expression.Multiply(K(2), call), Expression.Multiply(K(-2), Y))),
             Expression.Subtract(i, Expression.MultiplyChecked(Expression.Constant(2), j)),
             Expression.Subtract(p, Expression.Multiply(Expression.Constant(2, typeof(int?)), q)),
         ];
