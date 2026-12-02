@@ -6,7 +6,7 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="title" content="Class ExpressionSimplifierOptions | omy.Utils Documentation ">
       
-      <meta name="description" content="The rewrite policy of an ExpressionSimplifier (S5 P18 Architecture B): three independent axes that a later stage (Architecture C) will let the rules consult through the behavior permissions. No rule consults them yet: every value gives the same simplification results, the same user calls and the same comparer answers as the default.">
+      <meta name="description" content="The rewrite policy of an ExpressionSimplifier (S5 P18 Architecture B): three independent behavior axes that the audited rules consult through the behavior permissions (Architecture C), and the NaN fold mode (mission NAN), a fourth axis read by the NaN fold only.">
       <link rel="icon" href="../favicon.ico">
       <link rel="stylesheet" href="../public/docfx.min.css">
       <link rel="stylesheet" href="../public/main.css">
@@ -89,7 +89,7 @@
 
 
   <h1 id="Utils_Expressions_ExpressionSimplifierOptions" data-uid="Utils.Expressions.ExpressionSimplifierOptions" class="text-break">
-Class ExpressionSimplifierOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionSimplifierOptions.cs/#L60"><i class="bi bi-code-slash"></i></a>
+Class ExpressionSimplifierOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionSimplifierOptions.cs/#L105"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -97,9 +97,9 @@ Class ExpressionSimplifierOptions  <a class="header-action link-secondary" title
   <dl><dt>Assembly</dt><dd>Utils.dll</dd></dl>
   </div>
 
-  <div class="markdown summary"><p>The rewrite policy of an <code>ExpressionSimplifier</code> (S5 P18 Architecture B): three independent axes that a later stage
-(Architecture C) will let the rules consult through the behavior permissions. <b>No rule consults them yet</b>: every value
-gives the same simplification results, the same user calls and the same comparer answers as the default.</p>
+  <div class="markdown summary"><p>The rewrite policy of an <code>ExpressionSimplifier</code> (S5 P18 Architecture B): three independent behavior axes that the audited
+rules consult through the behavior permissions (Architecture C), and the <code>NaN</code> fold mode (mission NAN), a fourth axis read
+by the <code>NaN</code> fold only.</p>
 </div>
   <div class="markdown conceptual"></div>
 
@@ -248,7 +248,9 @@ gives the same simplification results, the same user calls and the same comparer
 <b>Axes.</b> <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_TrustPolicy">TrustPolicy</a> decides whether <a class="xref" href="Utils.Expressions.DeterministicAttribute.html">DeterministicAttribute</a> declarations count as facts;
 <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_AggressiveSimplification">AggressiveSimplification</a> lifts a closed list of evaluation guarantees on analyzed code;
 <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_ExceptionPreservation">ExceptionPreservation</a> lists the exception categories that must stay observable. None of them implies another,
-and none makes unknown code (<a class="xref" href="Utils.Expressions.ExpressionBehaviors.html#Utils_Expressions_ExpressionBehaviors_Unknown">Unknown</a>) or side effects rewritable.
+and none makes unknown code (<a class="xref" href="Utils.Expressions.ExpressionBehaviors.html#Utils_Expressions_ExpressionBehaviors_Unknown">Unknown</a>) or side effects rewritable. <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_NaNFoldingMode">NaNFoldingMode</a>
+only widens what the <code>NaN</code> fold may drop: <a class="xref" href="Utils.Expressions.ExpressionNaNFoldingMode.html#Utils_Expressions_ExpressionNaNFoldingMode_Mathematical">Mathematical</a> the exceptions of
+deterministic functions, <a class="xref" href="Utils.Expressions.ExpressionNaNFoldingMode.html#Utils_Expressions_ExpressionNaNFoldingMode_Aggressive">Aggressive</a> every evaluation of the absorbed operand.
 </p>
 <p>
 <b>Immutability.</b> The type is an immutable record, validated by its <code>init</code> accessors (so a <code>with</code> expression is
@@ -267,7 +269,7 @@ policies. There is no ambient or static policy.
 
   <h3 id="Utils_Expressions_ExpressionSimplifierOptions_AggressiveSimplification" data-uid="Utils.Expressions.ExpressionSimplifierOptions.AggressiveSimplification">
   AggressiveSimplification
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionSimplifierOptions.cs/#L111"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionSimplifierOptions.cs/#L159"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether the rules may relax the guarantees that only matter to identity and timing on analyzed code. Defaults to
@@ -314,11 +316,11 @@ contract of the simplifier.
 
   <h3 id="Utils_Expressions_ExpressionSimplifierOptions_Default" data-uid="Utils.Expressions.ExpressionSimplifierOptions.Default">
   Default
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionSimplifierOptions.cs/#L72"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionSimplifierOptions.cs/#L120"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the conservative defaults: <a class="xref" href="Utils.Expressions.ExpressionTrustPolicy.html#Utils_Expressions_ExpressionTrustPolicy_Verified">Verified</a>, no aggressive simplification, every exception
-category preserved.</p>
+category preserved, <a class="xref" href="Utils.Expressions.ExpressionNaNFoldingMode.html#Utils_Expressions_ExpressionNaNFoldingMode_Conservative">Conservative</a> <code>NaN</code> fold.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -347,7 +349,7 @@ category preserved.</p>
 
   <h3 id="Utils_Expressions_ExpressionSimplifierOptions_ExceptionPreservation" data-uid="Utils.Expressions.ExpressionSimplifierOptions.ExceptionPreservation">
   ExceptionPreservation
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionSimplifierOptions.cs/#L123"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionSimplifierOptions.cs/#L171"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the exception categories whose observation must be preserved. Defaults to
@@ -387,11 +389,67 @@ allows a rewrite to introduce an exception or to raise one during simplification
 
 
 
+  <a id="Utils_Expressions_ExpressionSimplifierOptions_NaNFoldingMode_" data-uid="Utils.Expressions.ExpressionSimplifierOptions.NaNFoldingMode*"></a>
+
+  <h3 id="Utils_Expressions_ExpressionSimplifierOptions_NaNFoldingMode" data-uid="Utils.Expressions.ExpressionSimplifierOptions.NaNFoldingMode">
+  NaNFoldingMode
+  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionSimplifierOptions.cs/#L201"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets how far the <code>NaN</code> fold may drop the evaluation of the operand a <code>NaN</code> absorbs. Defaults to
+<a class="xref" href="Utils.Expressions.ExpressionNaNFoldingMode.html#Utils_Expressions_ExpressionNaNFoldingMode_Conservative">Conservative</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ExpressionNaNFoldingMode NaNFoldingMode { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Utils.Expressions.ExpressionNaNFoldingMode.html">ExpressionNaNFoldingMode</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+  <h4 class="section" id="Utils_Expressions_ExpressionSimplifierOptions_NaNFoldingMode_remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>
+The fold recognizes an ordinary <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a> or <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a> addition, subtraction, multiplication or
+division with a <code>NaN</code> operand, whose result is <code>NaN</code> whatever the other operand is, and the ordinary sums and
+products holding a <code>NaN</code> term. A power is never folded (<code>Math.Pow(NaN, 0)</code> is
+<code>1</code>), nor are checked, lifted or user-defined operators, comparisons, conversions or functions.
+</p>
+<p>
+This axis is read by the <code>NaN</code> fold alone: it lifts no obstacle for any other rule, and the other rules keep their
+admission (an instance whose options differ from <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_Default">Default</a> by this property only keeps the historical rule
+admission). <a class="xref" href="Utils.Expressions.ExpressionNaNFoldingMode.html#Utils_Expressions_ExpressionNaNFoldingMode_Mathematical">Mathematical</a> overrides <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_ExceptionPreservation">ExceptionPreservation</a> for the
+exceptions of an admissible deterministic function, and <a class="xref" href="Utils.Expressions.ExpressionNaNFoldingMode.html#Utils_Expressions_ExpressionNaNFoldingMode_Aggressive">Aggressive</a> overrides every
+other axis for the absorbed operand: the simplified expression then no longer runs the evaluations, nor raises the
+exceptions, of the operands a <code>NaN</code> absorbed. Neither mode makes the engine run user code, read an opaque node or
+exceed its resource limits while it simplifies.
+</p>
+</div>
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>The value is not a defined <a class="xref" href="Utils.Expressions.ExpressionNaNFoldingMode.html">ExpressionNaNFoldingMode</a>.</p>
+</dd>
+  </dl>
+
+
+
   <a id="Utils_Expressions_ExpressionSimplifierOptions_TrustPolicy_" data-uid="Utils.Expressions.ExpressionSimplifierOptions.TrustPolicy*"></a>
 
   <h3 id="Utils_Expressions_ExpressionSimplifierOptions_TrustPolicy" data-uid="Utils.Expressions.ExpressionSimplifierOptions.TrustPolicy">
   TrustPolicy
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionSimplifierOptions.cs/#L85"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionSimplifierOptions.cs/#L133"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether <a class="xref" href="Utils.Expressions.DeterministicAttribute.html">DeterministicAttribute</a> declarations count as facts. Defaults to
@@ -436,7 +494,7 @@ state of its arguments, and code that is neither declared nor verified stays unk
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionSimplifierOptions.cs/#L60" class="edit-link">Edit this page</a>
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionSimplifierOptions.cs/#L105" class="edit-link">Edit this page</a>
         </div>
 
 

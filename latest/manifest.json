@@ -1917,6 +1917,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Utils.Expressions.ExpressionNaNFoldingMode.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Utils.Expressions.ExpressionNaNFoldingMode.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Utils.Expressions.ExpressionNaNFoldingMode",
+      "Summary": "<p sourcefile=\"api/Utils.Expressions.ExpressionNaNFoldingMode.yml\" sourcestartlinenumber=\"1\">How far the <code>NaN</code> fold of an <code>ExpressionSimplifier</code> may drop the evaluation of the operand a <code>NaN</code> absorbs\n(mission NAN, <xref href=\"Utils.Expressions.ExpressionSimplifierOptions.NaNFoldingMode\" data-throw-if-not-resolved=\"false\"></xref>). The fold only applies where the result is\nnecessarily <code>NaN</code>: an ordinary, unchecked, non-lifted <xref href=\"System.Double\" data-throw-if-not-resolved=\"false\"></xref> or <xref href=\"System.Single\" data-throw-if-not-resolved=\"false\"></xref> addition, subtraction,\nmultiplication or division (or an ordinary sum or product of such terms) with a <code>NaN</code> operand. The mode decides\nwhich evaluations of the other operand may disappear with it; it never widens the operators.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Utils.Expressions.ExpressionOptimiser.yml",
       "output": {
         ".html": {
@@ -2011,7 +2025,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Utils.Expressions.ExpressionSimplifierOptions",
-      "Summary": "<p sourcefile=\"api/Utils.Expressions.ExpressionSimplifierOptions.yml\" sourcestartlinenumber=\"1\">The rewrite policy of an <code>ExpressionSimplifier</code> (S5 P18 Architecture B): three independent axes that a later stage\n(Architecture C) will let the rules consult through the behavior permissions. <b>No rule consults them yet</b>: every value\ngives the same simplification results, the same user calls and the same comparer answers as the default.</p>\n"
+      "Summary": "<p sourcefile=\"api/Utils.Expressions.ExpressionSimplifierOptions.yml\" sourcestartlinenumber=\"1\">The rewrite policy of an <code>ExpressionSimplifier</code> (S5 P18 Architecture B): three independent behavior axes that the audited\nrules consult through the behavior permissions (Architecture C), and the <code>NaN</code> fold mode (mission NAN), a fourth axis read\nby the <code>NaN</code> fold only.</p>\n"
     },
     {
       "type": "ManagedReference",

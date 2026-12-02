@@ -168,9 +168,9 @@ When used on a parameter, it further restricts which sub-expressions are permiss
     </dl>
     <dl class="jumplist">
       <dt><a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html">ExpressionSimplifierOptions</a></dt>
-      <dd><p>The rewrite policy of an <code>ExpressionSimplifier</code> (S5 P18 Architecture B): three independent axes that a later stage
-(Architecture C) will let the rules consult through the behavior permissions. <b>No rule consults them yet</b>: every value
-gives the same simplification results, the same user calls and the same comparer answers as the default.</p>
+      <dd><p>The rewrite policy of an <code>ExpressionSimplifier</code> (S5 P18 Architecture B): three independent behavior axes that the audited
+rules consult through the behavior permissions (Architecture C), and the <code>NaN</code> fold mode (mission NAN), a fourth axis read
+by the <code>NaN</code> fold only.</p>
 </dd>
     </dl>
     <dl class="jumplist">
@@ -435,6 +435,15 @@ of the analysis, a present flag only says that the behavior could not be exclude
       <dd><p>The exception categories of <a class="xref" href="Utils.Expressions.ExpressionBehaviors.html">ExpressionBehaviors</a> whose observation a simplification must preserve
 (S5 P18 Architecture B). A set flag means &quot;preserve&quot;: a rewrite never drops such an exception, nor changes its order relative
 to the other observable events of the evaluation. Used by <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_ExceptionPreservation">ExceptionPreservation</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionNaNFoldingMode.html">ExpressionNaNFoldingMode</a></dt>
+      <dd><p>How far the <code>NaN</code> fold of an <code>ExpressionSimplifier</code> may drop the evaluation of the operand a <code>NaN</code> absorbs
+(mission NAN, <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_NaNFoldingMode">NaNFoldingMode</a>). The fold only applies where the result is
+necessarily <code>NaN</code>: an ordinary, unchecked, non-lifted <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a> or <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a> addition, subtraction,
+multiplication or division (or an ordinary sum or product of such terms) with a <code>NaN</code> operand. The mode decides
+which evaluations of the other operand may disappear with it; it never widens the operators.</p>
 </dd>
     </dl>
     <dl class="jumplist">

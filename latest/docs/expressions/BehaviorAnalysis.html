@@ -120,8 +120,8 @@ and every comparer answer is unchanged.</p>
 </tr>
 <tr>
 <td><code>IsEliminableFloatingOperand</code></td>
-<td><code>ExpressionSimplifier.cs</code></td>
-<td>Narrow whitelist for the NaN fold (S5 P11).</td>
+<td><code>ExpressionSimplifier.NaNFolding.cs</code></td>
+<td>Narrow whitelist for the NaN fold (S5 P11); since mission NAN only the fast path of <code>CanAbsorbIntoNaN</code>, which asks this analysis otherwise (and, under <code>NaNFoldingMode.Mathematical</code>, walks the call structure with the same classifications, <code>SimplificationPolicies.md</code> §18.4).</td>
 </tr>
 <tr>
 <td><code>InvocationInliningAnalysis</code></td>
@@ -456,7 +456,14 @@ their captures through fields of a display object: <code>ReadsMutableState</code
 <li><strong>Operators.</strong> Intrinsic operators (no method) follow <code>ExpressionBehaviorRules</code>: unchecked, bitwise, comparison and
 logical operators never throw; checked arithmetic overflows on integers only; integer division throws unless the divisor
 is a safe constant; IEEE division never throws. An operator method is classified like any method (trusted, declared or
-unknown).</li>
+unknown), together with what its site does besides calling it (mission NAN, review P1.3, <code>ExpressionBehaviorRules.UnaryMethodSite</code>
+and <code>BinaryMethodSite</code>): a lifted unary node whose result is not nullable (<code>(double)m</code> with <code>m</code> of type <code>S?</code> and a conversion
+<code>S -&gt; double</code>, checked or not) unwraps its operand and throws <code>InvalidOperationException</code> for <code>null</code> before the method runs, a
+runtime exception of the site (<code>MayThrowRuntime</code>); a user short-circuit (<code>AndAlso</code>/<code>OrElse</code> over a user <code>&amp;</code>/<code>|</code>) also calls
+<code>op_False</code>/<code>op_True</code>, which the node does not reference, so the site is unknown code. A node lifted to null (a nullable result),
+a lifted comparison and a non-lifted node add nothing. Before the review the method alone was classified, so a policy trusting
+declarations could discard a lifted conversion that may still throw; <code>ExpressionBehaviorOperatorSiteTests</code> reproduces it
+independently of any rule.</li>
 <li><strong>Conversions.</strong> Primitive and enumeration conversions never throw unchecked; checked ones may overflow an integral target;
 nullable wrapping is total, unwrapping may throw; boxing allocates; unboxing and non-widening reference casts may throw.</li>
 <li><strong>Members.</strong> A field reads mutable state unless read-only or constant; a property runs its getter, classified as a

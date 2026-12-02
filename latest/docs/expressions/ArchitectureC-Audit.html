@@ -513,7 +513,7 @@ for an allocation, a nondeterministic read or a non-preserved exception category
 <tr>
 <td><code>FoldNaNOperand</code></td>
 <td><code>t + NaN -&gt; NaN</code> drops <code>t</code> (whitelist)</td>
-<td>C2b (done, §8.2): <code>CanDiscard(t)</code> under the policy, whitelist kept as the default path and the fast path</td>
+<td>C2b (done, §8.2): <code>CanDiscard(t)</code> under the policy, whitelist kept as the default path and the fast path. Mission NAN (§8.6): one authorization <code>CanAbsorbIntoNaN</code> for every policy, the default included, under the new axis <code>NaNFoldingMode</code></td>
 </tr>
 <tr>
 <td>derived-simplifier rules</td>
@@ -792,6 +792,9 @@ part of <code>OutsideGateFlag_IsScopedToTheAuditedRule</code> (now <code>Resourc
 (Release) 14,539 run, 14,538 passed, 1 ignored; <code>UtilsTest.Security</code> (Release) 346 run, 343 passed, 3 ignored;
 <code>UtilsTest.Functional</code> 383 passed; ETC Debug job 327 run, 326 passed, 1 ignored.</p>
 <h3 id="82-stage-c2b-nan-fold-under-the-policy">8.2 Stage C2b (<code>NaN</code> fold under the policy)</h3>
+<blockquote>
+<p>Superseded by mission NAN (§8.6): the historical path of the default, the inertness step and the presence shortcut are gone.</p>
+</blockquote>
 <p>Implemented as planned; contract, admitted operands and measurements in <a href="SimplificationPolicies.html">SimplificationPolicies.md</a>
 §9. The default keeps the historical fold unchanged (<code>FoldNaNOperandHistorical</code>, no analysis call); every other policy, selected
 by <code>UsesHistoricalAdmission</code>, keeps the whitelist as its fast path and otherwise drops the operand when
@@ -1093,6 +1096,15 @@ unrelated to stage C3 of this plan (the negation and reassociation rewrites of �
 adds no rewrite and asks no permission: it shares the hashes and keys the canonicalizations already compute, for every
 policy alike (they are functions of the node and the lexical scopes), and records states per instance. The policies of
 this document are untouched; the later C3 steps must keep every regrouping they introduce behind the existing permissions.</p>
+<h3 id="86-mission-nan-nan-fold-policy-and-finalization">8.6 Mission NAN (<code>NaN</code> fold policy and finalization)</h3>
+<p>The <code>NaN</code> fold got its own axis, <code>ExpressionSimplifierOptions.NaNFoldingMode</code> (<code>Conservative</code> default, <code>Mathematical</code>,
+<code>Aggressive</code>), validated by the owner of the project. The default now asks the ordinary permission (<code>CanDiscard</code>) like every other
+policy: the historical whitelist is only the fast path, and the inertness step of C2b, which kept <code>x ^ y</code> for the S5 P16 reuse of
+the comparer's forms, is gone because every mode drops inert arithmetic, so the comparer's forms and a preparation still agree.
+<code>UsesHistoricalAdmission</code> ignores <code>NaNFoldingMode</code>, so this axis never moves another rule outside the gate. The presence-based
+refusal shortcut is replaced by records of the operation (a dictionary of <code>ExpressionMetadataTable</code>, created by the first refusal). The fold also runs on the
+nodes the finalization keeps and inside the additive and multiplicative canonicalizations. See
+<a href="SimplificationPolicies.html">SimplificationPolicies.md</a> §18 and <a href="SimplifierFlatten.html">SimplifierFlatten.md</a> §28.</p>
 
 </article>
 

@@ -448,6 +448,28 @@ dropped. Code that set a non-default <code>Options</code> while it had no effect
 policy (it is left to the evaluation); under the default it never reached the rule.</li>
 <li>Rules declared by a derived simplifier are unaffected (they keep the historical admission).</li>
 </ul>
+<h2 id="expression-engine-nan-fold-policy-mission-nan">Expression engine: <code>NaN</code> fold policy (mission NAN)</h2>
+<p>A new axis, <code>ExpressionSimplifierOptions.NaNFoldingMode</code> (<code>ExpressionNaNFoldingMode</code>: <code>Conservative</code>, the default,
+<code>Mathematical</code>, <code>Aggressive</code>), decides how far the <code>NaN</code> fold may drop the operand a <code>NaN</code> absorbs. It is additive: no signature
+changed. One behavior of the default changes on purpose:</p>
+<ul>
+<li><strong>Default (<code>Conservative</code>).</strong> An ordinary <code>double</code>/<code>float</code> <code>+ - * /</code> with a <code>NaN</code> operand, or an ordinary sum or product holding a
+<code>NaN</code> term, now folds whenever the absorbed operands may be discarded under the other axes of the policy, not only when the
+historical whitelist accepted them: <code>NaN + x ^ y</code>, <code>NaN + Math.Sin(x)</code>, <code>NaN * (double)i</code>, <code>NaN + checked(x + x)</code>, a clock read
+or a block over local variables now give <code>NaN</code>, at the first call (reassociations and rebuilt nodes included: <code>NaN - (10 + R)</code>
+needed up to five calls). Side effects, unknown code and preserved exceptions are still kept, with their order. A <code>NaN</code>
+produced by the simplification (<code>0 / 0</code>, <code>Infinity - Infinity</code>, <code>0 * Infinity</code>) propagates the same way before a symbolic
+identity can hide it (<code>0 ^ (x^-2 + (-1)^0.5)</code> now gives <code>NaN</code>, the source's value, instead of <code>0</code>). <code>ExpressionComparer.Default</code>
+follows the default: <code>NaN + Math.Sin(x)</code> now equals <code>NaN</code> for it, and hashes accordingly.</li>
+<li><strong><code>Mathematical</code></strong> also drops admissible deterministic functions that may throw (trusted partial functions such as
+<code>Math.Round(x, digits)</code>; <code>[Deterministic]</code> methods under <code>TrustDeclarations</code>), whatever <code>ExceptionPreservation</code> says, but never
+their observable or throwing arguments, a possibly null receiver, side effects or unknown code.</li>
+<li><strong><code>Aggressive</code></strong> drops whatever a <code>NaN</code> absorbs, including side effects, assignments, unknown calls, allocations and every
+exception: the simplified tree is no longer behaviorally equivalent to its source when it runs. The engine still runs no user
+code while simplifying and keeps its resource limits.</li>
+<li>Changing only <code>NaNFoldingMode</code> does not change the admission of any other rule (the instance keeps the historical admission);
+<code>AggressiveSimplification</code> keeps its contract. A power is never folded (<code>NaN ^ 0</code> is <code>1</code>).</li>
+</ul>
 <p><a id="omy-utils-fonts-2"></a></p>
 <h2 id="expression-engine-expressionoptimiser-safety-audit-a10-c">Expression engine: <code>ExpressionOptimiser</code> safety audit (A10-C)</h2>
 <p>Behavior changes of <code>ExpressionOptimiser</code>; one additive constructor <code>ExpressionOptimiser(ExpressionResourceLimits)</code> and the

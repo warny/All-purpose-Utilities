@@ -12333,6 +12333,30 @@ references:
   commentId: F:Utils.Expressions.ExpressionExceptionPreservation.UserCode
   fullName: Utils.Expressions.ExpressionExceptionPreservation.UserCode
   nameWithType: ExpressionExceptionPreservation.UserCode
+- uid: Utils.Expressions.ExpressionNaNFoldingMode
+  name: ExpressionNaNFoldingMode
+  href: api/Utils.Expressions.ExpressionNaNFoldingMode.html
+  commentId: T:Utils.Expressions.ExpressionNaNFoldingMode
+  fullName: Utils.Expressions.ExpressionNaNFoldingMode
+  nameWithType: ExpressionNaNFoldingMode
+- uid: Utils.Expressions.ExpressionNaNFoldingMode.Aggressive
+  name: Aggressive
+  href: api/Utils.Expressions.ExpressionNaNFoldingMode.html#Utils_Expressions_ExpressionNaNFoldingMode_Aggressive
+  commentId: F:Utils.Expressions.ExpressionNaNFoldingMode.Aggressive
+  fullName: Utils.Expressions.ExpressionNaNFoldingMode.Aggressive
+  nameWithType: ExpressionNaNFoldingMode.Aggressive
+- uid: Utils.Expressions.ExpressionNaNFoldingMode.Conservative
+  name: Conservative
+  href: api/Utils.Expressions.ExpressionNaNFoldingMode.html#Utils_Expressions_ExpressionNaNFoldingMode_Conservative
+  commentId: F:Utils.Expressions.ExpressionNaNFoldingMode.Conservative
+  fullName: Utils.Expressions.ExpressionNaNFoldingMode.Conservative
+  nameWithType: ExpressionNaNFoldingMode.Conservative
+- uid: Utils.Expressions.ExpressionNaNFoldingMode.Mathematical
+  name: Mathematical
+  href: api/Utils.Expressions.ExpressionNaNFoldingMode.html#Utils_Expressions_ExpressionNaNFoldingMode_Mathematical
+  commentId: F:Utils.Expressions.ExpressionNaNFoldingMode.Mathematical
+  fullName: Utils.Expressions.ExpressionNaNFoldingMode.Mathematical
+  nameWithType: ExpressionNaNFoldingMode.Mathematical
 - uid: Utils.Expressions.ExpressionOptimiser
   name: ExpressionOptimiser
   href: api/Utils.Expressions.ExpressionOptimiser.html
@@ -12742,6 +12766,19 @@ references:
   isSpec: "True"
   fullName: Utils.Expressions.ExpressionSimplifierOptions.ExceptionPreservation
   nameWithType: ExpressionSimplifierOptions.ExceptionPreservation
+- uid: Utils.Expressions.ExpressionSimplifierOptions.NaNFoldingMode
+  name: NaNFoldingMode
+  href: api/Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_NaNFoldingMode
+  commentId: P:Utils.Expressions.ExpressionSimplifierOptions.NaNFoldingMode
+  fullName: Utils.Expressions.ExpressionSimplifierOptions.NaNFoldingMode
+  nameWithType: ExpressionSimplifierOptions.NaNFoldingMode
+- uid: Utils.Expressions.ExpressionSimplifierOptions.NaNFoldingMode*
+  name: NaNFoldingMode
+  href: api/Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_NaNFoldingMode_
+  commentId: Overload:Utils.Expressions.ExpressionSimplifierOptions.NaNFoldingMode
+  isSpec: "True"
+  fullName: Utils.Expressions.ExpressionSimplifierOptions.NaNFoldingMode
+  nameWithType: ExpressionSimplifierOptions.NaNFoldingMode
 - uid: Utils.Expressions.ExpressionSimplifierOptions.TrustPolicy
   name: TrustPolicy
   href: api/Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_TrustPolicy

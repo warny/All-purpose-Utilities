@@ -1254,6 +1254,13 @@ memoized by reference, the decision of the walk of the occurrences for every tre
 allowance, a refusal beyond it). <code>CollectMultiplicativeFactors</code> consumes one structural visit per expanded product. The
 extraction, the admission contract, the dispatcher and the boundary hook are unchanged; <code>MultiplicativeDagGuardDisabled</code>
 (thread-static, audits and tests) gives back the result of <code>master</code> <code>01f7a453</code>.</p>
+<h2 id="nan-fold-note-mission-nan"><code>NaN</code> fold note (mission NAN)</h2>
+<p>The <code>NaN</code> fold of <code>SimplifierFlatten.md</code> §28 adds no engine hook. The flatten paths keep calling <code>FoldNaNOperand</code> on the child
+results they build (<code>TransformLevel</code>, the spine and grouped-quotient walks), and the additive and multiplicative canonicalizations
+of the built-in simplifier, which those paths reach for a flattened chain, absorb a <code>NaN</code> term themselves under the instance's
+<code>NaNFoldingMode</code> (<code>TryAbsorbAdditiveNaN</code>, <code>TryAbsorbMultiplicativeNaN</code>), so no symbolic identity of a canonicalization (monomial
+merges, cancellations, factorings, F3) ever sees a <code>NaN</code> term. The refusal records live in the operation's metadata table, which
+the flatten paths already share; the extraction, the admission contract and the dispatcher are unchanged.</p>
 
 </article>
 

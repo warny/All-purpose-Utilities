@@ -89,7 +89,7 @@
 
 
   <h1 id="Utils_Expressions_DeterministicAttribute" data-uid="Utils.Expressions.DeterministicAttribute" class="text-break">
-Class DeterministicAttribute  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/DeterministicAttribute.cs/#L50"><i class="bi bi-code-slash"></i></a>
+Class DeterministicAttribute  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/DeterministicAttribute.cs/#L53"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -376,9 +376,12 @@ only: an attribute of another library that happens to have the same name is igno
 the state of the object it references, such a call is also reported as <a class="xref" href="Utils.Expressions.ExpressionBehaviors.html#Utils_Expressions_ExpressionBehaviors_ReadsMutableState">ReadsMutableState</a>.
 </p>
 <p>
-<b>Status.</b> No simplification policy consumes the declaration yet: <code>ExpressionSimplifier</code> keeps treating every
-user method as observable. A wrong declaration can therefore not change a simplification result today; it will be able to
-once a policy that trusts declarations is enabled explicitly. Annotate a property getter or an operator with the
+<b>Status.</b> The declaration is consumed only under an explicit
+<a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_TrustPolicy">TrustPolicy</a> of <a class="xref" href="Utils.Expressions.ExpressionTrustPolicy.html#Utils_Expressions_ExpressionTrustPolicy_TrustDeclarations">TrustDeclarations</a>: the audited
+zero and one identities may then drop a declared call whose exceptions are not preserved, and the <code>NaN</code> fold of
+<a class="xref" href="Utils.Expressions.ExpressionNaNFoldingMode.html#Utils_Expressions_ExpressionNaNFoldingMode_Mathematical">Mathematical</a> may drop it even when it may throw. Under the default policy every user
+method is treated as observable, so a wrong declaration cannot change a simplification result unless declarations are trusted
+explicitly. Annotate a property getter or an operator with the
 attribute on its accessor or operator method (<code>public double X { [Deterministic] get =&gt; …; }</code>).
 </p>
 </div>
@@ -388,7 +391,7 @@ attribute on its accessor or operator method (<code>public double X { [Determini
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/DeterministicAttribute.cs/#L50" class="edit-link">Edit this page</a>
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/DeterministicAttribute.cs/#L53" class="edit-link">Edit this page</a>
         </div>
 
 
