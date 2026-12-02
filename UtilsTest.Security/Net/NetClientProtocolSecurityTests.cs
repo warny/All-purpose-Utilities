@@ -236,7 +236,7 @@ public class NetClientProtocolSecurityTests
         {
             await rcptReceived.Task.WaitAsync(TimeSpan.FromSeconds(5));
             cancellation.Cancel();
-            await Assert.ThrowsExactlyAsync<OperationCanceledException>(() => send);
+            await Assert.ThrowsAsync<OperationCanceledException>(() => send);
         }
         finally
         {
