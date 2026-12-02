@@ -3126,6 +3126,11 @@ namespace Utils.Mathematics.Expressions
                 // Mission K/N/F (F): a subtracted factored product of a sum holding both signs carries its sign in the sum.
                 OrientNegativeFactoredProducts(terms);
 
+                // Mission DUAL (§29): the sign of a subtracted product with an admitted direct coefficient is carried by the
+                // coefficient, a - (2 * y) giving a + (-2 * y), after the cancellations and F's orientation, before F3, the
+                // negated-sum test and the keys.
+                NormalizeSubtractedCoefficients(terms);
+
                 // Mission F3: the products of one sum factor whose sums are opposite, both orientations present once F has
                 // oriented the subtracted ones, merge their coefficients.
                 MergeOppositeFactorProducts(terms, type);
@@ -3174,19 +3179,27 @@ namespace Utils.Mathematics.Expressions
                     ? GetCanonicalKeys(group.Arguments!, scopes, recordMetadata)
                     : null;
 
+                // Mission DUAL: a product whose coefficient carries the sign is ordered as its magnitude subtracted, so the
+                // order is that of the value class, and the one the subtracted form had (GetDualOrderingKey).
+                ExpressionCanonicalOrder.KeyNode key = GetCanonicalKey(term, scopes, recordMetadata);
+                bool ordersAsNegative = MergesMonomials
+                    ? GetDualOrderingKey(term, isNegative, key, scopes, out key)
+                    : isNegative;
+
                 annotatedTerms.Add(new AnnotatedAdditiveTerm(
                     term,
                     isNegative,
                     group.IsFunctionLike,
                     group.CategoryOrder,
-                    GetCanonicalKey(term, scopes, recordMetadata),
-                    argumentKeys));
+                    key,
+                    argumentKeys,
+                    ordersAsNegative));
             }
 
             // The comparisons consume the structural budget: a refusal raised inside the sort is restored (ETC R1a-Security).
             var orderedTerms = ExpressionResourceBudget.ToSortedList(annotatedTerms
                 .OrderBy(static term => term, AdditiveGroupingOrderComparer)
-                .ThenBy(static term => term.IsNegative ? 0 : 1)
+                .ThenBy(static term => term.OrdersAsNegative ? 0 : 1)
                 .ThenBy(static term => term.Key));
 
             var rebuiltTerms = new List<Expression>();
@@ -3756,10 +3769,18 @@ namespace Utils.Mathematics.Expressions
             bool isFunctionLike,
             int categoryOrder,
             ExpressionCanonicalOrder.KeyNode key,
-            IReadOnlyList<ExpressionCanonicalOrder.KeyNode>? argumentKeys)
+            IReadOnlyList<ExpressionCanonicalOrder.KeyNode>? argumentKeys,
+            bool ordersAsNegative)
         {
             public Expression Term { get; } = term;
             public bool IsNegative { get; } = isNegative;
+
+            /// <summary>
+            /// Whether the sort places this term among the subtracted ones: <see cref="IsNegative"/>, or an added product whose
+            /// coefficient carries the sign under the dual convention (mission DUAL, <c>GetDualOrderingKey</c>), whose
+            /// <see cref="Key"/> is then the key of its magnitude.
+            /// </summary>
+            public bool OrdersAsNegative { get; } = ordersAsNegative;
 
             /// <summary>Whether this term classified as function-like (see <see cref="AdditiveGroupClass.IsFunctionLike"/>).</summary>
             public bool IsFunctionLike { get; } = isFunctionLike;

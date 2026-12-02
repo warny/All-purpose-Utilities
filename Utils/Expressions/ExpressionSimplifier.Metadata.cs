@@ -97,6 +97,12 @@ internal sealed class SimplificationMetadataStatistics
 
     /// <summary>Mathematical walks run by the <c>NaN</c> fold (mission NAN).</summary>
     public long NaNMathematicalWalks;
+
+    /// <summary>Subtracted products whose sign the dual convention moved into their coefficient (mission DUAL).</summary>
+    public long DualNormalizedTerms;
+
+    /// <summary>Subtracted terms the dual convention examined and kept (no admitted direct coefficient, mission DUAL).</summary>
+    public long DualKeptTerms;
 }
 
 public partial class ExpressionSimplifier

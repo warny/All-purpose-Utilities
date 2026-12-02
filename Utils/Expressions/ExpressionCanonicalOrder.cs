@@ -216,6 +216,29 @@ internal static class ExpressionCanonicalOrder
             });
 
     /// <summary>
+    /// Derives, from the key of a binary node, the key of the same node with one operand replaced by
+    /// <paramref name="operand"/>: exactly the key <see cref="BuildKeyFromSnapshot"/> builds for the rebuilt node, without
+    /// walking the other operand again (mission DUAL: the order of a product whose coefficient carries a sign is the order of
+    /// its magnitude).
+    /// </summary>
+    /// <param name="key">The key of a binary node, built by this class.</param>
+    /// <param name="left">Whether the left operand is replaced.</param>
+    /// <param name="operand">The new operand, a constant (keyed without any walk).</param>
+    /// <param name="enclosingScopes">The snapshot the key was built under.</param>
+    /// <param name="derived">Receives the derived key, or <see langword="null"/>.</param>
+    /// <returns><see langword="true"/> when <paramref name="key"/> is the key of a binary node.</returns>
+    /// <remarks>
+    /// The derived key compares exactly as a key built from the rebuilt node: a binary key holds the node type, the type, the
+    /// method, the lifting flags and its operand and conversion keys, and only the operand key changes. The order relation of
+    /// this class is not changed.
+    /// </remarks>
+    internal static bool TryDeriveWithBinaryOperand(KeyNode key, bool left, ConstantExpression operand, ParameterExpression[][] enclosingScopes, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out KeyNode? derived)
+    {
+        derived = key is BinaryKey binary ? binary.WithOperand(left, BuildKeyFromSnapshot(operand, enclosingScopes)) : null;
+        return derived is not null;
+    }
+
+    /// <summary>
     /// Compares two expressions' complete structural canonical-order keys under the same enclosing scope.
     /// </summary>
     /// <param name="x">The first (already simplified) expression, or <see langword="null"/>.</param>
@@ -1597,6 +1620,16 @@ internal static class ExpressionCanonicalOrder
 
         /// <inheritdoc/>
         protected override int Rank => RankBinary;
+
+        /// <summary>
+        /// Builds the key of the same binary node with one operand replaced (mission DUAL, <see cref="WithBinaryOperand"/>): every
+        /// other field, and the key of the other operand, are this key's own.
+        /// </summary>
+        /// <param name="left">Whether the left operand is replaced.</param>
+        /// <param name="operand">The key of the new operand.</param>
+        /// <returns>The new key; nothing is walked.</returns>
+        public BinaryKey WithOperand(bool left, KeyNode operand)
+            => new(_nodeType, _type, _method, _isLifted, _isLiftedToNull, left ? operand : _left, left ? _right : operand, _conversion);
 
         /// <inheritdoc/>
         protected override int CompareSameRank(KeyNode other)
