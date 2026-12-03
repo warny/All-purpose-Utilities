@@ -11507,6 +11507,1150 @@ on every scenario without <code>NaN</code> (+8 B), and the <code>NaN</code> scen
 The times of this run are not conclusive: the A/A copy of the base spread from −38.9 % to +13.4 % (background load on the
 workstation), so the reference for the time cost without <code>NaN</code> remains the run of §28.12 (A/A −2.7 % to +1.2 %, branch +0.3 % to
 +4.4 %, median about +2 %), which the review accepted.</p>
+<h2 id="29-the-dual-sign-convention-mission-dual">29. The dual sign convention (mission DUAL)</h2>
+<p>Mission of 2026-12-02, base <code>master</code> <code>faad13a2</code> (#730 merged, #731 merged). The dual convention recommended by §25.9 is part of the
+engine: in an additive canonicalization of the built-in simplifier, the sign of a subtracted product with an admitted direct
+coefficient is carried by the coefficient, <code>a - (2 * x)</code> giving <code>a + (-2 * x)</code> and <code>a - (-2 * x)</code> giving <code>a + (2 * x)</code>. Added terms,
+terms without an admitted coefficient, pinned terms and lone negations keep their representation; C2 is not part of the engine.
+Code: <code>Utils/Expressions/ExpressionSimplifier.DualSignConvention.cs</code>.</p>
+<h3 id="291-baseline-and-the-experimental-variant">29.1 Baseline and the experimental variant</h3>
+<p>Measured on detached worktrees of <code>faad13a2</code> (S5 campaigns 4,000 seeds and 4,000 nested compositions): anomalies <code>terminate</code> 0,
+<code>inventory</code> 0, <code>converge</code> 54, <code>canon</code> 19, <code>comparer</code> 0, <code>diff</code> 1, <code>effects</code> 1, <code>s3</code> 1; stability free <code>fixed@2</code> 94, <code>fixed@3</code> 1,
+52 L-3 cycles (46 of period 2, 6 of period 3), 2 <code>error@1</code>; bound <code>fixed@2</code> 92, <code>fixed@3</code> 1, no cycle; <code>signs</code> 102 records, 0
+anomaly, 82 free association-dependent placements (L-3 ties), 52 distinct forms. These are the numbers of §28.15, checked again
+rather than copied.</p>
+<p>The experimental variant is the audit commit <code>a6e8c669</code> (the §25 patch replayed by the K/N/F, F3 and NAN missions), cherry-picked
+on <code>faad13a2</code> without conflict; <code>S5_SIGN_VARIANT=dual</code> activated it (the effective variant printed by <code>signs</code> and <code>reference</code> read
+<code>SignVariantDualEnabled=True</code>). Its recognition is <code>TryNegateProductCoefficient(anySign: true)</code>: a <code>Multiply</code> node (never
+<code>MultiplyChecked</code>), neither operand opaque (type tests first), ordinary arithmetic with runtime provenance
+(<code>IsOrdinaryBinaryArithmetic</code>), a direct <code>ConstantExpression</code> operand, left first, of the product's type; <code>short</code>, <code>int</code>, <code>long</code>
+with <code>|c| &gt; 1</code> and not the minimal value, <code>float</code> and <code>double</code> finite, not zero and not <code>±1</code>; the coefficient negated by
+<code>TryNegateConstant</code>, only it replaced. It ran on every subtracted term after F2 (<code>OrientNegativeFactoredProducts</code>) and before F3
+(<code>MergeOppositeFactorProducts</code>), <code>IsNegatedSum</code>, the keys and the sort, inside the <code>MergesMonomials</code> block (built-in type only),
+pinned terms excluded. Replayed on <code>faad13a2</code>: every anomaly set identical to the base but stability (nested#3713 resolved free and
+bound), 352 first <code>converge</code> results changed, no new multi-pass case or cycle, <code>signs</code> 0 anomaly with 28 distinct forms.</p>
+<h3 id="292-what-the-integration-changes-in-the-variant">29.2 What the integration changes in the variant</h3>
+<p>The variant was integrated as it was, with four differences, each forced by a reproduction.</p>
+<ol>
+<li><p><strong>The order of the terms (a complexity regression of the variant).</strong> <code>ExpressionSimplifierComparisonMemoTests.NaturalActivation_UserCodeInvocationCount_MatchesBaseline</code>
+exceeded its budget (1,000,001 visits). The canonical order compares a product's coefficient by value, so the normalized terms of
+<code>2*T0 - 3*T1 - 4*x2 - … - 13*x11</code> sort as <code>-13*x11 &lt; … &lt; -3*T1 &lt; 2*T0</code>: every new subtracted term goes to the head of its level
+and the terms that may reach user code (<code>T0</code>, <code>T1</code>, opaque carriers) to the tail. A chain refused by Flatten is simplified level
+by level, the binary rules of each level re-simplify the tail of the previous one, and with user code in that tail nothing is
+cached or memoized: 59,048 user <code>Equals</code> calls instead of 3 for 12 terms, 3^(n-2) (the P10/P15 limit of the families <code>o</code> and
+<code>r</code>). <code>master</code> already pays that price for the other placement of the same value class (<code>2*T0 + (-3)*T1 + (-4)*x2 + …</code>: 59,048
+calls, measured on <code>faad13a2</code>); the variant extended it to the commonest shape. The integration orders an added product whose
+admitted coefficient is negative as its magnitude subtracted (<code>GetDualOrderingKey</code>): the key compared is the key of <code>|c| * f</code>,
+derived from the term's own key in O(1) (<code>ExpressionCanonicalOrder.TryDeriveWithBinaryOperand</code> replaces the constant operand
+key; the factor is not keyed again), and the term sorts among the subtracted ones (<code>AnnotatedAdditiveTerm.OrdersAsNegative</code>, the
+tie-break <code>IsNegative</code> had). The position is a function of the value class, so the order stays equivariant, and it is the order
+the subtracted form had: both placements now cost 3 calls (<code>dualsubpos</code>, <code>r</code>/<code>o</code> families of 29.10).</p>
+</li>
+<li><p><strong>The orientation of a negated sum (N).</strong> <code>(-(y / 0)) - ((2 * z) - (-2 * y))</code> gave <code>-((y / 0) + (2 * (z + y)))</code>, every other
+association of the same leaves <code>(0 - (y / 0)) + (-2 * (y + z))</code>. <code>SubstractionWithNegate</code> builds <code>-(q + P)</code>, and
+<code>TryOrientNegatedSum</code> keeps a negation whose inverted terms are all subtracted, reading the physical signs, while
+<code>IsNegatedSum</code>, which runs after the normalization, no longer sees them all subtracted. An inverted term carrying an admitted
+coefficient now counts as added (<code>CarriesDualSign</code>), so both decisions agree (the mechanism N of §25.12 in a shape the ten
+placements do not hold; pinned by <code>DualConvention_IsIndependentOfAssociation</code>).</p>
+</li>
+<li><p><strong>The placement.</strong> The normalization runs after F3 instead of before it, the placement the mission asks to study: F3 relates
+opposite sums with signed coefficients whatever their physical sign (§27.3), builds its merged term with a positive magnitude,
+and every cancellation and orientation is decided on the source representation before any sign moves. Measured on the final
+code with the call moved before F3: identical anomaly sets in every S5 campaign, identical <code>signs</code> records, and not one of the
+70,745 first <code>converge</code> results differs; the placement after F3 is kept as the one that revisits no decision of F3.</p>
+</li>
+<li><p><strong>A construction site of the binary rules (found by the <code>dualfactored</code> family, phase U).</strong> <code>q - 2*(x1 + z) - 2*(x2 + z) - …</code>
+(a refused chain of subtracted factored products) was a fixed point after one call on <code>master</code> and needed a second call from
+five terms on under the variant (n = 32: 154,705 visits instead of 34,803, 134,924 comparer simplifications instead of 10,788).
+On <code>master</code> a level met <code>(-(2 * u)) + (-(2 * v))</code>, and <code>AdditionWithNegate</code> gave <code>-(2 * u + 2 * v)</code>, factored in the same call;
+under the convention the canonical product is <code>-2 * u</code> while a factoring rule still writes its lone result <code>-(2 * v)</code> (C2 is not
+part of the engine), so the level met <code>(-2 * u) + (-(2 * v))</code>, which <code>AdditionWithNegate</code> rewrote as <code>(-2 * u) - (2 * v)</code>: no
+binary rule relates <code>-2</code> and <code>2</code>, the finalization gave the canonical <code>(-2 * u) + (-2 * v)</code>, and <code>AdditionOfEqualsElements</code>
+factored it only at the next call (the §20.3 mechanism: equalized coefficients factored one call later). The two
+<code>AdditionWithNegate</code> rules now build <code>a + ((-c) * s)</code> when <code>a</code> and <code>c * s</code> are both products with an admitted coefficient
+and the coefficient of <code>a</code> is <code>-c</code> (<code>TryAddOppositeProduct</code>): the sum then holds two equal coefficients, the form the
+canonicalization gives the same terms, and the factoring rule meets it in the same transformation. Two restrictions, each
+measured: applied to any <code>a</code>, the sum went through other addition rules than the difference did, and the collection order of
+tied free parameters changed between the anchored and the level by level treatments (<code>ExpressionSimplifierFlattenAnchoredTests</code>,
+second pass); applied when the coefficient of <code>a</code> is <code>c</code>, it turned a difference of equal coefficients, which
+<code>SubstractionOfEqualsElements</code> factors, into a sum of opposite ones, which nothing factors (nested#80: <code>1E+300</code> became
+<code>(-1E+300 * x) + (1E+300 * (1 + x))</code>; gen#187, gen#442, gen#3891 alike). Exact as the normalization (§29.5), same evaluations
+in the same order, built-in type only.</p>
+</li>
+</ol>
+<p>The switches of the variant (<code>SubtractedCoefficientNormalizationDisabled</code>, <code>NegatedCoefficientAbsorptionDisabled</code>,
+<code>SignVariantV1Enabled</code>, <code>SignVariantC2Enabled</code>, <code>SignVariantDualEnabled</code>, <code>SignNormalizationDisabled</code>) and the code of V1b, V1, C1
+and C2 are not in the engine. One internal thread-static switch remains, <code>DualSignConventionDisabled</code> (false by default, audits and
+tests only, not an option).</p>
+<p><strong>A rejected alternative.</strong> Exempting a term left alone (to keep <code>-(2 * x)</code> for <code>0 - (2 * x)</code>) was implemented and measured: it
+broke <code>ExpressionSimplifierFlattenTests.EveryGrouping_GivesTheLevelByLevelResult</code>, <code>(1 - (2 * d)) - 1</code> giving <code>-(2 * d)</code> collected
+flat and <code>-2 * d</code> level by level (the inner level, of two terms, normalized it first). A decision that depends on the number of
+terms of a level is a partial normalization in the sense of §25.5; it was withdrawn.</p>
+<h3 id="293-the-normalization">29.3 The normalization</h3>
+<p>A physical term is <code>τ = (σ, c, f)</code>, its value <code>σ · c · f</code>. The convention is <code>ν(-, c, f) = (+, -c, f)</code> for an admitted <code>c</code>, and the
+identity otherwise; <code>N(σ, c, f) = (-σ, c, f)</code> is the inversion the collection applies to a subtracted or negated group.</p>
+<ul>
+<li><strong>Idempotence</strong> <code>ν ∘ ν = ν</code>: <code>ν</code> never rewrites an added term. Measured on the engine: a second call of every result of
+<code>DualConvention_IsIdempotent</code> normalizes no term (<code>DualNormalizedTerms = 0</code>), and the corpora find no new multi-pass case (29.7).</li>
+<li><strong>Commutation</strong> <code>ν ∘ N ∘ ν = ν ∘ N</code>: for an admitted <code>c</code> both sides give <code>(+, -σc, f)</code>. This needs the admission to be closed
+under negation: every condition is symmetric (finiteness and the magnitude of floating-point values, <code>|c| &gt; 1</code> for the integers),
+and the only integer whose negation is not representable, the minimal value, is its own negation and is refused, while
+<code>MinValue + 1</code> and <code>MaxValue</code>, each the negation of the other, are admitted. An inversion therefore never moves a term from an
+admitted class to a refused one (the V1b defect). <code>DualConvention_CommutesWithGroupInversion</code> (one, two and three nested groups,
+two negations, both signs of the coefficient and of the net sign, free and bound).</li>
+<li><strong>Beyond the local property.</strong> The commutation is necessary, not sufficient (§25.5): every decision taken on physical signs before
+or beside the normalization must agree with it. The audit of 29.4 found one that did not (N, fixed above); the others read logical
+signs. Association independence, permutations, grouped against level by level, values and types are measured separately (29.6).</li>
+</ul>
+<h3 id="294-recognition-domain-and-placement">29.4 Recognition, domain and placement</h3>
+<p><strong>Recognition</strong> (<code>TryFindDualCoefficient</code>): the conditions of the variant, unchanged. A coefficient is searched for among the two
+direct operands of the product only; a product whose canonical form has a direct coefficient is recognized (<code>x * (2 * y)</code> is
+canonicalized as <code>2 * (x * y)</code> before any additive canonicalization), a quotient, a power, a sum or a nested product is never
+decomposed, nothing is walked, no budget is consumed. The reconstruction (<code>TryNegateDirectCoefficient</code>) replaces the constant only,
+the other operand keeping its instance, its side and its multiplicity (a shared factor stays shared); <code>Expression.Multiply</code> builds
+the same method-less unchecked operator of the same type.</p>
+<table>
+<thead>
+<tr>
+<th>Coefficient</th>
+<th>Admitted</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>short</code>, <code>int</code>, <code>long</code> with <code>\|c\| &gt; 1</code>, <code>MinValue + 1</code> and <code>MaxValue</code> included</td>
+<td>yes</td>
+<td>negation exact (modular, <code>short</code> truncated as the node computes it)</td>
+</tr>
+<tr>
+<td><code>float</code>, <code>double</code> finite, not <code>±0</code>, not <code>±1</code>, subnormals and <code>±MaxValue</code> included</td>
+<td>yes</td>
+<td>negation exact (sign bit)</td>
+</tr>
+<tr>
+<td><code>±0</code></td>
+<td>no</td>
+<td>folded or kept by the rules that own a product by zero</td>
+</tr>
+<tr>
+<td><code>±1</code></td>
+<td>no</td>
+<td>never kept by a canonical product (<code>-1 * t</code> is a negation, <code>1 * t</code> not canonical)</td>
+</tr>
+<tr>
+<td>infinities, <code>NaN</code></td>
+<td>no</td>
+<td>owned by the finishing of mission B and the <code>NaN</code> fold</td>
+</tr>
+<tr>
+<td>integral <code>MinValue</code></td>
+<td>no</td>
+<td>its negation wraps to itself (and the class is closed: refused both ways)</td>
+</tr>
+<tr>
+<td><code>decimal</code></td>
+<td>no</td>
+<td>its multiplication may throw; outside the inert products of the boundary</td>
+</tr>
+<tr>
+<td>unsigned, nullable, enumeration, boxed or <code>object</code>-declared, user numeric types</td>
+<td>no</td>
+<td>no ordinary negation, lifted, or not the product's type</td>
+</tr>
+<tr>
+<td><code>MultiplyChecked</code>, custom or impersonated operator, lifted product, opaque operand</td>
+<td>no</td>
+<td>refused before any member of the operator is read (A-10)</td>
+</tr>
+</tbody>
+</table>
+<p>The exclusions are the variant's; none breaks the closure under negation, and a refused coefficient keeps the historical form whatever
+its sign (<code>DualConvention_PreservesNonAdmittedCoefficients</code>, <code>DualConvention_BoundaryValuesAreExact</code>).</p>
+<p><strong>Placement</strong> in <code>CanonicalizeAdditiveTerms</code>: <code>SplitPinnedTerms</code>, zeros, <code>AggregateAdditiveConstants</code>, <code>TryAbsorbAdditiveNaN</code>,
+<code>MergeIdenticalMonomials</code>, <code>FactorCommonFactors</code> (when the factoring policy allows it), <code>NegateSubtractedConstant</code>,
+<code>OrientNegativeFactoredProducts</code> (F2), <code>MergeOppositeFactorProducts</code> (F3), <strong><code>NormalizeSubtractedCoefficients</code></strong>, <code>IsNegatedSum</code>, the
+keys (<code>GetCanonicalKey</code> on the rebuilt product, a new instance, never the key of the product it replaces), <code>GetDualOrderingKey</code>, the
+sort, the grouping and the reconstruction. Pinned terms never reach it; a derived simplifier never runs it (the whole block is
+<code>MergesMonomials</code>, the historical canonicalization a derived simplifier keeps).</p>
+<p><strong>Interactions.</strong></p>
+<ul>
+<li><strong>K</strong> (<code>TryFoldFactoredCoefficient</code>, <code>CanonicalizeFactoredCoefficient</code>, <code>AggregateFactoredCoefficient</code>, <code>HasFewCoefficientTerms</code>,
+<code>IsSubtractedCoefficient</code>): unchanged. <code>IsSubtractedCoefficient</code> and the <code>allNegative</code> group of the global factoring decide on the
+logical signs of residues and agree with each other (a group of subtracted residues becomes the subtracted product of a positive
+sum, which has no direct coefficient, so the convention never applies to it); the bounds of 16 terms and 32 visits and the
+diff#3627 gate are untouched. gen#643 stays a fixed point after one call.</li>
+<li><strong>N</strong>: <code>IsNegatedSum</code> runs after the normalization, so a sum is negated as a whole only when its terms are all subtracted and none
+carries an admitted coefficient; <code>TryOrientNegatedSum</code> now takes the same decision (29.2). <code>BuildNegation</code>, <code>BuildOrientedNegation</code>,
+<code>TryFoldNegation</code>, the two <code>SubstractionWithNegate</code> and <code>NegateWithSubstraction</code> are unchanged: the lone negation of a product
+keeps its node (C1 and C2 are not part of the engine). The two <code>AdditionWithNegate</code> rules add the opposite product of a pair of
+admitted products instead of subtracting it (29.2, item 4); every other operand keeps the historical difference.</li>
+<li><strong>F1/F2</strong>: F1 still extracts the magnitude; F2 orients a subtracted product of a mixed sum before the normalization and is never
+revisited (an added product of a mixed sum with a negative coefficient, which F2 does not orient, is left as F2 leaves it, the
+documented limit of §26.4). The final cancellation of structurally equal occurrences (<code>CollectUncancelledTerms</code>) runs after the
+normalization; it groups the products of one factor by the magnitude of their coefficient and cancels them by their value sign
+(29.14.4: before the review, a factor the monomial merge does not take lost its cancellation).</li>
+<li><strong>F3</strong>: runs before the normalization, on the representation it was designed for; Same / Opposite / Different, the
+orientation-independent signature, the bounds (8 groups, 16 terms) and the refusals are unchanged. The three shapes F2 left
+unmerged (<code>((q - t) - t) + t</code>, <code>(q - (t + t)) + t</code>, <code>(q + t) - (t + t)</code>, <code>t = 2 * (x - y)</code>) give the structure of <code>q - t</code>, and
+<code>(4 * (y - x)) + (2 * (x - y))</code> gives <code>2 * ((0 - x) + y)</code> (<code>DualConvention_PreservesOppositeFactorRecognition</code>).</li>
+<li><strong>NAN</strong>: <code>TryAbsorbAdditiveNaN</code> runs before the merges and the normalization, <code>CanAbsorbIntoNaN</code>, the refusal records and the
+priority recognition are unchanged; a <code>NaN</code> coefficient is never admitted. gen#983 and gen#3391 stay fixed points after one call in
+the conservative mode (29.8).</li>
+</ul>
+<h3 id="295-numeric-and-security-guarantees">29.5 Numeric and security guarantees</h3>
+<ul>
+<li><strong>Values.</strong> <code>a - (c * t)</code> and <code>a + ((-c) * t)</code> are the same ring element on the signed integers and the same bits on IEEE-754
+numbers (a subtraction is the addition of the negated operand; <code>(-c) * t</code> is <code>-(c * t)</code> bit for bit), a <code>NaN</code> product keeping the
+sign and payload IEEE-754 leaves unspecified. <code>DualConvention_BoundaryValuesAreExact</code> compares bit for bit on <code>double</code> and <code>float</code>
+(subnormal, <code>±MaxValue</code>, <code>1e300</code>, <code>0.5</code>) and exactly on <code>short</code>, <code>int</code>, <code>long</code> (<code>MinValue + 1</code>, <code>MaxValue</code>, <code>±2</code>, operands at the
+limits). No new latitude: S3 is not used.</li>
+<li><strong>Effects.</strong> Only inert terms are rewritten; the factor is evaluated once, after the constant as before; no evaluation is added,
+removed, duplicated or moved; no exception can be added or lost (unchecked integer and IEEE-754 operators); the type is unchanged.
+<code>DualConvention_PreservesPinnedEvaluations</code> (Security): a getter with an effect, observable calls, a throwing call, a function that
+may throw, an assignment, in subtracted products next to normalized ones, under five policies (default, trusted declarations,
+aggressive, permissive, aggressive <code>NaN</code>) and two argument sets: same value, same evaluation log, same exception.</li>
+<li><strong>Hostile code.</strong> <code>DualConvention_RejectsHostileOperators</code> (Security): an armed extension node as factor or as coefficient, an
+impersonated operator method, a call of an impersonating method, checked and lifted products: the engine reads no member of the
+extension and no member of the impersonating methods beyond what the engine without the convention reads, and gives its result.</li>
+<li><strong>Threads and re-entrance.</strong> <code>DualConvention_IsIsolatedPerThreadAndReentrant</code> (Security): 16 parallel operations, half with the
+switch off, each with the result of its own switch; the switch is restored. A simplification run from a user <code>Equals</code> during a
+simplification belongs to that operation chain, which can run user code, so it keeps the historical canonicalization whatever the
+switch (the user-code guard of 29.14.2).</li>
+<li><strong>User code.</strong> An operation whose input holds a constant whose comparison may call user code keeps the historical
+canonicalization, nested operations included, so the user calls the engine makes during the simplification (their number, order,
+receivers, arguments, answers and exceptions) are those of <code>master</code> (29.14.2).</li>
+</ul>
+<h3 id="296-equivariance-phase-p">29.6 Equivariance (phase P)</h3>
+<p><strong><code>signs</code></strong> (9,660 trees, 480 placements, free and bound), base against branch, records compared one by one: the same 102 records
+(82 association-dependent placements, all free, the L-3 ties of §25.11; 20 summary records), 0 bound association-dependent
+placement, 0 unstable tree, 0 value mismatch, 0 S3 latitude case, 0 grouped/levels difference. The distinct forms fall from 52 to
+28: with bound parameters every set gives one form, except <code>int {a, MinValue c, d}</code> (2, the refused coefficient, as on <code>master</code>).</p>
+<p><strong>The ten placements of §25.12</strong> (<code>DualConventionResidues_GiveOneStructure</code>, free and bound): one structure each. Placements 4 and 5
+(<code>{a, b/e, -2c, -3d}</code> p3 and p21), which gave two different texts on <code>master</code> (<code>(-2 * c) + (0 - (3 * d))</code> and
+<code>(-3 * d) + (0 - (2 * c))</code>), now give the same text <code>a + ((b / e) + ((-2 * c) + (-3 * d)))</code>.</p>
+<p><strong>Grouped corpus</strong> (<code>ExpressionSimplifierGroupedQuotientChainTests.SeededCorpus_GivesTheHistoricalStructure</code>, 3,000 seeds, one and
+two passes, every policy on a tenth of them): identical to the level by level treatment; seeds 1346, 1973 and 2385 included
+(<code>GroupedCorpusSeeds_GiveTheLevelByLevelStructure</code>).</p>
+<p><strong>Association and permutations</strong> (<code>DualConvention_IsIndependentOfAssociation</code>): every left comb, right comb and balanced tree of every
+order of four signed term sets (a refused chain, an admitted one, the chain of the mechanism N, <code>{b/e, -2x, -2y, -2z}</code>; 72 trees
+per four-term set, 18 for the three-term one), bound: one structure each. On <code>{b/e, -2x, -2y, -2z}</code> <code>master</code> gives two forms (<code>(b / e) + ((-2 * x) + (0 - (2 * (y + z))))</code>
+for the balanced tree); the branch gives one.</p>
+<h3 id="297-convergence-phase-q">29.7 Convergence (phase Q)</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Base <code>faad13a2</code></th>
+<th>Branch</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>converge</code> first results changed</td>
+<td></td>
+<td>383 of 70,745</td>
+</tr>
+<tr>
+<td>new multi-pass cases, free / bound</td>
+<td></td>
+<td>0 / 0</td>
+</tr>
+<tr>
+<td>multi-pass cases removed</td>
+<td></td>
+<td>2: gen#402, nested#3713 (free and bound)</td>
+</tr>
+<tr>
+<td>stability free: <code>fixed@2</code> / <code>fixed@3</code> / L-3 cycles</td>
+<td>94 / 1 / 52</td>
+<td>92 / 1 / 52 (same cycle records)</td>
+</tr>
+<tr>
+<td>stability bound: <code>fixed@2</code> / <code>fixed@3</code> / cycles</td>
+<td>92 / 1 / 0</td>
+<td>90 / 1 / 0</td>
+</tr>
+<tr>
+<td>gen#643, gen#983, gen#3391</td>
+<td>fixed points after one call</td>
+<td>unchanged</td>
+</tr>
+<tr>
+<td>gen#2611, gen#699 (the V1 residues)</td>
+<td>not multi-pass</td>
+<td>not multi-pass</td>
+</tr>
+<tr>
+<td><code>NaN</code> among the multi-pass cases</td>
+<td>none</td>
+<td>none</td>
+</tr>
+</tbody>
+</table>
+<p>No local history was needed: no cycle appeared, so none was traced within a level. The <code>reference</code> campaign (branch against the
+convention switched off, 145,206 cases, the 40 points of the new <code>dual*</code> families included) classifies 8 changed results that are not fixed points (<code>gen#235</code>, <code>gen#243</code>, <code>gen#1830</code>,
+<code>gen#3750</code>, <code>gen#3771</code>, <code>nested#3663</code>, <code>diff#1387</code>, <code>diff#3923</code>): each one is already not a fixed point with the convention off
+(<code>h ≠ f</code>), and its second call moves the same terms (L-3 ties and the pre-existing <code>fixed@2</code> cases), with the signs in the
+coefficients; every other changed result (713 of 721) is a fixed point, the 33 changed points of the <code>dual*</code> families among them.</p>
+<h3 id="298-global-campaigns-phase-r">29.8 Global campaigns (phase R)</h3>
+<p>Branch against base, the sets of anomalies compared record by record, under the four historical <code>NaN</code> configurations and the
+permissive policy:</p>
+<table>
+<thead>
+<tr>
+<th>Configuration</th>
+<th><code>terminate</code>, <code>comparer</code>, <code>canon</code>, <code>diff</code>, <code>effects</code>, <code>s3</code></th>
+<th><code>converge</code></th>
+<th>stability free / bound</th>
+<th>new multi-pass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Conservative (default)</td>
+<td>identical records</td>
+<td>identical records (54), forms of 2 L-3 cycles printed with the new signs</td>
+<td>2 resolved, none added</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Mathematical</td>
+<td>identical records</td>
+<td>identical records</td>
+<td>2 resolved, none added</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Mathematical, <code>TrustDeclarations</code></td>
+<td>identical records</td>
+<td>identical records</td>
+<td>2 resolved, none added</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Aggressive <code>NaN</code></td>
+<td>identical records; <code>effects</code>: 10 admitted <code>nan-absorbed</code> seeds, 11 <code>NaN</code> scenarios and 19 oracle self-checks as expected</td>
+<td>identical records</td>
+<td>2 resolved, none added</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Permissive (<code>trust,aggressive</code>)</td>
+<td>identical records (<code>comparer</code> 20, <code>diff</code> 46, <code>effects</code> 3, the anomalies of that policy on <code>master</code>)</td>
+<td>identical records</td>
+<td>2 resolved, none added</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>In every configuration the first results that hold a <code>NaN</code> and change keep their <code>NaN</code> decision (a power of <code>NaN</code>, never folded, whose
+exponent now carries its sign in a coefficient: <code>(NaN ** (-1E+300 * z)) ** 2</code>). Expected changes of representation, classified apart:
+the signs moved into the coefficients, the flat sums the alignment of N gives where <code>-(…)</code> was kept, and the order of the magnitudes.</p>
+<h3 id="299-mutations-phase-t">29.9 Mutations (phase T)</h3>
+<p>Each mutation applied alone to a dedicated worktree, the targeted Unit classes (241 to 261 tests: the dual, sign, chain, opaque,
+memo, flatten, anchored, binary-finishing and refused-suffix classes) and Security classes run, the file restored:</p>
+<table>
+<thead>
+<tr>
+<th>Mutation</th>
+<th style="text-align: right;">Unit failures</th>
+<th style="text-align: right;">Security failures</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M01 only negative coefficients normalized</td>
+<td style="text-align: right;">71</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr>
+<td>M02 only positive coefficients normalized</td>
+<td style="text-align: right;">48</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M03 the coefficient not negated (sign dropped)</td>
+<td style="text-align: right;">61</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M04 the additive sign kept after negating the coefficient</td>
+<td style="text-align: right;">93</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M05 non-finite coefficients admitted</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M06 checked and custom operators admitted (<code>MultiplyChecked</code> accepted, <code>IsOrdinaryBinaryArithmetic</code> removed)</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td>M07 the normalization before the cancellations (right after the <code>NaN</code> fold)</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M08 the normalization after the keys (on the signed terms of each group)</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M09 C2 (the negation of a lone product absorbed into its coefficient)</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td>M10 the provenance guard lost (<code>IsOrdinaryBinaryArithmetic</code> removed)</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td>M11 the opacity guard lost</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td>M12 the order of the magnitudes lost</td>
+<td style="text-align: right;">32</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M13 the alignment of N lost (<code>CarriesDualSign</code> inverted)</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M14 the construction of <code>AdditionWithNegate</code> lost (<code>TryAddOppositeProduct</code> never applies)</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M15 the construction applied to any operand</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M16 the construction applied whatever the coefficients (the equal-coefficient restriction lost)</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M17 the construction applied to derived simplifiers and with the convention off (its guard lost)</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table>
+<p>Every mutation is detected; none is kept. M06, M10 and M11 were first <strong>masked</strong>: on every path of the engine a checked product, a
+custom or impersonated operator and an opaque operand are pinned (C-06) or refused by the canonicalization before they reach the
+recognition, so no end-to-end test saw the guards (0 failure, measured twice, the second time with a declared deterministic custom
+operator under trusted declarations and no preserved exception). The guards are defense in depth; they are now tested directly
+(<code>DualConvention_RecognitionRefusesHostileProducts</code>, through the internal hook <code>RecognizesDualCoefficient</code>: a checked, custom,
+impersonated or lifted product and an armed extension operand on either side are refused without reading the extension or calling
+the impersonating method). M07 was replayed once: its first insertion point matched several methods and did not compile. M14 to M17
+were run on the final code; a first run of M14 replaced the guard by an empty line (an operator precedence error of the mutation
+script, <code>,</code> binding tighter than <code>+</code> in a PowerShell array), which is M17, and was replayed.</p>
+<h3 id="2910-complexity-and-performance-phase-u">29.10 Complexity and performance (phase U)</h3>
+<p><strong>The 304 complexity points of §28.12</strong> (<code>measure</code>, limits lifted, deterministic counters), base against the final branch: 276 points
+with every work counter identical (visits, structural visits, comparer simplifications, rule applications, user calls), 28 lower,
+none higher, no outcome changed. The lower ones are the P15/P16 families whose head is opaque (<code>z</code>, <code>e</code>, <code>k</code>: the canonical sums no
+longer hold <code>0 - t</code> groups the comparer probes and <code>AdditionWithNegate</code> re-entered, <code>z16</code> 1,112,689 → 3,110 visits and 785,104 →
+3,646 comparer simplifications, <code>e</code>/<code>k</code> alike, sizes 20 now within the time limit) and <code>o</code> (a subtracted chain of opaque terms,
+<code>o8</code> 363,377 → 13,937 visits, 7,813 → 729 user calls, the cost <code>r</code> already had; <code>o12</code> and <code>o14</code> now within the limit, still
+3^(n-2) user calls, the pre-existing class of §26.8). The same counters were measured on the code before the construction
+correction of 29.2 (item 4): identical.</p>
+<p><strong>DAG probes</strong> (<code>run-dagprobe.ps1</code>, sizes 4–16, 60 s): 40 points common to both runs, every outcome, visit count, node count and size identical; the points present on one side only (<code>mdagopaque</code> 16 on the base, <code>mdaglong</code> 8 and <code>mdagq</code> 16 on the branch) are the largest sizes, stopped by the watchdog of one run or the other on a loaded workstation (both runs shared it with other campaigns), as in §27.12.</p>
+<p><strong>Families</strong> (<code>measure</code> and <code>profile</code>, sizes 4–32): 35 families, base against the final branch, the work counters compared point by point (visits, comparer simplifications, rule
+applications, user calls):</p>
+<table>
+<thead>
+<tr>
+<th>Families</th>
+<th>Work counters</th>
+<th>Fixed point</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dualsubpos</code>, <code>dualsubneg</code>, <code>dualmix</code>, <code>dualnocoef</code>, <code>altsign</code>, <code>negcoef</code>, <code>negprodsum</code>, <code>sharedneg</code>, <code>mixsign</code>, <code>negsum</code>, <code>subneg</code>, <code>knfpos</code>, <code>knfopp</code>, <code>knfsharedsum</code>, the eight F3 families, <code>nanabs</code>, <code>nanpow</code>, <code>dagfactor</code>, <code>bfsumcoef</code></td>
+<td>identical at every size</td>
+<td>unchanged (<code>dagfactor</code> and <code>bfsumcoef</code> are not fixed points on <code>master</code> either)</td>
+<td>smaller outputs where signs moved (<code>dualsubpos</code> 32: 189 → 127 nodes)</td>
+</tr>
+<tr>
+<td><code>dualshared</code>, <code>dualquot</code>, <code>dualinv</code>, <code>knfneg</code>, <code>dualfactored</code></td>
+<td>lower at every size</td>
+<td>yes / yes</td>
+<td><code>dualquot</code> 32: 67,321 → 32,391 visits; <code>knfneg</code> 32: 2,858 → 2,242; <code>dualfactored</code> 32: 34,803 → 29,232 (154,705 and not a fixed point before the construction correction of 29.2)</td>
+</tr>
+<tr>
+<td><code>o</code></td>
+<td>lower</td>
+<td>yes / yes</td>
+<td><code>o8</code> 363,377 → 13,937 visits, 7,813 → 729 user calls; sizes 10 and 12 now within the limit</td>
+</tr>
+<tr>
+<td><code>r</code>, <code>p</code>, <code>B</code></td>
+<td>identical (the points of the 304-point campaign above; their family runs were stopped to free the workstation for the benchmark)</td>
+<td>unchanged</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>The normalization counters of the profile (<code>DualNormalizedTerms</code>, <code>DualKeptTerms</code>) are linear in the terms of each canonicalization
+(<code>dualsubpos</code> 32: 31 products normalized; <code>dualnocoef</code> 32: 0 normalized, 6,542 subtracted terms examined and kept, one type test
+each); <code>dualinv</code> 32 normalizes 527 terms over its 32 nested inversions, against 46 kept.</p>
+<p><strong>Benchmark</strong> (<code>run-campaign.ps1</code>, 32 scenarios, 5 rounds, baseline <code>faad13a2</code>, its A/A copy, the branch). The times are <strong>not
+conclusive</strong>: the A/A copy of the baseline spread from −21.7 % to +25.9 % (the workstation had run campaigns all afternoon), so no
+time gain or loss is claimed. The allocations are deterministic:</p>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th style="text-align: right;">Baseline B/op</th>
+<th style="text-align: right;">Branch B/op</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dualsubpos16x2</code> (two calls)</td>
+<td style="text-align: right;">2,407,987</td>
+<td style="text-align: right;">120,933</td>
+<td>−95 %: the second call finds a fixed point</td>
+</tr>
+<tr>
+<td><code>dualquot16</code></td>
+<td style="text-align: right;">12,571,880</td>
+<td style="text-align: right;">7,691,921</td>
+<td>−39 %</td>
+</tr>
+<tr>
+<td><code>dualinv8</code></td>
+<td style="text-align: right;">502,196</td>
+<td style="text-align: right;">373,042</td>
+<td>−26 %</td>
+</tr>
+<tr>
+<td><code>dualfactored16</code></td>
+<td style="text-align: right;">8,244,353</td>
+<td style="text-align: right;">6,902,475</td>
+<td>−16 %</td>
+</tr>
+<tr>
+<td><code>dualshared16</code></td>
+<td style="text-align: right;">152,098</td>
+<td style="text-align: right;">149,141</td>
+<td>−2 %</td>
+</tr>
+<tr>
+<td><code>dualsubpos16</code></td>
+<td style="text-align: right;">58,005</td>
+<td style="text-align: right;">62,232</td>
+<td>+7 %</td>
+</tr>
+<tr>
+<td><code>dualmix16</code></td>
+<td style="text-align: right;">56,533</td>
+<td style="text-align: right;">58,645</td>
+<td>+4 %</td>
+</tr>
+<tr>
+<td><code>negconst8</code></td>
+<td style="text-align: right;">163,835</td>
+<td style="text-align: right;">181,701</td>
+<td>+11 %</td>
+</tr>
+<tr>
+<td><code>knfnegsum8</code></td>
+<td style="text-align: right;">83,162</td>
+<td style="text-align: right;">103,010</td>
+<td>+24 %</td>
+</tr>
+<tr>
+<td>the 23 other scenarios (<code>scalar</code>, <code>binary</code>, F3, K/N/F, mission B, M4, <code>NaN</code>, DAG, <code>dualsubneg16</code>, <code>dualnocoef16</code>)</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">identical (±8 B)</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>The increases are the price of the representation, linear in the terms: a normalized product is a new node, keyed afresh by
+every canonicalization that collects it (the C3a table reuses the key of an instance; the historical subtracted product kept its
+instance from level to level), and an added product with a negative coefficient derives its magnitude key (one constant key and
+one binary key node). The visit counts of these scenarios are identical or lower (above); no new complexity class.</p>
+<h3 id="2911-tests-phase-o">29.11 Tests (phase O)</h3>
+<ul>
+<li><code>ExpressionSimplifierDualSignConventionTests</code> (Unit, <code>S5-Audit</code>, 27 cases): the four placements with both coefficient sides,
+refused and admitted chains; the examples of the contract; idempotence (no normalization at the second call); commutation with one,
+two and three inversions; association and permutations (72 trees per four-term set, bound); shared products and copies cancelled; K, F2/F3
+and <code>NaN</code> (three modes) preserved; the excluded domain; bit-exact boundaries on five types; no C2; the order of the magnitudes; the
+switch per thread; the comparer (the two placements equal and hashed alike, opposite values distinct).</li>
+<li><code>ExpressionSimplifierDualSignConventionSecurityTests</code> (Security, 6 cases): hostile operators and nodes (end to end, under a negated
+sum, under every policy, and the recognition itself through its test hook), pinned evaluations under five
+policies, resources (linear normalization counts, a structural budget within a constant factor of the engine without the
+convention on 200-term chains, a 2,000-level product on a 256 KiB stack, a 2^24-occurrence additive DAG refused by the budget,
+clean reuse after a refusal), concurrency and re-entrance.</li>
+<li>The 39 characterizations of <code>ExpressionSimplifierSignEquivarianceTests</code> pass; the expected texts of placements 4 and 5 are the one
+text of the dual. The four free L-3 cycles of K/N/F (<code>FreeParameterCycles_AreStableWhenBound</code>) pass unchanged.</li>
+<li>The existing classes whose forms the convention changes keep every expectation of <code>faad13a2</code> on the historical engine
+(<code>HistoricalSignConvention</code>) and assert the forms of the convention next to them; the user-call expectations of the P15 scenarios
+are those of <code>faad13a2</code> with the convention on (the user-code guard). The classification and the list are in 29.14.1; the first
+version of this pull request had replaced the historical expectations instead, which the review rejected (AGENTS.md).</li>
+<li><code>ExpressionSimplifierDualSignConventionReviewTests</code> (Unit, review obligations, 12 cases) and two Security cases of the review
+(29.14).</li>
+</ul>
+<h3 id="2912-remaining-limits">29.12 Remaining limits</h3>
+<ul>
+<li><strong>Lone products.</strong> The negation of a source product keeps its node (<code>-(2 * x)</code>, <code>-(-2 * x)</code>), and so does the negation of a sum
+reduced to one product with a negative coefficient: <code>-((-2 * x) - (2 * y))</code> keeps <code>-(-2 * (x + y))</code> (<code>master</code>: <code>2 * (x + y)</code>).
+A factoring by a binary rule (<code>(-2 * (x + y)) + (-2 * z)</code>) gives <code>-(2 * S)</code> where a canonicalization gives <code>-2 * S</code>. Folding
+either is C1 or C2, out of the mission; a separate mission would decide the representation of lone products.</li>
+<li><strong>Merged monomials of a mixed sum.</strong> <code>2*(x - y) - 4*(x - y)</code> gives <code>-2 * ((0 - y) + x)</code> and <code>4*(y - x) + 2*(x - y)</code> gives
+<code>2 * ((0 - x) + y)</code>, as on <code>master</code> (F2 does not orient an added product, §26.4).</li>
+<li><strong>Derived simplifiers</strong> keep the historical canonicalization (<code>MergesMonomials</code>), hence <code>0 - (2 * x)</code>.</li>
+<li><strong>User code.</strong> A tree holding a constant whose comparison may call user code keeps the historical canonicalization, even where
+that constant is never compared (29.14.2): its canonical form depends on the presence of such a constant, and the opaque families
+keep the costs of <code>master</code> (<code>z</code>, <code>e</code>, <code>o</code>: 29.14.2, consequences). The arbitration is open.</li>
+<li><strong>L-3</strong> is not resolved: 82 free association-dependent placements of <code>signs</code> and the 52 free cycles are the ties of free
+parameters, unchanged.</li>
+<li>The <code>-(sum)</code> residue of §17 (a negation of a sum whose terms are all added) is unchanged.</li>
+</ul>
+<h3 id="2913-suites-and-ci">29.13 Suites and CI</h3>
+<p>On the final code: Release and Debug, Unit 15,372 passed (1 pre-existing ignore), Security 526 passed (3 pre-existing
+platform ignores), Functional 383 passed; no test ignored by this mission. Both harnesses (<code>ExpressionSimplifierAudit</code>,
+<code>ExpressionTracingBench</code>) build. The CI result of the final commit is recorded in the pull request (29.14.7).</p>
+<h3 id="2914-review-of-the-pull-request-round-1">29.14 Review of the pull request (round 1)</h3>
+<p>The review of <code>16df7dd7</code> validated the architecture (normalization after F3, local recognition, admission closed under negation,
+magnitude ordering, derived keys, N alignment, the targeted construction site, no exemption of lone terms, C1 and C2 out of scope)
+and asked for the corrections below. Production changes: <code>87f7772f</code> (and an equivalent lookup of the numeric types in <code>ExpressionUserCodeReach</code>); tests: <code>bce9f9ba</code>.</p>
+<h4 id="29141-the-historical-expectations-p11">29.14.1 The historical expectations (P1.1)</h4>
+<p>The first version had replaced the expectations of nine existing classes by those of the convention. They are restored: every
+historical assertion of <code>faad13a2</code> runs on the historical engine through <code>HistoricalSignConvention</code> (the switch of this mission,
+the previous value restored in <code>finally</code>, no other mechanism switched off), next to the assertion of the convention, which every
+other check keeps exercising. The historical values are those of <code>faad13a2</code> (copied from its sources, not re-measured: they pass
+because the switch gives <code>master</code>, 29.8).</p>
+<table>
+<thead>
+<tr>
+<th>Class</th>
+<th>Category</th>
+<th>What is asserted now</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ExpressionSimplifierAdditiveSignTests</code></td>
+<td>1 (representation)</td>
+<td><code>SignMatrix_IsPinned</code>, <code>Associations_ArePinned</code>, <code>CompetingForms_AreDocumented</code> restored as on <code>faad13a2</code> (historical engine); the dual matrix, associations and unification are the new <code>*_DualConvention_*</code> / <code>CompetingForms_AreUnifiedInSums</code> (which also records that the public comparer now identifies <code>x + (-2 * y)</code> and <code>x + -(2 * y)</code>: its contract is unchanged, it compares the simplified forms)</td>
+</tr>
+<tr>
+<td><code>ExpressionSimplifierNumericChainGrowthTests</code></td>
+<td>1, 2 (comparer work)</td>
+<td>forms, digests and typed chains: historical and dual columns; <code>Subclass_*</code>: the historical engine's tree; <code>NonInertChains_*</code>: 2,720 everywhere on the historical engine, dual 2,720 / 414 / 8 / 8 (29.14.2); the P16 user-call scenarios (<code>OpaqueNegatedAddition_*</code>): the values of <code>faad13a2</code>, convention on</td>
+</tr>
+<tr>
+<td><code>ExpressionSimplifierAdditiveCanonicalizationTests</code></td>
+<td>1, 2 (zeros, nodes)</td>
+<td>family B: the historical form, n − 1 zeros and 6n − 3 nodes on the built-in historical engine and on a derived simplifier; the dual form, no zero and 4n − 1 nodes</td>
+</tr>
+<tr>
+<td><code>ExpressionSimplifierOpaqueConstantInvariantTests</code></td>
+<td>3 (user calls)</td>
+<td>the file of <code>faad13a2</code>, unchanged, convention on (the guard); the two chains whose opaque value is a plain <code>object</code> (not user code) assert both engines; <code>UserCalls_AreThoseOfTheHistoricalEngine</code> (10 behaviors); <code>UncomparedOpaqueTerm_*</code>: see 29.14.2</td>
+</tr>
+<tr>
+<td><code>ExpressionSimplifierBinaryFactoringFinalizationTests</code></td>
+<td>1</td>
+<td>the reference H and the second calls of <code>faad13a2</code> on the historical engine, then the dual ones; <code>Nested3674AndNested3002_AreFixedPointsOnMaster_*</code> keeps its name and its historical assertions</td>
+</tr>
+<tr>
+<td><code>ExpressionSimplifierRefusedSuffixFactoringTests</code></td>
+<td>1</td>
+<td>nested#1179 reduced and the signed coefficients: both engines</td>
+</tr>
+<tr>
+<td><code>ExpressionSimplifierFactoringSignConsistencyTests</code></td>
+<td>1</td>
+<td><code>SignedPairs_*</code> and <code>NegatedLeafMinusGroup_*</code>: both engines; <code>Switches_RestoreMasterPerMechanism</code> runs its references on the historical engine through the helper</td>
+</tr>
+<tr>
+<td><code>ExpressionSimplifierFactoringConsistencyTests</code></td>
+<td>1</td>
+<td>the three <code>-(2 * (x + y))</code> of <code>faad13a2</code>, then <code>-2 * (x + y)</code></td>
+</tr>
+<tr>
+<td><code>ExpressionSimplifierSignEquivarianceTests</code></td>
+<td>1</td>
+<td>the ten placements carry a historical and a dual text (placements 4 and 5 differ)</td>
+</tr>
+<tr>
+<td><code>ExpressionSimplifierObservedComparisonMemoTests</code> (review)</td>
+<td>3</td>
+<td><code>UncomparedOpaqueTerm_CostsTheSameAsSafeControl</code>: the equality on the historical engine; the convention on, the opaque chain costs its control on the historical engine (29.14.2)</td>
+</tr>
+</tbody>
+</table>
+<p>Category 3 (an observable behavior of the simplifier itself) is the user calls only; its new expectations are listed for
+validation in 29.14.2.</p>
+<h4 id="29142-user-calls-made-during-the-simplification-p12">29.14.2 User calls made during the simplification (P1.2)</h4>
+<p><strong>A and B.</strong> The evaluations of the produced tree (A) never changed: on every scenario below that produces a tree, its value is the
+source's. What changed is B, the user code the engine calls while simplifying (a constant's own <code>Equals</code>, through the comparer).</p>
+<p><strong>The contract.</strong> The public remarks of <code>ExpressionSimplifier</code> (&quot;User code during simplification&quot;) say that user code can run
+while simplifying, that its exception propagates, and that the factor cache, the comparison memo and the observed memo are designed
+to keep the number and order of those calls exactly as an uncached comparison would. That sentence binds the caches (an
+optimization must not change the calls: S5 P3 round 6, P9, P15, P19d), not every rewrite. But the project has treated a change of
+the user calls as a contract decision: P15 lists the ways to reduce them as &quot;a contract change, not an optimization&quot;, each to be
+proposed separately; <code>BehaviorAnalysis.md</code> says the policy options change &quot;the number of user calls, so it needs its own contract
+decision&quot;; and no rewrite mission had changed the pinned sequences (ETC R1b changed the reads of extension nodes under the explicit
+compatibility entry C-06). So the exact preservation is not a public guarantee, nor a security obligation (those are the budgets,
+the propagation of exceptions and the absence of swallowed calls, all kept), but an invariant the project keeps unless a decision
+changes it, and the P15 tests are its characterization. The first version changed it silently.</p>
+<p><strong>Reproductions</strong> (<code>callprobe</code>, 171 scenarios: 15 behaviors of <code>Equals</code> (reference, asymmetric, non-transitive, call-count
+dependent, receiver dependent, throwing at the 1st, 2nd, 5th, 17th, 40th or 100th call, throwing for one receiver, re-entrant
+simplification of an opaque or a plain tree, re-entrant comparison) × 8 chain shapes, the mixed chain, the P16 negated addition and
+the public comparer; each call logged with its receiver, argument, answer or exception and the engine frames):</p>
+<table>
+<thead>
+<tr>
+<th>Engine</th>
+<th style="text-align: right;">Identical to <code>master</code></th>
+<th style="text-align: right;">Call log differs</th>
+<th style="text-align: right;">Exception differs</th>
+<th style="text-align: right;">Re-entrant results differ</th>
+<th style="text-align: right;">Produced values differ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>switch off</td>
+<td style="text-align: right;">171</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td><code>16df7dd7</code> (convention)</td>
+<td style="text-align: right;">61</td>
+<td style="text-align: right;">96 (51 fewer calls, 1 more)</td>
+<td style="text-align: right;">37</td>
+<td style="text-align: right;">24</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>ablation: no normalization</td>
+<td style="text-align: right;">171</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>ablation: signed order instead of magnitude</td>
+<td style="text-align: right;">53</td>
+<td style="text-align: right;">114 (49 fewer, 13 more)</td>
+<td style="text-align: right;">48</td>
+<td style="text-align: right;">25</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>ablation: no N alignment</td>
+<td style="text-align: right;">64</td>
+<td style="text-align: right;">93</td>
+<td style="text-align: right;">37</td>
+<td style="text-align: right;">24</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>ablation: no construction site</td>
+<td style="text-align: right;">61</td>
+<td style="text-align: right;">96</td>
+<td style="text-align: right;">37</td>
+<td style="text-align: right;">24</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>review (the guard below)</td>
+<td style="text-align: right;">171</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table>
+<p>The cause is the normalization alone; the magnitude order limits it (without it, 13 scenarios call more), N and the construction site
+play no part here. The first divergence is the second call of a descending chain (<code>d0~d1</code> then <code>d1~d0</code>) and the 28th of an ascending
+one (level 4): the level the canonicalization rebuilt is <code>(-c * f) + R</code> instead of <code>(0 - (c * f)) + R</code>, so the next level is an
+addition met by <code>AdditionOfEqualsElements</code> instead of a difference met by <code>SubstractionOfEqualsElements</code>, whose probes compare other
+pairs, in the other order. The changes the review listed follow from it:</p>
+<ul>
+<li><code>1,563 → 243</code>, <code>444 → 324</code> (81 nested simplifications of 4 calls), <code>3,127 → 487</code>: the subtracted chains got the cost of the added
+ones (3^(n − 2) per level structure: 243 for seven terms);</li>
+<li><code>m0~m1 → m1~m0</code> and the exception <code>m0#2 → m1#2</code>, <code>t0~t3#40 → t4~t0#40</code>: the receiver and the argument swapped (the rule and its
+probe order changed), so a stateful or a receiver-dependent <code>Equals</code> answered or threw for another receiver; with a receiver that
+throws, the convention raised exceptions <code>master</code> never raised (<code>throwReceiver3</code>: 4 scenarios), and the reverse;</li>
+<li>the exception expected at the 400th call never came: the convention made 135 calls;</li>
+<li>the digests hash these sequences and the trees.</li>
+</ul>
+<p><strong>The correction: the user-code guard.</strong> <code>ExpressionResourceBudget.UserCodeReachable</code> decides, once per public operation and on first
+use, whether the operation can run user code (<code>ExpressionUserCodeReach</code>): its input holds a constant whose comparison or hashing may
+call user code, a value of a type overriding <code>Equals</code> or <code>GetHashCode</code> (a record included), a structure other than a primitive or
+<code>decimal</code> (its inherited <code>Equals</code> compares its fields with their own methods), or an extension node, never read. Numeric-declared,
+<code>null</code>, known-safe values (<code>string</code>, <code>bool</code>, <code>char</code>, enumerations), primitives, <code>decimal</code> and values with the equality of <code>object</code>
+(a closure, a plain object) do not count. In such an operation every mechanism of the convention declines (the normalization, the
+magnitude order, the N alignment, the construction site, the grouping of 29.14.4); <code>DualSuspensions</code> counts it. The decision
+belongs to the operation chain: a nested operation inherits it when the enclosing one can run user code, whoever starts it (a rule,
+a comparison or the user code itself: a public call made from a constant's <code>Equals</code> gets the historical form, as on <code>master</code>, and
+its budget is the shared one); a nested operation inherits a negative decision only from an engine instance of the exact built-in
+types (their nested inputs are parts of the enclosing trees); under a derived instance it decides on its own input. The walk is
+iterative, visits each distinct node once, reads no member of an unknown node, consumes no budget (the budgets stay those of
+<code>master</code>) and runs only when a term the convention would rewrite or reorder exists. The 171 scenarios are identical to <code>master</code>
+(table), and so are the P15/P16 tests of <code>faad13a2</code>, convention on.</p>
+<p><strong>Consequences, for validation.</strong> The guard is exact; its price:</p>
+<ol>
+<li>The canonical form depends on the presence of such a constant, even one never compared: <code>100 * opaque - 3 * x1 - …</code> keeps
+<code>0 - (3 * x1)</code> while the same chain over a known-safe constant gets <code>-3 * x1</code>. The P15 parity &quot;an uncompared opaque term costs
+exactly its known-safe control&quot; (<code>UncomparedOpaqueTerm_*</code>, <code>NonInertChains_*</code>) holds on the historical engine; the convention
+on, the opaque chain costs what its control costs on the historical engine (2,720 comparer simplifications against 414 for the
+control, n = 8).</li>
+<li>The opaque families keep the costs of <code>master</code>: <code>z</code> (one opaque head, never compared), <code>e</code> (two) and <code>o</code> (all opaque) lose the
+reductions of 29.10 (<code>z16</code> 3,110 → 1,112,689 visits and 3,646 → 785,104 comparer simplifications, <code>z20</code> 5,920 → 17,823,609 visits; <code>e16</code> 3,199 → 1,112,975 visits; <code>o8</code> 729 → 7,813 user calls, <code>o10</code> 6,561 → 195,313: exactly the counters of <code>master</code>, so no regression against <code>master</code>, but the exponential classes of P15/P16 come back on these families); a chain of opaque products added with negative coefficients costs 3^(n − 2) user calls again
+(6,560 for ten terms) where the convention made 3. <code>dualsubpos</code> and the other <code>dual*</code> families hold no user code and keep their
+results (three calls on the opaque probe chain in the subtracted placement, as on <code>master</code>).</li>
+<li>A public call made from user code during such an operation returns the historical form.</li>
+</ol>
+<p><strong>Options.</strong></p>
+<ol>
+<li><em>Keep the guard</em> (implemented): the calls of <code>master</code> exactly, at the price above.</li>
+<li><em>Narrow the guard to constants that can be compared</em>: the comparer calls <code>Equals</code> only between two constant nodes of one
+declared type, and the engine compares disjoint parts of the trees it builds; a single occurrence of such a constant (<code>z</code>)
+could then only be compared with itself if a rule duplicated a sub-tree. That keeps the <code>z</code> reductions, but its exactness rests on
+the absence of duplicating rules, which is not proven (the measured corpora show 0 calls on <code>z</code> with and without the convention).</li>
+<li><em>Remove the guard and document the change of the contract</em>: of the 171 scenarios, 96 change their calls (51 make fewer, one makes
+more), receivers and arguments swap, 37 raise another exception or none; a decision of the owner, with an entry in the
+compatibility list.</li>
+<li><em>Revise the comparison of opaque constants</em> in a separate mission (the P15 proposals: at most one call per pair within a public
+call, a marker interface, an opt-in <code>AssumePureConstantEquality</code>), after which the convention could apply everywhere.</li>
+</ol>
+<h4 id="29143-the-prepared-operands-of-the-construction-site-p21">29.14.3 The prepared operands of the construction site (P2.1)</h4>
+<p><code>TryAddOppositeProduct</code> transformed <code>TransformCore(simplified + opposite)</code>: when the comparison had kept the prepared form of the
+other operand, that form was prepared a second time. The forms <code>EqualsKeepingSimplifiedForms</code> keeps are exactly what preparing the
+operand again builds (exact built-in type, no enclosing lambda, both operands and both forms inert arithmetic), so the sum is now
+<code>TransformCoreWithPreparedOperands(term + opposite, kept form, PrepareExpression(opposite))</code>, which is <code>TransformCore(term + opposite)</code> without the redundant preparation. The rebuilt product is not a form the comparison prepared (its preparation may reorder
+or fold its factors), so it is prepared by the engine's own <code>PrepareExpression</code>, never passed as prepared. No user code is involved
+(inert arithmetic only). Measured: 0 first result changed over the 70,785 cases of the S5 corpus and identical anomaly sets
+(<code>rv-noprep</code>, the review engine with the former call); <code>ConstructionSite_PreparedAndUnpreparedPathsAgree</code> compares the prepared path
+with the unprepared one (inside a lambda without parameters) on the <code>dualfactored</code> shape (2, 3, 5, 8 terms), the equal-coefficient
+pair and the <code>1E+300</code> pair of nested#80. dualfactored, nested#80, gen#187, gen#442 and gen#3891 keep their results. Work (<code>measure</code>, nine families at 8, 16 and 32 terms, the former call against the new one): <code>dualfactored</code> 912 → 837, 5,040 → 4,585 and 29,232 → 27,057 visits, comparer simplifications 478 → 448, 2,222 → 2,040, 9,550 → 8,680, rule applications 165 → 150, 769 → 678, 3,321 → 2,886, allocations −7 %; the other families (<code>knfneg</code>, <code>dualshared</code>, <code>dualquot</code>, <code>dualinv</code>, <code>dualsubpos</code>, <code>dualmix</code>, <code>negcoef</code>) identical; the same results everywhere.</p>
+<h4 id="29144-final-cancellations-p22">29.14.4 Final cancellations (P2.2)</h4>
+<p>Reproduced (<code>cancelprobe</code>, 468 cases: 18 factor kinds × 13 shapes × shared or copied): 24 lost cancellations, for instance
+<code>5*w - 2*(x/y) + 2*(x/y)</code> gave <code>(-2 * (x / y)) + ((2 * (x / y)) + (5 * w))</code> (<code>master</code>: <code>5 * w</code>). <code>MergeIdenticalMonomials</code> merges
+only a parameter, a product, a power or a call factor, and does not run at all on the <code>AdditiveFactoring.None</code> paths; the other
+products are cancelled by the grouping of <code>CollectUncancelledTerms</code>, which compared physical terms, and the normalization had already
+rewritten the subtracted occurrence <code>c * f</code> as <code>(-c) * f</code>. The same happens across levels: an inner level gives <code>q + (-2 * f)</code>, which
+the outer level met with <code>+ 2 * f</code>.</p>
+<p>The correction groups, in a canonicalization where some term carries its sign in its coefficient, the products with an admitted
+direct coefficient by factor, side, type and magnitude of the coefficient (<code>DualGroupingEqualityComparer</code>: the factor's structural
+hash is read from the metadata table, so it is not hashed again at each level), and cancels them by their value sign
+(<code>IsEffectivelySubtracted</code>): <code>(c * f) + ((-c) * f)</code> cancels as <code>(c * f) - (c * f)</code> does, the same identity, since <code>(-c) * f</code> is
+<code>-(c * f)</code> bit for bit. Terms without such a coefficient keep the historical grouping; the partition differs from the historical one
+only on the classes <code>{c * f, (-c) * f}</code>. Result: 0 lost over the 468 cases; <code>FinalCancellations_AreThoseOfTheHistoricalEngine</code>
+checks 792 cases (the 18 kinds, 11 shapes including refused, linear and factorable chains and the residues of a global factoring,
+shared and copied, free and bound) against the simplification of the source without the pair.</p>
+<p><strong>Why the <code>AdditiveFactoring.None</code> paths need nothing more.</strong> They canonicalize a linear chain, an anchored chain (all terms but
+the pinned anchor linear), a grouped quotient chain or the linear part of a spine: their admission proves the terms distinct (no
+parameter occurs twice), so no pair <code>t</code>, <code>-t</code> exists in them; and the recursion of <code>IsNegatedSum</code> collects terms that are all added.
+The lost cancellations came from the levels and the grouping, not from these paths, and the correction is in the grouping every path
+uses. F3 and the monomial merge are unchanged.</p>
+<h4 id="29145-the-derivation-of-the-keys-p23">29.14.5 The derivation of the keys (P2.3)</h4>
+<p><code>DerivedMagnitudeKeys_OrderAsTheBuiltKeys</code>: for a product with a negative admitted coefficient (<code>double</code>, <code>float</code>, <code>int</code>, <code>long</code>,
+<code>short</code>), coefficient on the left and on the right, over free, bound, homonymous and composite factors (sum, quotient, product,
+call, power) under several scopes, the key derived by <code>TryDeriveWithBinaryOperand</code> compares equal, both ways, to the key built
+from the product of the magnitude, orders as it against seven probes in both directions, differs from the original key, and the
+original key is unchanged. <code>DerivedKeys_NeverAlterTheKeysOfTheirNode</code>: a key that is not binary is never derived; the structure,
+equality and hash of a shared product the engine ordered by magnitude are unchanged. <code>DerivedKeys_AreNeverStoredAsTheKeysOfTheirNode</code>:
+the same instance <code>-2 * x</code> is a term of a sum and the argument of <code>sin</code> in one canonicalization; the function-like terms keep the
+order of the real keys (<code>sin(-2 * x)</code> before <code>sin(2 * x)</code>), which a stored magnitude key would tie. The canonical order of
+<code>ExpressionCanonicalOrder</code> is unchanged.</p>
+<h4 id="29146-limits-p3">29.14.6 Limits (P3)</h4>
+<p>C1 and C2 stay out of scope: <code>-(-2 * x)</code> and <code>-(2 * x)</code> keep their nodes, <code>-((-2 * x) - (2 * y))</code> keeps <code>-(-2 * (x + y))</code>, a factoring
+by a binary rule gives <code>-(2 * S)</code>; the representation of lone negated products is for the last sign mission. L-3 is unchanged. The
+allocations of 29.10 stand (<code>knfnegsum8</code> +24 %, the rebuilt and re-keyed products); the times remain inconclusive and were not
+measured again on the loaded workstation.</p>
+<h4 id="29147-the-pull-request-validation-p4">29.14.7 The pull-request validation (P4)</h4>
+<p>The workflow <code>Utils pull-request validation</code> runs on <code>pull_request</code> (every branch) and on <code>workflow_dispatch</code>. The pull request was
+opened at 18:24:11 UTC; the manual run 46939988224 was started at 18:25:56; the <code>pull_request</code> run 46940349759 was created at 18:27:37
+on the same SHA <code>16df7dd7</code> (three and a half minutes after the opening) and succeeded, every job included (<code>changes</code>, <code>build</code>,
+<code>unit-tests</code>, <code>expression-engine-debug-tests</code>, <code>functional-tests</code>, <code>security-tests</code>, <code>canonical-packages</code>,
+<code>packaged-validation-ubuntu</code>, <code>packaged-validation-windows-light</code>, <code>source-gates-ubuntu</code>, <code>required</code>; <code>vsix-validation</code> skipped by
+its scope). The comment of 18:34:30 saying that the event had triggered nothing was wrong: the run was late, not missing, and it is
+the one attached to the checks of the pull request. Nothing in the workflow needs changing; the commits of this review are validated
+by their own <code>pull_request</code> run.</p>
+<h4 id="29148-campaigns-of-the-review">29.14.8 Campaigns of the review</h4>
+<p>On <code>87f7772f</code> (production code of the review; the later editorial change of <code>ExpressionUserCodeReach</code>, a hash-set lookup of the
+numeric types, is equivalent), against <code>master</code> (<code>faad13a2</code>) and against the reviewed head (<code>16df7dd7</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Campaign</th>
+<th>Against <code>master</code></th>
+<th>Against <code>16df7dd7</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>terminate</code>, <code>inventory</code>, <code>converge</code>, <code>canon</code>, <code>comparer</code>, <code>diff</code>, <code>effects</code>, <code>s3</code></td>
+<td>same anomaly sets</td>
+<td>same anomaly sets</td>
+</tr>
+<tr>
+<td><code>stability</code> free / bound</td>
+<td>gen#402 and nested#3713 resolved (147 → 145, 93 → 91 records), no record added</td>
+<td>identical</td>
+</tr>
+<tr>
+<td><code>signs</code></td>
+<td>0 anomaly, as before</td>
+<td>identical</td>
+</tr>
+<tr>
+<td><code>reference</code> (switch off)</td>
+<td>0 first result changed over 70,745 cases</td>
+<td>—</td>
+</tr>
+<tr>
+<td>first results (<code>converge</code>, 70,785 cases)</td>
+<td>368 changed, 3 categories improved (gen#402, nested#3713 <code>fixed@2 → fixed@1</code>, <code>negcoef</code> 2 <code>fixed@1 → fixed@0</code>)</td>
+<td>15 changed: <code>e</code>, <code>o</code>, <code>z</code> at sizes 2–8, each now identical to <code>master</code> (the guard)</td>
+</tr>
+<tr>
+<td>multi-pass</td>
+<td><code>fixed@2</code> 94 → 92, no new cycle (46 period 2, 6 period 3, as on <code>master</code>)</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>NaN <code>Mathematical</code>, <code>Mathematical</code> + trusted declarations, <code>Aggressive</code>, permissive policy</td>
+<td>same anomaly sets as <code>master</code> under the same policy, gen#402 and nested#3713 resolved</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>without P2.1 (<code>rv-noprep</code>)</td>
+<td>—</td>
+<td>0 first result changed, identical anomaly sets</td>
+</tr>
+<tr>
+<td>complexity (304 points)</td>
+<td>296 identical, 8 lower (<code>k</code>), 0 higher, no outcome changed</td>
+<td><code>e</code>, <code>o</code>, <code>z</code> back to the counters of <code>master</code> (29.14.2), every other point identical</td>
+</tr>
+<tr>
+<td>DAG probes</td>
+<td>40 common points identical</td>
+<td>40 common points identical (the largest sizes stopped by the watchdog on one side or the other, as in 29.10)</td>
+</tr>
+</tbody>
+</table>
+<p>gen#643, gen#983, gen#3391, gen#187, gen#442, gen#3891, gen#2611, gen#699 and nested#80 stay <code>fixed@1</code>; the ten placements of
+§25.12 give one structure each (<code>DualConventionResidues_GiveOneStructure</code>, both engines); 0 bound association-dependent placement
+(<code>signs</code>); the 3,000 grouped seeds give the level by level structure (<code>GroupedQuotientChainTests</code>).
+Families (<code>measure</code> and <code>profile</code>, sizes 4–32, against <code>16df7dd7</code>): every work counter identical on <code>dualsubpos</code>, <code>dualsubneg</code>, <code>dualmix</code>, <code>dualnocoef</code>, <code>dualshared</code>, <code>dualquot</code>, <code>dualinv</code>, <code>altsign</code>, <code>negcoef</code>, <code>negprodsum</code>, <code>sharedneg</code>, <code>mixsign</code>, <code>negsum</code>, <code>subneg</code>, <code>dagfactor</code>, <code>bfsumcoef</code>, the four K/N/F families, the eight F3 families, <code>nanabs</code> and <code>nanpow</code>; <code>dualfactored</code> lower at every size (P2.1, 29.14.3); <code>o</code> back to the counters of <code>master</code> (within the 90 s limit up to 8 terms only, as on <code>master</code>). <code>r</code>, <code>p</code> and <code>B</code> are covered by the 304 complexity points.</p>
+<h4 id="29149-mutations">29.14.9 Mutations</h4>
+<p><code>mutations-review.ps1</code>, 28 mutations on <code>bce9f9ba</code> (the 17 of 29.9, their patterns updated to the reviewed code, and 11 for the
+obligations of the review), each run on the dual, sign, chain, opaque, memo, flatten, finishing and canonicalization classes (Unit,
+337 cases) and the Security classes:</p>
+<table>
+<thead>
+<tr>
+<th>Mutation</th>
+<th style="text-align: right;">Unit</th>
+<th style="text-align: right;">Security</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M01–M17 (29.9)</td>
+<td style="text-align: right;">detected by 1 to 99 cases each (M06, M10, M11 by the direct recognition test, Security)</td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td>M18 user-code guard lost</td>
+<td style="text-align: right;">33</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr>
+<td>M19 guard not inherited by nested operations</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td>M20 negative decision inherited from any owner</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M21 walk skips member bindings</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M22 structures assumed safe</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M23 extension nodes assumed safe</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td>M24 value-class grouping lost</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M25 value sign ignores the coefficient</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M26 derived key stored as the node's key</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M27 derivation replaces the wrong operand</td>
+<td style="text-align: right;">25</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M28 rebuilt product passed unprepared</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table>
+<p>Three survive, and none of them is a weakness of the tests that a case could reveal on the current engine: M25 leaves the pair
+<code>c * f</code>, <code>(-c) * f</code> in one group without cancelling it, and the binary factoring of the rebuilt node cancels it in the same call
+(the 468 cases of <code>cancelprobe</code> lose nothing under it); M26 stores the magnitude key under the product, and every reader of that key
+either derives the magnitude again (the annotation) or breaks the tie with the complete key of the term (the function-like order,
+<code>DerivedKeys_AreNeverStoredAsTheKeysOfTheirNode</code>); M28 passes the rebuilt product unprepared, which is already the canonical form of
+the kept product. The three mechanisms are kept because they are what the contracts require (the cancellation of a group by its
+value signs, keys stored only for their node, a prepared operand only when it is the prepared form), not because a current case
+needs them.</p>
+<h4 id="291410-final-review-the-user-code-guard-round-2">29.14.10 Final review: the user-code guard (round 2)</h4>
+<p><strong>Arbitration.</strong> The owner kept option 1 of 29.14.2 for this pull request: the guard stays, the historical number, order and identity
+of the user calls during the simplification are the contract, the loss of the gains on <code>e</code>, <code>o</code>, <code>z</code> and the dependence of the
+canonical form on such a constant are accepted for now. The comparison architecture of opaque constants (option 4) is a separate
+mission, recorded in the roadmap with L-3 and C1/C2. The guard was audited and three defects were corrected (<code>19b209f9</code>); no public
+API, option or comparer contract changed.</p>
+<p><strong>P1 — the classification against the paths of the engine.</strong> The user code a tree can make the engine run, besides an extension
+node, is reached through four paths, each now covered:</p>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Code run</th>
+<th>Classified as possible user code</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ConstantsEqual</code> (declared types equal, not native numeric, value not <code>null</code>, receiver not known safe)</td>
+<td>the receiver's <code>Equals(object)</code></td>
+<td>a value whose runtime type, or a base of it, overrides <code>Equals(object)</code> or <code>GetHashCode()</code> (an inherited override counts: the method <code>GetMethod</code> resolves is the most derived one); a hiding method (<code>new</code>), conservatively; every value type other than the primitives and <code>decimal</code> (<code>ValueType</code> itself overrides both, so a structure without override, whose fields may hold user references, is caught by the same test)</td>
+</tr>
+<tr>
+<td><code>HashConstantValue</code></td>
+<td>the value's <code>GetHashCode()</code></td>
+<td>the same</td>
+</tr>
+<tr>
+<td>matching of a <code>ConstantNumeric</code> rule parameter (<code>NumberUtils.IsNumeric</code>, <code>Convert.ToDouble</code>)</td>
+<td>the conversions of a numeric-like value</td>
+<td><strong>added:</strong> a reference type implementing <code>IConvertible</code> or <code>INumber&lt;T&gt;</code> (a value type already counts)</td>
+</tr>
+<tr>
+<td><code>object.Equals(x.Method, y.Method)</code>, the members of bindings, <code>x.Type != y.Type</code></td>
+<td>the equality of reflection and type objects</td>
+<td><strong>added:</strong> a method, constructor, field, property, indexer, comparison or <code>Add</code> method that is not a runtime reflection object (<code>ExpressionReflectionProvenance.IsRuntime</code>), and a type object that is not a runtime type (a <code>TypeDelegator</code>, a builder), checked before any member of the node that depends on it is read</td>
+</tr>
+</tbody>
+</table>
+<p>Not user code: a <code>null</code> value, a constant of a native numeric declared type (exact model, whatever its value), the known-safe values,
+a primitive or <code>decimal</code> boxed in an <code>object</code> constant, a reference type with the equality of <code>object</code> and no conversion (a closure, a
+plain object, an array), and a typed equality alone (<code>IEquatable&lt;T&gt;</code>: the comparer calls <code>Equals(object)</code>). The runtime type comes from
+<code>object.GetType</code>, which is not virtual, and no method of a value is run to classify it. <strong>Defect corrected:</strong> the reflection could
+throw (an ambiguity, a load failure); it is now caught and the type classified as possible user code, so the decision never raises an
+exception during a simplification. The decisions per type sit in a <code>ConditionalWeakTable</code>, whose values (<code>StrongBox&lt;bool&gt;</code>) do not
+reference their key: a collectible type is not kept alive (the table holds it weakly). <strong>Defect corrected:</strong> the numeric-like and
+convertible reference types, and the foreign reflection objects, were classified as free of user code.
+<code>UserCodeReach_FollowsTheComparerAndTheRules</code> covers each row (inherited override, hiding method, structure with and without
+override holding a user reference, convertible value, <code>Complex</code>, typed equality alone, boxed primitive and <code>decimal</code>, <code>TypeDelegator</code>).</p>
+<p><strong>P2 — the inheritance of the decision.</strong> The decision is now an object (<code>UserCodeDecision</code>) made lazily, once, and shared:</p>
+<ul>
+<li>an operation without input (an internal walk opened outside any operation) cannot run user code;</li>
+<li>an outermost operation gets a pending decision on its inputs;</li>
+<li>a nested operation shares the enclosing decision when the enclosing owner is an instance of the exact built-in types or the
+decision is already positive; any other nested operation gets a pending decision on its own inputs, <em>linked</em> to the enclosing one, so
+it may run user code when the enclosing operation may (the link replaces the eager resolution of the first version, which walked the
+enclosing input whenever any operation opened inside it);</li>
+<li>the session saves the decision and the inheritance flag in the scope of every operation and restores them in <code>Exit</code>, which runs in a
+<code>finally</code> after a success, an exception or a refusal of the budget (<code>UserCodeDecision_IsRestoredAfterRefusal</code>: a refused operation
+over user code leaves no decision; the next one, over a plain tree, takes the convention).</li>
+</ul>
+<p><strong>Why a negative decision may be shared by the engine.</strong> In an operation owned by the exact built-in simplifier or comparer whose
+decision is negative, no user code runs: the instance has no overridable hook; the four paths above are excluded by the decision; the
+effect analysis reads <code>[Deterministic]</code> with <code>IsDefined</code>, which instantiates no attribute; a tracer callback runs on a refusing
+session, so it cannot open an operation; custom operator methods are never invoked (the tree is not evaluated, folds use boxed
+primitives). So every operation nested in it is opened by the engine, and the engine opens none: the comparer simplifies through its
+internal instance, which joins the running operation (<code>JoinsRunningOperation</code>) instead of opening one, and the rules call no public
+entry. The only nested operations are therefore those started by user code (only in an operation whose decision is positive, where the
+nested one shares it) or by a derived instance (which never shares: its nested operations are linked). The engine builds only nodes
+over runtime reflection objects and primitive constants (<code>Convert.ChangeType</code> of a number to a numeric type, <code>FoldConstants</code> of boxed
+primitives), so even a nested operation it opened would receive no new value, reflection object or node that may run user code.
+Mutations: G02 (no link) and G03 (any owner shares) are detected; G04 (never share) is equivalent on every path of the engine, since
+the engine opens no nested operation, and is kept as the protection the argument above relies on.</p>
+<p><strong>P3 — the bound of the walk.</strong> The walk expands every object once by reference: the nodes, and the auxiliary objects that hold
+others without being expressions (member assignments, member bindings, list bindings, element initializers, switch cases, catch
+blocks). Its work is the number of distinct objects plus the links read from them, linear. <strong>Defect corrected (reproduced):</strong> member
+bindings nest without any expression between two levels and were followed per occurrence: <code>MemberBind(m, b, b)</code> nested 24 times took
+1,081 ms (2^24 visits), 60 times would not end; they are now deduplicated (<code>UserCodeReach_SharedBindingsAreWalkedOnce</code>, Security: 60
+levels, with and without a user value, on a bounded thread). A shared expression DAG of 2^40 or 2^60 occurrences, a 100,000-deep chain
+on a 256 KiB stack, an armed extension node (no member read) and the refusal and reuse of a session are covered (Security). An unknown
+node or binding class is never read, only classified. The walk is not charged to the budget: under the default limits its input has
+already been validated by the unfolded count (<code>MaxNodes</code>), and under lifted limits it is linear in the input the caller built, read
+once per decision; it adds no complexity class.</p>
+<p><strong>P4 — the cost.</strong> <code>UserCodeReachScans</code> and <code>UserCodeReachVisits</code> (diagnostic statistics, read by the profile of the harness):
+measured with the profile of the harness, one operation per family: <code>dualsubpos</code>, <code>B</code> and <code>knfneg</code> at 32 terms, one walk of 127
+objects (the distinct nodes of the input); <code>dualfactored</code>, <code>dualquot</code>, <code>dualinv</code> at 32, one walk of 158–159 objects, against 120 to
+4,991 canonicalizations; <code>k</code> at 16, one walk of 67; <code>nanabs</code> at 32, no term the convention would rewrite, no walk; the opaque
+families stop at the first user value (<code>o</code> 8: 7 objects, <code>z</code> 12: 50, <code>e</code> 12: 47) and count one suspension per canonicalization
+(<code>z</code> 12: 8,045). So an operation that does not need the decision walks nothing, an operation chain walks its input once however
+many comparisons it makes (<code>UserCodeReach_IsDecidedOncePerOperationChain</code>: one walk for a 12-term refused chain and for a chain
+over plain objects whose comparisons simplify subtracted sub-chains; the visits equal the distinct nodes), the type decisions are
+reused, and an expression without opaque constant sees one linear walk. Allocations and work counters of the families (<code>measure</code>):
+identical to the first review round within 2 % or 256 B on every common point (189 points of 33 families; <code>r</code>, <code>p</code> and <code>B</code> are covered by the complexity points); the complexity points identical (below).
+Times were not measured again (workstation loaded; they stay inconclusive).</p>
+<p><strong>P5 — validation.</strong> On <code>19b209f9</code> (production) and the final tests: the campaigns were replayed, as production changed. <code>terminate</code>, <code>inventory</code>, <code>converge</code>, <code>canon</code>, <code>comparer</code>, <code>diff</code>, <code>effects</code>,
+<code>s3</code>, <code>stability</code> free and bound, <code>signs</code>, <code>reference</code>, the four <code>NaN</code> configurations and the permissive policy: identical anomaly
+sets to the first review round, 0 first result changed over 70,785 cases, the switch off still <code>master</code> (0 over 70,745);
+gen#402 and nested#3713 resolved, gen#643, gen#983, gen#3391 <code>fixed@1</code>, 0 new multi-pass case or cycle, 0 bound association-dependent
+placement. Complexity: the 305 common points identical to the first review round; against <code>master</code>, 295 identical, 8 lower (<code>k</code>),
+0 higher. DAG probes: 40 common points identical. The 171 user-call scenarios identical to <code>master</code>; the 468 cancellation cases lose
+nothing. Mutations of the guard: G01 (guard lost) 35 Unit and 3 Security cases, G02 (decision not linked) 1, G03 (any owner shares)
+1, G05 (bindings not deduplicated) 1 Security, G07 (extension assumed safe) 2, G08 (convertible ignored) 1, G09 (foreign reflection
+ignored) 1, G10 (bindings not walked) 2, G11 (inherited override ignored) 4; two are equivalent: G04 (never share, see P2) and G06
+(structures assumed safe: <code>ValueType</code> overrides <code>Equals</code> and <code>GetHashCode</code>, so the override test already classifies every structure).
+Suites, Debug and Release: Unit 15,372 passed (1 pre-existing ignore), Security 526 passed (3 pre-existing platform ignores),
+Functional 383 passed; both harnesses build.</p>
 
 </article>
 
