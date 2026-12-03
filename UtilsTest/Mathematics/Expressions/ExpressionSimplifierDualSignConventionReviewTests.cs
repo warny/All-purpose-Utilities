@@ -484,6 +484,13 @@ public class ExpressionSimplifierDualSignConventionReviewTests
     /// <param name="Value">The reference.</param>
     private readonly record struct Wrapper(UserEquality Value);
 
+    /// <summary>A structure without any override holding a user reference: the inherited <see cref="ValueType.Equals(object?)"/> calls its <c>Equals</c>.</summary>
+    private struct PlainWrapper
+    {
+        /// <summary>The reference.</summary>
+        public UserEquality Value;
+    }
+
     /// <summary>A reference type with the equality of <see cref="object"/> whose conversions are user code.</summary>
     private sealed class ConvertibleValue : IConvertible
     {
@@ -552,6 +559,7 @@ public class ExpressionSimplifierDualSignConventionReviewTests
         Assert.IsTrue(ExpressionUserCodeReach.MayReachUserCode(Holding(new InheritingOverride())));
         Assert.IsTrue(ExpressionUserCodeReach.MayReachUserCode(Holding(new HidingEquals())));
         Assert.IsTrue(ExpressionUserCodeReach.MayReachUserCode(Holding(new Wrapper(new UserEquality()))));
+        Assert.IsTrue(ExpressionUserCodeReach.MayReachUserCode(Holding(new PlainWrapper { Value = new UserEquality() })));
         Assert.IsTrue(ExpressionUserCodeReach.MayReachUserCode(Holding(new ConvertibleValue())));
         Assert.IsTrue(ExpressionUserCodeReach.MayReachUserCode(Holding(new System.Numerics.Complex(1, 2))));
         Assert.IsFalse(ExpressionUserCodeReach.MayReachUserCode(Holding(new TypedEqualityOnly())));
@@ -603,6 +611,12 @@ public class ExpressionSimplifierDualSignConventionReviewTests
         (long scans, long visits) = Measure(factored);
         Assert.AreEqual(1, scans);
         Assert.AreEqual(DistinctNodes(factored), visits, "one visit per distinct node of the input");
+
+        // A chain over plain objects (no user code) whose comparisons simplify sub-chains with subtracted products: the nested
+        // comparer operations share the decision of the simplification, one walk in all.
+        Expression plainChain = Expression.Subtract(Expression.Subtract(M(K(100), Carrier(new object())), M(K(3), Carrier(new object()))), M(K(4), X));
+        for (int index = 5; index < 12; index++) plainChain = Expression.Subtract(plainChain, M(K(index), Expression.Parameter(typeof(double), "p" + index)));
+        Assert.AreEqual(1, Measure(plainChain).Scans);
 
         // A shared DAG of 2^40 occurrences: one walk, a visit per distinct node.
         Expression dag = Expression.Subtract(X, M(K(2), Y));
