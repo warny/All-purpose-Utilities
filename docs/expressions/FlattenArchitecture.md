@@ -760,3 +760,16 @@ of the built-in simplifier, which those paths reach for a flattened chain, absor
 merges, cancellations, factorings, F3) ever sees a `NaN` term. The refusal records live in the operation's metadata table, which
 the flatten paths already share; the extraction, the admission contract and the dispatcher are unchanged.
 
+## Dual sign convention note (mission DUAL)
+
+The dual sign convention of `SimplifierFlatten.md` §29 adds no engine hook and no flatten state. It is one step of
+`CanonicalizeAdditiveTerms` (after the merges, the factorings, F2 and F3, before `IsNegatedSum`, the keys and the sort), so every
+path that reaches a canonicalization applies it the same way: the admitted families (linear, factorable, grouped quotient chains),
+the boundary of refused chains (`FinishRefusedChain`, the M4 suffix and the binary finishing of mission B), the level by level
+treatment, `CanonicalizeReassociation` and the rebuilds from prepared operands. No "definitive level" or "collected by the parent"
+flag exists (architecture A of §25.8 stays rejected): the convention commutes with the inversion of a group, so a group collected
+flat, simplified on its own then collected, subtracted, negated then subtracted, or shared between parents gives one structure.
+The order of the canonical terms compares an added product with a negative admitted coefficient as its magnitude subtracted (a
+key derived in O(1) from the term's own key), which keeps the order, and the cost, the flatten paths had for subtracted chains. The
+extraction, the admission contract and the dispatcher are unchanged; `DualSignConventionDisabled` (thread-static, audits and
+tests) gives back the result of `master` `faad13a2`.

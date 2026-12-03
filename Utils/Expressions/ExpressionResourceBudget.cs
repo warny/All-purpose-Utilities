@@ -101,7 +101,7 @@ internal static class ExpressionResourceBudget
     {
         ArgumentNullException.ThrowIfNull(limits);
         Session session = _session ??= new Session();
-        Scope scope = session.Enter(limits, owner);
+        Scope scope = session.Enter(limits, owner, root, secondRoot);
         if (session.Trace is not null && scope.IsOutermost) return RunTraced(session, scope, root, secondRoot, state, body);
         try
         {
@@ -171,6 +171,96 @@ internal static class ExpressionResourceBudget
         return result;
     }
 
+    /// <summary>
+    /// Gets whether the running public operation can run user code (review of mission DUAL, <see cref="ExpressionUserCodeReach"/>):
+    /// its input, or the input of an operation it is nested in, holds a value, a reflection object or a node whose code the engine
+    /// may run. Decided on first use, once per decision, and shared with the operations that inherit it; <see langword="false"/>
+    /// outside any operation.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Which input decides.</b> An outermost operation decides on its own inputs. A nested operation shares the decision of the
+    /// operation it is nested in when that operation may run user code, whoever starts the nested one (a rule, a comparison, or user
+    /// code itself, such as a constant's own <c>Equals</c> calling the public simplifier): the whole chain then runs the historical
+    /// engine, so the user calls, their order, their arguments, their exceptions and the budgets the nested operations share are
+    /// those of <c>master</c>, and a public call made from such user code returns the historical form. It also shares it, whatever it
+    /// is, when the enclosing operation is owned by an instance of the exact built-in types (<c>ExpressionSimplifier</c>,
+    /// <see cref="Utils.Mathematics.Expressions.ExpressionComparer"/>): such an operation runs no user code when its decision is
+    /// negative (no overridable hook, no value, reflection object or node whose code it reaches, a tracer callback cannot open an
+    /// operation), so a nested operation can only be started by the engine itself, on parts of the enclosing trees or on trees it
+    /// built from them with runtime reflection objects and primitive constants, which reach user code only if the enclosing input
+    /// does. Any other nested operation (under a derived instance, whose own code may build any tree) has a decision of its own,
+    /// linked to the enclosing one: it may run user code when the enclosing operation may, or when its own inputs do.
+    /// </para>
+    /// <para>
+    /// <b>Cost.</b> Nothing is walked when an operation opens: a decision is made only when a mechanism of the convention asks for
+    /// it, once, and an inherited decision is the same object, so nested operations never walk their inputs again.
+    /// </para>
+    /// </remarks>
+    internal static bool UserCodeReachable => _session is { OperationDepth: > 0, UserCode: { } decision } && decision.Resolve();
+
+    /// <summary>
+    /// The user-code decision of an operation (see <see cref="UserCodeReachable"/>): pending on its inputs and on the decision it is
+    /// linked to, then made once and kept. Only its owner's thread reads or writes it.
+    /// </summary>
+    internal sealed class UserCodeDecision
+    {
+        /// <summary>The decision of an operation without input: it cannot run user code.</summary>
+        internal static readonly UserCodeDecision None = new(null, null, null) { _state = StateNone };
+
+        /// <summary>The decision is pending.</summary>
+        private const int StatePending = 0;
+
+        /// <summary>The operation cannot run user code.</summary>
+        private const int StateNone = 1;
+
+        /// <summary>The operation may run user code.</summary>
+        private const int StatePossible = 2;
+
+        /// <summary>The state.</summary>
+        private int _state;
+
+        /// <summary>The first input, released once decided.</summary>
+        private System.Linq.Expressions.Expression? _root;
+
+        /// <summary>The second input, released once decided.</summary>
+        private System.Linq.Expressions.Expression? _secondRoot;
+
+        /// <summary>The decision of the enclosing operation this one is linked to, released once decided.</summary>
+        private UserCodeDecision? _parent;
+
+        /// <summary>Initializes a pending decision.</summary>
+        /// <param name="root">The first input, or <see langword="null"/>.</param>
+        /// <param name="secondRoot">The second input, or <see langword="null"/>.</param>
+        /// <param name="parent">The decision of the enclosing operation, or <see langword="null"/>.</param>
+        internal UserCodeDecision(System.Linq.Expressions.Expression? root, System.Linq.Expressions.Expression? secondRoot, UserCodeDecision? parent)
+        {
+            _root = root;
+            _secondRoot = secondRoot;
+            _parent = parent;
+        }
+
+        /// <summary>Gets whether the decision is made and positive (without making it).</summary>
+        internal bool IsPossible => _state == StatePossible;
+
+        /// <summary>Makes the decision, once, and returns it.</summary>
+        /// <returns><see langword="true"/> when the operation may run user code.</returns>
+        internal bool Resolve()
+        {
+            if (_state == StatePending)
+            {
+                bool possible = (_parent?.Resolve() ?? false)
+                    || ExpressionUserCodeReach.MayReachUserCode(_root)
+                    || ExpressionUserCodeReach.MayReachUserCode(_secondRoot);
+                _state = possible ? StatePossible : StateNone;
+                _root = null;
+                _secondRoot = null;
+                _parent = null;
+            }
+
+            return _state == StatePossible;
+        }
+    }
     /// <summary>Gets the tracing state of the running operation, or <see langword="null"/> when none runs or it is not traced.</summary>
     internal static ExpressionTraceSession? ActiveTrace => _session is { OperationDepth: > 0 } session ? session.Trace : null;
 
@@ -455,14 +545,53 @@ internal static class ExpressionResourceBudget
         /// </summary>
         public bool RefusesOperations;
 
+        /// <summary>The user-code decision of the innermost public operation (see <see cref="UserCodeReachable"/>), or <see langword="null"/>.</summary>
+        public UserCodeDecision? UserCode;
+
+        /// <summary>
+        /// Whether the innermost operation is owned by an instance of the exact built-in types, so that the operations nested in it
+        /// share its decision (see <see cref="UserCodeReachable"/>).
+        /// </summary>
+        public bool UserCodeInherited;
+
+        /// <summary>
+        /// Sets the user-code decision of an operation being opened (see <see cref="UserCodeReachable"/>), without making any: a
+        /// nested operation shares the enclosing decision when the enclosing owner is an engine instance or the decision is already
+        /// positive; otherwise it gets a pending decision on its own inputs, linked to the enclosing one.
+        /// </summary>
+        /// <param name="owner">The entering instance.</param>
+        /// <param name="root">The first input, or <see langword="null"/>.</param>
+        /// <param name="secondRoot">The second input, or <see langword="null"/>.</param>
+        private void EnterUserCodeDecision(object? owner, System.Linq.Expressions.Expression? root, System.Linq.Expressions.Expression? secondRoot)
+        {
+            UserCodeDecision? enclosing = OperationDepth > 0 ? UserCode : null;
+            if (enclosing is not null && (UserCodeInherited || enclosing.IsPossible))
+            {
+                // Shared: one decision, made at most once, for the whole chain of engine operations.
+            }
+            else if (root is null && secondRoot is null && enclosing is null)
+            {
+                UserCode = UserCodeDecision.None;
+            }
+            else
+            {
+                UserCode = new UserCodeDecision(root, secondRoot, enclosing);
+            }
+
+            UserCodeInherited = owner is not null
+                && (owner.GetType() == typeof(Utils.Mathematics.Expressions.ExpressionSimplifier) || owner.GetType() == typeof(Utils.Mathematics.Expressions.ExpressionComparer));
+        }
         /// <summary>Opens or joins an operation and returns the state to restore.</summary>
         /// <param name="limits">The limits of the entering instance.</param>
         /// <param name="owner">The entering instance.</param>
+        /// <param name="root">The input of the operation, or <see langword="null"/>.</param>
+        /// <param name="secondRoot">The second input of the operation, or <see langword="null"/>.</param>
         /// <returns>The saved state.</returns>
         /// <exception cref="InvalidOperationException">The session belongs to a tracer callback (<see cref="RefusesOperations"/>).</exception>
-        public Scope Enter(ExpressionResourceLimits limits, object? owner)
+        public Scope Enter(ExpressionResourceLimits limits, object? owner, System.Linq.Expressions.Expression? root = null, System.Linq.Expressions.Expression? secondRoot = null)
         {
             if (RefusesOperations) throw new InvalidOperationException("An expression transform tracer must not call the expression engine from its callback.");
+
 
             var scope = new Scope(
                 Owner,
@@ -478,7 +607,10 @@ internal static class ExpressionResourceBudget
                 SimplificationMetadata,
                 AdmittedSpineRoot,
                 AdmittedFactorableRoot,
-                AdmittedGroupedQuotientRoot);
+                AdmittedGroupedQuotientRoot,
+                UserCode,
+                UserCodeInherited);
+            EnterUserCodeDecision(owner, root, secondRoot);
 
             // Mission C3a: every public operation, nested ones included, starts with an empty metadata table and never reads
             // the entries of the operation it is nested in (as the comparison memo of S5 P9), so its own budget is exact.
@@ -546,6 +678,8 @@ internal static class ExpressionResourceBudget
             AdmittedSpineRoot = scope.AdmittedSpineRoot;
             AdmittedFactorableRoot = scope.AdmittedFactorableRoot;
             AdmittedGroupedQuotientRoot = scope.AdmittedGroupedQuotientRoot;
+            UserCode = scope.UserCode;
+            UserCodeInherited = scope.UserCodeInherited;
             if (scope.IsOutermost)
             {
                 Trace = null;
@@ -582,6 +716,8 @@ internal static class ExpressionResourceBudget
     /// <param name="AdmittedSpineRoot">The spine root admitted by the enclosing operation, detached while this one runs.</param>
     /// <param name="AdmittedFactorableRoot">The factorable root admitted by the enclosing operation, detached while this one runs.</param>
     /// <param name="AdmittedGroupedQuotientRoot">The grouped quotient root admitted by the enclosing operation, detached while this one runs.</param>
+    /// <param name="UserCode">The user-code decision of the enclosing operation (review of mission DUAL), restored when this one ends.</param>
+    /// <param name="UserCodeInherited">Whether the enclosing operation shares its decision with the operations nested in it.</param>
     internal readonly record struct Scope(
         object? Owner,
         int OperationDepth,
@@ -596,7 +732,9 @@ internal static class ExpressionResourceBudget
         ExpressionMetadataTable? SimplificationMetadata,
         System.Linq.Expressions.Expression? AdmittedSpineRoot,
         System.Linq.Expressions.Expression? AdmittedFactorableRoot,
-        System.Linq.Expressions.Expression? AdmittedGroupedQuotientRoot)
+        System.Linq.Expressions.Expression? AdmittedGroupedQuotientRoot,
+        UserCodeDecision? UserCode,
+        bool UserCodeInherited)
     {
         /// <summary>Gets whether this scope is the outermost operation of the thread.</summary>
         public bool IsOutermost => OperationDepth == 0;

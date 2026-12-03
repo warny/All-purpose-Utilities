@@ -5482,6 +5482,48 @@ operation owned by the instance. New public axis `ExpressionSimplifierOptions.Na
 `Mathematical`, `Aggressive`), validated by the owner, read by the fold alone. Multi-pass cases 179 → 95 free / 177 → 93 bound,
 no new anomaly; dual convention: gen#3391 fixed at the first call, the ten placements and gen#643 unchanged. Next: the dual
 convention. Record: `docs/expressions/SimplifierFlatten.md` §28, `docs/expressions/SimplificationPolicies.md` §18. Review of #730 (2026-12-02): call-site behaviors of method-bearing nodes (lifted unwrapping, user short-circuits), exact-operand refusal records keyed by instance, bounded whitelist, structural oracle for the `effects` campaign (§28.15).
+
+### Dual sign convention, mission DUAL (2026-12-02)
+
+Branch `fix/expression-dual-sign-convention`, base `faad13a2`. The dual convention of §25.9 is part of the engine: in a sum of
+the built-in simplifier the sign of a subtracted product with an admitted direct coefficient (`short`, `int`, `long` with
+`|c| > 1` and not the minimal value, finite `float`/`double` other than `±0` and `±1`, ordinary unchecked products) is carried by
+the coefficient, after F3 and before `IsNegatedSum` and the keys. Two corrections beyond the experimental variant: the terms are
+ordered as the magnitude of their coefficient (the variant sorted new subtracted terms to the head of a level, and a refused chain
+of user-code terms cost 3^n `Equals` calls: 59,048 instead of 3 for 12 terms), and the orientation of a negated sum reads the
+convention (`CarriesDualSign`). `signs`: same records, distinct forms 52 → 28, 0 bound association-dependent placement; multi-pass
+cases 94 → 92 free / 92 → 90 bound, none added under the four `NaN` configurations and the permissive policy. C2 is not part of
+the engine; lone products keep their competing forms (§29.12). Record: `docs/expressions/SimplifierFlatten.md` §29.
+
+**Review round 1 (2026-12-03, §29.14).** The historical expectations of the nine re-pinned classes are restored on the historical
+engine next to the dual ones. The user calls the engine makes while simplifying had changed silently (96 of 171 probe scenarios:
+other receivers, other exceptions; the normalization alone is the cause): an operation whose input can run user code now keeps the
+historical canonicalization, nested operations included, and the 171 scenarios are those of `master` again; its price (the
+opaque families keep the costs of `master`, the form depends on the presence of such a constant) is an open arbitration, with
+three alternatives in §29.14.2. A lost final cancellation (`5w - 2(x/y) + 2(x/y)`) is fixed by grouping the products of one factor by
+the magnitude of their coefficient; the construction site no longer prepares a kept form twice.
+**Final review (2026-12-03).** The owner kept the user-code guard (option 1 of §29.14.2): the historical number, order and identity
+of the user calls are the contract; the loss of the gains on the opaque families `e`, `o`, `z` and the dependence of the canonical
+form on such a constant are accepted for now. The classification was completed (numeric-like and convertible values, foreign
+reflection objects), the walk made linear on shared member bindings, and the decision made lazy and shared (§29.14.10).
+
+### Opaque constants — comparison architecture (open, separate mission)
+
+Not started; to be run on its own branch, after PR #732. It examines:
+
+- the structural equality the engine uses for its decisions, and the public equality of `ExpressionComparer`, which simplifies first
+  and calls the `Equals`/`GetHashCode` of opaque constant values;
+- which properties of an equality the algebraic decisions need (reflexivity, symmetry, stability within one public call), and what a
+  user `Equals` or `GetHashCode` that breaks them may cause;
+- the reduction of the user calls (at most one call per pair within a public call, a marker interface, an opt-in policy such as
+  `AssumePureConstantEquality`, the P15 proposals) and its exact contract;
+- the exponential families `e`, `o`, `z` (3^(n − 2) user calls on `o`, `z16` 1,112,689 visits), which the current contract keeps;
+- whether the user-code guard of the dual sign convention (§29.14.2) can then be removed, so that the canonical form no longer
+  depends on the presence of such a constant;
+- explicit policies of constant equality, if any, and their compatibility entries.
+
+L-3 (ties of free parameters) and C1/C2 (lone negated products) stay separate missions.
+
 ## Execution-optimizer stages
 
 These remain separate from the simplifier stages above.

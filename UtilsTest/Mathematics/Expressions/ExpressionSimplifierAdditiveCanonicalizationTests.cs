@@ -314,10 +314,30 @@ public class ExpressionSimplifierAdditiveCanonicalizationTests
         return chain;
     }
 
-    /// <summary>The expected canonical family B result: <c>(2 * x0) + ((0 - (3 * x1)) + (... + (0 - (c * xn))))</c>.</summary>
+    /// <summary>
+    /// The expected canonical family B result of the built-in type: <c>(2 * x0) + ((-3 * x1) + (... + (-c * xn)))</c>, the sign of
+    /// each subtracted product carried by its coefficient (mission DUAL, <c>docs/expressions/SimplifierFlatten.md</c> §29).
+    /// </summary>
     /// <param name="parameters">The parameters used to build the source.</param>
     /// <returns>The expected tree.</returns>
     private static Expression ExpectedFamilyB(ParameterExpression[] parameters)
+    {
+        Expression Term(int i) => Expression.Multiply(Expression.Constant((double)(i + 2)), parameters[i]);
+        Expression Negative(int i) => Expression.Multiply(Expression.Constant((double)-(i + 2)), parameters[i]);
+
+        int last = parameters.Length - 1;
+        Expression chain = Negative(last);
+        for (int i = last - 1; i >= 1; i--) chain = Expression.Add(Negative(i), chain);
+        return Expression.Add(Term(0), chain);
+    }
+
+    /// <summary>
+    /// The historical canonical family B result, which a derived simplifier keeps (it does not take the dual sign convention):
+    /// <c>(2 * x0) + ((0 - (3 * x1)) + (... + (0 - (c * xn))))</c>.
+    /// </summary>
+    /// <param name="parameters">The parameters used to build the source.</param>
+    /// <returns>The expected tree.</returns>
+    private static Expression ExpectedHistoricalFamilyB(ParameterExpression[] parameters)
     {
         Expression Term(int i) => Expression.Multiply(Expression.Constant((double)(i + 2)), parameters[i]);
         Expression Negative(int i) => Expression.Subtract(Expression.Constant(0.0), Term(i));
@@ -473,9 +493,11 @@ public class ExpressionSimplifierAdditiveCanonicalizationTests
     // ------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// The benchmark family B chain (n = 4, 8, 12, 16) simplifies to the exact right-associated form
-    /// <c>(2 * x0) + ((0 - (3 * x1)) + ...)</c>: n - 1 zeros, all minuends, and 6n - 3 nodes. Before P10 the
-    /// result also carried a <c>0 + (0 + ...)</c> group of (n - 1)(n - 2)/2 zeros (B4: 27 nodes, B16: 303).
+    /// The benchmark family B chain (n = 4, 8, 12, 16) simplifies, on the historical engine (<c>faad13a2</c>), to the exact
+    /// right-associated form <c>(2 * x0) + ((0 - (3 * x1)) + ...)</c>: n - 1 zeros, all minuends, and 6n - 3 nodes. Before P10
+    /// the result also carried a <c>0 + (0 + ...)</c> group of (n - 1)(n - 2)/2 zeros (B4: 27 nodes, B16: 303). Under the dual
+    /// convention (mission DUAL) it is <c>(2 * x0) + ((-3 * x1) + ...)</c>: no zero, and 4n - 1 nodes. A derived simplifier keeps
+    /// the historical form.
     /// </summary>
     [TestMethod]
     [DataRow(4)]
@@ -486,12 +508,26 @@ public class ExpressionSimplifierAdditiveCanonicalizationTests
     {
         ParameterExpression[] parameters = Parameters(termCount);
 
+        HistoricalSignConvention.Run(() =>
+        {
+            Expression reference = Simplify(FamilyB(parameters));
+            Assert.AreEqual(Dump(ExpectedHistoricalFamilyB(parameters)), Dump(reference));
+            AssertNoRedundantZero(reference);
+            Assert.AreEqual(termCount - 1, ZeroCount(reference));
+            Assert.AreEqual(6 * termCount - 3, Nodes(reference).Count());
+        });
+
         Expression result = Simplify(FamilyB(parameters));
 
         Assert.AreEqual(Dump(ExpectedFamilyB(parameters)), Dump(result));
         AssertNoRedundantZero(result);
-        Assert.AreEqual(termCount - 1, ZeroCount(result));
-        Assert.AreEqual(6 * termCount - 3, Nodes(result).Count());
+        Assert.AreEqual(0, ZeroCount(result));
+        Assert.AreEqual(4 * termCount - 1, Nodes(result).Count());
+
+        Expression historical = new MinimalDerivedSimplifier().Simplify(FamilyB(parameters));
+        Assert.AreEqual(Dump(ExpectedHistoricalFamilyB(parameters)), Dump(historical));
+        Assert.AreEqual(termCount - 1, ZeroCount(historical));
+        Assert.AreEqual(6 * termCount - 3, Nodes(historical).Count());
     }
 
     /// <summary>The family B result evaluates like its source.</summary>
@@ -844,13 +880,19 @@ public class ExpressionSimplifierAdditiveCanonicalizationTests
     // 5. Subclass compatibility
     // ------------------------------------------------------------------------------------------
 
-    /// <summary>A derived simplifier with no overrides produces the same canonical family B form and the same cancellations as the built-in type.</summary>
+    /// <summary>
+    /// A derived simplifier with no overrides produces the canonical family B form of the built-in type without the dual sign
+    /// convention (a derived simplifier keeps the historical additive canonicalization, mission DUAL) and the same cancellations.
+    /// </summary>
     [TestMethod]
     public void DerivedSimplifier_MatchesBuiltInCanonicalForm()
     {
         ParameterExpression[] parameters = Parameters(6);
         Expression source = FamilyB(parameters);
-        Assert.AreEqual(Dump(Simplify(source)), Dump(new MinimalDerivedSimplifier().Simplify(source)));
+        string historical = HistoricalSignConvention.Run(() => Dump(Simplify(source)));
+
+        Assert.AreEqual(historical, Dump(new MinimalDerivedSimplifier().Simplify(source)));
+        Assert.AreEqual(Dump(ExpectedHistoricalFamilyB(parameters)), historical);
 
         ParameterExpression x = Expression.Parameter(typeof(double), "x");
         ParameterExpression y = Expression.Parameter(typeof(double), "y");

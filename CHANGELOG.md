@@ -4,6 +4,28 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed — `omy.Utils` (`ExpressionSimplifier` dual sign convention, mission DUAL)
+- In a sum simplified by the built-in `ExpressionSimplifier`, the sign of a subtracted product with an admitted direct coefficient
+  is carried by the coefficient: `a - 2 * x` gives `a + (-2 * x)` (was `a + (0 - (2 * x))`), `a - (-2 * x)` gives `a + (2 * x)`
+  (was `a + (0 - (-2 * x))`), and `a + (-2 * x)` and `a + -(2 * x)` give the same tree. Admitted: `short`, `int`, `long`
+  (`|c| > 1`, not the minimal value), `float` and `double` (finite, not `±0`, not `±1`), ordinary unchecked products only; terms
+  without such a coefficient (`a - x`, `a - x / y`), `decimal`, unsigned, nullable, checked, custom-operator and observable terms keep
+  their form. The convention commutes with the inversion of a group, so association-equivalent sources keep one structure (`signs`:
+  distinct forms 52 → 28, 0 association-dependent placement with bound parameters, as before).
+- The terms of a canonical sum are ordered by the magnitude of their coefficient, as the subtracted form was: `x0/q - 2*x1 - 3*x2 -
+  …` keeps its order and its cost.
+- An operation whose input holds a constant whose comparison may call user code (a type overriding `Equals` or `GetHashCode`, a
+  record, a structure other than a primitive, a numeric-like or convertible reference type, a reflection object that is not the runtime's) keeps the historical additive canonicalization, nested and re-entrant operations
+  included: the calls the simplifier makes to that code (number, order, receiver, argument, answer, exception) are those of the
+  previous version. Opposite products of one factor cancel whatever the placement of their sign (`5*w - 2*(x/y) + 2*(x/y)` gives
+  `5 * w`).
+- A negation built around a sum is flattened when the convention would add one of its terms (`(-q) - (2*z - (-2*y))` now gives the
+  flat sum every other association gives), and `u + -(c * v)` with `u` a product with a coefficient is rebuilt as `u + ((-c) * v)`,
+  so a refused chain of subtracted factored products (`q - 2*(x1 + z) - 2*(x2 + z) - …`) is still factored in one call.
+- Unchanged: a lone negation keeps its node (`-(2 * x)`, `-(-2 * x)`, C2 is not part of the engine), a derived simplifier keeps the
+  historical canonicalization, values, types, exceptions and evaluation order. Multi-pass cases 94 → 92 free / 92 → 90 bound, no
+  new anomaly. `docs/expressions/SimplifierFlatten.md` §29.
+
 ### Added — `omy.Utils` (`ExpressionSimplifier` `NaN` fold policy, mission NAN)
 - `ExpressionSimplifierOptions.NaNFoldingMode` and `ExpressionNaNFoldingMode` (`Conservative` default, `Mathematical`,
   `Aggressive`): a fourth policy axis read by the `NaN` fold alone. `Mathematical` drops admissible deterministic functions that

@@ -97,6 +97,30 @@ internal sealed class SimplificationMetadataStatistics
 
     /// <summary>Mathematical walks run by the <c>NaN</c> fold (mission NAN).</summary>
     public long NaNMathematicalWalks;
+
+    /// <summary>Subtracted products whose sign the dual convention moved into their coefficient (mission DUAL).</summary>
+    public long DualNormalizedTerms;
+
+    /// <summary>Subtracted terms the dual convention examined and kept (no admitted direct coefficient, mission DUAL).</summary>
+    public long DualKeptTerms;
+
+    /// <summary>
+    /// Canonicalizations whose dual convention was suspended because the operation can run user code (review P1.2 of mission
+    /// DUAL, <c>ExpressionResourceBudget.UserCodeReachable</c>).
+    /// </summary>
+    public long DualSuspensions;
+
+    /// <summary>
+    /// Walks of an input made to decide whether an operation can run user code (<c>ExpressionUserCodeReach</c>, review of mission
+    /// DUAL): at most one per input of an operation chain that owns a decision.
+    /// </summary>
+    public long UserCodeReachScans;
+
+    /// <summary>
+    /// Objects those walks expanded: the distinct nodes and the auxiliary objects (member bindings, element initializers, switch cases,
+    /// catch blocks) of the inputs, each once per walk.
+    /// </summary>
+    public long UserCodeReachVisits;
 }
 
 public partial class ExpressionSimplifier

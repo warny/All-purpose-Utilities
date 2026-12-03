@@ -1273,6 +1273,9 @@ namespace Utils.Mathematics.Expressions
                 return Expression.Constant(Convert.ChangeType(0, left.Type), left.Type);
             }
 
+            // Mission DUAL: the negation of a product with an admitted coefficient is added with the opposite coefficient.
+            if (TryAddOppositeProduct(left, right.Operand, simplifiedLeft, simplifiedOperand, out Expression? added)) return added;
+
             BinaryExpression difference = Expression.Subtract(left, right.Operand);
             return simplifiedLeft is null
                 ? TransformCore(difference)
@@ -1293,6 +1296,9 @@ namespace Utils.Mathematics.Expressions
             {
                 return Expression.Constant(Convert.ChangeType(0, right.Type), right.Type);
             }
+
+            // Mission DUAL: the negation of a product with an admitted coefficient is added with the opposite coefficient.
+            if (TryAddOppositeProduct(right, left.Operand, simplifiedRight, simplifiedOperand, out Expression? added)) return added;
 
             BinaryExpression difference = Expression.Subtract(right, left.Operand);
             return simplifiedRight is null
@@ -3051,6 +3057,13 @@ namespace Utils.Mathematics.Expressions
         /// sub-chain can reach user code (so it is neither cached nor memoized) the work grows as 3^n (measured
         /// on a 12-term chain: 59,049 user <see cref="object.Equals(object?)"/> calls instead of 3).
         /// </para>
+        /// <para>
+        /// <b>Dual sign convention (mission DUAL).</b> For the built-in type, a subtracted product with an admitted direct
+        /// coefficient is not a negative group: its sign is carried by its coefficient (<c>a - (2 * x)</c> gives
+        /// <c>a + (-2 * x)</c>, <see cref="NormalizeSubtractedCoefficients"/>), and it is ordered as its magnitude subtracted
+        /// (<see cref="GetDualOrderingKey"/>), so a subtracted chain keeps the right-associated order above and its cost. Terms
+        /// without such a coefficient keep the <c>0 - term</c> representation.
+        /// </para>
         /// </remarks>
         private Expression CanonicalizeAdditiveExpression(ExpressionType nodeType, Expression left, Expression right, Type type)
         {
@@ -3129,6 +3142,11 @@ namespace Utils.Mathematics.Expressions
                 // Mission F3: the products of one sum factor whose sums are opposite, both orientations present once F has
                 // oriented the subtracted ones, merge their coefficients.
                 MergeOppositeFactorProducts(terms, type);
+
+                // Mission DUAL (§29): the sign of a subtracted product with an admitted direct coefficient is carried by the
+                // coefficient, a - (2 * y) giving a + (-2 * y); after the cancellations, the merges, F's orientation and F3, before
+                // the negated-sum test and the keys.
+                NormalizeSubtractedCoefficients(terms);
             }
 
             // Mission C3d: a sum whose terms are all subtracted is the negation of their sum, the form the levels build
@@ -3148,6 +3166,7 @@ namespace Utils.Mathematics.Expressions
             }
 
             var annotatedTerms = new List<AnnotatedAdditiveTerm>(terms.Count);
+            bool dualGrouping = false;
             foreach ((Expression term, bool isNegative) in terms)
             {
                 AdditiveGroupClass group = ClassifyForAdditiveGrouping(term);
@@ -3174,27 +3193,41 @@ namespace Utils.Mathematics.Expressions
                     ? GetCanonicalKeys(group.Arguments!, scopes, recordMetadata)
                     : null;
 
+                // Mission DUAL: a product whose coefficient carries the sign is ordered as its magnitude subtracted, so the
+                // order is that of the value class, and the one the subtracted form had (GetDualOrderingKey).
+                ExpressionCanonicalOrder.KeyNode key = GetCanonicalKey(term, scopes, recordMetadata);
+                bool ordersAsNegative = MergesMonomials
+                    ? GetDualOrderingKey(term, isNegative, key, scopes, out key)
+                    : isNegative;
+                dualGrouping |= ordersAsNegative && !isNegative;
+
                 annotatedTerms.Add(new AnnotatedAdditiveTerm(
                     term,
                     isNegative,
                     group.IsFunctionLike,
                     group.CategoryOrder,
-                    GetCanonicalKey(term, scopes, recordMetadata),
-                    argumentKeys));
+                    key,
+                    argumentKeys,
+                    ordersAsNegative));
             }
 
             // The comparisons consume the structural budget: a refusal raised inside the sort is restored (ETC R1a-Security).
             var orderedTerms = ExpressionResourceBudget.ToSortedList(annotatedTerms
                 .OrderBy(static term => term, AdditiveGroupingOrderComparer)
-                .ThenBy(static term => term.IsNegative ? 0 : 1)
+                .ThenBy(static term => term.OrdersAsNegative ? 0 : 1)
                 .ThenBy(static term => term.Key));
 
+            // Review P2.2 of mission DUAL: when a term carries its sign in its coefficient, the products of one factor are grouped by
+            // the magnitude of their coefficient, so c * f and (-c) * f cancel as c * f and its subtraction did (DualGroupingEqualityComparer).
+            IEqualityComparer<Expression> grouping = dualGrouping
+                ? (recordMetadata ? DualGroupingEqualityComparer.Instance : DualGroupingEqualityComparer.LookupOnly)
+                : (recordMetadata ? AdditiveGroupingEqualityComparer.Instance : AdditiveGroupingEqualityComparer.LookupOnly);
             var rebuiltTerms = new List<Expression>();
             var signedTerms = new List<(Expression Term, bool IsNegative)>();
-            foreach (var termGroup in orderedTerms.GroupBy(static term => term.Term, recordMetadata ? AdditiveGroupingEqualityComparer.Instance : AdditiveGroupingEqualityComparer.LookupOnly))
+            foreach (var termGroup in orderedTerms.GroupBy(static term => term.Term, grouping))
             {
                 signedTerms.Clear();
-                CollectUncancelledTerms(termGroup, signedTerms);
+                CollectUncancelledTerms(termGroup, signedTerms, dualGrouping);
                 if (signedTerms.Count > 0)
                 {
                     rebuiltTerms.Add(BuildAdditiveExpression(signedTerms, type));
@@ -3429,15 +3462,22 @@ namespace Utils.Mathematics.Expressions
         /// </summary>
         /// <param name="termGroup">The ordered terms of one group.</param>
         /// <param name="signedTerms">Receives the group's remaining signed terms; empty when the group cancels entirely.</param>
+        /// <param name="dualSigns">
+        /// Whether the group was formed by <see cref="DualGroupingEqualityComparer"/> (mission DUAL): the sign of a member is then
+        /// its value sign, the additive sign of a product with an admitted direct coefficient combined with the sign of that
+        /// coefficient (<see cref="IsEffectivelySubtracted"/>).
+        /// </param>
         /// <remarks>
         /// Every member of an opaque group is structurally equal to the others (the group was formed by
         /// <see cref="AdditiveGroupingEqualityComparer"/>), so <c>t - t</c> cancels, the identity
         /// <see cref="SubstractionOfEqualsElements"/> already applies; no further comparison is made, so no extra
         /// user code can run. A function-like group clusters distinct calls (for example <c>sin(x)</c> and
         /// <c>cos(x)</c>), so it is never cancelled here. Neither is a non-finite floating-point constant group:
-        /// <c>NaN - NaN</c> and <c>inf - inf</c> are not zero even symbolically.
+        /// <c>NaN - NaN</c> and <c>inf - inf</c> are not zero even symbolically. Under the dual convention the members are the
+        /// products <c>c * f</c> and <c>(-c) * f</c> of one factor: <c>(c * f) + ((-c) * f)</c> cancels as <c>(c * f) - (c * f)</c>
+        /// does, the same identity, since <c>(-c) * f</c> is bit for bit <c>-(c * f)</c> (§29.5).
         /// </remarks>
-        private static void CollectUncancelledTerms(IGrouping<Expression, AnnotatedAdditiveTerm> termGroup, List<(Expression Term, bool IsNegative)> signedTerms)
+        private static void CollectUncancelledTerms(IGrouping<Expression, AnnotatedAdditiveTerm> termGroup, List<(Expression Term, bool IsNegative)> signedTerms, bool dualSigns)
         {
             // A single enumeration of the group (as before P10): enumerating an IGrouping allocates an enumerator.
             int positiveCount = 0;
@@ -3445,7 +3485,7 @@ namespace Utils.Mathematics.Expressions
             foreach (AnnotatedAdditiveTerm term in termGroup)
             {
                 signedTerms.Add((term.Term, term.IsNegative));
-                if (term.IsNegative) negativeCount++;
+                if (IsEffectivelySubtracted(term.Term, term.IsNegative, dualSigns)) negativeCount++;
                 else positiveCount++;
             }
 
@@ -3461,7 +3501,7 @@ namespace Utils.Mathematics.Expressions
             for (int index = 0; index < signedTerms.Count; index++)
             {
                 (Expression Term, bool IsNegative) signedTerm = signedTerms[index];
-                if (signedTerm.IsNegative ? negativesToSkip-- > 0 : positivesToSkip-- > 0) continue;
+                if (IsEffectivelySubtracted(signedTerm.Term, signedTerm.IsNegative, dualSigns) ? negativesToSkip-- > 0 : positivesToSkip-- > 0) continue;
                 signedTerms[kept++] = signedTerm;
             }
 
@@ -3756,10 +3796,18 @@ namespace Utils.Mathematics.Expressions
             bool isFunctionLike,
             int categoryOrder,
             ExpressionCanonicalOrder.KeyNode key,
-            IReadOnlyList<ExpressionCanonicalOrder.KeyNode>? argumentKeys)
+            IReadOnlyList<ExpressionCanonicalOrder.KeyNode>? argumentKeys,
+            bool ordersAsNegative)
         {
             public Expression Term { get; } = term;
             public bool IsNegative { get; } = isNegative;
+
+            /// <summary>
+            /// Whether the sort places this term among the subtracted ones: <see cref="IsNegative"/>, or an added product whose
+            /// coefficient carries the sign under the dual convention (mission DUAL, <c>GetDualOrderingKey</c>), whose
+            /// <see cref="Key"/> is then the key of its magnitude.
+            /// </summary>
+            public bool OrdersAsNegative { get; } = ordersAsNegative;
 
             /// <summary>Whether this term classified as function-like (see <see cref="AdditiveGroupClass.IsFunctionLike"/>).</summary>
             public bool IsFunctionLike { get; } = isFunctionLike;

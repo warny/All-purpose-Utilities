@@ -293,8 +293,16 @@ public class ExpressionSimplifierFactoringSignConsistencyTests
     public void NegatedLeafMinusGroup_GivesTheFlatSum()
     {
         Expression q = Expression.Divide(B, E);
-        AssertOneStructure(
+        HistoricalSignConvention.Run(() => AssertOneStructure(
             "d + ((0 - (b / e)) + (0 - (-2 * c)))",
+            Sub(Neg(q), Sub(Mul(K(-2), C), D)),
+            Add(Sub(Neg(q), Mul(K(-2), C)), D),
+            Sub(D, Add(q, Mul(K(-2), C))),
+            Add(D, Sub(Neg(q), Mul(K(-2), C)))));
+
+        // Mission DUAL: the subtracted -2 * c carries its sign in its coefficient.
+        AssertOneStructure(
+            "d + ((0 - (b / e)) + (2 * c))",
             Sub(Neg(q), Sub(Mul(K(-2), C), D)),
             Add(Sub(Neg(q), Mul(K(-2), C)), D),
             Sub(D, Add(q, Mul(K(-2), C))),
@@ -342,14 +350,30 @@ public class ExpressionSimplifierFactoringSignConsistencyTests
     [TestMethod]
     public void SignedPairs_HaveOneOrientation()
     {
+        HistoricalSignConvention.Run(() =>
+        {
+            AssertOneCall(Add(Mul(K(2), X), Mul(K(2), Y)), "2 * (x + y)");
+            AssertOneCall(Sub(Mul(K(-2), X), Mul(K(2), Y)), "-(2 * (x + y))");
+            AssertOneCall(Add(Mul(K(-2), X), Mul(K(-2), Y)), "-(2 * (x + y))");
+            AssertOneCall(Add(Mul(K(-2), X), Mul(K(2), Y)), "2 * ((0 - x) + y)");
+            AssertOneCall(Sub(Mul(K(-2), X), Mul(K(-2), Y)), "2 * ((0 - x) + y)");
+            AssertOneCall(Sub(Mul(K(2), X), Mul(K(2), Y)), "2 * ((0 - y) + x)");
+            AssertOneCall(Neg(Sub(Mul(K(2), X), Mul(K(2), Y))), "2 * ((0 - x) + y)");
+            AssertOneCall(Neg(Sub(Mul(K(-2), X), Mul(K(2), Y))), "2 * (x + y)");
+            AssertOneCall(Add(Mul(K(-2), Add(X, Y)), Mul(K(-2), Z)), "-(2 * (x + (y + z)))");
+        });
+
+        // Mission DUAL.
         AssertOneCall(Add(Mul(K(2), X), Mul(K(2), Y)), "2 * (x + y)");
-        AssertOneCall(Sub(Mul(K(-2), X), Mul(K(2), Y)), "-(2 * (x + y))");
-        AssertOneCall(Add(Mul(K(-2), X), Mul(K(-2), Y)), "-(2 * (x + y))");
+        AssertOneCall(Sub(Mul(K(-2), X), Mul(K(2), Y)), "-2 * (x + y)");
+        AssertOneCall(Add(Mul(K(-2), X), Mul(K(-2), Y)), "-2 * (x + y)");
         AssertOneCall(Add(Mul(K(-2), X), Mul(K(2), Y)), "2 * ((0 - x) + y)");
         AssertOneCall(Sub(Mul(K(-2), X), Mul(K(-2), Y)), "2 * ((0 - x) + y)");
         AssertOneCall(Sub(Mul(K(2), X), Mul(K(2), Y)), "2 * ((0 - y) + x)");
         AssertOneCall(Neg(Sub(Mul(K(2), X), Mul(K(2), Y))), "2 * ((0 - x) + y)");
-        AssertOneCall(Neg(Sub(Mul(K(-2), X), Mul(K(2), Y))), "2 * (x + y)");
+        // Mission DUAL: the inner sum is the lone product -2 * (x + y), whose negation keeps its node (C1 is not part of the engine).
+        AssertOneCall(Neg(Sub(Mul(K(-2), X), Mul(K(2), Y))), "-(-2 * (x + y))");
+        // Mission DUAL: factored by the binary rule (F), whose negated coefficient sum gives -(2 * S), not by a canonicalization.
         AssertOneCall(Add(Mul(K(-2), Add(X, Y)), Mul(K(-2), Z)), "-(2 * (x + (y + z)))");
     }
 
@@ -501,7 +525,8 @@ public class ExpressionSimplifierFactoringSignConsistencyTests
 
     /// <summary>
     /// Each switch restores the result of master for its mechanism, and only for it (so a mutation of one decision is detected
-    /// by the tests above).
+    /// by the tests above). The references are the engine of #728, before the dual sign convention (mission DUAL), which is
+    /// switched off for them.
     /// </summary>
     [TestMethod]
     public void Switches_RestoreMasterPerMechanism()
@@ -510,6 +535,18 @@ public class ExpressionSimplifierFactoringSignConsistencyTests
         Expression k = Expression.Lambda(chain, parameters);
         Expression n = Sub(Neg(Expression.Divide(B, E)), Sub(Mul(K(-2), C), D));
         Expression f = Sub(Mul(K(-2), X), Mul(K(-2), Y));
+        HistoricalSignConvention.Run(() => AssertPerMechanism(k, n, f));
+
+        Assert.AreEqual("d + ((0 - (b / e)) + (2 * c))", Text(S(n)));
+        Assert.AreEqual("2 * ((0 - x) + y)", Text(S(f)));
+    }
+
+    /// <summary>The results of <see cref="Switches_RestoreMasterPerMechanism"/> with one mechanism switched off at a time.</summary>
+    /// <param name="k">The K source.</param>
+    /// <param name="n">The N source.</param>
+    /// <param name="f">The F source.</param>
+    private static void AssertPerMechanism(Expression k, Expression n, Expression f)
+    {
         WithSwitches(true, false, false, () =>
         {
             Assert.AreEqual("(u, v, a001, a002, a003, a004) => (u + v) * (((a001 + a002) + a003) + a004)", Text(S(k)));
@@ -523,6 +560,7 @@ public class ExpressionSimplifierFactoringSignConsistencyTests
         });
         WithSwitches(false, false, true, () => Assert.AreEqual("-2 * ((0 - y) + x)", Text(S(f))));
         Assert.AreEqual("2 * ((0 - x) + y)", Text(S(f)));
+        Assert.AreEqual("d + ((0 - (b / e)) + (0 - (-2 * c)))", Text(S(n)));
     }
 
     /// <summary>

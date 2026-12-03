@@ -11,8 +11,8 @@ namespace ExpressionSimplifierAudit;
 internal static partial class Campaigns
 {
     /// <summary>
-    /// The internal switch of the latest mission, read by reflection: the sign normalizations V1b and C1 (§25,
-    /// <c>SignNormalizationDisabled</c>) when the checkout has them, the multiplicative DAG guards (§24,
+    /// The internal switch of the latest mission, read by reflection: the dual sign convention (§29,
+    /// <c>DualSignConventionDisabled</c>) when the checkout has it, the multiplicative DAG guards (§24,
     /// <c>MultiplicativeDagGuardDisabled</c>), the binary pair finishing (mission B,
     /// <c>RefusedBinaryFinishingDisabled</c>), otherwise the suffix finishing (mission M4, <c>RefusedSuffixFinishingDisabled</c>);
     /// <see langword="null"/> on a checkout that has none. <c>S5_REFERENCE_SWITCH</c> names another one.
@@ -20,7 +20,7 @@ internal static partial class Campaigns
     private static readonly PropertyInfo? SuffixFinishingSwitch =
         (Environment.GetEnvironmentVariable("S5_REFERENCE_SWITCH") is { Length: > 0 } name
             ? typeof(ExpressionSimplifier).GetProperty(name, BindingFlags.NonPublic | BindingFlags.Static) : null)
-        ?? typeof(ExpressionSimplifier).GetProperty("SignNormalizationDisabled", BindingFlags.NonPublic | BindingFlags.Static)
+        ?? typeof(ExpressionSimplifier).GetProperty("DualSignConventionDisabled", BindingFlags.NonPublic | BindingFlags.Static)
         ?? typeof(ExpressionSimplifier).GetProperty("MultiplicativeDagGuardDisabled", BindingFlags.NonPublic | BindingFlags.Static)
         ?? typeof(ExpressionSimplifier).GetProperty("RefusedBinaryFinishingDisabled", BindingFlags.NonPublic | BindingFlags.Static)
         ?? typeof(ExpressionSimplifier).GetProperty("RefusedSuffixFinishingDisabled", BindingFlags.NonPublic | BindingFlags.Static);

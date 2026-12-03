@@ -27,6 +27,9 @@ public static class Program
 
     private static readonly ParameterExpression[] Xs = Enumerable.Range(0, 64).Select(i => Expression.Parameter(typeof(double), "x" + i)).ToArray();
 
+    /// <summary>The shared product <c>2 * (x1 * x2)</c> of the <c>dualshared16</c> scenario (mission DUAL).</summary>
+    private static readonly Expression SharedProduct = Expression.Multiply(Expression.Constant(2.0), Expression.Multiply(Xs[1], Xs[2]));
+
     /// <summary>
     /// The scenarios: <c>ext-root</c> isolates the fixed cost of a public operation (an opaque root, a single visit); the others
     /// grow the number of visited nodes, so a per-node cost shows as a drift proportional to their size.
@@ -56,6 +59,23 @@ public static class Program
         ["refused16"] = () => Simplify(Enumerable.Range(1, 16).Select(i => (Expression)Expression.Multiply(Xs[0], Xs[i])).Aggregate((Expression)Expression.Subtract(Expression.Constant(2.0), Expression.Constant(1.0)), Expression.Add)),
         ["refusednone16"] = () => Simplify(Enumerable.Range(1, 16).Select(i => (Expression)Expression.Multiply(Xs[i], Xs[i + 20])).Aggregate((Expression)Expression.Subtract(Expression.Constant(2.0), Expression.Constant(1.0)), Expression.Add)),
         ["mixsign16"] = () => Simplify(Enumerable.Range(0, 16).Select(i => (Expression)Expression.Multiply(Expression.Constant(i % 4 < 2 ? 2.0 : -2.0), Xs[i])).Aggregate(Expression.Add)),
+        // Mission DUAL (§29): subtracted products with positive, negative and mixed coefficients, without a coefficient, a shared
+        // product, factored products, quotient products, and groups simplified then inverted.
+        ["dualsubpos16"] = () => Simplify(Enumerable.Range(1, 16).Select(i => (Expression)Expression.Multiply(Expression.Constant(i + 1.0), Xs[i])).Prepend(Expression.Divide(Xs[0], Xs[63])).Aggregate(Expression.Subtract)),
+        ["dualsubpos16x2"] = () => SimplifyTwice(Enumerable.Range(1, 16).Select(i => (Expression)Expression.Multiply(Expression.Constant(i + 1.0), Xs[i])).Prepend(Expression.Divide(Xs[0], Xs[63])).Aggregate(Expression.Subtract)),
+        ["dualsubneg16"] = () => Simplify(Enumerable.Range(1, 16).Select(i => (Expression)Expression.Multiply(Expression.Constant(-(i + 1.0)), Xs[i])).Prepend(Expression.Divide(Xs[0], Xs[63])).Aggregate(Expression.Subtract)),
+        ["dualmix16"] = () => Simplify(Enumerable.Range(1, 16).Aggregate((Expression)Expression.Divide(Xs[0], Xs[63]), static (acc, i) => (i % 4) switch
+        {
+            0 => Expression.Subtract(acc, Expression.Multiply(Expression.Constant(i + 1.0), Xs[i])),
+            1 => Expression.Add(acc, Expression.Multiply(Expression.Constant(-(i + 1.0)), Xs[i])),
+            2 => Expression.Subtract(acc, Expression.Multiply(Expression.Constant(-(i + 1.0)), Xs[i])),
+            _ => Expression.Add(acc, Expression.Multiply(Expression.Constant(i + 1.0), Xs[i])),
+        })),
+        ["dualnocoef16"] = () => Simplify(Enumerable.Range(1, 16).Select(i => (Expression)Expression.Multiply(Xs[i], Xs[i + 20])).Prepend(Expression.Divide(Xs[0], Xs[63])).Aggregate(Expression.Subtract)),
+        ["dualshared16"] = () => Simplify(Enumerable.Range(1, 16).Aggregate((Expression)Expression.Divide(Xs[0], Xs[63]), static (acc, i) => i % 2 == 1 ? Expression.Subtract(acc, SharedProduct) : Expression.Add(acc, SharedProduct))),
+        ["dualfactored16"] = () => Simplify(Enumerable.Range(1, 16).Select(i => (Expression)Expression.Multiply(Expression.Constant(2.0), Expression.Add(Xs[i], Xs[62]))).Prepend(Expression.Divide(Xs[0], Xs[63])).Aggregate(Expression.Subtract)),
+        ["dualquot16"] = () => Simplify(Enumerable.Range(1, 16).Select(i => (Expression)Expression.Multiply(Expression.Constant(i + 1.0), Expression.Divide(Xs[i], Xs[61]))).Prepend(Expression.Divide(Xs[0], Xs[63])).Aggregate(Expression.Subtract)),
+        ["dualinv8"] = () => Simplify(Enumerable.Range(1, 8).Aggregate((Expression)Expression.Divide(Xs[0], Xs[63]), static (acc, i) => Expression.Negate(Expression.Subtract(acc, Expression.Multiply(Expression.Constant(i + 1.0), Xs[i]))))),
         ["coef2"] = () => Simplify(Expression.Add(Expression.Multiply(Xs[0], Expression.Add(Xs[1], Expression.Constant(0.0))), Xs[0])),
         ["refusedcall"] = () => Simplify(Expression.Add(Expression.Call(typeof(Math).GetMethod(nameof(Math.Sin), [typeof(double)])!, Expression.Subtract(Expression.Subtract(Expression.Subtract(Expression.Constant(2.0), Expression.Constant(10.0)), Xs[2]), Expression.Multiply(Xs[0], Xs[2]))), Xs[1])),
         // Mission M4 (SimplifierFlatten.md §22): refused chains whose canonical result ends with a factorable suffix, with and

@@ -22,6 +22,14 @@ namespace UtilsTest.Mathematics.Expressions;
 /// scenarios (an extension node is unknown code, never rewritten since R1b) assert the new read counts, bounded by their
 /// former baseline values.
 /// </para>
+/// <para>
+/// Mission DUAL (<c>docs/expressions/SimplifierFlatten.md</c> §29, review P1.2): every expectation of this class is still the one
+/// of <c>master</c> <c>faad13a2</c>, with the dual sign convention on. An operation whose input holds a constant whose comparison
+/// may call user code keeps the historical canonicalization, nested operations included, so the user calls, their order, their
+/// arguments, their answers, their exceptions and the trees are unchanged. Only the chains whose opaque value is a plain
+/// <see cref="object"/> (whose equality is reference identity, not user code) take the convention; their historical trees are
+/// asserted with the convention switched off (<see cref="HistoricalSignConvention"/>).
+/// </para>
 /// </summary>
 [TestClass]
 public class ExpressionSimplifierOpaqueConstantInvariantTests
@@ -360,6 +368,11 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
     /// <summary>
     /// An opaque constant that is never compared (a single opaque term) runs no user code, and its chain simplifies
     /// to the same tree as the same chain over a known-safe constant; free and bound-lambda forms agree.
+    /// <para>
+    /// Mission DUAL (review P1.2): the known-safe control takes the dual convention, the opaque chain (a constant whose comparison
+    /// may call user code) keeps the historical canonicalization, so the opaque chain matches the control on the historical engine.
+    /// This is an observable consequence of the user-code guard, listed in §29.14 for validation.
+    /// </para>
     /// </summary>
     [TestMethod]
     public void UncomparedOpaqueTerm_RunsNoUserCodeAndMatchesSafeControl()
@@ -370,7 +383,9 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
         (Expression safeChain, ParameterExpression[] safeParameters) = MixedChain(8, "safe", null);
 
         Expression opaqueResult = Simplify(opaqueChain);
-        Expression safeResult = Simplify(safeChain);
+        Expression safeResult = HistoricalSignConvention.Run(() => Simplify(safeChain));
+        Assert.AreEqual(opaqueResult.ToString(), HistoricalSignConvention.Run(() => Simplify(opaqueChain)).ToString());
+        Assert.AreNotEqual(safeResult.ToString(), Simplify(safeChain).ToString(), "the known-safe control takes the convention");
         var lambda = (LambdaExpression)Simplify(Expression.Lambda(opaqueChain, parameters));
 
         Assert.AreEqual(0, log.Count);
@@ -587,7 +602,9 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
     /// A custom operator and an unsupported node next to an opaque term keep their baseline trees. Since ETC R1b (C-06) the
     /// custom operator is user code: it and every term reading a parameter keep their source order, and only the inert
     /// opaque term (constants only) is moved before them. The conditional chain has no such term and keeps the baseline
-    /// tree (re-measured on <c>master</c> with the carrier of <see cref="SafeOpaqueTerm"/>).
+    /// tree (re-measured on <c>master</c> with the carrier of <see cref="SafeOpaqueTerm"/>). Mission DUAL: the opaque value is a
+    /// plain <see cref="object"/>, whose equality is not user code, so the inert products take the dual convention; the baseline
+    /// trees are those of the historical engine.
     /// </summary>
     [TestMethod]
     public void CustomOperatorAndUnsupportedNode_KeepBaselineTrees()
@@ -596,12 +613,92 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
         Expression[] terms = xs.Select((x, i) => (Expression)Expression.Multiply(Expression.Constant((double)(i + 2)), x)).ToArray();
         terms[1] = Expression.Multiply(Expression.Constant(3.0), xs[1], typeof(ExpressionSimplifierOpaqueConstantInvariantTests).GetMethod(nameof(CustomMultiply)));
         terms[^1] = OpaqueTerm(100, new object());
-        Expression custom = Simplify(LeftChain(terms, Expression.Subtract));
+        Expression customSource = LeftChain(terms, Expression.Subtract);
+        Expression custom = HistoricalSignConvention.Run(() => Simplify(customSource));
+        Expression customDual = Simplify(customSource);
 
         terms[1] = Expression.Condition(Expression.GreaterThan(xs[1], Expression.Constant(0.0)), xs[1], Expression.Constant(2.0));
-        Expression conditional = Simplify(LeftChain(terms, Expression.Subtract));
+        Expression conditionalSource = LeftChain(terms, Expression.Subtract);
+        Expression conditional = HistoricalSignConvention.Run(() => Simplify(conditionalSource));
+        Expression conditionalDual = Simplify(conditionalSource);
 
         Assert.AreEqual("((0 - (100 * Truncate(((value(System.Object) As Nullable`1) ?? 1)))) + ((2 * x0) + ((0 - (3 * x1)) + ((0 - (4 * x2)) + ((0 - (5 * x3)) + (0 - (6 * x4)))))))", custom.ToString());
         Assert.AreEqual("((2 * x0) + ((0 - (4 * x2)) + ((0 - (5 * x3)) + ((0 - (6 * x4)) + ((0 - (100 * Truncate(((value(System.Object) As Nullable`1) ?? 1)))) + (0 - IIF((x1 > 0), x1, 2)))))))", conditional.ToString());
+
+        // The dual convention: the custom operator keeps its subtraction (it is pinned), the inert products carry their sign.
+        Assert.AreEqual("((-100 * Truncate(((value(System.Object) As Nullable`1) ?? 1))) + ((2 * x0) + ((0 - (3 * x1)) + ((0 - (4 * x2)) + ((0 - (5 * x3)) + (0 - (6 * x4)))))))", customDual.ToString());
+        Assert.AreEqual("((2 * x0) + ((-4 * x2) + ((-5 * x3) + ((-6 * x4) + ((-100 * Truncate(((value(System.Object) As Nullable`1) ?? 1))) + (0 - IIF((x1 > 0), x1, 2)))))))", conditionalDual.ToString());
+    }
+
+    /// <summary>
+    /// Review P1.2 of mission DUAL: with the convention on or off, an operation that can run user code makes exactly the same
+    /// user calls (order, receiver, argument, answer), raises the same exception and builds the same tree, nested comparisons and
+    /// re-entrant public calls included; the reference is the historical engine (<see cref="HistoricalSignConvention"/>).
+    /// </summary>
+    /// <param name="n">The number of terms.</param>
+    /// <param name="firstSortsLast">Whether the first term sorts last.</param>
+    /// <param name="behavior">The behavior of the constants' <see cref="object.Equals(object?)"/>.</param>
+    [TestMethod]
+    [DataRow(6, false, "reference")]
+    [DataRow(8, true, "reference")]
+    [DataRow(8, true, "asymmetric")]
+    [DataRow(7, true, "nontransitive")]
+    [DataRow(8, true, "countdependent")]
+    [DataRow(6, true, "receiver")]
+    [DataRow(8, true, "throwAt40")]
+    [DataRow(6, true, "throwReceiver3")]
+    [DataRow(6, false, "reentrantSimplify")]
+    [DataRow(6, true, "reentrantCompare")]
+    public void UserCalls_AreThoseOfTheHistoricalEngine(int n, bool firstSortsLast, string behavior)
+    {
+        (List<string> Log, string Result) Run()
+        {
+            var log = new List<string>();
+            int calls = 0;
+            Func<LoggingConstant, object?, bool> answer = behavior switch
+            {
+                "reference" => (self, other) => ReferenceEquals(self, other),
+                "asymmetric" => (self, other) => other is LoggingConstant o && string.CompareOrdinal(self.Id, o.Id) < 0,
+                "nontransitive" => (self, other) => other is LoggingConstant o && Math.Abs(self.Id[^1] - o.Id[^1]) == 1,
+                "countdependent" => (_, _) => ++calls % 2 == 0,
+                "receiver" => (self, _) => self.Id == "u0",
+                "throwAt40" => (self, other) => ++calls == 40 ? throw new LoggingConstantException(self.Id + "~" + (other as LoggingConstant)?.Id) : false,
+                "throwReceiver3" => (self, other) => self.Id == "u3" ? throw new LoggingConstantException(self.Id + "~" + (other as LoggingConstant)?.Id) : false,
+                "reentrantSimplify" => (self, _) =>
+                {
+                    log.Add(Simplify(OpaqueChain(3, false, j => new LoggingConstant(self.Id + "n" + j, log), Expression.Subtract)).ToString().Length.ToString());
+                    ParameterExpression[] ys = Enumerable.Range(0, 3).Select(i => Expression.Parameter(typeof(double), "y" + i)).ToArray();
+                    log.Add(Simplify(LeftChain(ys.Select((y, i) => (Expression)Expression.Multiply(Expression.Constant(i + 2.0), y)).ToArray(), Expression.Subtract)).ToString());
+                    return false;
+                },
+                "reentrantCompare" => (_, _) =>
+                {
+                    log.Add(ExpressionComparer.Default.Equals(MixedChain(4, new object(), null).Chain, MixedChain(4, new object(), null).Chain).ToString());
+                    return false;
+                },
+                _ => throw new ArgumentOutOfRangeException(nameof(behavior)),
+            };
+
+            Expression source = OpaqueChain(n, firstSortsLast, i => new LoggingConstant("u" + i, log, answer), Expression.Subtract);
+            string result;
+            try
+            {
+                result = Simplify(source).ToString();
+            }
+            catch (Exception exception)
+            {
+                while (exception.InnerException is not null) exception = exception.InnerException;
+                result = exception.GetType().Name + ": " + exception.Message;
+            }
+
+            return (log, result);
+        }
+
+        (List<string> historicalLog, string historicalResult) = HistoricalSignConvention.Run(Run);
+        (List<string> log, string result) = Run();
+
+        Assert.IsTrue(historicalLog.Count > 0, "the scenario calls user code");
+        CollectionAssert.AreEqual(historicalLog, log, string.Join(" ", log));
+        Assert.AreEqual(historicalResult, result);
     }
 }

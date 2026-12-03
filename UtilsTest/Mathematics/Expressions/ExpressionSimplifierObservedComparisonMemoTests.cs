@@ -437,6 +437,12 @@ public class ExpressionSimplifierObservedComparisonMemoTests
     /// A chain whose only opaque term is never compared costs exactly the comparer simplifications of the same chain
     /// over a known-safe constant: the factor probe no longer simplifies such a sub-chain twice per decision. Before
     /// P15 the opaque chain cost 8,429 comparer simplifications against 2,104 for n = 6.
+    /// <para>
+    /// Mission DUAL (review P1.2): the equality holds on the historical engine. Under the dual convention the known-safe control
+    /// takes the convention and costs less, while the opaque chain (a constant whose comparison may call user code) keeps the
+    /// historical canonicalization: it costs exactly what its control costs on the historical engine (listed in §29.14 for
+    /// validation).
+    /// </para>
     /// </summary>
     /// <param name="n">The number of terms.</param>
     [TestMethod]
@@ -445,10 +451,17 @@ public class ExpressionSimplifierObservedComparisonMemoTests
     [DataRow(8)]
     public void UncomparedOpaqueTerm_CostsTheSameAsSafeControl(int n)
     {
-        int opaque = CountComparerSimplifications(TailSortedChain(n, new CountingConstant()));
-        int safe = CountComparerSimplifications(TailSortedChain(n, "safe"));
+        HistoricalSignConvention.Run(() =>
+        {
+            int historicalOpaque = CountComparerSimplifications(TailSortedChain(n, new CountingConstant()));
+            int historicalSafe = CountComparerSimplifications(TailSortedChain(n, "safe"));
+            Assert.AreEqual(historicalSafe, historicalOpaque);
+        });
 
+        int opaque = CountComparerSimplifications(TailSortedChain(n, new CountingConstant()));
+        int safe = HistoricalSignConvention.Run(() => CountComparerSimplifications(TailSortedChain(n, "safe")));
         Assert.AreEqual(safe, opaque);
+        Assert.IsTrue(CountComparerSimplifications(TailSortedChain(n, "safe")) <= safe, "the convention does not add comparer work to the control");
     }
 
     /// <summary>

@@ -383,6 +383,32 @@ Products of opposite sum factors (F3) are merged as well: `(4 * (y - x)) + (2 * 
 `q - t` again. `ExpressionComparer` does not identify such a source with its merged result (its own simplification merges
 nothing, as for the binary finishing): compare simplified trees. The record is in `docs/expressions/SimplifierFlatten.md` §27.
 
+## Expression engine: dual sign convention (mission DUAL)
+
+Behavior change of `ExpressionSimplifier` (and of `ExpressionComparer`, which simplifies first); no public signature and no option
+changed. Inside a simplified sum, the sign of a subtracted product with a numeric coefficient is carried by the coefficient:
+
+- `a - 2*x` gives `a + (-2 * x)` (1.x: `a + (0 - (2 * x))`); `a - (-2*x)` gives `a + (2 * x)`; `a + -(2*x)` and `a + (-2)*x` give the
+  same tree; `0 - 2*x` gives `-2 * x` (1.x: `-(2 * x)`). A chain of subtracted products is a chain of added products with negative
+  coefficients, in the order of the magnitudes: `x - 3*y - 4*z` gives `x + ((-3 * y) + (-4 * z))` (1.x:
+  `x + ((0 - (3 * y)) + (0 - (4 * z)))`).
+- Terms without such a coefficient keep their form (`a - x` gives `(0 - x) + a`, `a - x/y` keeps `0 - (x / y)`); so do `decimal`,
+  unsigned, nullable and checked products, custom operators, and terms that call user code or may throw.
+- A lone negation keeps its node: `-(2*x)` and `-(-2*x)` are unchanged, and `-((-2*x) - 2*y)` gives `-(-2 * (x + y))` (1.x:
+  `2 * (x + y)`).
+- A sum whose terms all carry their sign in a coefficient is no longer rebuilt as a negated sum: `-(3*x) - 4*y` gives
+  `(-3 * x) + (-4 * y)` (1.x: `-((3 * x) + (4 * y))`).
+- A class derived from `ExpressionSimplifier` keeps the 1.x additive forms (`0 - (2 * x)`).
+- A tree holding a constant whose comparison may call user code (a value of a type overriding `Equals` or `GetHashCode`, a record,
+  a structure other than a primitive, a numeric-like or convertible reference type) keeps the 1.x additive forms, nested and re-entrant simplifications included, so the calls of
+  that constant's `Equals` during a simplification are exactly those of 1.x (number, order, receiver, argument, exception). A
+  closure or a plain `object` constant is not user code and takes the new forms.
+
+The values, types, exceptions and evaluation order are unchanged (bit for bit on `float` and `double`, modular on the integers).
+Code that compares simplified trees by their text or structure may need new expected values, and the public comparer now
+identifies sums that differ only by the placement of such a sign (`x + (-2 * y)` and `x + -(2 * y)`). The record is in
+`docs/expressions/SimplifierFlatten.md` §29.
+
 ## Expression engine: injectable transformation tracing (additive)
 
 New public API in `Utils.Expressions`, without behavior change for code that does not use it: `ExpressionTransformTracing`
