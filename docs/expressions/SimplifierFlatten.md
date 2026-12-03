@@ -5873,7 +5873,7 @@ by value).
 | D2 (guard kept) | 0 / 21 | 0 | identical but one | 0 | 1,112,689 | 0 |
 | D2g | 0 / 21 | 0 | identical but one | 15 (`e`, `o`, `z`: the dual form) | 3,110 | 0 |
 | D1g | 0 / 16,321 | 0 | identical but one | 15 (idem) | 3,110 | 0 |
-| D3g | 0 / 0 | 0 | — | — | — | — |
+| D3g | 0 / 0 | 0 | not run | not run | not run | not run |
 
 "Identical but one": the harness's own expectation that a simplification propagates a throwing `Equals` (it is no longer called);
 the same under the four `NaN` configurations and the permissive policy. No category or multi-pass case changed.

@@ -14,7 +14,8 @@ change of contract below is a proposal awaiting the owner's decision.
   the `OCE_EQ_VARIANT` environment variable read once by `Utils.Expressions.OceAuditVariant`. Unset or `master`, the engine is
   `master` (171 of 171 user-call scenarios and every probe identical, allocations aside); an unknown value throws a `TypeInitializationException`,
   and the audit harness and the probes refuse a requested variant the engine does not have (exit code 2).
-- Reproductions rebuilt for this mission (the DUAL probes lived in a deleted job directory):
+- Reproductions rebuilt for this mission (the DUAL probes lived in a deleted job directory), kept in
+  `tests/OpaqueConstantEqualityProbes` with the comparison scripts and the campaign and mutation scripts:
   - `callprobe`, the 171 user-call scenarios of §29.14.2 (15 `Equals` behaviors × 8 chain shapes, the mixed chain, the P16
     negated addition and the public comparer), rebuilt from the recorded output format; on `master` its output is identical, line
     for line, to the record of PR #732 (`E:\projets\dual-audit\calls-final\master.txt`);
@@ -442,7 +443,7 @@ the three other paths. Four options were measured:
 | 1. Historical | `D2` | as `master` | calls as D2g (no user call in a simplification), trees of the historical canonicalization (36 changed: merges a user equality decided) | `master` costs (`z16` 1,112,689 visits) |
 | 2. Limited to the remaining categories | `D2g`, `D1g` | conversions, foreign reflection, extension nodes; opaque values with object-like equality no longer count | 0 user call in a simplification; the dual form | polynomial: `z16` 3,110 visits (its control `k`), `o32` 43,448, `r32` 43,419 |
 | 3. Off only in algebraic decisions proven safe | — | equivalent to 2 here: every remaining category is a category the convention itself must not touch | | |
-| 4. Removed in algebraic operations | `D2g0` | none | identical to D2g on the 171 scenarios (none holds a conversion or an extension) | ⟨D2g0⟩ |
+| 4. Removed in algebraic operations | `D2g0` | none | identical to D2g on the 171 scenarios (none holds a conversion or an extension) | identical to option 2 (`z`, `o`, `r` at 8, 16, 32 terms): removing the rest of the guard gains nothing |
 
 Option 4 is not admissible: an extension node or a convertible value would reach the user code of its own path while the
 convention rewrites around it; `OceVariantContractTests.Guard_StillCoversTheRemainingUserCode` fails under it (mutation M08,
