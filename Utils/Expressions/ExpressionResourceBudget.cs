@@ -503,7 +503,7 @@ internal static class ExpressionResourceBudget
         /// <summary>The second input the pending decision is made on, or <see langword="null"/>.</summary>
         public System.Linq.Expressions.Expression? UserCodeSecondRoot;
 
-        /// <summary>Whether a nested operation inherits the decision of the innermost one (an engine owner, no user code running).</summary>
+        /// <summary>Whether a nested operation inherits a negative decision of the innermost one (its owner is an engine instance of the exact built-in types).</summary>
         public bool UserCodeInherits;
 
         /// <summary>Makes the pending user-code decision of the innermost operation, once, and returns it.</summary>
@@ -524,8 +524,8 @@ internal static class ExpressionResourceBudget
 
         /// <summary>
         /// Sets the user-code decision of an operation being opened (see <see cref="UserCodeReachable"/>): an operation nested in
-        /// one that may run user code may too; one nested in an engine operation that cannot, while no user code runs, cannot
-        /// either; any other operation decides on its own inputs, when it first needs to.
+        /// one that may run user code may too; one nested in an engine operation that cannot, cannot either; any other operation
+        /// decides on its own inputs, when it first needs to.
         /// </summary>
         /// <param name="owner">The entering instance.</param>
         /// <param name="root">The first input, or <see langword="null"/>.</param>

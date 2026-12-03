@@ -5494,6 +5494,14 @@ of user-code terms cost 3^n `Equals` calls: 59,048 instead of 3 for 12 terms), a
 convention (`CarriesDualSign`). `signs`: same records, distinct forms 52 → 28, 0 bound association-dependent placement; multi-pass
 cases 94 → 92 free / 92 → 90 bound, none added under the four `NaN` configurations and the permissive policy. C2 is not part of
 the engine; lone products keep their competing forms (§29.12). Record: `docs/expressions/SimplifierFlatten.md` §29.
+
+**Review round 1 (2026-12-03, §29.14).** The historical expectations of the nine re-pinned classes are restored on the historical
+engine next to the dual ones. The user calls the engine makes while simplifying had changed silently (96 of 171 probe scenarios:
+other receivers, other exceptions; the normalization alone is the cause): an operation whose input can run user code now keeps the
+historical canonicalization, nested operations included, and the 171 scenarios are those of `master` again; its price (the
+opaque families keep the costs of `master`, the form depends on the presence of such a constant) is an open arbitration, with
+three alternatives in §29.14.2. A lost final cancellation (`5w - 2(x/y) + 2(x/y)`) is fixed by grouping the products of one factor by
+the magnitude of their coefficient; the construction site no longer prepares a kept form twice.
 ## Execution-optimizer stages
 
 These remain separate from the simplifier stages above.

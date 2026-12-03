@@ -38,8 +38,11 @@ namespace Utils.Expressions;
 /// </remarks>
 internal static class ExpressionUserCodeReach
 {
-    /// <summary>The decision per runtime type of a constant value (types are never collected while a decision references them weakly).</summary>
+    /// <summary>The decision per runtime type of a constant value (held weakly, so a collectible type can still be unloaded).</summary>
     private static readonly ConditionalWeakTable<Type, StrongBox<bool>> TypeDecisions = new();
+
+    /// <summary>The native numeric types, whose constants the comparer compares by their exact value, never by their own methods.</summary>
+    private static readonly HashSet<Type> NumericTypes = [.. Types.Number];
 
     /// <summary>Determines whether simplifying or comparing <paramref name="root"/> can run user code.</summary>
     /// <param name="root">The tree, or <see langword="null"/>.</param>
@@ -167,12 +170,7 @@ internal static class ExpressionUserCodeReach
     /// <returns><see langword="true"/> when its value may run user code when compared or hashed.</returns>
     internal static bool MayRunUserCode(ConstantExpression constant)
     {
-        if (constant.Value is not { } value) return false;
-        foreach (Type numeric in Types.Number)
-        {
-            if (ReferenceEquals(numeric, constant.Type)) return false;
-        }
-
+        if (constant.Value is not { } value || NumericTypes.Contains(constant.Type)) return false;
         if (ExpressionComparer.IsKnownSafeConstantValue(value)) return false;
         return TypeMayRunUserCode(value.GetType());
     }

@@ -13,8 +13,12 @@ All notable changes to this project will be documented in this file.
   their form. The convention commutes with the inversion of a group, so association-equivalent sources keep one structure (`signs`:
   distinct forms 52 → 28, 0 association-dependent placement with bound parameters, as before).
 - The terms of a canonical sum are ordered by the magnitude of their coefficient, as the subtracted form was: `x0/q - 2*x1 - 3*x2 -
-  …` keeps its order and its cost; on chains of opaque terms whose `Equals` is user code the simplifier calls it far less often
-  (12 terms: 3 calls for both placements, where `x0 + (-3)*x1 + …` cost 59,048 calls before).
+  …` keeps its order and its cost.
+- An operation whose input holds a constant whose comparison may call user code (a type overriding `Equals` or `GetHashCode`, a
+  record, a structure other than a primitive) keeps the historical additive canonicalization, nested and re-entrant operations
+  included: the calls the simplifier makes to that code (number, order, receiver, argument, answer, exception) are those of the
+  previous version. Opposite products of one factor cancel whatever the placement of their sign (`5*w - 2*(x/y) + 2*(x/y)` gives
+  `5 * w`).
 - A negation built around a sum is flattened when the convention would add one of its terms (`(-q) - (2*z - (-2*y))` now gives the
   flat sum every other association gives), and `u + -(c * v)` with `u` a product with a coefficient is rebuilt as `u + ((-c) * v)`,
   so a refused chain of subtracted factored products (`q - 2*(x1 + z) - 2*(x2 + z) - …`) is still factored in one call.

@@ -399,10 +399,14 @@ changed. Inside a simplified sum, the sign of a subtracted product with a numeri
 - A sum whose terms all carry their sign in a coefficient is no longer rebuilt as a negated sum: `-(3*x) - 4*y` gives
   `(-3 * x) + (-4 * y)` (1.x: `-((3 * x) + (4 * y))`).
 - A class derived from `ExpressionSimplifier` keeps the 1.x additive forms (`0 - (2 * x)`).
+- A tree holding a constant whose comparison may call user code (a value of a type overriding `Equals` or `GetHashCode`, a record,
+  a structure other than a primitive) keeps the 1.x additive forms, nested and re-entrant simplifications included, so the calls of
+  that constant's `Equals` during a simplification are exactly those of 1.x (number, order, receiver, argument, exception). A
+  closure or a plain `object` constant is not user code and takes the new forms.
 
 The values, types, exceptions and evaluation order are unchanged (bit for bit on `float` and `double`, modular on the integers).
-Code that compares simplified trees by their text or structure may need new expected values; code that counted the calls of a
-constant's `Equals` during a simplification sees fewer of them on subtracted chains. The record is in
+Code that compares simplified trees by their text or structure may need new expected values, and the public comparer now
+identifies sums that differ only by the placement of such a sign (`x + (-2 * y)` and `x + -(2 * y)`). The record is in
 `docs/expressions/SimplifierFlatten.md` §29.
 
 ## Expression engine: injectable transformation tracing (additive)
