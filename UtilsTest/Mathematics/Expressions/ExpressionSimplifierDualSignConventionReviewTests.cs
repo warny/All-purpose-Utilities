@@ -449,6 +449,183 @@ public class ExpressionSimplifierDualSignConventionReviewTests
         foreach (Expression holder in holders) Assert.IsTrue(ExpressionUserCodeReach.MayReachUserCode(holder), holder.NodeType.ToString());
     }
 
+    /// <summary>A base type overriding <see cref="Equals(object?)"/> and <see cref="GetHashCode"/>.</summary>
+    private class OverridingBase
+    {
+        /// <inheritdoc/>
+        public override bool Equals(object? obj) => ReferenceEquals(this, obj);
+
+        /// <inheritdoc/>
+        public override int GetHashCode() => 7;
+    }
+
+    /// <summary>A type inheriting the overrides of its base.</summary>
+    private sealed class InheritingOverride : OverridingBase
+    {
+    }
+
+    /// <summary>A type hiding <see cref="object.Equals(object?)"/> instead of overriding it.</summary>
+    private sealed class HidingEquals
+    {
+        /// <summary>Hides the equality of <see cref="object"/> (never called through a virtual call).</summary>
+        /// <param name="obj">The other object.</param>
+        /// <returns>Always <see langword="false"/>.</returns>
+        public new bool Equals(object? obj) => false;
+    }
+
+    /// <summary>A type with a typed equality only (<see cref="IEquatable{T}"/>), whose <c>Equals(object)</c> is the one of <see cref="object"/>.</summary>
+    private sealed class TypedEqualityOnly : IEquatable<TypedEqualityOnly>
+    {
+        /// <inheritdoc/>
+        public bool Equals(TypedEqualityOnly? other) => ReferenceEquals(this, other);
+    }
+
+    /// <summary>A structure holding a user reference (its inherited <see cref="ValueType.Equals(object?)"/> compares it).</summary>
+    /// <param name="Value">The reference.</param>
+    private readonly record struct Wrapper(UserEquality Value);
+
+    /// <summary>A reference type with the equality of <see cref="object"/> whose conversions are user code.</summary>
+    private sealed class ConvertibleValue : IConvertible
+    {
+        /// <inheritdoc/>
+        public TypeCode GetTypeCode() => TypeCode.Object;
+
+        /// <inheritdoc/>
+        public bool ToBoolean(IFormatProvider? provider) => throw new InvalidOperationException();
+
+        /// <inheritdoc/>
+        public byte ToByte(IFormatProvider? provider) => throw new InvalidOperationException();
+
+        /// <inheritdoc/>
+        public char ToChar(IFormatProvider? provider) => throw new InvalidOperationException();
+
+        /// <inheritdoc/>
+        public DateTime ToDateTime(IFormatProvider? provider) => throw new InvalidOperationException();
+
+        /// <inheritdoc/>
+        public decimal ToDecimal(IFormatProvider? provider) => throw new InvalidOperationException();
+
+        /// <inheritdoc/>
+        public double ToDouble(IFormatProvider? provider) => throw new InvalidOperationException();
+
+        /// <inheritdoc/>
+        public short ToInt16(IFormatProvider? provider) => throw new InvalidOperationException();
+
+        /// <inheritdoc/>
+        public int ToInt32(IFormatProvider? provider) => throw new InvalidOperationException();
+
+        /// <inheritdoc/>
+        public long ToInt64(IFormatProvider? provider) => throw new InvalidOperationException();
+
+        /// <inheritdoc/>
+        public sbyte ToSByte(IFormatProvider? provider) => throw new InvalidOperationException();
+
+        /// <inheritdoc/>
+        public float ToSingle(IFormatProvider? provider) => throw new InvalidOperationException();
+
+        /// <inheritdoc/>
+        public string ToString(IFormatProvider? provider) => "convertible";
+
+        /// <inheritdoc/>
+        public object ToType(Type conversionType, IFormatProvider? provider) => throw new InvalidOperationException();
+
+        /// <inheritdoc/>
+        public ushort ToUInt16(IFormatProvider? provider) => throw new InvalidOperationException();
+
+        /// <inheritdoc/>
+        public uint ToUInt32(IFormatProvider? provider) => throw new InvalidOperationException();
+
+        /// <inheritdoc/>
+        public ulong ToUInt64(IFormatProvider? provider) => throw new InvalidOperationException();
+    }
+
+    /// <summary>
+    /// Final review of PR #732, P1: the classification follows the paths of the comparer and of the rules: an inherited override, a
+    /// hiding method (conservatively), a structure holding a user reference, a convertible or numeric-like reference type, a value
+    /// declared <see cref="object"/>, a boxed primitive, and a type object foreign to the runtime; a typed equality alone
+    /// (<see cref="IEquatable{T}"/>) is not called by the comparer, which calls <c>Equals(object)</c>.
+    /// </summary>
+    [TestMethod]
+    public void UserCodeReach_FollowsTheComparerAndTheRules()
+    {
+        Expression Holding(object value) => M(K(2), Carrier(value));
+        Assert.IsTrue(ExpressionUserCodeReach.MayReachUserCode(Holding(new InheritingOverride())));
+        Assert.IsTrue(ExpressionUserCodeReach.MayReachUserCode(Holding(new HidingEquals())));
+        Assert.IsTrue(ExpressionUserCodeReach.MayReachUserCode(Holding(new Wrapper(new UserEquality()))));
+        Assert.IsTrue(ExpressionUserCodeReach.MayReachUserCode(Holding(new ConvertibleValue())));
+        Assert.IsTrue(ExpressionUserCodeReach.MayReachUserCode(Holding(new System.Numerics.Complex(1, 2))));
+        Assert.IsFalse(ExpressionUserCodeReach.MayReachUserCode(Holding(new TypedEqualityOnly())));
+        Assert.IsFalse(ExpressionUserCodeReach.MayReachUserCode(Holding(42)));
+        Assert.IsFalse(ExpressionUserCodeReach.MayReachUserCode(Expression.Constant(2.5, typeof(object))));
+        Assert.IsFalse(ExpressionUserCodeReach.MayReachUserCode(Expression.Constant(2.5m)));
+
+        // A type object foreign to the runtime: the comparer's x.Type != y.Type runs its equality.
+        Assert.IsTrue(ExpressionUserCodeReach.MayReachUserCode(Expression.TypeIs(Expression.Constant("s"), new System.Reflection.TypeDelegator(typeof(string)))));
+        Assert.IsFalse(ExpressionUserCodeReach.MayReachUserCode(Expression.TypeIs(Expression.Constant("s"), typeof(string))));
+
+        // The guard follows: a chain over a convertible value keeps the historical form, over a typed-equality value takes the convention.
+        Expression Chain(object value) => Expression.Subtract(Expression.Subtract(M(K(100), Carrier(value)), M(K(3), Carrier(value))), M(K(4), X));
+        StringAssert.Contains(Text(S(Chain(new ConvertibleValue()))), "0 - (4 * x)");
+        StringAssert.Contains(Text(S(Chain(new TypedEqualityOnly()))), "-4 * x");
+    }
+
+    /// <summary>
+    /// Final review of PR #732, P4: the cost of the guard. An operation without a term the convention would rewrite walks nothing; an
+    /// operation walks its input once, however many comparisons and nested operations it makes; the walk visits each distinct object
+    /// once.
+    /// </summary>
+    [TestMethod]
+    public void UserCodeReach_IsDecidedOncePerOperationChain()
+    {
+        (long Scans, long Visits) Measure(Expression source)
+        {
+            var statistics = new SimplificationMetadataStatistics();
+            ExpressionSimplifier.MetadataStatistics = statistics;
+            try
+            {
+                S(source);
+            }
+            finally
+            {
+                ExpressionSimplifier.MetadataStatistics = null;
+            }
+
+            return (statistics.UserCodeReachScans, statistics.UserCodeReachVisits);
+        }
+
+        // No candidate: no walk.
+        Assert.AreEqual(0, Measure(Expression.Add(Expression.Add(Q, W), M(K(2), X))).Scans);
+
+        // A refused chain of subtracted factored products: many comparisons and nested operations, one walk of the input.
+        ParameterExpression[] xs = Enumerable.Range(1, 12).Select(i => Expression.Parameter(typeof(double), "x" + i)).ToArray();
+        Expression factored = Expression.Divide(Q, W);
+        foreach (Expression x in xs) factored = Expression.Subtract(factored, M(K(2), Expression.Add(x, Z)));
+        (long scans, long visits) = Measure(factored);
+        Assert.AreEqual(1, scans);
+        Assert.AreEqual(DistinctNodes(factored), visits, "one visit per distinct node of the input");
+
+        // A shared DAG of 2^40 occurrences: one walk, a visit per distinct node.
+        Expression dag = Expression.Subtract(X, M(K(2), Y));
+        for (int level = 0; level < 40; level++) dag = Expression.Add(dag, dag);
+        Assert.IsFalse(ExpressionUserCodeReach.MayReachUserCode(dag));
+    }
+
+    /// <summary>Counts the distinct nodes of a tree (by reference).</summary>
+    /// <param name="root">The tree.</param>
+    /// <returns>The number of distinct nodes.</returns>
+    private static int DistinctNodes(Expression root)
+    {
+        var seen = new HashSet<Expression>(ReferenceEqualityComparer.Instance);
+        var pending = new Stack<Expression>([root]);
+        while (pending.Count > 0)
+        {
+            Expression node = pending.Pop();
+            if (!seen.Add(node)) continue;
+            if (node is BinaryExpression binary) { pending.Push(binary.Left); pending.Push(binary.Right); }
+        }
+
+        return seen.Count;
+    }
     /// <summary>A holder for the binding and initializer cases of <see cref="UserCodeReach_ClassifiesConstantsAndNodes"/>.</summary>
     public sealed class Holder
     {

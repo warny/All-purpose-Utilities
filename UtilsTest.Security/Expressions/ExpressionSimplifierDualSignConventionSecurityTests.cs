@@ -613,6 +613,66 @@ public class ExpressionSimplifierDualSignConventionSecurityTests
         Assert.AreEqual(0, hostile.Calls);
     }
 
+    /// <summary>A node of the shared-binding case of <see cref="UserCodeReach_SharedBindingsAreWalkedOnce"/>.</summary>
+    public sealed class BindingNode
+    {
+        /// <summary>A value.</summary>
+        public double Value;
+
+        /// <summary>A nested node.</summary>
+        public BindingNode Inner = null!;
+    }
+
+    /// <summary>
+    /// Final review of PR #732, P3: member bindings hold no expression between two nesting levels, so the walk deduplicates them as
+    /// it deduplicates nodes. A binding shared twice at each of 60 levels (2^60 unfolded occurrences) is walked in linear time; before
+    /// the review the walk followed every occurrence (2^24 took a second). The input cannot be validated by an unfolded count under
+    /// lifted limits, so this bound is the walk's own.
+    /// </summary>
+    [TestMethod]
+    public void UserCodeReach_SharedBindingsAreWalkedOnce()
+    {
+        FieldInfo inner = typeof(BindingNode).GetField(nameof(BindingNode.Inner))!;
+        FieldInfo value = typeof(BindingNode).GetField(nameof(BindingNode.Value))!;
+        MemberBinding binding = Expression.Bind(value, Expression.Constant(1.0));
+        for (int level = 0; level < 60; level++) binding = Expression.MemberBind(inner, binding, binding);
+        Expression tree = Expression.MemberInit(Expression.New(typeof(BindingNode)), binding);
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.IsFalse(ExpressionUserCodeReach.MayReachUserCode(tree));
+        Assert.IsTrue(watch.Elapsed < TimeSpan.FromSeconds(5), watch.Elapsed.ToString());
+
+        // The same shape with a user value at the bottom is found, as fast.
+        MemberBinding user = Expression.Bind(typeof(BindingNode).GetField(nameof(BindingNode.Value))!,
+            Expression.Convert(Expression.Constant(new ReentrantConstant(null), typeof(object)), typeof(double)));
+        for (int level = 0; level < 60; level++) user = Expression.MemberBind(inner, user, user);
+        watch.Restart();
+        Assert.IsTrue(ExpressionUserCodeReach.MayReachUserCode(Expression.MemberInit(Expression.New(typeof(BindingNode)), user)));
+        Assert.IsTrue(watch.Elapsed < TimeSpan.FromSeconds(5), watch.Elapsed.ToString());
+    }
+
+    /// <summary>
+    /// Final review of PR #732, P2: the decision is restored with the session. An operation that may run user code and is refused by
+    /// its budget leaves no decision behind: the next operation on the same thread, over a plain tree, takes the convention, and no
+    /// operation runs afterwards.
+    /// </summary>
+    [TestMethod]
+    public void UserCodeDecision_IsRestoredAfterRefusal()
+    {
+        MethodInfo truncate = typeof(Math).GetMethod(nameof(Math.Truncate), [typeof(double)])!;
+        Expression Carrier(object item) => Expression.Call(truncate, Expression.Coalesce(Expression.TypeAs(Expression.Constant(item, typeof(object)), typeof(double?)), K(1)));
+        Expression opaque = X;
+        for (int index = 0; index < 40; index++) opaque = Expression.Subtract(opaque, Expression.Multiply(K(index + 2), Carrier(new ReentrantConstant(null))));
+        var tight = new ExpressionSimplifier(ExpressionResourceLimits.Unlimited with { MaxTransformVisits = 200 });
+        Assert.ThrowsExactly<ExpressionResourceLimitException>(() => tight.Simplify(opaque));
+        Assert.IsFalse(ExpressionResourceBudget.UserCodeReachable);
+        Assert.AreEqual(0, ExpressionResourceBudget.OperationDepth);
+
+        Expression plain = Expression.Subtract(Expression.Divide(A, B), Expression.Multiply(K(2), X));
+        StringAssert.Contains(Text(tight.Simplify(plain)), "-2 * x");
+        StringAssert.Contains(Text(new ExpressionSimplifier().Simplify(Expression.Subtract(X, Expression.Multiply(K(2), Carrier(new ReentrantConstant(null)))))), "0 - (2 * ");
+    }
+
     /// <summary>
     /// Review P1.2: the user-code decision is per thread and per operation chain: threads simplifying trees with and without a
     /// constant whose comparison may call user code, at the same time, each get the form of their own input.

@@ -109,6 +109,18 @@ internal sealed class SimplificationMetadataStatistics
     /// DUAL, <c>ExpressionResourceBudget.UserCodeReachable</c>).
     /// </summary>
     public long DualSuspensions;
+
+    /// <summary>
+    /// Walks of an input made to decide whether an operation can run user code (<c>ExpressionUserCodeReach</c>, review of mission
+    /// DUAL): at most one per input of an operation chain that owns a decision.
+    /// </summary>
+    public long UserCodeReachScans;
+
+    /// <summary>
+    /// Objects those walks expanded: the distinct nodes and the auxiliary objects (member bindings, element initializers, switch cases,
+    /// catch blocks) of the inputs, each once per walk.
+    /// </summary>
+    public long UserCodeReachVisits;
 }
 
 public partial class ExpressionSimplifier
