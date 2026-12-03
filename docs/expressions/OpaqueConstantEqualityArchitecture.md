@@ -484,7 +484,11 @@ simplification is algebraic, so the narrowed guard applies there too (as measure
 - **Hash.** A simplification never calls a value's `GetHashCode` on `master` (Security test of this mission); the public hash
   propagates a hostile hash's exception; D3 removes the user hash from the public hash too.
 - **Exceptions.** On `master` a throwing user `Equals` reached by a rule propagates out of `Simplify` and leaves no operation open
-  (Security test of this mission). Under an algebraic policy a simplification no longer calls it, so no exception propagates
+  (Security test of this mission). The exposed shape, under the five policies, is exactly one `TargetInvocationException` (the
+  reflective invocation of the rules) whose inner exception is the user's own, with no further inner exception; the test checks
+  that shape rather than unwrapping every layer. Three mutations of `ExpressionResourceBudget.Run` (a second wrapping layer, a
+  translation into `ExpressionResourceLimitException`, the removal of the invocation layer), each restored afterwards, fail it; the
+  former unwrapping assertion let all three pass. Under an algebraic policy a simplification no longer calls it, so no exception propagates
   from it: a change of observable behavior (§11, contract option 2), not a weakening of a guarantee (no exception is swallowed: the
   call is not made).
 - **Re-entrance and threads.** The policy is part of the per-thread session and of the scope restored at `Exit`; a public call
