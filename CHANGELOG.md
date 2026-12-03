@@ -15,7 +15,7 @@ All notable changes to this project will be documented in this file.
 - The terms of a canonical sum are ordered by the magnitude of their coefficient, as the subtracted form was: `x0/q - 2*x1 - 3*x2 -
   …` keeps its order and its cost.
 - An operation whose input holds a constant whose comparison may call user code (a type overriding `Equals` or `GetHashCode`, a
-  record, a structure other than a primitive) keeps the historical additive canonicalization, nested and re-entrant operations
+  record, a structure other than a primitive, a numeric-like or convertible reference type, a reflection object that is not the runtime's) keeps the historical additive canonicalization, nested and re-entrant operations
   included: the calls the simplifier makes to that code (number, order, receiver, argument, answer, exception) are those of the
   previous version. Opposite products of one factor cancel whatever the placement of their sign (`5*w - 2*(x/y) + 2*(x/y)` gives
   `5 * w`).

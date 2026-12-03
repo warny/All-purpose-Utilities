@@ -5502,6 +5502,28 @@ historical canonicalization, nested operations included, and the 171 scenarios a
 opaque families keep the costs of `master`, the form depends on the presence of such a constant) is an open arbitration, with
 three alternatives in §29.14.2. A lost final cancellation (`5w - 2(x/y) + 2(x/y)`) is fixed by grouping the products of one factor by
 the magnitude of their coefficient; the construction site no longer prepares a kept form twice.
+**Final review (2026-12-03).** The owner kept the user-code guard (option 1 of §29.14.2): the historical number, order and identity
+of the user calls are the contract; the loss of the gains on the opaque families `e`, `o`, `z` and the dependence of the canonical
+form on such a constant are accepted for now. The classification was completed (numeric-like and convertible values, foreign
+reflection objects), the walk made linear on shared member bindings, and the decision made lazy and shared (§29.14.10).
+
+### Opaque constants — comparison architecture (open, separate mission)
+
+Not started; to be run on its own branch, after PR #732. It examines:
+
+- the structural equality the engine uses for its decisions, and the public equality of `ExpressionComparer`, which simplifies first
+  and calls the `Equals`/`GetHashCode` of opaque constant values;
+- which properties of an equality the algebraic decisions need (reflexivity, symmetry, stability within one public call), and what a
+  user `Equals` or `GetHashCode` that breaks them may cause;
+- the reduction of the user calls (at most one call per pair within a public call, a marker interface, an opt-in policy such as
+  `AssumePureConstantEquality`, the P15 proposals) and its exact contract;
+- the exponential families `e`, `o`, `z` (3^(n − 2) user calls on `o`, `z16` 1,112,689 visits), which the current contract keeps;
+- whether the user-code guard of the dual sign convention (§29.14.2) can then be removed, so that the canonical form no longer
+  depends on the presence of such a constant;
+- explicit policies of constant equality, if any, and their compatibility entries.
+
+L-3 (ties of free parameters) and C1/C2 (lone negated products) stay separate missions.
+
 ## Execution-optimizer stages
 
 These remain separate from the simplifier stages above.

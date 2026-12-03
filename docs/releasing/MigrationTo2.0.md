@@ -400,7 +400,7 @@ changed. Inside a simplified sum, the sign of a subtracted product with a numeri
   `(-3 * x) + (-4 * y)` (1.x: `-((3 * x) + (4 * y))`).
 - A class derived from `ExpressionSimplifier` keeps the 1.x additive forms (`0 - (2 * x)`).
 - A tree holding a constant whose comparison may call user code (a value of a type overriding `Equals` or `GetHashCode`, a record,
-  a structure other than a primitive) keeps the 1.x additive forms, nested and re-entrant simplifications included, so the calls of
+  a structure other than a primitive, a numeric-like or convertible reference type) keeps the 1.x additive forms, nested and re-entrant simplifications included, so the calls of
   that constant's `Equals` during a simplification are exactly those of 1.x (number, order, receiver, argument, exception). A
   closure or a plain `object` constant is not user code and takes the new forms.
 

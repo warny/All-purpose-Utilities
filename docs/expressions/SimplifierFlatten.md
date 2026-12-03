@@ -5505,7 +5505,7 @@ one binary key node). The visit counts of these scenarios are identical or lower
 
 ### 29.13 Suites and CI
 
-On the code of the review: Release and Debug, Unit 15,370 passed (1 pre-existing ignore), Security 524 passed (3 pre-existing
+On the final code: Release and Debug, Unit 15,372 passed (1 pre-existing ignore), Security 526 passed (3 pre-existing
 platform ignores), Functional 383 passed; no test ignored by this mission. Both harnesses (`ExpressionSimplifierAudit`,
 `ExpressionTracingBench`) build. The CI result of the final commit is recorded in the pull request (29.14.7).
 
@@ -5744,3 +5744,93 @@ either derives the magnitude again (the annotation) or breaks the tie with the c
 the kept product. The three mechanisms are kept because they are what the contracts require (the cancellation of a group by its
 value signs, keys stored only for their node, a prepared operand only when it is the prepared form), not because a current case
 needs them.
+
+#### 29.14.10 Final review: the user-code guard (round 2)
+
+**Arbitration.** The owner kept option 1 of 29.14.2 for this pull request: the guard stays, the historical number, order and identity
+of the user calls during the simplification are the contract, the loss of the gains on `e`, `o`, `z` and the dependence of the
+canonical form on such a constant are accepted for now. The comparison architecture of opaque constants (option 4) is a separate
+mission, recorded in the roadmap with L-3 and C1/C2. The guard was audited and three defects were corrected (`19b209f9`); no public
+API, option or comparer contract changed.
+
+**P1 — the classification against the paths of the engine.** The user code a tree can make the engine run, besides an extension
+node, is reached through four paths, each now covered:
+
+| Path | Code run | Classified as possible user code |
+|---|---|---|
+| `ConstantsEqual` (declared types equal, not native numeric, value not `null`, receiver not known safe) | the receiver's `Equals(object)` | a value whose runtime type, or a base of it, overrides `Equals(object)` or `GetHashCode()` (an inherited override counts: the method `GetMethod` resolves is the most derived one); a hiding method (`new`), conservatively; every value type other than the primitives and `decimal` (`ValueType` itself overrides both, so a structure without override, whose fields may hold user references, is caught by the same test) |
+| `HashConstantValue` | the value's `GetHashCode()` | the same |
+| matching of a `ConstantNumeric` rule parameter (`NumberUtils.IsNumeric`, `Convert.ToDouble`) | the conversions of a numeric-like value | **added:** a reference type implementing `IConvertible` or `INumber<T>` (a value type already counts) |
+| `object.Equals(x.Method, y.Method)`, the members of bindings, `x.Type != y.Type` | the equality of reflection and type objects | **added:** a method, constructor, field, property, indexer, comparison or `Add` method that is not a runtime reflection object (`ExpressionReflectionProvenance.IsRuntime`), and a type object that is not a runtime type (a `TypeDelegator`, a builder), checked before any member of the node that depends on it is read |
+
+Not user code: a `null` value, a constant of a native numeric declared type (exact model, whatever its value), the known-safe values,
+a primitive or `decimal` boxed in an `object` constant, a reference type with the equality of `object` and no conversion (a closure, a
+plain object, an array), and a typed equality alone (`IEquatable<T>`: the comparer calls `Equals(object)`). The runtime type comes from
+`object.GetType`, which is not virtual, and no method of a value is run to classify it. **Defect corrected:** the reflection could
+throw (an ambiguity, a load failure); it is now caught and the type classified as possible user code, so the decision never raises an
+exception during a simplification. The decisions per type sit in a `ConditionalWeakTable`, whose values (`StrongBox<bool>`) do not
+reference their key: a collectible type is not kept alive (the table holds it weakly). **Defect corrected:** the numeric-like and
+convertible reference types, and the foreign reflection objects, were classified as free of user code.
+`UserCodeReach_FollowsTheComparerAndTheRules` covers each row (inherited override, hiding method, structure with and without
+override holding a user reference, convertible value, `Complex`, typed equality alone, boxed primitive and `decimal`, `TypeDelegator`).
+
+**P2 — the inheritance of the decision.** The decision is now an object (`UserCodeDecision`) made lazily, once, and shared:
+
+- an operation without input (an internal walk opened outside any operation) cannot run user code;
+- an outermost operation gets a pending decision on its inputs;
+- a nested operation shares the enclosing decision when the enclosing owner is an instance of the exact built-in types or the
+  decision is already positive; any other nested operation gets a pending decision on its own inputs, *linked* to the enclosing one, so
+  it may run user code when the enclosing operation may (the link replaces the eager resolution of the first version, which walked the
+  enclosing input whenever any operation opened inside it);
+- the session saves the decision and the inheritance flag in the scope of every operation and restores them in `Exit`, which runs in a
+  `finally` after a success, an exception or a refusal of the budget (`UserCodeDecision_IsRestoredAfterRefusal`: a refused operation
+  over user code leaves no decision; the next one, over a plain tree, takes the convention).
+
+**Why a negative decision may be shared by the engine.** In an operation owned by the exact built-in simplifier or comparer whose
+decision is negative, no user code runs: the instance has no overridable hook; the four paths above are excluded by the decision; the
+effect analysis reads `[Deterministic]` with `IsDefined`, which instantiates no attribute; a tracer callback runs on a refusing
+session, so it cannot open an operation; custom operator methods are never invoked (the tree is not evaluated, folds use boxed
+primitives). So every operation nested in it is opened by the engine, and the engine opens none: the comparer simplifies through its
+internal instance, which joins the running operation (`JoinsRunningOperation`) instead of opening one, and the rules call no public
+entry. The only nested operations are therefore those started by user code (only in an operation whose decision is positive, where the
+nested one shares it) or by a derived instance (which never shares: its nested operations are linked). The engine builds only nodes
+over runtime reflection objects and primitive constants (`Convert.ChangeType` of a number to a numeric type, `FoldConstants` of boxed
+primitives), so even a nested operation it opened would receive no new value, reflection object or node that may run user code.
+Mutations: G02 (no link) and G03 (any owner shares) are detected; G04 (never share) is equivalent on every path of the engine, since
+the engine opens no nested operation, and is kept as the protection the argument above relies on.
+
+**P3 — the bound of the walk.** The walk expands every object once by reference: the nodes, and the auxiliary objects that hold
+others without being expressions (member assignments, member bindings, list bindings, element initializers, switch cases, catch
+blocks). Its work is the number of distinct objects plus the links read from them, linear. **Defect corrected (reproduced):** member
+bindings nest without any expression between two levels and were followed per occurrence: `MemberBind(m, b, b)` nested 24 times took
+1,081 ms (2^24 visits), 60 times would not end; they are now deduplicated (`UserCodeReach_SharedBindingsAreWalkedOnce`, Security: 60
+levels, with and without a user value, on a bounded thread). A shared expression DAG of 2^40 or 2^60 occurrences, a 100,000-deep chain
+on a 256 KiB stack, an armed extension node (no member read) and the refusal and reuse of a session are covered (Security). An unknown
+node or binding class is never read, only classified. The walk is not charged to the budget: under the default limits its input has
+already been validated by the unfolded count (`MaxNodes`), and under lifted limits it is linear in the input the caller built, read
+once per decision; it adds no complexity class.
+
+**P4 — the cost.** `UserCodeReachScans` and `UserCodeReachVisits` (diagnostic statistics, read by the profile of the harness):
+measured with the profile of the harness, one operation per family: `dualsubpos`, `B` and `knfneg` at 32 terms, one walk of 127
+objects (the distinct nodes of the input); `dualfactored`, `dualquot`, `dualinv` at 32, one walk of 158–159 objects, against 120 to
+4,991 canonicalizations; `k` at 16, one walk of 67; `nanabs` at 32, no term the convention would rewrite, no walk; the opaque
+families stop at the first user value (`o` 8: 7 objects, `z` 12: 50, `e` 12: 47) and count one suspension per canonicalization
+(`z` 12: 8,045). So an operation that does not need the decision walks nothing, an operation chain walks its input once however
+many comparisons it makes (`UserCodeReach_IsDecidedOncePerOperationChain`: one walk for a 12-term refused chain and for a chain
+over plain objects whose comparisons simplify subtracted sub-chains; the visits equal the distinct nodes), the type decisions are
+reused, and an expression without opaque constant sees one linear walk. Allocations and work counters of the families (`measure`):
+identical to the first review round within 2 % or 256 B on every common point (189 points of 33 families; `r`, `p` and `B` are covered by the complexity points); the complexity points identical (below).
+Times were not measured again (workstation loaded; they stay inconclusive).
+
+**P5 — validation.** On `19b209f9` (production) and the final tests: the campaigns were replayed, as production changed. `terminate`, `inventory`, `converge`, `canon`, `comparer`, `diff`, `effects`,
+`s3`, `stability` free and bound, `signs`, `reference`, the four `NaN` configurations and the permissive policy: identical anomaly
+sets to the first review round, 0 first result changed over 70,785 cases, the switch off still `master` (0 over 70,745);
+gen#402 and nested#3713 resolved, gen#643, gen#983, gen#3391 `fixed@1`, 0 new multi-pass case or cycle, 0 bound association-dependent
+placement. Complexity: the 305 common points identical to the first review round; against `master`, 295 identical, 8 lower (`k`),
+0 higher. DAG probes: 40 common points identical. The 171 user-call scenarios identical to `master`; the 468 cancellation cases lose
+nothing. Mutations of the guard: G01 (guard lost) 35 Unit and 3 Security cases, G02 (decision not linked) 1, G03 (any owner shares)
+1, G05 (bindings not deduplicated) 1 Security, G07 (extension assumed safe) 2, G08 (convertible ignored) 1, G09 (foreign reflection
+ignored) 1, G10 (bindings not walked) 2, G11 (inherited override ignored) 4; two are equivalent: G04 (never share, see P2) and G06
+(structures assumed safe: `ValueType` overrides `Equals` and `GetHashCode`, so the override test already classifies every structure).
+Suites, Debug and Release: Unit 15,372 passed (1 pre-existing ignore), Security 526 passed (3 pre-existing platform ignores),
+Functional 383 passed; both harnesses build.
