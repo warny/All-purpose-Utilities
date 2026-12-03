@@ -222,18 +222,28 @@ public class ExpressionSimplifierSignEquivarianceTests
     [DataRow(9)]
     public void DualConventionResidues_GiveOneStructure(int index)
     {
-        (string placement, string expected, Expression[] sources) = DualResidues()[index];
-        AssertOneStructure(null, sources);
-        foreach (Expression source in sources)
+        (string placement, string expected, string expectedDual, Expression[] sources) = DualResidues()[index];
+        void Check(string bound)
         {
-            Expression once = S(Expression.Lambda(source, Parameters));
-            Assert.AreEqual(expected, Text(((LambdaExpression)once).Body), $"{placement}: {Text(source)}");
+            AssertOneStructure(null, sources);
+            foreach (Expression source in sources)
+            {
+                Expression once = S(Expression.Lambda(source, Parameters));
+                Assert.AreEqual(bound, Text(((LambdaExpression)once).Body), $"{placement}: {Text(source)}");
+            }
         }
+
+        HistoricalSignConvention.Run(() => Check(expected));
+        Check(expectedDual);
     }
 
-    /// <summary>The placements of <see cref="DualConventionResidues_GiveOneStructure"/>: identifier, bound result of <c>master</c>, sources.</summary>
+    /// <summary>
+    /// The placements of <see cref="DualConventionResidues_GiveOneStructure"/>: identifier, bound result of <c>master</c>
+    /// (<c>faad13a2</c>, the historical engine), bound result under the dual convention (mission DUAL: the placements 4 and 5 give
+    /// one text), sources.
+    /// </summary>
     /// <returns>The placements.</returns>
-    private static (string Placement, string Expected, Expression[] Sources)[] DualResidues()
+    private static (string Placement, string Expected, string ExpectedDual, Expression[] Sources)[] DualResidues()
     {
         static Expression N(Expression x) => Expression.Negate(x);
         static Expression Add(Expression x, Expression y) => Expression.Add(x, y);
@@ -242,25 +252,25 @@ public class ExpressionSimplifierSignEquivarianceTests
         Expression q = Expression.Divide(B, E);
         return
         [
-            ("{a, -b/e, -6.5c, d} p3", "a + (d + ((0 - (b / e)) + (-6.5 * c)))",
+            ("{a, -b/e, -6.5c, d} p3", "a + (d + ((0 - (b / e)) + (-6.5 * c)))", "a + (d + ((0 - (b / e)) + (-6.5 * c)))",
                 [Sub(Sub(Sub(N(q), N(Mul(K(-6.5), C))), N(D)), N(A)), Sub(N(q), Add(N(Mul(K(-6.5), C)), Add(N(D), N(A))))]),
-            ("{a, -b/e, -6.5c, d} p12", "a + (d + ((0 - (b / e)) + (-6.5 * c)))",
+            ("{a, -b/e, -6.5c, d} p12", "a + (d + ((0 - (b / e)) + (-6.5 * c)))", "a + (d + ((0 - (b / e)) + (-6.5 * c)))",
                 [Sub(Sub(Add(N(q), Mul(C, K(-6.5))), N(D)), N(A)), Sub(N(q), Sub(N(D), Sub(Mul(C, K(-6.5)), N(A))))]),
-            ("{a, -b/e, +6.5c, d} p3", "a + (d + ((0 - (b / e)) + (6.5 * c)))",
+            ("{a, -b/e, +6.5c, d} p3", "a + (d + ((0 - (b / e)) + (6.5 * c)))", "a + (d + ((0 - (b / e)) + (6.5 * c)))",
                 [Sub(Sub(Sub(N(q), N(Mul(K(6.5), C))), N(D)), N(A)), Sub(N(q), Add(N(Mul(K(6.5), C)), Add(N(D), N(A))))]),
-            ("{a, -b/e, +6.5c, d} p12", "a + (d + ((0 - (b / e)) + (6.5 * c)))",
+            ("{a, -b/e, +6.5c, d} p12", "a + (d + ((0 - (b / e)) + (6.5 * c)))", "a + (d + ((0 - (b / e)) + (6.5 * c)))",
                 [Sub(Sub(Add(N(q), Mul(C, K(6.5))), N(D)), N(A)), Sub(N(q), Sub(N(D), Sub(Mul(C, K(6.5)), N(A))))]),
-            ("{a, b/e, -2c, -3d} p3", "a + ((b / e) + ((-2 * c) + (-3 * d)))",
+            ("{a, b/e, -2c, -3d} p3", "a + ((b / e) + ((-2 * c) + (0 - (3 * d))))", "a + ((b / e) + ((-2 * c) + (-3 * d)))",
                 [Sub(Sub(Sub(N(Mul(D, K(3))), N(A)), N(q)), N(Mul(K(-2), C))), Sub(N(Mul(D, K(3))), Add(N(q), Add(N(A), N(Mul(K(-2), C)))))]),
-            ("{a, b/e, -2c, -3d} p21", "a + ((b / e) + ((-2 * c) + (-3 * d)))",
+            ("{a, b/e, -2c, -3d} p21", "a + ((b / e) + ((-3 * d) + (0 - (2 * c))))", "a + ((b / e) + ((-2 * c) + (-3 * d)))",
                 [Sub(Add(Add(q, N(Mul(K(2), C))), Mul(D, K(-3))), N(A)), Sub(N(Mul(K(2), C)), Sub(Sub(N(A), Mul(D, K(-3))), q))]),
-            ("{a, -2c, 2d, b/e} p0", "a + ((b / e) + (2 * ((0 - c) + d)))",
+            ("{a, -2c, 2d, b/e} p0", "a + ((b / e) + (2 * ((0 - c) + d)))", "a + ((b / e) + (2 * ((0 - c) + d)))",
                 [Add(A, Sub(Mul(K(-2), C), Sub(Mul(K(-2), D), q))), Add(Sub(Add(A, Mul(K(-2), C)), Mul(K(-2), D)), q)]),
-            ("{a, -2c, 2d, b/e} p4", "a + ((b / e) + (2 * ((0 - c) + d)))",
+            ("{a, -2c, 2d, b/e} p4", "a + ((b / e) + (2 * ((0 - c) + d)))", "a + ((b / e) + (2 * ((0 - c) + d)))",
                 [Add(A, Add(Mul(K(-2), C), Add(N(Mul(D, K(-2))), q))), Add(Add(Add(A, Mul(K(-2), C)), N(Mul(D, K(-2)))), q)]),
-            ("{a, -2c, 2d, b/e} p21", "a + ((b / e) + (2 * ((0 - c) + d)))",
+            ("{a, -2c, 2d, b/e} p21", "a + ((b / e) + (2 * ((0 - c) + d)))", "a + ((b / e) + (2 * ((0 - c) + d)))",
                 [Sub(Sub(Sub(N(Mul(K(2), C)), N(Mul(K(2), D))), N(q)), N(A)), Sub(N(Mul(K(2), C)), Add(N(q), Add(N(A), N(Mul(K(2), D)))))]),
-            ("{a, -2c, 2d, b/e} p23", "a + ((b / e) + (2 * ((0 - c) + d)))",
+            ("{a, -2c, 2d, b/e} p23", "a + ((b / e) + (2 * ((0 - c) + d)))", "a + ((b / e) + (2 * ((0 - c) + d)))",
                 [Sub(A, Sub(N(Mul(C, K(-2))), Add(N(Mul(D, K(-2))), q))), Add(Add(Sub(A, N(Mul(C, K(-2)))), N(Mul(D, K(-2)))), q)]),
         ];
     }

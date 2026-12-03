@@ -293,6 +293,14 @@ public class ExpressionSimplifierFactoringSignConsistencyTests
     public void NegatedLeafMinusGroup_GivesTheFlatSum()
     {
         Expression q = Expression.Divide(B, E);
+        HistoricalSignConvention.Run(() => AssertOneStructure(
+            "d + ((0 - (b / e)) + (0 - (-2 * c)))",
+            Sub(Neg(q), Sub(Mul(K(-2), C), D)),
+            Add(Sub(Neg(q), Mul(K(-2), C)), D),
+            Sub(D, Add(q, Mul(K(-2), C))),
+            Add(D, Sub(Neg(q), Mul(K(-2), C)))));
+
+        // Mission DUAL: the subtracted -2 * c carries its sign in its coefficient.
         AssertOneStructure(
             "d + ((0 - (b / e)) + (2 * c))",
             Sub(Neg(q), Sub(Mul(K(-2), C), D)),
@@ -342,6 +350,20 @@ public class ExpressionSimplifierFactoringSignConsistencyTests
     [TestMethod]
     public void SignedPairs_HaveOneOrientation()
     {
+        HistoricalSignConvention.Run(() =>
+        {
+            AssertOneCall(Add(Mul(K(2), X), Mul(K(2), Y)), "2 * (x + y)");
+            AssertOneCall(Sub(Mul(K(-2), X), Mul(K(2), Y)), "-(2 * (x + y))");
+            AssertOneCall(Add(Mul(K(-2), X), Mul(K(-2), Y)), "-(2 * (x + y))");
+            AssertOneCall(Add(Mul(K(-2), X), Mul(K(2), Y)), "2 * ((0 - x) + y)");
+            AssertOneCall(Sub(Mul(K(-2), X), Mul(K(-2), Y)), "2 * ((0 - x) + y)");
+            AssertOneCall(Sub(Mul(K(2), X), Mul(K(2), Y)), "2 * ((0 - y) + x)");
+            AssertOneCall(Neg(Sub(Mul(K(2), X), Mul(K(2), Y))), "2 * ((0 - x) + y)");
+            AssertOneCall(Neg(Sub(Mul(K(-2), X), Mul(K(2), Y))), "2 * (x + y)");
+            AssertOneCall(Add(Mul(K(-2), Add(X, Y)), Mul(K(-2), Z)), "-(2 * (x + (y + z)))");
+        });
+
+        // Mission DUAL.
         AssertOneCall(Add(Mul(K(2), X), Mul(K(2), Y)), "2 * (x + y)");
         AssertOneCall(Sub(Mul(K(-2), X), Mul(K(2), Y)), "-2 * (x + y)");
         AssertOneCall(Add(Mul(K(-2), X), Mul(K(-2), Y)), "-2 * (x + y)");
@@ -513,15 +535,7 @@ public class ExpressionSimplifierFactoringSignConsistencyTests
         Expression k = Expression.Lambda(chain, parameters);
         Expression n = Sub(Neg(Expression.Divide(B, E)), Sub(Mul(K(-2), C), D));
         Expression f = Sub(Mul(K(-2), X), Mul(K(-2), Y));
-        ExpressionSimplifier.DualSignConventionDisabled = true;
-        try
-        {
-            AssertPerMechanism(k, n, f);
-        }
-        finally
-        {
-            ExpressionSimplifier.DualSignConventionDisabled = false;
-        }
+        HistoricalSignConvention.Run(() => AssertPerMechanism(k, n, f));
 
         Assert.AreEqual("d + ((0 - (b / e)) + (2 * c))", Text(S(n)));
         Assert.AreEqual("2 * ((0 - x) + y)", Text(S(f)));

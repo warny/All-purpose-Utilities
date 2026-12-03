@@ -9,12 +9,14 @@ namespace UtilsTest.Mathematics.Expressions;
 
 /// <summary>
 /// Additive sign audit (<c>docs/expressions/SimplifierFlatten.md</c> §20): the permanent reproducers of the physical placement
-/// of the sign of an additive term. Since mission DUAL (§29) they pin the dual sign convention of the engine.
+/// of the sign of an additive term. They pin the behavior of <c>master</c> <c>1c7cec21</c>, which this audit kept, on the
+/// historical engine (<see cref="HistoricalSignConvention"/>), and, since mission DUAL (§29), the dual sign convention of the
+/// engine next to it.
 /// </summary>
 /// <remarks>
 /// <para>
 /// The logical analysis is sign-consistent: the merge of identical monomials combines signed coefficients whatever their
-/// physical form (<c>(x - (-2 * y)) - 2 * y</c> gives <c>x</c>). Until mission DUAL the reconstruction was not: one sum had two
+/// physical form (<c>(x - (-2 * y)) - 2 * y</c> gives <c>x</c>). On the historical engine the reconstruction is not: one sum has two
 /// canonical forms depending on where its sign sat (<c>x + (-2 * y)</c> and <c>x + (0 - (2 * y))</c>). The dual convention carries
 /// the sign of a product with an admitted coefficient in its coefficient, so a sum has one form; a lone negated product keeps its
 /// node (C2 is not part of the engine), and terms without a coefficient keep their additive sign.
@@ -64,6 +66,9 @@ public class ExpressionSimplifierAdditiveSignTests
     /// <summary>Formats with the engine's safe formatter.</summary>
     private static string Text(Expression expression) => ExpressionTraceFormatter.Format(expression);
 
+    /// <summary>Asserts <see cref="AssertForm"/> on the historical engine (<c>faad13a2</c>, <see cref="HistoricalSignConvention"/>).</summary>
+    private static void AssertHistoricalForm(Expression source, string expected) => HistoricalSignConvention.Run(() => AssertForm(source, expected));
+
     /// <summary>Asserts the first result, that it is a structural fixed point, and that it evaluates like the source.</summary>
     private static void AssertForm(Expression source, string expected)
     {
@@ -80,12 +85,30 @@ public class ExpressionSimplifierAdditiveSignTests
         }
     }
 
-    /// <summary>
-    /// The matrix of the mission: every result is a fixed point; a lone negation keeps its node, the sign of a product inside a
-    /// sum is carried by its coefficient (mission DUAL), a term without a coefficient keeps its additive sign.
-    /// </summary>
+    /// <summary>The matrix of the mission on <c>master</c>: every result is a fixed point, the sign keeps its physical place.</summary>
     [TestMethod]
     public void SignMatrix_IsPinned()
+    {
+        AssertHistoricalForm(Expression.Negate(Product(2, X)), "-(2 * x)");
+        AssertHistoricalForm(Expression.Negate(Product(-2, X)), "-(-2 * x)");
+        AssertHistoricalForm(Expression.Subtract(C(0), Product(-2, X)), "-(-2 * x)");
+        AssertHistoricalForm(Expression.Subtract(C(0), Product(2, X)), "-(2 * x)");
+        AssertHistoricalForm(Expression.Add(X, Expression.Negate(Product(2, Y))), "x + (0 - (2 * y))");
+        AssertHistoricalForm(Expression.Subtract(X, Expression.Negate(Product(2, Y))), "x + (2 * y)");
+        AssertHistoricalForm(Expression.Add(X, Product(-2, Y)), "x + (-2 * y)");
+        AssertHistoricalForm(Expression.Subtract(X, Product(-2, Y)), "x + (0 - (-2 * y))");
+        AssertHistoricalForm(Expression.Add(Expression.Negate(Expression.Multiply(A, B)), Expression.Multiply(A, B)), "0");
+        AssertHistoricalForm(Expression.Subtract(Expression.Negate(Expression.Multiply(A, B)), Expression.Multiply(A, B)), "-2 * (a * b)");
+        AssertHistoricalForm(Expression.Subtract(Expression.Multiply(A, X), Expression.Multiply(A, Y)), "a * ((0 - y) + x)");
+        AssertHistoricalForm(Expression.Subtract(Expression.Multiply(A, X), Expression.Add(Expression.Multiply(A, Y), Expression.Multiply(A, B))), "a * ((0 - y) + ((0 - b) + x))");
+    }
+
+    /// <summary>
+    /// The matrix of the mission under the dual convention (mission DUAL): every result is a fixed point; a lone negation keeps its
+    /// node, the sign of a product inside a sum is carried by its coefficient, a term without a coefficient keeps its additive sign.
+    /// </summary>
+    [TestMethod]
+    public void SignMatrix_DualConvention_IsPinned()
     {
         AssertForm(Expression.Negate(Product(2, X)), "-(2 * x)");
         AssertForm(Expression.Negate(Product(-2, X)), "-(-2 * x)");
@@ -117,6 +140,23 @@ public class ExpressionSimplifierAdditiveSignTests
     }
 
     /// <summary>
+    /// The competing canonical forms the audit keeps on the historical engine: one value, two sums, which the comparer does not
+    /// identify. The normalization that would unify them is the deferred change of §20.4, the dual convention of mission DUAL
+    /// (<see cref="CompetingForms_AreUnifiedInSums"/>).
+    /// </summary>
+    [TestMethod]
+    public void CompetingForms_AreDocumented()
+    {
+        Expression negativeCoefficient = Expression.Add(X, Product(-2, Y));
+        Expression negatedProduct = Expression.Add(X, Expression.Negate(Product(2, Y)));
+        HistoricalSignConvention.Run(() =>
+        {
+            Assert.AreNotEqual(Text(S(negativeCoefficient)), Text(S(negatedProduct)));
+            Assert.IsFalse(ExpressionComparer.Default.Equals(negativeCoefficient, negatedProduct));
+        });
+    }
+
+    /// <summary>
     /// The competing canonical forms of §20.1 inside a sum are unified by the dual sign convention (mission DUAL, §29): the sum
     /// with a negative coefficient, with a negated product and with a subtracted product give one form. A lone product is not a
     /// sum: its negation keeps its node (C2 is not part of the engine), so <c>-(2 * y)</c> and <c>-2 * y</c> stay two forms.
@@ -131,8 +171,22 @@ public class ExpressionSimplifierAdditiveSignTests
         Assert.AreEqual(Text(S(negativeCoefficient)), Text(S(subtractedProduct)));
         Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(S(negativeCoefficient), S(negatedProduct)));
 
+        // The public comparer compares the simplified forms (its contract is unchanged), so it now identifies the two sums.
+        Assert.IsTrue(ExpressionComparer.Default.Equals(negativeCoefficient, negatedProduct));
+
         Assert.AreEqual("-(2 * y)", Text(S(Expression.Negate(Product(2, Y)))));
         Assert.AreEqual("-2 * y", Text(S(Product(-2, Y))));
+    }
+
+    /// <summary>Associations, repeated terms and quotients with negative coefficients: the forms of <c>master</c>.</summary>
+    [TestMethod]
+    public void Associations_ArePinned()
+    {
+        AssertHistoricalForm(Expression.Add(Expression.Add(X, Product(-2, Y)), Product(-3, A)), "x + ((-3 * a) + (-2 * y))");
+        AssertHistoricalForm(Expression.Add(X, Expression.Add(Product(-2, Y), Product(-3, A))), "x + ((-3 * a) + (-2 * y))");
+        AssertHistoricalForm(Expression.Add(Expression.Add(X, Product(-2, Y)), Expression.Add(A, Product(-3, B))), "x + (a + ((-3 * b) + (-2 * y)))");
+        AssertHistoricalForm(Expression.Subtract(Expression.Subtract(X, Product(-2, Y)), Product(-2, Y)), "x + (4 * y)");
+        AssertHistoricalForm(Expression.Subtract(X, Product(-2, Expression.Divide(Y, A))), "x + (0 - (-2 * (y / a)))");
     }
 
     /// <summary>
@@ -140,7 +194,7 @@ public class ExpressionSimplifierAdditiveSignTests
     /// magnitudes of the coefficients (mission DUAL).
     /// </summary>
     [TestMethod]
-    public void Associations_ArePinned()
+    public void Associations_DualConvention_ArePinned()
     {
         AssertForm(Expression.Add(Expression.Add(X, Product(-2, Y)), Product(-3, A)), "x + ((-2 * y) + (-3 * a))");
         AssertForm(Expression.Add(X, Expression.Add(Product(-2, Y), Product(-3, A))), "x + ((-2 * y) + (-3 * a))");
@@ -177,8 +231,9 @@ public class ExpressionSimplifierAdditiveSignTests
             Assert.IsTrue(double.IsNaN(p) ? double.IsNaN(q) : p.Equals(q) || Math.Abs(p - q) <= 1e-12 * Math.Max(Math.Abs(p), Math.Abs(q)), $"{Text(body)} -> {Text(once)}: {p} against {q}");
         }
 
-        // Bound parameters give the same form as free ones.
+        // Bound parameters give the same form as free ones (historical engine, then dual convention).
         var bound = Expression.Lambda<Func<double, double, double>>(Expression.Subtract(X, Product(-2, Y)), X, Y);
+        Assert.AreEqual("(x, y) => x + (0 - (-2 * y))", HistoricalSignConvention.Run(() => Text(S(bound))));
         Assert.AreEqual("(x, y) => x + (2 * y)", Text(S(bound)));
     }
 

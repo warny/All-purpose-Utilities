@@ -493,10 +493,11 @@ public class ExpressionSimplifierAdditiveCanonicalizationTests
     // ------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// The benchmark family B chain (n = 4, 8, 12, 16) simplifies to the exact right-associated form
-    /// <c>(2 * x0) + ((-3 * x1) + ...)</c>: no zero, and 4n - 1 nodes. Before P10 the result also carried a <c>0 + (0 + ...)</c>
-    /// group of (n - 1)(n - 2)/2 zeros (B4: 27 nodes, B16: 303); from P10 to mission DUAL it was
-    /// <c>(2 * x0) + ((0 - (3 * x1)) + ...)</c>, n - 1 zeros, all minuends, and 6n - 3 nodes, the form a derived simplifier keeps.
+    /// The benchmark family B chain (n = 4, 8, 12, 16) simplifies, on the historical engine (<c>faad13a2</c>), to the exact
+    /// right-associated form <c>(2 * x0) + ((0 - (3 * x1)) + ...)</c>: n - 1 zeros, all minuends, and 6n - 3 nodes. Before P10
+    /// the result also carried a <c>0 + (0 + ...)</c> group of (n - 1)(n - 2)/2 zeros (B4: 27 nodes, B16: 303). Under the dual
+    /// convention (mission DUAL) it is <c>(2 * x0) + ((-3 * x1) + ...)</c>: no zero, and 4n - 1 nodes. A derived simplifier keeps
+    /// the historical form.
     /// </summary>
     [TestMethod]
     [DataRow(4)]
@@ -506,6 +507,15 @@ public class ExpressionSimplifierAdditiveCanonicalizationTests
     public void FamilyB_HasExactLinearCanonicalForm(int termCount)
     {
         ParameterExpression[] parameters = Parameters(termCount);
+
+        HistoricalSignConvention.Run(() =>
+        {
+            Expression reference = Simplify(FamilyB(parameters));
+            Assert.AreEqual(Dump(ExpectedHistoricalFamilyB(parameters)), Dump(reference));
+            AssertNoRedundantZero(reference);
+            Assert.AreEqual(termCount - 1, ZeroCount(reference));
+            Assert.AreEqual(6 * termCount - 3, Nodes(reference).Count());
+        });
 
         Expression result = Simplify(FamilyB(parameters));
 
@@ -879,16 +889,7 @@ public class ExpressionSimplifierAdditiveCanonicalizationTests
     {
         ParameterExpression[] parameters = Parameters(6);
         Expression source = FamilyB(parameters);
-        string historical;
-        ExpressionSimplifier.DualSignConventionDisabled = true;
-        try
-        {
-            historical = Dump(Simplify(source));
-        }
-        finally
-        {
-            ExpressionSimplifier.DualSignConventionDisabled = false;
-        }
+        string historical = HistoricalSignConvention.Run(() => Dump(Simplify(source)));
 
         Assert.AreEqual(historical, Dump(new MinimalDerivedSimplifier().Simplify(source)));
         Assert.AreEqual(Dump(ExpectedHistoricalFamilyB(parameters)), historical);

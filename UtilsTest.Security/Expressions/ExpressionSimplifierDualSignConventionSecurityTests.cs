@@ -51,6 +51,7 @@ public class ExpressionSimplifierDualSignConventionSecurityTests
     /// <returns>Its result.</returns>
     private static T WithoutDual<T>(Func<T> action)
     {
+        bool previous = ExpressionSimplifier.DualSignConventionDisabled;
         ExpressionSimplifier.DualSignConventionDisabled = true;
         try
         {
@@ -58,7 +59,7 @@ public class ExpressionSimplifierDualSignConventionSecurityTests
         }
         finally
         {
-            ExpressionSimplifier.DualSignConventionDisabled = false;
+            ExpressionSimplifier.DualSignConventionDisabled = previous;
         }
     }
 
@@ -518,8 +519,9 @@ public class ExpressionSimplifierDualSignConventionSecurityTests
 
     /// <summary>
     /// Concurrency and re-entrance: threads with and without the convention simplify the same shared trees at the same time, each
-    /// with the result of its own switch, and a comparison made from user code during a simplification keeps the switch of its
-    /// thread.
+    /// with the result of its own switch. A simplification made from user code during a simplification that can run user code
+    /// belongs to that operation chain, which keeps the historical canonicalization (review P1.2): it observes the historical form
+    /// whatever the switch; the same call outside any operation observes the switch of its thread.
     /// </summary>
     [TestMethod]
     public void DualConvention_IsIsolatedPerThreadAndReentrant()
@@ -533,6 +535,7 @@ public class ExpressionSimplifierDualSignConventionSecurityTests
         Parallel.For(0, results.Length, new ParallelOptions { MaxDegreeOfParallelism = 8 }, index =>
         {
             bool disabled = index % 2 == 0;
+            bool previous = ExpressionSimplifier.DualSignConventionDisabled;
             ExpressionSimplifier.DualSignConventionDisabled = disabled;
             try
             {
@@ -546,12 +549,13 @@ public class ExpressionSimplifierDualSignConventionSecurityTests
             }
             finally
             {
-                ExpressionSimplifier.DualSignConventionDisabled = false;
+                ExpressionSimplifier.DualSignConventionDisabled = previous;
             }
         });
         CollectionAssert.AreEqual(Enumerable.Repeat("ok", results.Length).ToArray(), results);
 
-        // Re-entrance: a constant whose Equals simplifies another tree on the same thread sees the switch of that thread.
+        // Re-entrance: a constant whose Equals simplifies another tree on the same thread runs inside the operation chain of the
+        // outer simplification, which can run user code, so it observes the historical form under both switches.
         var reentrant = new ReentrantConstant(() => Text(new ExpressionSimplifier().Simplify(source)));
         MethodInfo truncate = typeof(Math).GetMethod(nameof(Math.Truncate), [typeof(double)])!;
         Expression Carrier(object value) => Expression.Call(truncate, Expression.Coalesce(Expression.TypeAs(Expression.Constant(value, typeof(object)), typeof(double?)), K(1)));
@@ -559,11 +563,84 @@ public class ExpressionSimplifierDualSignConventionSecurityTests
         new ExpressionSimplifier().Simplify(outer);
         int first = reentrant.Observed.Count;
         Assert.IsTrue(first > 0, "the constant was compared");
-        Assert.IsTrue(reentrant.Observed.All(text => text == dual), string.Join(" | ", reentrant.Observed));
+        Assert.IsTrue(reentrant.Observed.All(text => text == master), string.Join(" | ", reentrant.Observed));
         WithoutDual(() => new ExpressionSimplifier().Simplify(outer));
         Assert.IsTrue(reentrant.Observed.Count > first, "the constant was compared again");
         Assert.IsTrue(reentrant.Observed.Skip(first).All(text => text == master), string.Join(" | ", reentrant.Observed.Skip(first)));
         Assert.IsFalse(ExpressionSimplifier.DualSignConventionDisabled);
+    }
+
+    /// <summary>
+    /// Review P1.2: the walk that decides whether an operation can run user code is bounded and never reads an unknown node: a
+    /// 100,000-deep chain (unlimited limits) is walked without exhausting the stack, a shared DAG of 2^60 occurrences in linear
+    /// time, and an extension node whose every member throws is classified without any member being read.
+    /// </summary>
+    [TestMethod]
+    public void UserCodeReach_IsBoundedAndReadsNoUnknownNode()
+    {
+        Exception? failure = null;
+        bool deep = false;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                MethodInfo truncate = typeof(Math).GetMethod(nameof(Math.Truncate), [typeof(double)])!;
+                Expression user = Expression.Call(truncate, Expression.Coalesce(Expression.TypeAs(Expression.Constant(new ReentrantConstant(null), typeof(object)), typeof(double?)), K(1)));
+                Expression chain = user;
+                for (int index = 0; index < 100_000; index++) chain = Expression.Add(chain, Expression.Multiply(K(2), Y));
+                deep = ExpressionUserCodeReach.MayReachUserCode(chain);
+            }
+            catch (Exception exception)
+            {
+                failure = exception;
+            }
+        }, 256 * 1024);
+        thread.Start();
+        Assert.IsTrue(thread.Join(TimeSpan.FromSeconds(120)), "timeout");
+        Assert.IsNull(failure, failure?.ToString());
+        Assert.IsTrue(deep);
+
+        Expression dag = Expression.Subtract(X, Y);
+        for (int index = 0; index < 60; index++) dag = Expression.Add(dag, dag);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.IsFalse(ExpressionUserCodeReach.MayReachUserCode(dag));
+        Assert.IsTrue(watch.Elapsed < TimeSpan.FromSeconds(5), watch.Elapsed.ToString());
+
+        var hostile = new ArmedExtension();
+        Expression withExtension = Expression.Add(X, hostile);
+        hostile.Armed = true;
+        Assert.IsTrue(ExpressionUserCodeReach.MayReachUserCode(withExtension));
+        Assert.AreEqual(0, hostile.Calls);
+    }
+
+    /// <summary>
+    /// Review P1.2: the user-code decision is per thread and per operation chain: threads simplifying trees with and without a
+    /// constant whose comparison may call user code, at the same time, each get the form of their own input.
+    /// </summary>
+    [TestMethod]
+    public void UserCodeGuard_IsIsolatedPerThread()
+    {
+        MethodInfo truncate = typeof(Math).GetMethod(nameof(Math.Truncate), [typeof(double)])!;
+        Expression Carrier(object value) => Expression.Call(truncate, Expression.Coalesce(Expression.TypeAs(Expression.Constant(value, typeof(object)), typeof(double?)), K(1)));
+        Expression Source(object value) => Expression.Subtract(Expression.Subtract(Expression.Multiply(K(100), Carrier(value)), Expression.Multiply(K(3), Carrier(value))), Expression.Multiply(K(4), X));
+        string guarded = Text(new ExpressionSimplifier().Simplify(Source(new ReentrantConstant(null))));
+        string plain = Text(new ExpressionSimplifier().Simplify(Source(new object())));
+        StringAssert.Contains(guarded, "0 - (4 * x)");
+        StringAssert.Contains(plain, "-4 * x");
+
+        var results = new string[16];
+        Parallel.For(0, results.Length, new ParallelOptions { MaxDegreeOfParallelism = 8 }, index =>
+        {
+            bool user = index % 2 == 0;
+            for (int round = 0; round < 20; round++)
+            {
+                string text = Text(new ExpressionSimplifier().Simplify(Source(user ? new ReentrantConstant(null) : new object())));
+                if (text != (user ? guarded : plain)) results[index] = "mismatch: " + text;
+            }
+
+            results[index] ??= "ok";
+        });
+        CollectionAssert.AreEqual(Enumerable.Repeat("ok", results.Length).ToArray(), results);
     }
 
     /// <summary>A constant whose equality runs a callback (a re-entrant simplification) and records what it observed.</summary>

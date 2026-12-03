@@ -209,6 +209,10 @@ public class ExpressionSimplifierBinaryFactoringFinalizationTests
         Expression source = Sub(
             Sub(Sub(Q(Q(K(1E+300), Z), Q(Z, K(-2))), Sub(Sub(Sub(K(-1), X), Y), X)), Sub(M(Z, X), M(K(-2), X))),
             K(-2));
+        HistoricalSignConvention.Run(() => AssertSecondCallInOne(
+            source,
+            "3 + (y + ((-2E+300 / (z ** 2)) + ((0 - (-2 * x)) + (0 - (x * (2 + z))))))",
+            "3 + (y + ((-2E+300 / (z ** 2)) + (0 - (z * x))))"));
         AssertSecondCallInOne(
             source,
             "3 + (y + ((-2E+300 / (z ** 2)) + ((2 * x) + (0 - (x * (2 + z))))))",
@@ -220,6 +224,10 @@ public class ExpressionSimplifierBinaryFactoringFinalizationTests
             Add(Add(Q(Y, W), M(K(-2), X)), M(X, Add(K(2), Z))),
             "(y / w) + ((-2 * x) + (x * (2 + z)))",
             "(y / w) + (z * x)");
+        HistoricalSignConvention.Run(() => AssertSecondCallInOne(
+            Sub(Sub(Q(Y, W), M(K(2), X)), M(X, Add(K(2), Z))),
+            "(y / w) + ((0 - (2 * x)) + (0 - (x * (2 + z))))",
+            "(y / w) + (0 - (x * (4 + z)))"));
         AssertSecondCallInOne(
             Sub(Sub(Q(Y, W), M(K(2), X)), M(X, Add(K(2), Z))),
             "(y / w) + ((-2 * x) + (0 - (x * (2 + z))))",
@@ -227,14 +235,14 @@ public class ExpressionSimplifierBinaryFactoringFinalizationTests
     }
 
     /// <summary>
-    /// nested#3674 (family B, a quotient in a residue) and nested#3002 (family C, a sum and a quotient): before mission DUAL both
-    /// were fixed points after one call, their documented residues (§21.9, §22.9) only appearing under the sign normalizations V1b
-    /// and V1b + C1. The factor of the reduced forms is the coefficient <c>2</c>, the quotient staying in the residue. Under the
-    /// dual convention (§29) the residue of nested#3674 carries <c>-2 * y</c> next to <c>-2 * (z / -2)</c>, a common coefficient the
-    /// binary finishing factors in the same call (the reference H, without the finishing, leaves both terms).
+    /// nested#3674 (family B, a quotient in a residue) and nested#3002 (family C, a sum and a quotient): on <c>master</c> both are
+    /// fixed points after one call; their documented residues (§21.9, §22.9) only appear under the sign normalizations V1b and
+    /// V1b + C1. The factor of the reduced forms is the coefficient <c>2</c>, the quotient staying in the residue. Under the dual
+    /// convention (mission DUAL, §29) the residue of nested#3674 carries <c>-2 * y</c> next to <c>-2 * (z / -2)</c>, a common
+    /// coefficient the binary finishing factors in the same call (the reference H, without the finishing, leaves both terms).
     /// </summary>
     [TestMethod]
-    public void Nested3674AndNested3002_AreFixedPoints_AndFactorTheirCoefficient()
+    public void Nested3674AndNested3002_AreFixedPointsOnMaster_AndFactorTheirCoefficient()
     {
         Expression nested3674 = Sub(
             Q(Q(K(0.5), K(-1)), Q(Y, K(0.5))),
@@ -242,6 +250,19 @@ public class ExpressionSimplifierBinaryFactoringFinalizationTests
         Expression nested3002 = Sub(
             M(Q(Q(X, Z), Q(X, K(-1))), Sub(Sub(Sub(X, X), K(0)), K(2))),
             M(Sub(Sub(Sub(Z, Z), K(2)), Z), Sub(Sub(Sub(X, X), K(0)), K(2))));
+        HistoricalSignConvention.Run(() =>
+        {
+            foreach (Expression source in new[] { nested3674, nested3002 })
+            {
+                AssertHistorical(source);
+                Expression historical = S(source);
+                Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(historical, S(historical)), Text(historical));
+            }
+
+            Assert.AreEqual("-1E+300 + ((-0.25 / y) + ((-2 * (z / -2)) + (0 - (2 * y))))", Text(S(nested3674)));
+            Assert.AreEqual("2 * (-2 + ((0 - z) + (x / (z * x))))", Text(S(nested3002)));
+        });
+
         AssertHistorical(nested3002);
         Assert.AreEqual("-1E+300 + ((-0.25 / y) + ((-2 * y) + (-2 * (z / -2))))", Text(H(nested3674)));
         foreach (Expression source in new[] { nested3674, nested3002 })
@@ -295,6 +316,17 @@ public class ExpressionSimplifierBinaryFactoringFinalizationTests
         Expression source = P(
             Sub(Sub(P(P(K(0.5), K(0)), K(3)), Sub(Q(X, Z), Sub(Expression.Call(CosMethod, K(3)), Q(X, Z)))), M(Expression.Negate(M(Y, Y)), Sub(X, X))),
             Q(Expression.Negate(Expression.Negate(K(-1))), M(Expression.Call(LogMethod, Sub(K(-2), K(10))), TrigonometricOne(K(0)))));
+        HistoricalSignConvention.Run(() =>
+        {
+            AssertSecondCallInOne(
+                source,
+                "(1 + (((0 - (x / z)) - (x / z)) + Double.Cos(3))) ** (-1 / Double.Log(-12))",
+                "(1 + ((0 - (2 * (x / z))) + Double.Cos(3))) ** (-1 / Double.Log(-12))");
+            AssertSecondCallInOne(
+                Sub(Sub(K(1), Q(X, Z)), Sub(Expression.Call(CosMethod, K(3)), Sub(K(0), Q(X, Z)))),
+                "1 + (((0 - (x / z)) - (x / z)) + (0 - Double.Cos(3)))",
+                "1 + ((0 - (2 * (x / z))) + (0 - Double.Cos(3)))");
+        });
         AssertSecondCallInOne(
             source,
             "(1 + (((0 - (x / z)) - (x / z)) + Double.Cos(3))) ** (-1 / Double.Log(-12))",

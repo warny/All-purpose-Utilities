@@ -163,6 +163,14 @@ public class ExpressionSimplifierFactoringConsistencyTests
         ];
         foreach (Expression form in forms) AssertOneCall(form, "2 * ((0 - y) + x)");
 
+        HistoricalSignConvention.Run(() =>
+        {
+            AssertOneCall(Expression.Add(Expression.Multiply(K(-2), X), Expression.Multiply(K(-2), Y)), "-(2 * (x + y))");
+            AssertOneCall(Expression.Subtract(Expression.Multiply(K(-2), X), Expression.Multiply(K(2), Y)), "-(2 * (x + y))");
+            AssertOneCall(Expression.Subtract(Expression.Negate(Expression.Multiply(K(2), X)), Expression.Multiply(K(2), Y)), "-(2 * (x + y))");
+        });
+
+        // Mission DUAL: the sign of the common coefficient is carried by the coefficient.
         AssertOneCall(Expression.Add(Expression.Multiply(K(-2), X), Expression.Multiply(K(-2), Y)), "-2 * (x + y)");
         AssertOneCall(Expression.Subtract(Expression.Multiply(K(-2), X), Expression.Multiply(K(2), Y)), "-2 * (x + y)");
         AssertOneCall(Expression.Subtract(Expression.Negate(Expression.Multiply(K(2), X)), Expression.Multiply(K(2), Y)), "-2 * (x + y)");

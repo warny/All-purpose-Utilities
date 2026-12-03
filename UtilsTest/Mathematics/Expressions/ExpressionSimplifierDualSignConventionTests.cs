@@ -42,18 +42,7 @@ public class ExpressionSimplifierDualSignConventionTests
     /// <summary>Simplifies with the dual convention switched off on this thread (the engine of <c>master</c> <c>faad13a2</c>).</summary>
     /// <param name="expression">The expression.</param>
     /// <returns>The result.</returns>
-    private static Expression WithoutDual(Expression expression)
-    {
-        ExpressionSimplifier.DualSignConventionDisabled = true;
-        try
-        {
-            return S(expression);
-        }
-        finally
-        {
-            ExpressionSimplifier.DualSignConventionDisabled = false;
-        }
-    }
+    private static Expression WithoutDual(Expression expression) => HistoricalSignConvention.Run(() => S(expression));
 
     /// <summary>Formats with the engine's safe formatter.</summary>
     /// <param name="expression">The expression.</param>
@@ -551,16 +540,7 @@ public class ExpressionSimplifierDualSignConventionTests
             foreach (Expression source in sources)
             {
                 Expression branch = new ExpressionSimplifier { Options = options }.Simplify(source);
-                Expression reference;
-                ExpressionSimplifier.DualSignConventionDisabled = true;
-                try
-                {
-                    reference = new ExpressionSimplifier { Options = options }.Simplify(source);
-                }
-                finally
-                {
-                    ExpressionSimplifier.DualSignConventionDisabled = false;
-                }
+                Expression reference = HistoricalSignConvention.Run(() => new ExpressionSimplifier { Options = options }.Simplify(source));
 
                 if (Text(reference).Contains("NaN", StringComparison.Ordinal) && reference is ConstantExpression)
                 {
