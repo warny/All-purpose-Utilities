@@ -695,6 +695,11 @@ public class ExpressionSimplifierDualSignConventionReviewTests
         derived.Simplify(Expression.Add(Q, W));
         Assert.AreEqual(dual, derived.PlainResult);
         Assert.AreEqual(HistoricalSignConvention.Run(() => Text(S(Expression.Subtract(M(K(2), Carrier(new UserEquality())), M(K(3), Y))))), derived.UserResult);
+
+        // A derived simplifier whose own input may run user code: its nested plain call is linked to that decision (historical form).
+        var guarded = new NestingSimplifier(plain, plain);
+        guarded.Simplify(Expression.Subtract(Expression.Subtract(M(K(100), Carrier(new UserEquality())), M(K(3), Carrier(new UserEquality()))), M(K(4), X)));
+        Assert.AreEqual(historical, guarded.PlainResult);
     }
 
     /// <summary>A value whose <see cref="Equals(object?)"/> runs a callback (re-entrant user code).</summary>

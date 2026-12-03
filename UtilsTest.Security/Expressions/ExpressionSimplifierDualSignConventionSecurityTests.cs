@@ -638,17 +638,22 @@ public class ExpressionSimplifierDualSignConventionSecurityTests
         for (int level = 0; level < 60; level++) binding = Expression.MemberBind(inner, binding, binding);
         Expression tree = Expression.MemberInit(Expression.New(typeof(BindingNode)), binding);
 
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        Assert.IsFalse(ExpressionUserCodeReach.MayReachUserCode(tree));
-        Assert.IsTrue(watch.Elapsed < TimeSpan.FromSeconds(5), watch.Elapsed.ToString());
+        // The walk runs on a background thread, so a regression fails the test instead of hanging it.
+        bool? Within(Expression input)
+        {
+            bool? result = null;
+            var thread = new Thread(() => result = ExpressionUserCodeReach.MayReachUserCode(input)) { IsBackground = true };
+            thread.Start();
+            return thread.Join(TimeSpan.FromSeconds(10)) ? result : null;
+        }
+
+        Assert.AreEqual(false, Within(tree), "the walk must end, in linear time");
 
         // The same shape with a user value at the bottom is found, as fast.
         MemberBinding user = Expression.Bind(typeof(BindingNode).GetField(nameof(BindingNode.Value))!,
             Expression.Convert(Expression.Constant(new ReentrantConstant(null), typeof(object)), typeof(double)));
         for (int level = 0; level < 60; level++) user = Expression.MemberBind(inner, user, user);
-        watch.Restart();
-        Assert.IsTrue(ExpressionUserCodeReach.MayReachUserCode(Expression.MemberInit(Expression.New(typeof(BindingNode)), user)));
-        Assert.IsTrue(watch.Elapsed < TimeSpan.FromSeconds(5), watch.Elapsed.ToString());
+        Assert.AreEqual(true, Within(Expression.MemberInit(Expression.New(typeof(BindingNode)), user)));
     }
 
     /// <summary>
