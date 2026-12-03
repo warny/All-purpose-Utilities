@@ -49,6 +49,20 @@ public static class Program
     {
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+
+        // Mission OCE (experimental): a requested variant must exist in the audited engine.
+        string? requestedVariant = Environment.GetEnvironmentVariable("OCE_EQ_VARIANT");
+        if (requestedVariant is not null)
+        {
+            Type? variantType = typeof(Utils.Mathematics.Expressions.ExpressionSimplifier).Assembly.GetType("Utils.Expressions.OceAuditVariant");
+            string? actualVariant = variantType is null ? null : (string?)variantType.GetField("Name", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!.GetValue(null);
+            if (actualVariant != requestedVariant)
+            {
+                Console.Error.WriteLine("Requested OCE variant " + requestedVariant + " is not available (engine: " + (actualVariant ?? "no switch") + ").");
+                return 2;
+            }
+        }
+
         if (args.Length == 0)
         {
             Console.Error.WriteLine(Usage);

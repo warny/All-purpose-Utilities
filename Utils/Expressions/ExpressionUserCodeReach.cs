@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq.Expressions;
 using System.Numerics;
@@ -67,11 +67,11 @@ internal static class ExpressionUserCodeReach
     /// <summary>Determines whether simplifying or comparing <paramref name="root"/> can run user code.</summary>
     /// <param name="root">The tree, or <see langword="null"/>.</param>
     /// <returns><see langword="true"/> when the tree holds a value, a reflection object or a node that may run user code.</returns>
-    internal static bool MayReachUserCode(Expression? root)
+    internal static bool MayReachUserCode(Expression? root, bool conversionOnly = false)
     {
         if (root is null) return false;
 
-        var walk = new Walk();
+        var walk = new Walk { ConversionOnly = conversionOnly };
         bool found = walk.Run(root);
         if (ExpressionSimplifier.MetadataStatistics is { } statistics)
         {
@@ -90,6 +90,36 @@ internal static class ExpressionUserCodeReach
         if (constant.Value is not { } value || NumericTypes.Contains(constant.Type)) return false;
         if (ExpressionComparer.IsKnownSafeConstantValue(value)) return false;
         return TypeMayRunUserCode(value.GetType());
+    }
+
+    /// <summary>
+    /// Mission OCE (experimental): whether a rule may run user code on <paramref name="constant"/> when opaque constants are
+    /// compared by reference: only the conversions of a numeric-like value (<see cref="IConvertible"/>, <c>INumber&lt;T&gt;</c>)
+    /// that the matching of a <c>ConstantNumeric</c> rule parameter performs.
+    /// </summary>
+    /// <param name="constant">The constant.</param>
+    /// <returns><see langword="true"/> when its value may run user code when converted.</returns>
+    internal static bool MayRunConversionCode(ConstantExpression constant)
+    {
+        if (constant.Value is not { } value || NumericTypes.Contains(constant.Type)) return false;
+        if (ExpressionComparer.IsKnownSafeConstantValue(value)) return false;
+        Type type = value.GetType();
+        if (type.IsPrimitive || type == typeof(decimal)) return false;
+        if (IsForeign(type)) return true;
+        try
+        {
+            if (typeof(IConvertible).IsAssignableFrom(type)) return true;
+            foreach (Type contract in type.GetInterfaces())
+            {
+                if (contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(INumber<>)) return true;
+            }
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>Determines whether a reflection object is foreign to the runtime, so that its own equality is user code.</summary>
@@ -151,6 +181,9 @@ internal static class ExpressionUserCodeReach
         /// <summary>The objects already pushed, by reference.</summary>
         private readonly HashSet<object> _visited = new(ReferenceEqualityComparer.Instance);
 
+        /// <summary>Mission OCE (experimental, g): whether a constant counts only for its conversions.</summary>
+        public bool ConversionOnly { get; init; }
+
         /// <summary>Gets the number of objects expanded.</summary>
         public long Visits { get; private set; }
 
@@ -178,7 +211,7 @@ internal static class ExpressionUserCodeReach
             switch (node)
             {
                 case ConstantExpression constant:
-                    return IsForeign(constant.Type) || MayRunUserCode(constant);
+                    return IsForeign(constant.Type) || (ConversionOnly ? MayRunConversionCode(constant) : MayRunUserCode(constant));
                 case ParameterExpression parameter:
                     return IsForeign(parameter.Type);
                 case DefaultExpression @default:

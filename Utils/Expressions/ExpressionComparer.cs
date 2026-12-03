@@ -224,7 +224,7 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     private static bool EqualsDetached(Expression x, Expression y)
     {
         using ExpressionSimplifier.ComparisonMemoScope callerMemoState = ExpressionSimplifier.DetachComparisonMemo(retain: false);
-        return EqualsAfterFastPath(x, y);
+        return EqualsAfterFastPath(x, y, publicFinal: true);
     }
 
     /// <summary>
@@ -234,12 +234,12 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     /// <param name="x">The first operand, not <see langword="null"/>.</param>
     /// <param name="y">The second operand, not <see langword="null"/>.</param>
     /// <returns><see langword="true"/> when both operands are equivalent after simplification.</returns>
-    private static bool EqualsAfterFastPath(Expression x, Expression y)
+    private static bool EqualsAfterFastPath(Expression x, Expression y, bool publicFinal = false)
     {
         Expression simplifiedX = SimplifyForComparison(x);
         Expression simplifiedY = SimplifyForComparison(y);
 
-        return StructuralEqualsAfterSimplification(simplifiedX, simplifiedY);
+        return StructuralEqualsAfterSimplification(simplifiedX, simplifiedY, publicFinal);
     }
 
     /// <summary>
@@ -362,10 +362,10 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     /// <param name="simplifiedX">The first expression, already simplified via <see cref="SimplifyForComparison(Expression)"/> (or equivalent).</param>
     /// <param name="simplifiedY">The second expression, already simplified via <see cref="SimplifyForComparison(Expression)"/> (or equivalent).</param>
     /// <returns><see langword="true"/> if the two already-simplified expressions are structurally equivalent under the public, non-safe-constant policy.</returns>
-    internal static bool StructuralEqualsAfterSimplification(Expression? simplifiedX, Expression? simplifiedY)
+    internal static bool StructuralEqualsAfterSimplification(Expression? simplifiedX, Expression? simplifiedY, bool publicFinal = false)
         => ExpressionResourceBudget.RunInternal(
-            (X: simplifiedX, Y: simplifiedY),
-            static state => EqualsRoot(state.X, state.Y, new ParameterBindingContext()));
+            (X: simplifiedX, Y: simplifiedY, Safe: publicFinal ? OceAuditVariant.PublicReference : ExpressionResourceBudget.AlgebraicComparisons),
+            static state => EqualsRoot(state.X, state.Y, new ParameterBindingContext(state.Safe)));
 
     /// <summary>
     /// Recursively compares two already-simplified expressions for structural equivalence, resolving
@@ -920,7 +920,8 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     /// </summary>
     /// <param name="value">The boxed constant value to classify; never <see langword="null"/>.</param>
     /// <returns><see langword="true"/> if <paramref name="value"/>'s type is in the known-safe set.</returns>
-    internal static bool IsKnownSafeConstantValue(object value) => value is string or bool or char or Enum;
+    internal static bool IsKnownSafeConstantValue(object value) => value is string or bool or char or Enum
+        || (OceAuditVariant.PrimitiveSafe && value is byte or sbyte or short or ushort or int or uint or long or ulong or decimal);
 
     /// <summary>
     /// Compares two <see cref="ConstantExpression"/> nodes, using an exact cross-type numeric model when
@@ -952,6 +953,28 @@ public class ExpressionComparer : IEqualityComparer<Expression>
         if (safeConstantsOnly && !knownSafe)
         {
             return ReferenceEquals(x.Value, y.Value);
+        }
+
+        if (!knownSafe && OceAuditVariant.MemoAnswers && ExpressionResourceBudget.AnswerMemo is { } memo)
+        {
+            // Mission OCE (experimental, A): one call per ordered pair of value references within a public operation; an
+            // exception is never stored, so the call is made again next time.
+            var key = new ExpressionResourceBudget.OcePairKey(x.Value, y.Value);
+            if (memo.TryGetValue(key, out bool known))
+            {
+                OceAuditVariant.MemoHits++;
+                return known;
+            }
+
+            _userCodeInvocationCount++;
+            bool answer = x.Value.Equals(y.Value);
+            if (memo.Count < OceAuditVariant.MaxMemoEntries)
+            {
+                memo[key] = answer;
+                OceAuditVariant.MemoStores++;
+            }
+
+            return answer;
         }
 
         if (!knownSafe) _userCodeInvocationCount++;
@@ -1052,7 +1075,7 @@ public class ExpressionComparer : IEqualityComparer<Expression>
         return ExpressionResourceBudget.Run(ResourceLimits, this, obj, null, obj, static expression =>
         {
             Expression simplified = _expressionSimplifier.TransformDetached(expression);
-            return Hash(simplified, new ParameterScopeStack());
+            return Hash(simplified, new ParameterScopeStack(OceAuditVariant.PublicReference));
         });
     }
 

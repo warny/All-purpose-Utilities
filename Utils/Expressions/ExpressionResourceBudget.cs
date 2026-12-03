@@ -197,7 +197,27 @@ internal static class ExpressionResourceBudget
     /// it, once, and an inherited decision is the same object, so nested operations never walk their inputs again.
     /// </para>
     /// </remarks>
-    internal static bool UserCodeReachable => _session is { OperationDepth: > 0, UserCode: { } decision } && decision.Resolve();
+    internal static bool UserCodeReachable => _session is { OperationDepth: > 0, UserCode: { } decision } session
+        && !(OceAuditVariant.NoGuard && session.Algebraic) && decision.Resolve();
+
+    /// <summary>Mission OCE (experimental): whether the running operation compares opaque constants by reference in its rules.</summary>
+    internal static bool AlgebraicComparisons => _session is { OperationDepth: > 0, Algebraic: true };
+
+    /// <summary>Mission OCE (experimental, A): the answer memo of the running public operation, created on first use.</summary>
+    internal static System.Collections.Generic.Dictionary<OcePairKey, bool>? AnswerMemo
+        => _session is { OperationDepth: > 0 } session ? session.AnswerMemo ??= new System.Collections.Generic.Dictionary<OcePairKey, bool>() : null;
+
+    /// <summary>Mission OCE (experimental, A): an ordered pair of values compared by reference, never by their own methods.</summary>
+    /// <param name="Left">The receiver.</param>
+    /// <param name="Right">The argument.</param>
+    internal readonly record struct OcePairKey(object Left, object Right)
+    {
+        /// <inheritdoc/>
+        public bool Equals(OcePairKey other) => ReferenceEquals(Left, other.Left) && ReferenceEquals(Right, other.Right);
+
+        /// <inheritdoc/>
+        public override int GetHashCode() => HashCode.Combine(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Left), System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Right));
+    }
 
     /// <summary>
     /// The user-code decision of an operation (see <see cref="UserCodeReachable"/>): pending on its inputs and on the decision it is
@@ -220,6 +240,9 @@ internal static class ExpressionResourceBudget
         /// <summary>The state.</summary>
         private int _state;
 
+        /// <summary>Mission OCE (experimental, g): whether only the categories of user code that remain under the algebraic policy count.</summary>
+        private readonly bool _conversionOnly;
+
         /// <summary>The first input, released once decided.</summary>
         private System.Linq.Expressions.Expression? _root;
 
@@ -233,8 +256,9 @@ internal static class ExpressionResourceBudget
         /// <param name="root">The first input, or <see langword="null"/>.</param>
         /// <param name="secondRoot">The second input, or <see langword="null"/>.</param>
         /// <param name="parent">The decision of the enclosing operation, or <see langword="null"/>.</param>
-        internal UserCodeDecision(System.Linq.Expressions.Expression? root, System.Linq.Expressions.Expression? secondRoot, UserCodeDecision? parent)
+        internal UserCodeDecision(System.Linq.Expressions.Expression? root, System.Linq.Expressions.Expression? secondRoot, UserCodeDecision? parent, bool conversionOnly = false)
         {
+            _conversionOnly = conversionOnly;
             _root = root;
             _secondRoot = secondRoot;
             _parent = parent;
@@ -250,8 +274,8 @@ internal static class ExpressionResourceBudget
             if (_state == StatePending)
             {
                 bool possible = (_parent?.Resolve() ?? false)
-                    || ExpressionUserCodeReach.MayReachUserCode(_root)
-                    || ExpressionUserCodeReach.MayReachUserCode(_secondRoot);
+                    || ExpressionUserCodeReach.MayReachUserCode(_root, _conversionOnly)
+                    || ExpressionUserCodeReach.MayReachUserCode(_secondRoot, _conversionOnly);
                 _state = possible ? StatePossible : StateNone;
                 _root = null;
                 _secondRoot = null;
@@ -554,6 +578,12 @@ internal static class ExpressionResourceBudget
         /// </summary>
         public bool UserCodeInherited;
 
+        /// <summary>Mission OCE (experimental): whether the innermost public operation compares opaque constants by reference in its rules.</summary>
+        public bool Algebraic;
+
+        /// <summary>Mission OCE (experimental, A): the answer memo of the innermost public operation, or <see langword="null"/>.</summary>
+        public System.Collections.Generic.Dictionary<OcePairKey, bool>? AnswerMemo;
+
         /// <summary>
         /// Sets the user-code decision of an operation being opened (see <see cref="UserCodeReachable"/>), without making any: a
         /// nested operation shares the enclosing decision when the enclosing owner is an engine instance or the decision is already
@@ -575,7 +605,7 @@ internal static class ExpressionResourceBudget
             }
             else
             {
-                UserCode = new UserCodeDecision(root, secondRoot, enclosing);
+                UserCode = new UserCodeDecision(root, secondRoot, enclosing, OceAuditVariant.NarrowGuard && Algebraic);
             }
 
             UserCodeInherited = owner is not null
@@ -609,7 +639,11 @@ internal static class ExpressionResourceBudget
                 AdmittedFactorableRoot,
                 AdmittedGroupedQuotientRoot,
                 UserCode,
-                UserCodeInherited);
+                UserCodeInherited,
+                Algebraic,
+                AnswerMemo);
+            Algebraic = OceAuditVariant.Algebraic && (OceAuditVariant.AlgebraicInComparer || owner is not Utils.Mathematics.Expressions.ExpressionComparer);
+            AnswerMemo = null;
             EnterUserCodeDecision(owner, root, secondRoot);
 
             // Mission C3a: every public operation, nested ones included, starts with an empty metadata table and never reads
@@ -680,6 +714,8 @@ internal static class ExpressionResourceBudget
             AdmittedGroupedQuotientRoot = scope.AdmittedGroupedQuotientRoot;
             UserCode = scope.UserCode;
             UserCodeInherited = scope.UserCodeInherited;
+            Algebraic = scope.Algebraic;
+            AnswerMemo = scope.AnswerMemo;
             if (scope.IsOutermost)
             {
                 Trace = null;
@@ -734,7 +770,9 @@ internal static class ExpressionResourceBudget
         System.Linq.Expressions.Expression? AdmittedFactorableRoot,
         System.Linq.Expressions.Expression? AdmittedGroupedQuotientRoot,
         UserCodeDecision? UserCode,
-        bool UserCodeInherited)
+        bool UserCodeInherited,
+        bool Algebraic,
+        System.Collections.Generic.Dictionary<OcePairKey, bool>? AnswerMemo)
     {
         /// <summary>Gets whether this scope is the outermost operation of the thread.</summary>
         public bool IsOutermost => OperationDepth == 0;

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
@@ -1916,9 +1916,11 @@ namespace Utils.Mathematics.Expressions
                 {
                     null => false,
                     ParameterExpression => false,
-                    ConstantExpression constant => constant.Value is not null
-                        && !Types.Number.Contains(constant.Type)
-                        && !ExpressionComparer.IsKnownSafeConstantValue(constant.Value),
+                    ConstantExpression constant => OceAuditVariant.WideCaches && ExpressionResourceBudget.AlgebraicComparisons
+                        ? ExpressionUserCodeReach.MayRunConversionCode(constant)
+                        : constant.Value is not null
+                            && !Types.Number.Contains(constant.Type)
+                            && !ExpressionComparer.IsKnownSafeConstantValue(constant.Value),
                     LambdaExpression lambda => MightInvokeUserCodeWhenSimplified(lambda.Body),
                     UnaryExpression unary => MightInvokeUserCodeWhenSimplified(unary.Operand),
                     BinaryExpression binary => MightInvokeUserCodeWhenSimplified(binary.Left)
