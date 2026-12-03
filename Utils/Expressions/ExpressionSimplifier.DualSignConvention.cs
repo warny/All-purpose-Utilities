@@ -62,11 +62,20 @@ public partial class ExpressionSimplifier
     /// </para>
     /// <para>
     /// <b>Placement.</b> After the merges, the factorings, the orientation of the factored products (F2) and the merge of opposite
-    /// sum factors (F3), whose analyses read signed coefficients whatever their physical form (§20.2), so every cancellation that
-    /// depends on the structural identity of two terms is decided on the source representation and no orientation chosen by F2 or
-    /// F3 is revisited; before <see cref="IsNegatedSum"/>, the keys and the sort, so the keys are computed for the rebuilt product
-    /// and no metadata computed for the old one is reused. It is not part of <see cref="BuildAdditiveExpression"/>, which also
-    /// rebuilds the pinned terms.
+    /// sum factors (F3), whose analyses read signed coefficients whatever their physical form (§20.2), so no orientation chosen by
+    /// F2 or F3 is revisited; before <see cref="IsNegatedSum"/>, the keys and the sort, so the keys are computed for the rebuilt
+    /// product and no metadata computed for the old one is reused. It is not part of <see cref="BuildAdditiveExpression"/>, which
+    /// also rebuilds the pinned terms. The final cancellation of structurally equal occurrences (<see cref="CollectUncancelledTerms"/>)
+    /// runs after it: <see cref="MergeIdenticalMonomials"/> does not merge every product (a quotient, a conversion or a sum factor in
+    /// a chain proven distinct keeps the historical grouping), so that cancellation groups the products of one factor by the
+    /// magnitude of their coefficient and cancels them by their value sign (<see cref="DualGroupingEqualityComparer"/>, review P2.2).
+    /// </para>
+    /// <para>
+    /// <b>User code (review P1.2).</b> An operation that can run user code (<see cref="ExpressionResourceBudget.UserCodeReachable"/>:
+    /// its input holds a constant whose comparison may call user code) keeps the historical canonicalization, nested operations
+    /// included: every mechanism of the convention declines in it, so the user calls the engine makes, their order, their
+    /// arguments and their exceptions are those of <c>master</c>. The decision is made at the first term the convention would
+    /// rewrite or reorder, so an operation without such a term never walks its input.
     /// </para>
     /// <para>
     /// <b>A term left alone.</b> The convention applies whatever the number of terms left: <c>0 - (2 * x)</c> gives <c>-2 * x</c>.
@@ -87,11 +96,25 @@ public partial class ExpressionSimplifier
         if (t_dualSignConventionDisabled) return;
 
         SimplificationMetadataStatistics? statistics = t_metadataStatistics;
+        bool admitted = false;
         for (int index = 0; index < terms.Count; index++)
         {
             if (!terms[index].IsNegative) continue;
             if (TryNegateDirectCoefficient(terms[index].Term, out BinaryExpression? negated))
             {
+                // Review P1.2: an operation that can run user code keeps the historical canonicalization, decided at the first
+                // candidate (so an operation without candidate never walks its input).
+                if (!admitted)
+                {
+                    if (ExpressionResourceBudget.UserCodeReachable)
+                    {
+                        if (statistics is not null) statistics.DualSuspensions++;
+                        return;
+                    }
+
+                    admitted = true;
+                }
+
                 terms[index] = (negated, false);
                 if (statistics is not null) statistics.DualNormalizedTerms++;
             }
@@ -208,6 +231,7 @@ public partial class ExpressionSimplifier
         if (isNegative || t_dualSignConventionDisabled) return isNegative;
         if (!TryFindDualCoefficient(term, out _, out bool onLeft, out ConstantExpression? coefficient) || !IsNegativeDualCoefficient(coefficient)) return false;
         if (!TryNegateConstant(coefficient, out ConstantExpression? magnitude)) return false;
+        if (ExpressionResourceBudget.UserCodeReachable) return false;
         if (!ExpressionCanonicalOrder.TryDeriveWithBinaryOperand(key, onLeft, magnitude, scopes, out ExpressionCanonicalOrder.KeyNode? derived)) return false;
 
         orderingKey = derived;
@@ -247,8 +271,17 @@ public partial class ExpressionSimplifier
     /// <b>Exactness and effects.</b> <c>a + ((-c) * s)</c> is <c>a - (c * s)</c> and <c>a + (-(c * s))</c> (§29.5): the same ring
     /// element, the same bits; <c>a</c>, then <c>c</c>, then <c>s</c> are evaluated once, in the same order; no operator may
     /// throw. The recognition is <see cref="TryFindDualCoefficient"/>, provenance first; a derived simplifier keeps the historical
-    /// rule (<see cref="StabilizesRebuiltForms"/>). The sum is transformed from its operands (they are prepared again, as the
-    /// difference is when the comparison kept no form).
+    /// rule (<see cref="StabilizesRebuiltForms"/>), and so does an operation that can run user code (review P1.2).
+    /// </para>
+    /// <para>
+    /// <b>Prepared operands (review P2.1).</b> The sum is transformed exactly as <c>TransformCore(a + ((-c) * s))</c> would transform
+    /// it. When the comparison kept the prepared form of <c>a</c> (<see cref="EqualsKeepingSimplifiedForms"/>: both operands and both
+    /// forms inert arithmetic, the exact built-in type, no enclosing lambda), that form is what preparing <c>a</c> again builds, and
+    /// nothing can tell them apart, so it is passed as the prepared left operand of
+    /// <see cref="ExpressionTransformer.TransformCoreWithPreparedOperands"/>, as the historical difference passes it. The rebuilt
+    /// product is not a form the comparison prepared: its preparation may reorder or fold its factors, so it is prepared here, by the
+    /// <see cref="PrepareExpression"/> the transformation would call. Before review P2.1 the kept form of <c>a</c> was itself prepared
+    /// a second time (<c>TransformCore(simplified + ...)</c>).
     /// </para>
     /// </remarks>
     private bool TryAddOppositeProduct(Expression term, Expression negated, Expression? simplifiedTerm, Expression? simplifiedNegated, [NotNullWhen(true)] out Expression? added)
@@ -263,9 +296,18 @@ public partial class ExpressionSimplifier
         if (!TryFindDualCoefficient(other, out _, out _, out ConstantExpression? otherCoefficient)) return false;
         if (!TryFindDualCoefficient(simplifiedNegated ?? negated, out BinaryExpression? product, out bool onLeft, out ConstantExpression? coefficient)) return false;
         if (!TryNegateConstant(coefficient, out ConstantExpression? oppositeCoefficient) || !Equals(oppositeCoefficient.Value, otherCoefficient.Value)) return false;
+        if (ExpressionResourceBudget.UserCodeReachable) return false;
 
         BinaryExpression opposite = onLeft ? Expression.Multiply(oppositeCoefficient, product.Right) : Expression.Multiply(product.Left, oppositeCoefficient);
-        added = TransformCore(Expression.Add(other, opposite));
+
+        // Review P2.1: the sum is transformed as TransformCore(term + opposite) would transform it. When the comparison kept the
+        // prepared form of term (EqualsKeepingSimplifiedForms: inert arithmetic, exact built-in type, no enclosing lambda), that
+        // form is what preparing term again builds, so it is passed as the prepared left operand; the rebuilt product is not a
+        // form the comparison prepared, so it is prepared here, by the same PrepareExpression the transformation would call.
+        BinaryExpression sum = Expression.Add(term, opposite);
+        added = simplifiedTerm is null
+            ? TransformCore(sum)
+            : TransformCoreWithPreparedOperands(sum, simplifiedTerm, PrepareExpression(opposite));
         return true;
     }
 
@@ -290,7 +332,125 @@ public partial class ExpressionSimplifier
     /// normalization: a sum whose terms are all subtracted is a negated sum only when none of them carries an admitted coefficient.
     /// </remarks>
     private static bool CarriesDualSign(Expression term)
-        => !t_dualSignConventionDisabled && TryFindDualCoefficient(term, out _, out _, out _);
+        => !t_dualSignConventionDisabled && TryFindDualCoefficient(term, out _, out _, out _) && !ExpressionResourceBudget.UserCodeReachable;
+
+    /// <summary>
+    /// The value sign of a collected term (review P2.2 of mission DUAL): under the dual convention a product with an admitted
+    /// negative direct coefficient is subtracted in value, <c>+((-2) * f)</c> being <c>-(2 * f)</c>; any other term has its
+    /// additive sign.
+    /// </summary>
+    /// <param name="term">The term.</param>
+    /// <param name="isNegative">Its additive sign.</param>
+    /// <param name="dualSigns">Whether the group was formed by <see cref="DualGroupingEqualityComparer"/>.</param>
+    /// <returns><see langword="true"/> when the term counts as subtracted in the cancellation of its group.</returns>
+    private static bool IsEffectivelySubtracted(Expression term, bool isNegative, bool dualSigns)
+        => dualSigns && TryFindDualCoefficient(term, out _, out _, out ConstantExpression? coefficient) && IsNegativeDualCoefficient(coefficient)
+            ? !isNegative
+            : isNegative;
+
+    /// <summary>
+    /// The grouping of the final cancellation of an additive canonicalization in which a term carries its sign in its coefficient
+    /// (review P2.2 of mission DUAL): a product with an admitted direct coefficient belongs to the group of the products of the
+    /// same factor, on the same side, whose coefficient has the same magnitude; any other term to the group
+    /// <see cref="AdditiveGroupingEqualityComparer"/> gives it.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Why.</b> The convention rewrites a subtracted <c>c * f</c> as the added <c>(-c) * f</c> before the cancellation, which
+    /// historically grouped the structurally equal occurrences of a term and cancelled the added ones against the subtracted
+    /// ones (<see cref="CollectUncancelledTerms"/>). The identical monomials are merged earlier by
+    /// <see cref="MergeIdenticalMonomials"/>, which combines signed coefficients, but not a product whose factor is a quotient, a
+    /// conversion or a sum in a chain proven distinct, nor a level whose operand an inner level already normalized:
+    /// <c>5w - 2(x/y) + 2(x/y)</c> gave <c>5 * w</c> before the convention and <c>(-2 * (x / y)) + ((2 * (x / y)) + (5 * w))</c>
+    /// with it (measured, §29). Grouping by magnitude puts <c>c * f</c> and <c>(-c) * f</c> in one group, whose value signs
+    /// (<see cref="IsEffectivelySubtracted"/>) cancel as their physical signs did.
+    /// </para>
+    /// <para>
+    /// <b>Consistency.</b> Two terms of which one only has an admitted direct coefficient are never structurally equal (the
+    /// recognition reads the structure and the types only), so the partition is that of the historical comparer on every term
+    /// without such a coefficient, and on the others it merges exactly the classes <c>{c * f, (-c) * f}</c>. The hash of such a
+    /// product combines its side, its type, the magnitude of its coefficient and the structural hash of its factor, which the
+    /// operation's metadata table keeps (mission C3a): the factor is not hashed again at each level.
+    /// </para>
+    /// </remarks>
+    private sealed class DualGroupingEqualityComparer : IEqualityComparer<Expression>
+    {
+        /// <summary>The comparer of a level canonicalization: computed hashes are stored in the operation's metadata table.</summary>
+        public static readonly DualGroupingEqualityComparer Instance = new(AdditiveGroupingEqualityComparer.Instance, record: true);
+
+        /// <summary>The comparer of a canonicalization that stores nothing (a flattened chain, two terms).</summary>
+        public static readonly DualGroupingEqualityComparer LookupOnly = new(AdditiveGroupingEqualityComparer.LookupOnly, record: false);
+
+        /// <summary>The historical grouping, for the terms without an admitted direct coefficient.</summary>
+        private readonly AdditiveGroupingEqualityComparer _historical;
+
+        /// <summary>Whether computed hashes are stored.</summary>
+        private readonly bool _record;
+
+        /// <summary>Initializes a comparer.</summary>
+        /// <param name="historical">The historical grouping.</param>
+        /// <param name="record">Whether computed hashes are stored.</param>
+        private DualGroupingEqualityComparer(AdditiveGroupingEqualityComparer historical, bool record)
+        {
+            _historical = historical;
+            _record = record;
+        }
+
+        /// <summary>Determines whether two terms belong to the same group (see the type remarks).</summary>
+        /// <param name="x">The first term.</param>
+        /// <param name="y">The second term.</param>
+        /// <returns><see langword="true"/> when they belong to the same group.</returns>
+        public bool Equals(Expression? x, Expression? y)
+        {
+            if (x is null || y is null) return ReferenceEquals(x, y);
+            bool xDual = TryFindDualCoefficient(x, out BinaryExpression? xProduct, out bool xLeft, out ConstantExpression? xCoefficient);
+            bool yDual = TryFindDualCoefficient(y, out BinaryExpression? yProduct, out bool yLeft, out ConstantExpression? yCoefficient);
+            if (xDual != yDual) return false;
+            if (!xDual) return _historical.Equals(x, y);
+            if (ReferenceEquals(x, y)) return true;
+
+            return xLeft == yLeft
+                && xCoefficient!.Type == yCoefficient!.Type
+                && SameMagnitude(xCoefficient.Value!, yCoefficient.Value!)
+                && GroupEquals(xLeft ? xProduct!.Right : xProduct!.Left, yLeft ? yProduct!.Right : yProduct!.Left);
+        }
+
+        /// <summary>Returns a hash code consistent with <see cref="Equals(Expression?, Expression?)"/>.</summary>
+        /// <param name="obj">The term.</param>
+        /// <returns>The hash code.</returns>
+        public int GetHashCode(Expression obj)
+        {
+            if (!TryFindDualCoefficient(obj, out BinaryExpression? product, out bool onLeft, out ConstantExpression? coefficient)) return _historical.GetHashCode(obj);
+            return HashCode.Combine(0x6475616C, onLeft, coefficient.Type, MagnitudeHash(coefficient.Value!), GroupHash(onLeft ? product.Right : product.Left, _record));
+        }
+
+        /// <summary>Determines whether two admitted coefficients of one type have the same magnitude.</summary>
+        /// <param name="x">The first value.</param>
+        /// <param name="y">The second value.</param>
+        /// <returns><see langword="true"/> when <c>x = y</c> or <c>x = -y</c>.</returns>
+        private static bool SameMagnitude(object x, object y) => (x, y) switch
+        {
+            (int a, int b) => a == b || a == -b,
+            (long a, long b) => a == b || a == -b,
+            (short a, short b) => a == b || a == -b,
+            (double a, double b) => a == b || a == -b,
+            (float a, float b) => a == b || a == -b,
+            _ => false,
+        };
+
+        /// <summary>Hashes the magnitude of an admitted coefficient (never a minimal integer, so the absolute value is exact).</summary>
+        /// <param name="value">The value.</param>
+        /// <returns>The hash code.</returns>
+        private static int MagnitudeHash(object value) => value switch
+        {
+            int a => Math.Abs(a).GetHashCode(),
+            long a => Math.Abs(a).GetHashCode(),
+            short a => Math.Abs(a).GetHashCode(),
+            double a => Math.Abs(a).GetHashCode(),
+            float a => Math.Abs(a).GetHashCode(),
+            _ => 0,
+        };
+    }
 
     /// <summary>Determines whether an admitted coefficient (<see cref="IsDualCoefficient"/>) is negative.</summary>
     /// <param name="coefficient">An admitted coefficient.</param>

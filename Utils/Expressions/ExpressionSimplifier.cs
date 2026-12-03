@@ -3166,6 +3166,7 @@ namespace Utils.Mathematics.Expressions
             }
 
             var annotatedTerms = new List<AnnotatedAdditiveTerm>(terms.Count);
+            bool dualGrouping = false;
             foreach ((Expression term, bool isNegative) in terms)
             {
                 AdditiveGroupClass group = ClassifyForAdditiveGrouping(term);
@@ -3198,6 +3199,7 @@ namespace Utils.Mathematics.Expressions
                 bool ordersAsNegative = MergesMonomials
                     ? GetDualOrderingKey(term, isNegative, key, scopes, out key)
                     : isNegative;
+                dualGrouping |= ordersAsNegative && !isNegative;
 
                 annotatedTerms.Add(new AnnotatedAdditiveTerm(
                     term,
@@ -3215,12 +3217,17 @@ namespace Utils.Mathematics.Expressions
                 .ThenBy(static term => term.OrdersAsNegative ? 0 : 1)
                 .ThenBy(static term => term.Key));
 
+            // Review P2.2 of mission DUAL: when a term carries its sign in its coefficient, the products of one factor are grouped by
+            // the magnitude of their coefficient, so c * f and (-c) * f cancel as c * f and its subtraction did (DualGroupingEqualityComparer).
+            IEqualityComparer<Expression> grouping = dualGrouping
+                ? (recordMetadata ? DualGroupingEqualityComparer.Instance : DualGroupingEqualityComparer.LookupOnly)
+                : (recordMetadata ? AdditiveGroupingEqualityComparer.Instance : AdditiveGroupingEqualityComparer.LookupOnly);
             var rebuiltTerms = new List<Expression>();
             var signedTerms = new List<(Expression Term, bool IsNegative)>();
-            foreach (var termGroup in orderedTerms.GroupBy(static term => term.Term, recordMetadata ? AdditiveGroupingEqualityComparer.Instance : AdditiveGroupingEqualityComparer.LookupOnly))
+            foreach (var termGroup in orderedTerms.GroupBy(static term => term.Term, grouping))
             {
                 signedTerms.Clear();
-                CollectUncancelledTerms(termGroup, signedTerms);
+                CollectUncancelledTerms(termGroup, signedTerms, dualGrouping);
                 if (signedTerms.Count > 0)
                 {
                     rebuiltTerms.Add(BuildAdditiveExpression(signedTerms, type));
@@ -3455,15 +3462,22 @@ namespace Utils.Mathematics.Expressions
         /// </summary>
         /// <param name="termGroup">The ordered terms of one group.</param>
         /// <param name="signedTerms">Receives the group's remaining signed terms; empty when the group cancels entirely.</param>
+        /// <param name="dualSigns">
+        /// Whether the group was formed by <see cref="DualGroupingEqualityComparer"/> (mission DUAL): the sign of a member is then
+        /// its value sign, the additive sign of a product with an admitted direct coefficient combined with the sign of that
+        /// coefficient (<see cref="IsEffectivelySubtracted"/>).
+        /// </param>
         /// <remarks>
         /// Every member of an opaque group is structurally equal to the others (the group was formed by
         /// <see cref="AdditiveGroupingEqualityComparer"/>), so <c>t - t</c> cancels, the identity
         /// <see cref="SubstractionOfEqualsElements"/> already applies; no further comparison is made, so no extra
         /// user code can run. A function-like group clusters distinct calls (for example <c>sin(x)</c> and
         /// <c>cos(x)</c>), so it is never cancelled here. Neither is a non-finite floating-point constant group:
-        /// <c>NaN - NaN</c> and <c>inf - inf</c> are not zero even symbolically.
+        /// <c>NaN - NaN</c> and <c>inf - inf</c> are not zero even symbolically. Under the dual convention the members are the
+        /// products <c>c * f</c> and <c>(-c) * f</c> of one factor: <c>(c * f) + ((-c) * f)</c> cancels as <c>(c * f) - (c * f)</c>
+        /// does, the same identity, since <c>(-c) * f</c> is bit for bit <c>-(c * f)</c> (§29.5).
         /// </remarks>
-        private static void CollectUncancelledTerms(IGrouping<Expression, AnnotatedAdditiveTerm> termGroup, List<(Expression Term, bool IsNegative)> signedTerms)
+        private static void CollectUncancelledTerms(IGrouping<Expression, AnnotatedAdditiveTerm> termGroup, List<(Expression Term, bool IsNegative)> signedTerms, bool dualSigns)
         {
             // A single enumeration of the group (as before P10): enumerating an IGrouping allocates an enumerator.
             int positiveCount = 0;
@@ -3471,7 +3485,7 @@ namespace Utils.Mathematics.Expressions
             foreach (AnnotatedAdditiveTerm term in termGroup)
             {
                 signedTerms.Add((term.Term, term.IsNegative));
-                if (term.IsNegative) negativeCount++;
+                if (IsEffectivelySubtracted(term.Term, term.IsNegative, dualSigns)) negativeCount++;
                 else positiveCount++;
             }
 
@@ -3487,7 +3501,7 @@ namespace Utils.Mathematics.Expressions
             for (int index = 0; index < signedTerms.Count; index++)
             {
                 (Expression Term, bool IsNegative) signedTerm = signedTerms[index];
-                if (signedTerm.IsNegative ? negativesToSkip-- > 0 : positivesToSkip-- > 0) continue;
+                if (IsEffectivelySubtracted(signedTerm.Term, signedTerm.IsNegative, dualSigns) ? negativesToSkip-- > 0 : positivesToSkip-- > 0) continue;
                 signedTerms[kept++] = signedTerm;
             }
 

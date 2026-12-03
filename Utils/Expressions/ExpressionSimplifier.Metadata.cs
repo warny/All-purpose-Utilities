@@ -103,6 +103,12 @@ internal sealed class SimplificationMetadataStatistics
 
     /// <summary>Subtracted terms the dual convention examined and kept (no admitted direct coefficient, mission DUAL).</summary>
     public long DualKeptTerms;
+
+    /// <summary>
+    /// Canonicalizations whose dual convention was suspended because the operation can run user code (review P1.2 of mission
+    /// DUAL, <c>ExpressionResourceBudget.UserCodeReachable</c>).
+    /// </summary>
+    public long DualSuspensions;
 }
 
 public partial class ExpressionSimplifier
