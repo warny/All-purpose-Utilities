@@ -147,42 +147,133 @@ public static class Program
     private static Expression NegatedAddition(object negated, object[] values)
         => Expression.Add(Expression.Negate(Term(3, negated)), LeftChain(values.Select((v, i) => Term(i == 0 ? 100 : i + 2, v)).ToArray(), Expression.Subtract));
 
+    /// <summary>
+    /// The handlers of the named behaviors (AGENTS.md: a selector of more than ten cases is a dictionary of handlers). A handler
+    /// receives the scenario state, the receiver and the argument of the call, and returns the answer of <c>Equals</c>.
+    /// </summary>
+    private static readonly Dictionary<string, Func<Probe, Logged, object?, bool>> Behaviors = new(StringComparer.Ordinal)
+    {
+        ["reference"] = ReferenceBehavior,
+        ["asymmetric"] = AsymmetricBehavior,
+        ["nontransitive"] = NonTransitiveBehavior,
+        ["countdependent"] = CountDependentBehavior,
+        ["receiver"] = ReceiverBehavior,
+        ["throwReceiver3"] = ThrowReceiver3Behavior,
+        ["reentrantSimplify"] = ReentrantSimplifyBehavior,
+        ["reentrantSimplifyPlain"] = ReentrantSimplifyPlainBehavior,
+        ["reentrantCompare"] = ReentrantCompareBehavior,
+    };
+
+    /// <summary>The prefix of the behaviors that throw at the k-th call of the scenario (<c>throwAt1</c>, <c>throwAt40</c>, …).</summary>
+    private const string ThrowAtPrefix = "throwAt";
+
     /// <summary>The behavior of the constants' <c>Equals</c> in one scenario.</summary>
     /// <param name="name">The behavior name.</param>
     /// <param name="probe">The scenario state (log, counter, re-entrant results).</param>
     /// <returns>The behavior.</returns>
-    private static Func<Logged, object?, bool> Behavior(string name, Probe probe) => name switch
+    /// <exception cref="ArgumentOutOfRangeException">The name is not a behavior.</exception>
+    private static Func<Logged, object?, bool> Behavior(string name, Probe probe)
     {
-        "reference" => (self, other) => ReferenceEquals(self, other),
-        "asymmetric" => (self, other) => other is Logged o && string.CompareOrdinal(self.Id, o.Id) < 0,
-        "nontransitive" => (self, other) => other is Logged o && Math.Abs(self.Id[^1] - o.Id[^1]) == 1,
-        "countdependent" => (_, _) => ++probe.Calls % 2 == 0,
-        "receiver" => (self, _) => self.Id.EndsWith('0'),
-        "throwReceiver3" => (self, other) => self.Id.EndsWith('3') ? throw new ProbeException(self.Id + "~" + (other as Logged)?.Id) : ReferenceEquals(self, other),
-        "reentrantSimplify" => (self, other) =>
+        if (Behaviors.TryGetValue(name, out Func<Probe, Logged, object?, bool>? handler)) return (self, other) => handler(probe, self, other);
+        if (name.StartsWith(ThrowAtPrefix, StringComparison.Ordinal))
         {
-            probe.Inner.Add(new ExpressionSimplifier().Simplify(OpaqueChain(3, false, j => new Logged(self.Id + "n" + j, probe, null), Expression.Subtract)).ToString().Length.ToString(CultureInfo.InvariantCulture));
-            return ReferenceEquals(self, other);
-        },
-        "reentrantSimplifyPlain" => (self, other) =>
-        {
-            ParameterExpression[] ys = Enumerable.Range(0, 4).Select(i => Expression.Parameter(typeof(double), "y" + i)).ToArray();
-            probe.Inner.Add(new ExpressionSimplifier().Simplify(LeftChain(ys.Select((y, i) => (Expression)Expression.Multiply(Expression.Constant(i + 2.0), y)).ToArray(), Expression.Subtract)).ToString());
-            return ReferenceEquals(self, other);
-        },
-        "reentrantCompare" => (self, other) =>
-        {
-            probe.Inner.Add(ExpressionComparer.Default.Equals(MixedChain(4, new object(), null).Chain, MixedChain(4, new object(), null).Chain).ToString());
-            return ReferenceEquals(self, other);
-        },
-        _ when name.StartsWith("throwAt", StringComparison.Ordinal) => (self, other) =>
-        {
-            int at = int.Parse(name["throwAt".Length..], CultureInfo.InvariantCulture);
-            if (++probe.Calls == at) throw new ProbeException(self.Id + "~" + (other as Logged)?.Id + "#" + at);
-            return ReferenceEquals(self, other);
-        },
-        _ => throw new ArgumentOutOfRangeException(nameof(name)),
-    };
+            int at = int.Parse(name[ThrowAtPrefix.Length..], CultureInfo.InvariantCulture);
+            return (self, other) => ThrowAtBehavior(probe, self, other, at);
+        }
+
+        throw new ArgumentOutOfRangeException(nameof(name));
+    }
+
+    /// <summary>Reference identity.</summary>
+    /// <param name="probe">The scenario state.</param>
+    /// <param name="self">The receiver.</param>
+    /// <param name="other">The argument.</param>
+    /// <returns>Whether both are the same object.</returns>
+    private static bool ReferenceBehavior(Probe probe, Logged self, object? other) => ReferenceEquals(self, other);
+
+    /// <summary>Asymmetric: the receiver is equal to every value whose identifier sorts after its own.</summary>
+    /// <param name="probe">The scenario state.</param>
+    /// <param name="self">The receiver.</param>
+    /// <param name="other">The argument.</param>
+    /// <returns>The answer.</returns>
+    private static bool AsymmetricBehavior(Probe probe, Logged self, object? other) => other is Logged o && string.CompareOrdinal(self.Id, o.Id) < 0;
+
+    /// <summary>Not transitive: equal when the last characters of the identifiers differ by one.</summary>
+    /// <param name="probe">The scenario state.</param>
+    /// <param name="self">The receiver.</param>
+    /// <param name="other">The argument.</param>
+    /// <returns>The answer.</returns>
+    private static bool NonTransitiveBehavior(Probe probe, Logged self, object? other) => other is Logged o && Math.Abs(self.Id[^1] - o.Id[^1]) == 1;
+
+    /// <summary>Depends on the number of calls of the scenario: every second call answers <see langword="true"/>.</summary>
+    /// <param name="probe">The scenario state (its counter is incremented).</param>
+    /// <param name="self">The receiver.</param>
+    /// <param name="other">The argument.</param>
+    /// <returns>The answer.</returns>
+    private static bool CountDependentBehavior(Probe probe, Logged self, object? other) => ++probe.Calls % 2 == 0;
+
+    /// <summary>Depends on the receiver only: a receiver whose identifier ends with <c>0</c> is equal to everything.</summary>
+    /// <param name="probe">The scenario state.</param>
+    /// <param name="self">The receiver.</param>
+    /// <param name="other">The argument.</param>
+    /// <returns>The answer.</returns>
+    private static bool ReceiverBehavior(Probe probe, Logged self, object? other) => self.Id.EndsWith('0');
+
+    /// <summary>Throws when the receiver's identifier ends with <c>3</c>; reference identity otherwise.</summary>
+    /// <param name="probe">The scenario state.</param>
+    /// <param name="self">The receiver.</param>
+    /// <param name="other">The argument.</param>
+    /// <returns>The answer.</returns>
+    /// <exception cref="ProbeException">The receiver ends with <c>3</c>.</exception>
+    private static bool ThrowReceiver3Behavior(Probe probe, Logged self, object? other)
+        => self.Id.EndsWith('3') ? throw new ProbeException(self.Id + "~" + (other as Logged)?.Id) : ReferenceEquals(self, other);
+
+    /// <summary>Simplifies, from the user call, a three-term chain of logged constants (reference identity), records the length of the result.</summary>
+    /// <param name="probe">The scenario state (its re-entrant results).</param>
+    /// <param name="self">The receiver.</param>
+    /// <param name="other">The argument.</param>
+    /// <returns>Reference identity.</returns>
+    private static bool ReentrantSimplifyBehavior(Probe probe, Logged self, object? other)
+    {
+        probe.Inner.Add(new ExpressionSimplifier().Simplify(OpaqueChain(3, false, j => new Logged(self.Id + "n" + j, probe, null), Expression.Subtract)).ToString().Length.ToString(CultureInfo.InvariantCulture));
+        return ReferenceEquals(self, other);
+    }
+
+    /// <summary>Simplifies, from the user call, a plain four-term chain, records the result.</summary>
+    /// <param name="probe">The scenario state (its re-entrant results).</param>
+    /// <param name="self">The receiver.</param>
+    /// <param name="other">The argument.</param>
+    /// <returns>Reference identity.</returns>
+    private static bool ReentrantSimplifyPlainBehavior(Probe probe, Logged self, object? other)
+    {
+        ParameterExpression[] ys = Enumerable.Range(0, 4).Select(i => Expression.Parameter(typeof(double), "y" + i)).ToArray();
+        probe.Inner.Add(new ExpressionSimplifier().Simplify(LeftChain(ys.Select((y, i) => (Expression)Expression.Multiply(Expression.Constant(i + 2.0), y)).ToArray(), Expression.Subtract)).ToString());
+        return ReferenceEquals(self, other);
+    }
+
+    /// <summary>Compares, from the user call, two mixed chains with the public comparer, records the answer.</summary>
+    /// <param name="probe">The scenario state (its re-entrant results).</param>
+    /// <param name="self">The receiver.</param>
+    /// <param name="other">The argument.</param>
+    /// <returns>Reference identity.</returns>
+    private static bool ReentrantCompareBehavior(Probe probe, Logged self, object? other)
+    {
+        probe.Inner.Add(ExpressionComparer.Default.Equals(MixedChain(4, new object(), null).Chain, MixedChain(4, new object(), null).Chain).ToString());
+        return ReferenceEquals(self, other);
+    }
+
+    /// <summary>Throws at the <paramref name="at"/>-th call of the scenario; reference identity otherwise.</summary>
+    /// <param name="probe">The scenario state (its counter is incremented).</param>
+    /// <param name="self">The receiver.</param>
+    /// <param name="other">The argument.</param>
+    /// <param name="at">The 1-based call that throws.</param>
+    /// <returns>The answer.</returns>
+    /// <exception cref="ProbeException">The call is the <paramref name="at"/>-th.</exception>
+    private static bool ThrowAtBehavior(Probe probe, Logged self, object? other, int at)
+    {
+        if (++probe.Calls == at) throw new ProbeException(self.Id + "~" + (other as Logged)?.Id + "#" + at);
+        return ReferenceEquals(self, other);
+    }
 
     /// <summary>Compiles and evaluates <paramref name="expression"/> with <c>x_i = i - 0.5</c>.</summary>
     /// <param name="expression">The expression.</param>
@@ -212,19 +303,14 @@ public static class Program
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         string output = args[0];
-        string? requested = Environment.GetEnvironmentVariable("OCE_EQ_VARIANT");
-        Type? variant = typeof(ExpressionComparer).Assembly.GetType("Utils.Expressions.OceAuditVariant");
-        if (requested is not null)
+        if (!OceProbes.VariantCheck.Resolve(out string variantLabel))
         {
-            string? actual = variant is null ? null : (string?)variant.GetField("Name", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null);
-            if (actual != requested)
-            {
-                Console.Error.WriteLine("Requested variant " + requested + " is not available (engine: " + (actual ?? "no switch") + ").");
-                return 2;
-            }
+            Console.Error.WriteLine(variantLabel);
+            return OceProbes.VariantCheck.Refused;
         }
 
-        Console.WriteLine("variant " + (requested ?? "master (no switch requested)"));
+        Console.WriteLine(variantLabel);
+        Type? variant = typeof(ExpressionComparer).Assembly.GetType("Utils.Expressions.OceAuditVariant");
         var text = new StringBuilder();
         var stacks = new StringBuilder();
         var extra = new StringBuilder();

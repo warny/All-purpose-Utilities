@@ -17,6 +17,7 @@
 
     <ItemGroup>
         <ProjectReference Include="$(UtilsRoot)Utils\Utils.csproj" />
+        <Compile Include="..\Shared\VariantCheck.cs" Link="VariantCheck.cs" />
     </ItemGroup>
 
 </Project>

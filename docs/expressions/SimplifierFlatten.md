@@ -5839,8 +5839,8 @@ Functional 383 passed; both harnesses build.
 
 Audit of the comparisons of opaque constants, after PR #732 (`master` `8f028180`). The full record is
 `docs/expressions/OpaqueConstantEqualityArchitecture.md`; this section summarizes it. No production code changed: the architectures
-were measured on the experimental branch `exp/oce-variants` (switch `OCE_EQ_VARIANT`, an unknown value throws), and every change of
-contract below awaits the owner's decision. L-6 and L-7 are **not** resolved by this record.
+were measured on the experimental branch `exp/oce-variants` (switch `OCE_EQ_VARIANT`, an unknown value throws). The owner retained
+D1g for the future integration (30.3); L-6 and L-7 are **not** resolved by this record, only by that integration once merged.
 
 ### 30.1 What was found
 
@@ -5878,14 +5878,18 @@ by value).
 "Identical but one": the harness's own expectation that a simplification propagates a throwing `Equals` (it is no longer called);
 the same under the four `NaN` configurations and the permissive policy. No category or multi-pass case changed.
 
-### 30.3 Recommendation and arbitrations
+### 30.3 Arbitration
 
-D1 with `g` and `p` (contract option 2): algebraic decisions of a simplification compare opaque constants by reference; the public
-comparer is untouched; the guard stops depending on opaque values. It fixes the defect, removes the user calls of simplifications,
-and turns `e`, `o`, `r`, `z` from exponential to polynomial (`z` costs exactly its safe control `k` again). It changes the
-invariant of §29.14.2 (the user calls of a simplification) and needs a compatibility entry; D2 additionally makes the public
-comparer congruent with simplification and changes its answers for ill-behaved equalities only. The arbitrations, the decision
-matrix and the plan of the integration pull request are in the dedicated record (§11, §12).
+The owner retained **D1g** (contract option 2) for the future integration: the algebraic decisions of a simplification compare
+opaque constants by reference and call no user `Equals` or `GetHashCode`; the public comparer keeps its historical policy, its
+preliminary simplification included, and its historical guard; for algebraic operations the dual guard is restricted to
+conversions, foreign reflection objects and extension or unknown nodes, its complete removal refused; the caches of the two
+policies stay isolated; no approved-equality API; architecture A rejected. The refinement `p` (boxed integral primitives and
+`decimal` by value) is conditional and kept out until its domain of substitutability is shown (`decimal` scale is observable).
+D1g fixes the defect, removes the user calls of simplifications and turns `e`, `o`, `r`, `z` from exponential to polynomial (`z`
+costs exactly its safe control `k` again). The change of the user calls of simplifications is accepted; a public simplification
+started from a user `Equals` during a public comparison follows the algebraic policy. The decisions, the compatibility notes and the
+plan of the integration pull request are in the dedicated record (§12).
 
 ### 30.4 Tests and suites
 

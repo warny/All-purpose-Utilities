@@ -157,9 +157,16 @@ public static class Program
         return raw is null ? "n/a" : raw.Invoke(null, [x, y])!.ToString()!;
     }
 
-    /// <summary>Runs the matrix.</summary>
-    public static void Main()
+    /// <summary>Runs the matrix, once the loaded engine is checked against the requested variant.</summary>
+    /// <returns>0, or 2 when the requested variant is not the one the loaded engine runs (nothing is measured then).</returns>
+    public static int Main()
     {
+        if (!OceProbes.VariantCheck.Resolve(out string variantLabel))
+        {
+            Console.Error.WriteLine(variantLabel);
+            return OceProbes.VariantCheck.Refused;
+        }
+
         var m1 = new MeasurementF(1, 1.0);
         var m2 = new MeasurementF(1, 2.0);
         Expression c1 = Expression.Constant(m1), c2 = Expression.Constant(m2);
@@ -179,7 +186,7 @@ public static class Program
             ("trust", new ExpressionSimplifier { Options = new ExpressionSimplifierOptions { TrustPolicy = ExpressionTrustPolicy.TrustDeclarations } }),
             ("permissive", new ExpressionSimplifier { Options = new ExpressionSimplifierOptions { TrustPolicy = ExpressionTrustPolicy.TrustDeclarations, AggressiveSimplification = true, ExceptionPreservation = ExpressionExceptionPreservation.None } }),
         };
-        Console.WriteLine("variant " + (Environment.GetEnvironmentVariable("OCE_EQ_VARIANT") ?? "master"));
+        Console.WriteLine(variantLabel);
         Console.WriteLine("public comparer c1 == c2: " + ExpressionComparer.Default.Equals(c1, c2) + ", hash equal: " + (ExpressionComparer.Default.GetHashCode(c1) == ExpressionComparer.Default.GetHashCode(c2)));
         ParameterExpression p = Expression.Parameter(typeof(double), "p"), q = Expression.Parameter(typeof(double), "q");
         Console.WriteLine("raw x+y == y+x: " + Raw(Expression.Add(p, q), Expression.Add(q, p))
@@ -228,5 +235,7 @@ public static class Program
             Run("struct field cancel", Expression.Subtract(Expression.Add(X, F(k1, "Value")), F(k2, "Value")), s);
             Run("struct field factor", Expression.Add(Expression.Multiply(X, F(k1, "Value")), Expression.Multiply(X, F(k2, "Value"))), s);
         }
+
+        return 0;
     }
 }

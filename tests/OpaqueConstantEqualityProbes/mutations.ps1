@@ -1,6 +1,14 @@
-param([string]$Only = '')
+<#
+.SYNOPSIS
+    Mission OCE: the twelve mutations of the record (§7.5), each applied to a separate worktree of the experimental branch, built,
+    tested against the contract, comparer, memo, dual, opaque, effect and equivariance classes (Unit) and the expression Security
+    tests, then restored by git checkout. Every build and test process runs under the external watchdog of Invoke-Watched.ps1 (a
+    stopped process returns 124 and is recorded in <out>\aborted.jsonl). Paths are those of the audit workstation; adapt them.
+#>
+param([string]$Only = '', [int]$LimitSeconds = 3600)
 $ErrorActionPreference = 'Continue'
-. E:\projets\oce-audit\edit-helper.ps1
+. (Join-Path $PSScriptRoot 'edit-helper.ps1')
+. (Join-Path $PSScriptRoot 'Invoke-Watched.ps1')
 $root = 'E:\wt\oce-mut'
 $out = 'E:\projets\oce-audit\mut'
 New-Item -ItemType Directory -Force $out | Out-Null
@@ -39,10 +47,13 @@ foreach ($mutation in $mutations) {
         Save-Src
     }
     $env:OCE_EQ_VARIANT = $mutation.Variant
-    dotnet build (Join-Path $root 'UtilsTest\UtilsTest.Unit.csproj') -c Release --nologo --verbosity quiet *> "$out\$id.build.log"
-    dotnet build (Join-Path $root 'UtilsTest.Security\UtilsTest.Security.csproj') -c Release --nologo --verbosity quiet *> "$out\$id.build2.log"
-    dotnet test (Join-Path $root 'UtilsTest\UtilsTest.Unit.csproj') -c Release --no-build --nologo --filter $unitFilter --logger "trx;LogFileName=$id-unit.trx" --results-directory $out *> "$out\$id.unit.log"
-    dotnet test (Join-Path $root 'UtilsTest.Security\UtilsTest.Security.csproj') -c Release --no-build --nologo --filter $securityFilter --logger "trx;LogFileName=$id-security.trx" --results-directory $out *> "$out\$id.security.log"
+    $aborted = Join-Path $out 'aborted.jsonl'
+    $codes = @(
+        (Invoke-Watched -FilePath 'dotnet' -ArgumentList @('build', (Join-Path $root 'UtilsTest\UtilsTest.Unit.csproj'), '-c', 'Release', '--nologo', '--verbosity', 'quiet') -LimitSeconds $LimitSeconds -AbortLog $aborted -OutputFile "$out\$id.build.log"),
+        (Invoke-Watched -FilePath 'dotnet' -ArgumentList @('build', (Join-Path $root 'UtilsTest.Security\UtilsTest.Security.csproj'), '-c', 'Release', '--nologo', '--verbosity', 'quiet') -LimitSeconds $LimitSeconds -AbortLog $aborted -OutputFile "$out\$id.build2.log"),
+        (Invoke-Watched -FilePath 'dotnet' -ArgumentList @('test', (Join-Path $root 'UtilsTest\UtilsTest.Unit.csproj'), '-c', 'Release', '--no-build', '--nologo', '--filter', $unitFilter, '--logger', "trx;LogFileName=$id-unit.trx", '--results-directory', $out) -LimitSeconds $LimitSeconds -AbortLog $aborted -OutputFile "$out\$id.unit.log"),
+        (Invoke-Watched -FilePath 'dotnet' -ArgumentList @('test', (Join-Path $root 'UtilsTest.Security\UtilsTest.Security.csproj'), '-c', 'Release', '--no-build', '--nologo', '--filter', $securityFilter, '--logger', "trx;LogFileName=$id-security.trx", '--results-directory', $out) -LimitSeconds $LimitSeconds -AbortLog $aborted -OutputFile "$out\$id.security.log"))
+    if ($codes -contains 124) { Add-Content "$out\progress.txt" ((Get-Date -Format o) + " $id STOPPED BY WATCHDOG (exit codes $($codes -join ',')): its results are not counted") }
     if ($mutation.File) { git -C $root checkout -- $mutation.File }
     Add-Content "$out\progress.txt" ((Get-Date -Format o) + " $id done")
 }

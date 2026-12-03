@@ -3,8 +3,9 @@
 Audit of the comparisons the expression engine makes between constants whose values it cannot compare by itself (opaque
 constants), and of the architectures that would separate the public equality of `ExpressionComparer` from the equality the
 simplifier needs for its algebraic decisions. This document is the record of the mission; `SimplifierFlatten.md` §30 summarizes
-it. **No production code changes with this record**: the architectures were measured on an experimental branch, and every
-change of contract below is a proposal awaiting the owner's decision.
+it. **No production code changes with this record**: the architectures were measured on an experimental branch. The owner
+arbitrated the architecture of the future integration on 2026-12-03 (§12): D1g. The integration itself is a separate pull request;
+until it is merged, the engine and its contracts are those of `master`, and L-6 and L-7 stay open.
 
 ## 1. Baseline and method
 
@@ -26,6 +27,11 @@ change of contract below is a proposal awaiting the owner's decision.
   - `subprobe`, the substitutability matrix of phase E (207 cases: 7 access kinds × 9 shapes × 3 policies, two occurrences of one
     mutable object, a structure);
   - the S5 harness (`tests/ExpressionSimplifierAudit`), unchanged on `master`, with a variant check on the experimental branch.
+- The three probes check the variant of the engine they loaded before measuring (`Shared/VariantCheck.cs`: an absent or unknown
+  variant is refused with exit code 2 and no output), and every harness process of the OCE scripts runs under an external
+  watchdog (`Invoke-Watched.ps1`): the harness's `--timeout` does not bound its `--unlimited` measurements (a `profile z 20` on
+  `master` ran for more than an hour during the campaigns and was stopped by hand), so a point stopped by the watchdog returns 124,
+  is recorded in `aborted.jsonl`, leaves no process alive and is never counted as a measurement.
 - Outputs: `E:\projets\oce-audit` (campaigns `base`, `D1g`, `D2`, `D2g`, …; `calls`, `adv`, `mut`, `suites`).
 
 ## 2. The contracts as they are
@@ -62,18 +68,20 @@ change of contract below is a proposal awaiting the owner's decision.
 
 | Property | Public equality | Rules (= public) | Raw grouping | Canonical order |
 |---|---|---|---|---|
-| Reflexive | on one instance (fast path); on copies only if the user `Equals` is | as public | yes (reference) | ties, total preorder |
-| Symmetric | iff the user `Equals` is | as public | yes | — |
-| Transitive | iff the user `Equals` is | as public | yes | yes |
-| Stable | iff the user `Equals` is (stateful, count-dependent equalities change answers) | as public | yes | yes |
-| Pure | no (user code, exceptions, re-entrance) | no | yes | yes |
-| Total | no (exceptions propagate) | no | yes | yes |
-| Equality/hash coherent | iff the user pair is | — (no hash) | yes | — |
-| **Substitutable** | **no**: a user equality says nothing of the state the tree reads | **no** (§4) | yes (one object) | — |
+| Reflexive | on one instance (fast path); on copies only if the user `Equals` is | as public | on opaque values, yes (reference); on the rest of a node, as the structural walk (parameters by binding) | ties, total preorder |
+| Symmetric | iff the user `Equals` is | as public | on opaque values, yes | — |
+| Transitive | iff the user `Equals` is | as public | on opaque values, yes | yes |
+| Stable | iff the user `Equals` is (stateful, count-dependent equalities change answers) | as public | on opaque values, yes | yes |
+| Pure | no (user code, exceptions, re-entrance) | no | **for the values only**: no `Equals`/`GetHashCode` of an opaque value is called; the metadata of the nodes (methods, members, constructors, `Type` objects) are still compared with their own equality, which is user code for a foreign reflection object (§10) | the same qualification for the metadata it reads |
+| Total | no (exceptions propagate) | no | no: bounded by the resource limits (structural visits, stack), it throws `ExpressionResourceLimitException` past them | same |
+| Equality/hash coherent | iff the user pair is | — (no hash) | yes (reference identity and `RuntimeHelpers.GetHashCode` for opaque values) | — |
+| **Substitutable** | **no**: a user equality says nothing of the state the tree reads | **no** (§4) | **only as the identity of the value**: the same object is one value, but that does not make two evaluations of a member of it equal (a side effect between them may change its state), nor allow an evaluation to be dropped, repeated, merged or moved: the effect analysis decides that (`CanDiscard`, `CanRepeat`, `SplitPinnedTerms`) | — |
 
 A user equality that satisfies the .NET contract (reflexive, symmetric, transitive, stable, coherent hash) is still not a proof
 that two values can replace each other in an evaluation: a business equality compares an identifier and ignores the rest of the
-state. A deterministic comparison is not that proof either.
+state. A deterministic comparison is not that proof either. The qualifications of the raw column are the domain where its
+properties are shown: the reference identity of opaque values, inside the resource limits, independently of the user code that
+foreign metadata and the evaluations of the tree may contain.
 
 ## 3. Map of the comparisons (phase B)
 
@@ -196,10 +204,13 @@ user `Equals` any more: 0 user calls in the 156 simplification scenarios (43,343
 0 wrong of 207.
 
 **Refinement `p`.** Reference identity loses legitimate merges of BCL values in distinct boxes (`(object)5` twice: `master` merges
-to `93 * T(5)`, B keeps three terms). Treating boxed integral primitives and `decimal` as known-safe values restores them (their
-`Equals` is BCL code, value-substitutable for integers; `decimal` scale is not observable through arithmetic value). Floating
-values are left out on purpose (`0.0.Equals(-0.0)` is `true`, and the two are not substitutable under division). `DateTime`,
-`BigInteger` and any other BCL value type stay by reference: a missed merge, never a wrong one (§6.4 would admit them).
+to `93 * T(5)`, B keeps three terms). Treating boxed integral primitives and `decimal` as known-safe values restores them (variant `p`,
+measured). Their `Equals` is BCL code, but equality is not substitutability for every one of them: two equal `decimal` values may
+differ in scale (`1.0m` and `1.00m`), which `decimal.GetBits`, formatting and serialization observe; and the identity of a box,
+for an integer, is observable by any code that tests references. **Not validated** by the owner (§12): `p` is conditional, kept out
+of the integration until the domain where each of these values is substitutable is shown. Floating values are left out on purpose
+(`0.0.Equals(-0.0)` is `true`, and the two are not substitutable under division). `DateTime`, `Guid`, `BigInteger`, boxed `float`
+and `double` and user structures stay by reference: a missed merge, never a wrong one.
 
 ### 6.4 C — explicitly approved equality (design study)
 
@@ -291,7 +302,7 @@ Exceptions change because the calls that threw are no longer made (a simplificat
 | Complexity (§7.3) | 305 common points: 279 identical, 26 lower (`e`, `o`, `r`, `z`), 0 higher |
 | DAG probes | 41 common points identical; the others are points the watchdog stopped on one side only (`mdag16`, `mdagtree16` finished by D1g only; `mdaglong8`, `mdagq16` by `master` only), as in §29.10 |
 
-The recommended variant D1gp (D1g with boxed integral primitives and `decimal` by value) was replayed on the same campaigns: the
+The variant D1gp (D1g with boxed integral primitives and `decimal` by value, the conditional refinement of §12.2) was replayed on the same campaigns: the
 same anomaly sets as D1g, 0 first result different from D1g over the 70,785 cases, identical family counters (`z`, `o`, `r`,
 `dualfactored` at 8, 16, 32 terms); the corpora hold no boxed primitive in an `object` constant, so `p` only shows in `advprobe`.
 
@@ -400,8 +411,12 @@ baseline (the historical call pins of §7.4):
 | M13 the public hash by reference while the equality is by value | D2gp | 2 | 1 |
 | M14 the conversion category ignored by the narrowed guard | D2gp | 2 | 0 |
 
-Ten of twelve are detected. M02 is equivalent for coherence (an equality by reference implies the same object, hence the same
-user hash): only a count of the hash calls would see it, a test to add with D3 if D3 were chosen. M05 is masked: the scenario of
+Ten of twelve are detected. M02 is equivalent **only with regard to the property studied, the coherence of equality and hash, and
+only for a stable hash**: an equality by reference implies the same object, hence the same user hash as long as that hash does not
+change between two calls. It is not equivalent with regard to the calls and the exceptions: under M02 the public hash calls the
+user `GetHashCode` (an unstable hash makes two hashes of one tree differ, a throwing hash propagates), which D3 promises not to do;
+only a test counting the hash calls, or with a throwing hash, would see it (to add if D3 were ever chosen; it is not, §12). M05
+remains a **gap of coverage** to correct in the integration pull request: the scenario of
 `ReentrantPublicComparison_DoesNotInheritTheAlgebraicPolicy` never places in the memo an algebraic form of the operand the public
 comparison then simplifies; the integration must add a test that simplifies one operand in a simplification and compares it from a
 hook (the memo of the enclosing operation must not serve the public comparison). The mutation of a memo reused after an exception
@@ -507,7 +522,7 @@ Ratings relative to `master`: ++ much better, + better, = same, − worse, −�
 1. **Keep the public equality and the historical user calls entirely** (`master`). Unavoidable consequences: the
    substitutability defect stays (§4) and cannot be fixed without changing the calls (a fix stops calling the business `Equals` for
    the decision); the families stay exponential; the guard stays.
-2. **Keep the public equality by value, change the internal algebraic decisions** (D1, recommended; D2 is a stronger form). A
+2. **Keep the public equality by value, change the internal algebraic decisions** (D1, retained by the arbitration of §12.2; D2 is a stronger form). A
    simplification no longer calls the `Equals` of constant values; the public comparer answers as before (D1) or answers as before
    for well-behaved equalities (D2). Compatibility entry: "`ExpressionSimplifier` no longer calls the `Equals` of constant values
    while simplifying; two constants are the same value for an algebraic rule only when they are the same object, the same native
@@ -523,47 +538,56 @@ Ratings relative to `master`: ++ much better, + better, = same, − worse, −�
 Unavoidable changes: fixing §4 requires that an algebraic decision stops trusting a user equality (options 2 to 5). Avoidable
 changes: the public relation (D1 keeps it), the public hash (D1, D2 keep it), any public API (D1, D2 need none).
 
-## 12. Recommendation, arbitrations, integration plan
+## 12. Arbitration, compatibility, integration plan
 
-### 12.1 Recommendation
+### 12.1 Recommendation of the audit
 
-**Architecture D1 with the `p` refinement and the narrowed guard (`D1gp`)**, i.e. contract option 2:
+The audit recommended D1 with the narrowed guard, and the refinement `p` (D1gp). Measured effects of D1g (§7): the substitutability
+defect fixed in every simplification (0 wrong of 207), no user call in simplifications (and none of the exceptions and re-entrances
+they caused), the opaque families polynomial (`z16` 1,112,689 → 3,110 visits, its control `k`; `o10` 195,313 user calls → 0), every
+S5 anomaly set kept but the harness's own expectation that a simplification propagates a throwing `Equals` (§7.2), and no public
+answer of the comparer changed. D1gp and D1g measure the same on every campaign (§7.2).
 
-- algebraic decisions of a simplification compare opaque constants by reference (boxed integral primitives and `decimal` by value),
-  on simplified operands, through the existing structural walk with an explicit internal policy;
-- the public comparer is unchanged, its own simplification included, so its answers, its hash and its calls are those of
-  `master`; the one exception is a public simplification started from user code inside a comparison (a re-entrant
-  `Simplify` called by a constant's `Equals`), which is a simplification and runs the algebraic policy;
-- the dual guard keeps the remaining categories of user code (conversions, foreign reflection objects, extension nodes) and stops
-  depending on opaque values with an object-like or overridden equality;
-- foreign reflection objects are refused (compared unequal) by the algebraic relation;
-- no public API, no option.
+### 12.2 Arbitration of the owner (2026-12-03)
 
-It fixes the substitutability defect in every simplification, removes the user calls of simplifications (and the exceptions and
-re-entrances they caused), makes the opaque families polynomial in simplifications (§7.3: `z16` 1,112,689 → 3,110 visits, `o10` 195,313 user calls → 0), keeps every S5 anomaly set but the
-harness's own expectation that a simplification propagates a throwing `Equals` (§7.2), and changes no public answer of the
-comparer. D2 is the natural next step if the owner wants the public comparer to be congruent with simplification and free of
-exponential user calls; it changes public answers only for ill-behaved equalities, and needs its own compatibility entry.
+The architecture retained for the future integration is **D1g**. Decisions:
 
-### 12.2 Arbitrations needed
+1. The algebraic decisions of a simplification no longer call the `Equals` or `GetHashCode` of user values to compare opaque
+   constants.
+2. Opaque constants are compared by reference in those decisions.
+3. The public comparer keeps its historical policy, its preliminary simplification included.
+4. The historical public behavior is not presented as a general proof of semantic equivalence (§2.4: a user equality is not
+   substitutability).
+5. The caches of different policies stay isolated (§8: one policy per public operation, every cache inside one operation).
+6. For algebraic operations, the guard of the dual convention is restricted to conversions, foreign reflection objects, and
+   extension or unknown nodes (option 2 of §9).
+7. The historical guard stays applicable to the public comparer.
+8. The complete removal of the guard is refused (option 4 of §9).
+9. No public API of approved equality is introduced (§6.4).
+10. Architecture A is not retained.
 
-1. Accept that a simplification no longer calls the `Equals` of constant values (the invariant of §29.14.2 and P15 changes: the
-   171 scenarios change their calls, 0 call remains), and the corresponding compatibility entry.
-2. D1 (public comparer untouched) or D2 (public comparer congruent with the simplification).
-3. The `p` refinement: which BCL values are compared by value in algebraic decisions (integral primitives and `decimal` measured;
-   floating values excluded because of signed zeros; `DateTime`, `Guid`, `BigInteger` possible).
-4. Removal of the guard's dependence on opaque values (option 2 of §9), which changes the canonical form of the opaque families to
-   the dual form (15 first results of `converge`, as the convention without the guard).
-5. Whether an approved equality (§6.4) is wanted at all.
+**The refinement `p` is conditional.** The admission of boxed `decimal` by its numeric `Equals` is not validated: two equal
+`decimal` values may have different scales or physical representations, observable through `decimal.GetBits`, formatting or
+serialization. The admission of boxed integers must also be checked in the contexts where the identity of the box could be
+observable. D1g is the base, independent of `p`; the integration keeps only the refinements whose domain of substitutability is
+shown, and never widens `IsKnownSafeConstantValue` globally. Boxed `DateTime`, `Guid`, `BigInteger`, `float`, `double` and user
+structures stay compared by reference for this mission.
 
+**Compatibility.** The change of the user calls made during a simplification is explicitly accepted (the invariant of §29.14.2 and
+P15 changes: the 171 scenarios change their calls in simplifications, none remains there). The historical public equality is not
+modified. A public simplification started from a user `Equals` during a public comparison is a simplification, so it follows the
+algebraic policy, as its own responsibility requires: this re-entrance therefore differs from `master` (measured: the public
+comparer scenario `reentrantSimplify` makes 3,127 user calls instead of 12,508, its re-entrant results unchanged), while the
+enclosing comparison keeps the historical calls. Possible new APIs (a public algebraic comparison, an approved equality) are
+postponed. The integration is not started in #733, and L-6 and L-7 are not announced as resolved before it is merged.
 ### 12.3 Plan of the integration pull request
 
 1. `ExpressionComparer`: replace the `SafeConstantsOnly` boolean of `ParameterBindingContext`/`ParameterScopeStack` by an
    internal `ConstantComparison` enumeration (`UserEquality`, `Reference`); add an internal entry
    `AlgebraicEqualsAfterSimplification` (the walk with `Reference`) and keep `StructuralEqualsAfterSimplification` for the public
    final comparison; `EqualsWithinOperation` chooses by the operation's policy. Refuse foreign reflection objects in the
-   `Reference` mode. A separate predicate for the `p` values (do not widen `IsKnownSafeConstantValue`, which the canonical order
-   and the counters also read).
+   `Reference` mode. No `p` refinement unless its domain of substitutability is shown first (§12.2); if one is admitted later, a
+   separate predicate (never `IsKnownSafeConstantValue`, which the canonical order and the counters also read).
 2. `ExpressionResourceBudget`: an `AlgebraicComparisons` flag of the session, set by `Enter` from the owner's type (any
    `ExpressionSimplifier`, derived included → algebraic; `ExpressionComparer` → public), saved in `Scope`, restored by `Exit`.
 3. The four algebraic sites (`FactorEqualityProbe`, `EqualsKeepingSimplifiedForms`, `MultiplicationOfEqualsElements`, the two
@@ -580,6 +604,7 @@ exponential user calls; it changes public answers only for ill-behaved equalitie
    simplifier's hook, since a simplification no longer calls a user `Equals`.
 7. Documentation: the "User code during simplification" remarks of `ExpressionSimplifier`, the remarks of `ExpressionComparer`
    (the public relation is not an algebraic one), a compatibility entry in `MigrationTo2.0.md`, `SimplifierFlatten.md` §29.12
-   (the user-code limit lifted), the roadmap (L-6, L-7 resolved).
-8. Campaigns: the ones of §7 on the integrated code, the 171 scenarios (0 call in simplifications, public comparer as `master`),
-   `subprobe` (0 wrong), `advprobe`.
+   (the user-code limit lifted), the re-entrance difference of §12.2, the roadmap (L-6, L-7 resolved once merged).
+8. Campaigns: the ones of §7 on the integrated code, the 171 scenarios (0 call in simplifications, public comparer as `master`
+   but the re-entrant simplification of §12.2), `SubstitutabilityProbe` (0 wrong), `AdversarialProbe`, all three with the variant
+   check of `tests/OpaqueConstantEqualityProbes`, and the harness runs under the external watchdog.

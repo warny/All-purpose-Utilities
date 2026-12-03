@@ -45,23 +45,9 @@ public class Probe(string id, string behavior)
         bool answer;
         try
         {
-            answer = Behavior switch
-            {
-                "reference" => ReferenceEquals(this, obj),
-                "value" => obj is Probe p && p.Value == Value && p.GetType() == GetType(),
-                "asymmetric" => obj is Probe p && string.CompareOrdinal(Id, p.Id) < 0,
-                "nonreflexive" => !ReferenceEquals(this, obj) && obj is Probe p && p.Value == Value,
-                "nontransitive" => obj is Probe p && Math.Abs(Value - p.Value) <= 1,
-                "countdependent" => call % 2 == 0,
-                "receiver" => Id.EndsWith('0'),
-                "mutable" => Log.Flag ? ReferenceEquals(this, obj) : (Log.Flag = true),
-                "throws" => throw new InvalidOperationException("Equals " + Id + "~" + other),
-                "reentrantCompare" => Reenter(compare: true),
-                "reentrantSimplify" => Reenter(compare: false),
-                "business" => obj is Probe p && p.Id[0] == Id[0],
-                "hashUnstable" or "hashInconsistent" or "hashThrows" => obj is Probe p && p.Value == Value,
-                _ => ReferenceEquals(this, obj),
-            };
+            answer = EqualityHandlers.TryGetValue(Behavior, out Func<Probe, object?, int, string, bool>? handler)
+                ? handler(this, obj, call, other)
+                : ReferenceEquals(this, obj);
         }
         catch (Exception exception)
         {
@@ -73,7 +59,138 @@ public class Probe(string id, string behavior)
         return answer;
     }
 
+    /// <summary>
+    /// The handlers of the equality behaviors (AGENTS.md: a selector of more than ten cases is a dictionary of handlers). A handler
+    /// receives the receiver, the argument, the 1-based number of the call in the scenario and the argument's identifier; a behavior
+    /// without a handler is reference identity.
+    /// </summary>
+    private static readonly Dictionary<string, Func<Probe, object?, int, string, bool>> EqualityHandlers = new(StringComparer.Ordinal)
+    {
+        ["reference"] = ReferenceEquality,
+        ["value"] = ValueEquality,
+        ["asymmetric"] = AsymmetricEquality,
+        ["nonreflexive"] = NonReflexiveEquality,
+        ["nontransitive"] = NonTransitiveEquality,
+        ["countdependent"] = CountDependentEquality,
+        ["receiver"] = ReceiverEquality,
+        ["mutable"] = MutableEquality,
+        ["throws"] = ThrowingEquality,
+        ["reentrantCompare"] = ReentrantCompareEquality,
+        ["reentrantSimplify"] = ReentrantSimplifyEquality,
+        ["business"] = BusinessEquality,
+        ["hashUnstable"] = PlainValueEquality,
+        ["hashInconsistent"] = PlainValueEquality,
+        ["hashThrows"] = PlainValueEquality,
+    };
+
+    /// <summary>Reference identity.</summary>
+    /// <param name="self">The receiver.</param>
+    /// <param name="obj">The argument.</param>
+    /// <param name="call">The number of the call.</param>
+    /// <param name="other">The argument's identifier.</param>
+    /// <returns>The answer.</returns>
+    private static bool ReferenceEquality(Probe self, object? obj, int call, string other) => ReferenceEquals(self, obj);
+
+    /// <summary>Value equality of the same runtime type.</summary>
+    /// <param name="self">The receiver.</param>
+    /// <param name="obj">The argument.</param>
+    /// <param name="call">The number of the call.</param>
+    /// <param name="other">The argument's identifier.</param>
+    /// <returns>The answer.</returns>
+    private static bool ValueEquality(Probe self, object? obj, int call, string other) => obj is Probe p && p.Value == self.Value && p.GetType() == self.GetType();
+
+    /// <summary>Asymmetric: equal to every value whose identifier sorts after the receiver's.</summary>
+    /// <param name="self">The receiver.</param>
+    /// <param name="obj">The argument.</param>
+    /// <param name="call">The number of the call.</param>
+    /// <param name="other">The argument's identifier.</param>
+    /// <returns>The answer.</returns>
+    private static bool AsymmetricEquality(Probe self, object? obj, int call, string other) => obj is Probe p && string.CompareOrdinal(self.Id, p.Id) < 0;
+
+    /// <summary>Not reflexive: never equal to itself, equal by value otherwise.</summary>
+    /// <param name="self">The receiver.</param>
+    /// <param name="obj">The argument.</param>
+    /// <param name="call">The number of the call.</param>
+    /// <param name="other">The argument's identifier.</param>
+    /// <returns>The answer.</returns>
+    private static bool NonReflexiveEquality(Probe self, object? obj, int call, string other) => !ReferenceEquals(self, obj) && obj is Probe p && p.Value == self.Value;
+
+    /// <summary>Not transitive: equal when the values differ by at most one.</summary>
+    /// <param name="self">The receiver.</param>
+    /// <param name="obj">The argument.</param>
+    /// <param name="call">The number of the call.</param>
+    /// <param name="other">The argument's identifier.</param>
+    /// <returns>The answer.</returns>
+    private static bool NonTransitiveEquality(Probe self, object? obj, int call, string other) => obj is Probe p && Math.Abs(self.Value - p.Value) <= 1;
+
+    /// <summary>Depends on the number of calls: every second call answers <see langword="true"/>.</summary>
+    /// <param name="self">The receiver.</param>
+    /// <param name="obj">The argument.</param>
+    /// <param name="call">The number of the call.</param>
+    /// <param name="other">The argument's identifier.</param>
+    /// <returns>The answer.</returns>
+    private static bool CountDependentEquality(Probe self, object? obj, int call, string other) => call % 2 == 0;
+
+    /// <summary>Depends on the receiver only: a receiver whose identifier ends with <c>0</c> is equal to everything.</summary>
+    /// <param name="self">The receiver.</param>
+    /// <param name="obj">The argument.</param>
+    /// <param name="call">The number of the call.</param>
+    /// <param name="other">The argument's identifier.</param>
+    /// <returns>The answer.</returns>
+    private static bool ReceiverEquality(Probe self, object? obj, int call, string other) => self.Id.EndsWith('0');
+
+    /// <summary>Depends on a mutable state: the first call answers <see langword="true"/> and flips the state, the next ones are reference identity.</summary>
+    /// <param name="self">The receiver.</param>
+    /// <param name="obj">The argument.</param>
+    /// <param name="call">The number of the call.</param>
+    /// <param name="other">The argument's identifier.</param>
+    /// <returns>The answer.</returns>
+    private static bool MutableEquality(Probe self, object? obj, int call, string other) => Log.Flag ? ReferenceEquals(self, obj) : (Log.Flag = true);
+
+    /// <summary>Throws.</summary>
+    /// <param name="self">The receiver.</param>
+    /// <param name="obj">The argument.</param>
+    /// <param name="call">The number of the call.</param>
+    /// <param name="other">The argument's identifier.</param>
+    /// <returns>Never returns.</returns>
+    /// <exception cref="InvalidOperationException">Always.</exception>
+    private static bool ThrowingEquality(Probe self, object? obj, int call, string other) => throw new InvalidOperationException("Equals " + self.Id + "~" + other);
+
+    /// <summary>Re-enters the public comparer, then answers <see langword="false"/>.</summary>
+    /// <param name="self">The receiver.</param>
+    /// <param name="obj">The argument.</param>
+    /// <param name="call">The number of the call.</param>
+    /// <param name="other">The argument's identifier.</param>
+    /// <returns><see langword="false"/>.</returns>
+    private static bool ReentrantCompareEquality(Probe self, object? obj, int call, string other) => self.Reenter(compare: true);
+
+    /// <summary>Re-enters the public simplifier, then answers <see langword="false"/>.</summary>
+    /// <param name="self">The receiver.</param>
+    /// <param name="obj">The argument.</param>
+    /// <param name="call">The number of the call.</param>
+    /// <param name="other">The argument's identifier.</param>
+    /// <returns><see langword="false"/>.</returns>
+    private static bool ReentrantSimplifyEquality(Probe self, object? obj, int call, string other) => self.Reenter(compare: false);
+
+    /// <summary>A business equality: equal when the identifiers share their first character, whatever the values.</summary>
+    /// <param name="self">The receiver.</param>
+    /// <param name="obj">The argument.</param>
+    /// <param name="call">The number of the call.</param>
+    /// <param name="other">The argument's identifier.</param>
+    /// <returns>The answer.</returns>
+    private static bool BusinessEquality(Probe self, object? obj, int call, string other) => obj is Probe p && p.Id[0] == self.Id[0];
+
+    /// <summary>Value equality of any runtime type (the hash behaviors pair it with an unstable, inconsistent or throwing hash).</summary>
+    /// <param name="self">The receiver.</param>
+    /// <param name="obj">The argument.</param>
+    /// <param name="call">The number of the call.</param>
+    /// <param name="other">The argument's identifier.</param>
+    /// <returns>The answer.</returns>
+    private static bool PlainValueEquality(Probe self, object? obj, int call, string other) => obj is Probe p && p.Value == self.Value;
+
     /// <summary>Re-enters the engine from a user call.</summary>
+    /// <param name="compare">Whether to call the public comparer (otherwise the public simplifier).</param>
+    /// <returns><see langword="false"/>.</returns>
     private bool Reenter(bool compare)
     {
         ParameterExpression y = Expression.Parameter(typeof(double), "y");
@@ -265,13 +382,13 @@ public static class Program
     {
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-        string? requested = Environment.GetEnvironmentVariable("OCE_EQ_VARIANT");
-        Type? variant = typeof(ExpressionComparer).Assembly.GetType("Utils.Expressions.OceAuditVariant");
-        if (requested is not null && (variant is null || (string?)variant.GetField("Name", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null) != requested))
+        if (!OceProbes.VariantCheck.Resolve(out string variantLabel))
         {
-            Console.Error.WriteLine("Requested variant " + requested + " is not available.");
-            return 2;
+            Console.Error.WriteLine(variantLabel);
+            return OceProbes.VariantCheck.Refused;
         }
+
+        Console.WriteLine(variantLabel);
 
         var output = new StringBuilder();
         string[] behaviors = ["reference", "value", "asymmetric", "nonreflexive", "nontransitive", "countdependent", "receiver", "mutable", "throws", "hashUnstable", "hashInconsistent", "hashThrows", "reentrantCompare", "reentrantSimplify", "business"];

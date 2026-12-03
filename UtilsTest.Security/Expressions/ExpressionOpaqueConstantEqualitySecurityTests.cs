@@ -114,8 +114,12 @@ public class ExpressionOpaqueConstantEqualitySecurityTests
 
     /// <summary>
     /// The exception of a hostile <see cref="object.Equals(object?)"/> reached by a rule propagates out of the simplification under
-    /// every policy, as itself (not wrapped in a resource exception, never swallowed), and the thread simplifies a plain tree
-    /// afterwards with its default limits (no operation left open).
+    /// every policy, never swallowed nor translated, and the thread simplifies a plain tree afterwards with its default limits (no
+    /// operation left open). The exposed shape is the one of <c>master</c>, checked exactly rather than by unwrapping every layer: the
+    /// rules are invoked by reflection, so <see cref="ExpressionSimplifier.Simplify(Expression)"/> throws one
+    /// <see cref="TargetInvocationException"/> (the historical invocation layer, exact type) whose inner exception is the user's own
+    /// exception instance (exact type and message, no further inner exception). Any other wrapping (a resource exception, a second
+    /// invocation layer, another exception type) fails.
     /// </summary>
     [TestMethod]
     public void HostileEquals_PropagatesAndLeavesNoOperationOpen()
@@ -135,8 +139,14 @@ public class ExpressionOpaqueConstantEqualitySecurityTests
                 caught = exception;
             }
 
-            while (caught?.InnerException is not null) caught = caught.InnerException;
-            Assert.IsInstanceOfType(caught, typeof(HostileException), policy.ToString());
+            Assert.IsNotNull(caught, policy.ToString());
+            Assert.AreEqual(typeof(TargetInvocationException), caught.GetType(), policy + ": the one historical invocation layer");
+            Assert.IsNotInstanceOfType(caught, typeof(ExpressionResourceLimitException), policy.ToString());
+            Exception? inner = caught.InnerException;
+            Assert.IsNotNull(inner, policy.ToString());
+            Assert.AreEqual(typeof(HostileException), inner.GetType(), policy + ": the user's exception, not translated");
+            Assert.AreEqual("equals", inner.Message, policy.ToString());
+            Assert.IsNull(inner.InnerException, policy + ": depth 2 exactly");
             Assert.IsFalse(ExpressionResourceBudget.IsActive, policy.ToString());
             Assert.AreEqual("0", simplifier.Simplify(Expression.Subtract(Expression.Multiply(Expression.Constant(2.0), x), Expression.Multiply(Expression.Constant(2.0), x))).ToString());
         }
