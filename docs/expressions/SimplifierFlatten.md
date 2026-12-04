@@ -1,4 +1,4 @@
-# Flatten rule of `ExpressionSimplifier` (PR B)
+﻿# Flatten rule of `ExpressionSimplifier` (PR B)
 
 Status: first n-ary treatment of the simplifier, restricted to the *linear additive chains*; §11 describes the shared metadata of mission C3a, §12 the term analysis and the spine chains of mission C3b, §13 the global factoring of mission C3c, §14 the stabilization of mission C3d, §15 the trigonometric rule and the linear quotient chains, §16 the grouped quotient chains, §24 the resource bounds of multiplicative DAGs, §25 the audit of the partial sign normalization, §26 the consistency of the finalization and orientation of factorings (K/N/F). Built on the infrastructure of
 [FlattenArchitecture.md](FlattenArchitecture.md) (PR A, `a9ec71ac`). No multiplicative chain, no division, no C3, no change to
@@ -5981,3 +5981,61 @@ identical to D1g (`terminate` 0, `converge` 54, `canon` 7, `comparer` 0, `diff` 
 the public comparer, the harness adapted: 1 anomaly, the pre-existing one) and the 15 first results of `e`, `o`, `z` at sizes 2–8
 (the dual form, the same 15 as D1g; `reference` counts the same 15 against the historical engine). 70,785 cases: 0 category, 0
 multi-pass case, 0 cycle changed.
+
+Complexity campaign (`run-audit.ps1 -Campaigns complexity -Unlimited`, 35 families × 9 sizes, one watched process per point): 315
+points, every work counter identical to D1g; against `master` 305 common points, 279 identical, 26 lower (`e`, `o`, `r`, `z`), 0 higher,
+no outcome changed. Families (`measure`, 16 families, 4 to 32 terms): the 126 points common with the D1g record have identical
+visits, comparer simplifications, user calls, rule applications and output size (median allocation ratio 1.0001); the new
+protections (categorized decision, identity trust, metadata refusal) add no counted work on them (their walk is the guard's, counted
+by `UserCodeReachScans`). The four `NaN` configurations and the permissive policy give the anomaly sets of the D2g record, the 15
+first results of `e`, `o`, `z` and no category change; with the adapted harness, `effects` gives exactly the anomalies of `master`
+(1, 1, 1, 1, permissive 3). DAG probes: every point completed on both sides identical to D1g; the other points were stopped by the
+60 s watchdog on one side only. Times were not used (several campaigns ran at once on the workstation): inconclusive by design.
+
+### 31.4 Mutations
+
+`mutations.ps1 -MutationFile mutations-oce-i.psd1` on a worktree of the branch (every mutation restored from the saved bytes; Unit
+filter of the comparer, memo, dual, opaque, effect, batching and chain classes; Security `Expression*`): **18 of 18 detected**.
+
+| Mutation | Detected by (examples) |
+|---|---|
+| M01 an algebraic decision calls the user `Equals` | the 0-call assertions next to every historical call sequence |
+| M03 a business equality is a proof | `BusinessEquality_*`, `Simplification_CallsNoUserEquality` |
+| M04 homonymous free parameters are one | `HomonymousFreeParameters_StayDistinct` |
+| M05 a public comparison does not detach the caller's memo | `PublicComparison_InsideAnAlgebraicOperation_IsNotServedByItsMemo`, `NestedPublicEquals_*` |
+| M07 the observed memo ignores user calls | the historical call sequences |
+| M08 the guard removed in algebraic operations | `Guard_StillCoversTheRemainingUserCode`, `GuardDecision_IsInheritedByCategoryAcrossPolicies` |
+| M09 the walk ignores extension nodes | `UserCodeReach_*`, `Guard_StillCoversTheRemainingUserCode` |
+| M10 getters assumed inert | the A-10 and effect tests |
+| M12 a re-entrant public comparison inherits the algebraic policy | `OperationPolicy_IsSelectedByTheOwner_AndRestored`, `ReentrantPublicComparison_KeepsTheHistoricalPolicy` |
+| M13 public hash by reference | `PublicEqualityAndHash_AreConsistent`, `PublicComparer_KeepsTheHistoricalRelation` |
+| M14 conversions ignored by the guard | `Guard_StillCoversTheRemainingUserCode` |
+| M15 a decision shared between incompatible policies | `GuardDecision_IsInheritedByCategoryAcrossPolicies` |
+| M16 the historical decision used by an algebraic operation | `GuardDecision_*`, `NonInertChains_KeepTheirComparerWork` |
+| M17 the policy not restored | `OperationPolicy_IsRestoredAfterExceptionAndRefusal` |
+| M18 a foreign metadata compared by its own `Equals` | `AlgebraicRelation_RefusesForeignOperatorMethods_WithoutCallingTheirEquality` (added after a first run where it survived: the early refusal of calls and members masked it) |
+| M19 the identity fast path bypasses provenance | `IdentityFastPath_NeverBypassesTheProvenanceRefusal` |
+| M20 the raw grouping changed | `AlgebraicRelation_RefusesForeignMethods_WithoutRunningThem`, two DUAL Security tests |
+| M21 an algebraic decision falls back to the public comparer | `OperationPolicy_IsSelectedByTheOwner_AndRestored` |
+
+M02 concerned D3 and was not repeated.
+
+### 31.5 Suites
+
+Release and Debug: Unit 15,409 (15,408 passed, 1 pre-existing ignore), Security 541 (538 passed, 3 pre-existing platform ignores),
+Functional 383 passed; `ExpressionSimplifierAudit`, `ExpressionTracingBench` and the three OCE probes build.
+
+### 31.6 Limits that remain
+
+- The public comparer keeps its historical relation: a business equality is still equal for it, `Equals(m1.Value - m2.Value, 0)` is
+  still `true`, its answers on ill-behaved equalities are those of the user equality, and its own simplification keeps the
+  exponential user calls of `o` and `r`. A change of that contract (D2, D3, an explicit public policy) is a separate decision.
+- A simplification is not free of user code: the conversions of numeric-like values (`ConstantNumeric` matching), the members of
+  extension nodes the framework reads when it rebuilds a node, the members of foreign reflection objects the framework reads (A-10's
+  residual limitation), a public comparison started from a hook of a derived simplifier.
+- `p` not integrated (§31.2): two boxes of one integer, two equal `decimal` values, two equal `DateTime`, `Guid`, `BigInteger` values
+  are not merged by an algebraic rule.
+- Under a derived simplifier the identity fast path of the algebraic relation is not trusted: two references to one candidate are
+  compared by the structural walk (a cost, not a difference of result).
+- L-6 is resolved for `z` and `e`, L-7 for simplifications only; L-3 and the sign conventions C1/C2 are unchanged.
+

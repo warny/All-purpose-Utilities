@@ -688,3 +688,10 @@ a public comparison of a copy with `0` must answer historically (`true`) and has
 the memo is intact afterwards. The reverse (`PublicSimplification_InsideAHistoricalOperation_IsNotServedByItsMemo`): a historical memo
 holding the historical form of a chain whose only opaque value is never compared; a public simplification started inside it (a hook)
 starts without memo and computes the algebraic (dual) form of a copy. Mutation results: §13.6.
+
+### 13.6 Mutations, campaigns, limits
+
+18 of 18 mutations detected (`SimplifierFlatten.md` §31.4; M18 survived a first run and is now covered by an operator-node test). S5,
+`NaN` and permissive campaigns, complexity and DAG probes: §31.3. Remaining limits: §31.6. `p`: not integrated (§31.2), the
+conditions of §12.2 not met.
+
