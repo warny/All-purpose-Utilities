@@ -101,8 +101,10 @@ public class ExpressionAlgebraicConstantEqualitySecurityTests
         Expression runtimeSecond = Expression.Call(Sin, X);
         method.Trap.Armed = true;
         other.Trap.Armed = true;
+        var statistics = new SimplificationMetadataStatistics();
         try
         {
+            ExpressionSimplifier.MetadataStatistics = statistics;
             Within(new ExpressionSimplifier(), null, () =>
             {
                 Assert.IsFalse(ExpressionComparer.RuleCandidatesEqualAfterSimplification(first, second));
@@ -115,6 +117,9 @@ public class ExpressionAlgebraicConstantEqualitySecurityTests
             Assert.AreEqual(0, other.Trap.ArmedCalls);
             Assert.AreEqual(0, method.Trap.TypeReads, "refused before the result type, computed from ReturnType, is read");
             Assert.AreEqual(0, other.Trap.TypeReads);
+            Assert.AreEqual(3, statistics.ForeignMetadataRefusals, "the three refusals are counted");
+            Assert.AreEqual(4, statistics.AlgebraicComparisons);
+            ExpressionSimplifier.MetadataStatistics = null;
 
             Within(ExpressionComparer.Default, null, () =>
             {
@@ -126,6 +131,8 @@ public class ExpressionAlgebraicConstantEqualitySecurityTests
         }
         finally
         {
+            ExpressionSimplifier.MetadataStatistics = null;
+
             // The framework caches the parameters of the methods it validated, keyed by the method: an armed impersonation left in
             // that cache would be compared with the next method of the same hash.
             method.Trap.Armed = false;

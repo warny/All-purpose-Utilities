@@ -121,6 +121,27 @@ internal sealed class SimplificationMetadataStatistics
     /// catch blocks) of the inputs, each once per walk.
     /// </summary>
     public long UserCodeReachVisits;
+
+    /// <summary>
+    /// Structural comparisons of rule candidates made under the algebraic policy (mission OCE-I,
+    /// <c>ExpressionComparer.RuleCandidatesEqualAfterSimplification</c> in a simplification).
+    /// </summary>
+    public long AlgebraicComparisons;
+
+    /// <summary>
+    /// Structural comparisons of rule candidates made under the historical policy (mission OCE-I: the rules of an operation of the
+    /// public comparer, its preliminary simplification). The public final comparisons are not counted here.
+    /// </summary>
+    public long HistoricalRuleComparisons;
+
+    /// <summary>Pairs of nodes the algebraic relation refused because of a reflection or type object foreign to the runtime (OCE-I).</summary>
+    public long ForeignMetadataRefusals;
+
+    /// <summary>
+    /// Rule comparisons of two references to one candidate that the algebraic identity fast path did not decide (OCE-I: a derived
+    /// simplifier, or foreign metadata in the input), left to the structural walk.
+    /// </summary>
+    public long IdentityFastPathDeclined;
 }
 
 public partial class ExpressionSimplifier

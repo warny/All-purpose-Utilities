@@ -288,10 +288,15 @@ public class ExpressionComparer : IEqualityComparer<Expression>
             return true;
         }
 
-        if (ReferenceEquals(x, y) && ExpressionResourceBudget.AlgebraicIdentityTrusted)
+        if (ReferenceEquals(x, y))
         {
-            result = true;
-            return true;
+            if (ExpressionResourceBudget.AlgebraicIdentityTrusted)
+            {
+                result = true;
+                return true;
+            }
+
+            if (ExpressionSimplifier.MetadataStatistics is { } statistics) statistics.IdentityFastPathDeclined++;
         }
 
         if (x is LambdaExpression xRoot && y is LambdaExpression yRoot
@@ -424,7 +429,16 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     /// <returns><see langword="true"/> when both candidates are equal for the running operation's relation.</returns>
     /// <exception cref="InvalidOperationException">No operation runs: an algebraic decision never falls back to the public comparer.</exception>
     internal static bool RuleCandidatesEqualAfterSimplification(Expression? simplifiedX, Expression? simplifiedY)
-        => EqualsRoot(simplifiedX, simplifiedY, new ParameterBindingContext(ExpressionResourceBudget.RunningComparisonPolicy));
+    {
+        ExpressionComparisonPolicy policy = ExpressionResourceBudget.RunningComparisonPolicy;
+        if (ExpressionSimplifier.MetadataStatistics is { } statistics)
+        {
+            if (policy == ExpressionComparisonPolicy.Algebraic) statistics.AlgebraicComparisons++;
+            else statistics.HistoricalRuleComparisons++;
+        }
+
+        return EqualsRoot(simplifiedX, simplifiedY, new ParameterBindingContext(policy));
+    }
 
     /// <summary>
     /// Recursively compares two already-simplified expressions for structural equivalence, resolving
@@ -473,7 +487,7 @@ public class ExpressionComparer : IEqualityComparer<Expression>
 
         // Mission OCE-I: the result type of a call, member access, index access or creation is computed from its reflection object
         // (ReturnType, FieldType, PropertyType, DeclaringType): under the algebraic relation a foreign one is refused before that read.
-        if (context.Policy == ExpressionComparisonPolicy.Algebraic && (TypeReadsForeignMetadata(x) || TypeReadsForeignMetadata(y))) return false;
+        if (context.Policy == ExpressionComparisonPolicy.Algebraic && (TypeReadsForeignMetadata(x) || TypeReadsForeignMetadata(y))) return CountForeignRefusal();
 
         if (!context.TypesEqual(x.Type, y.Type)) return false;
 
@@ -522,6 +536,14 @@ public class ExpressionComparer : IEqualityComparer<Expression>
             // method's remarks on why no ReferenceEquals shortcut is used here.
             _ => false,
         };
+    }
+
+    /// <summary>Counts a refusal of the algebraic relation for foreign metadata (<c>ForeignMetadataRefusals</c>, OCE-I) and refuses.</summary>
+    /// <returns><see langword="false"/>.</returns>
+    private static bool CountForeignRefusal()
+    {
+        if (ExpressionSimplifier.MetadataStatistics is { } statistics) statistics.ForeignMetadataRefusals++;
+        return false;
     }
 
     /// <summary>
@@ -1026,7 +1048,7 @@ public class ExpressionComparer : IEqualityComparer<Expression>
         if (policy == ExpressionComparisonPolicy.Algebraic
             && (ExpressionUserCodeReach.IsForeign(x.Type) || ExpressionUserCodeReach.IsForeign(y.Type)))
         {
-            return false;
+            return CountForeignRefusal();
         }
 
         if (TryGetExactNumericValue(x, out ExactNumericValue xn) && TryGetExactNumericValue(y, out ExactNumericValue yn))
@@ -1690,7 +1712,8 @@ public class ExpressionComparer : IEqualityComparer<Expression>
         {
             if (Policy != ExpressionComparisonPolicy.Algebraic) return x == y;
             if (x is null || y is null) return x is null && y is null;
-            return !ExpressionUserCodeReach.IsForeign(x) && !ExpressionUserCodeReach.IsForeign(y) && ReferenceEquals(x, y);
+            if (ExpressionUserCodeReach.IsForeign(x) || ExpressionUserCodeReach.IsForeign(y)) return CountForeignRefusal();
+            return ReferenceEquals(x, y);
         }
 
         /// <summary>
@@ -1707,7 +1730,8 @@ public class ExpressionComparer : IEqualityComparer<Expression>
         {
             if (Policy != ExpressionComparisonPolicy.Algebraic) return object.Equals(x, y);
             if (x is null || y is null) return x is null && y is null;
-            return ExpressionReflectionProvenance.IsRuntime(x) && ExpressionReflectionProvenance.IsRuntime(y) && (ReferenceEquals(x, y) || x.Equals(y));
+            if (!ExpressionReflectionProvenance.IsRuntime(x) || !ExpressionReflectionProvenance.IsRuntime(y)) return CountForeignRefusal();
+            return ReferenceEquals(x, y) || x.Equals(y);
         }
 
         /// <summary>
