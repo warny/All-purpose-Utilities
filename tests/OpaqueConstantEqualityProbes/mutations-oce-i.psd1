@@ -1,0 +1,32 @@
+# Mission OCE-I: the mutations of the integrated D1g engine (§7.5 of the OCE record, adapted, and the mutations of the integration
+# brief §29), run by mutations.ps1 -MutationFile on a worktree of the integration branch. Variant is a label only (the integrated
+# engine has no switch); every Old fragment must occur exactly once in its file.
+@{
+    Mutations = @(
+        @{ Id = 'BASE-integrated'; Variant = 'integrated-D1g' },
+        @{ Id = 'M01-algebraic-calls-user-equals'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionComparer.cs'; Old = '        if (policy != ExpressionComparisonPolicy.PublicLegacy && !knownSafe)'; New = '        if (policy == ExpressionComparisonPolicy.RawGrouping && !knownSafe)' },
+        @{ Id = 'M03-business-equality-as-proof'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionComparer.cs'; Old = 'internal static bool IsKnownSafeConstantValue(object value) => value is string or bool or char or Enum;'; New = 'internal static bool IsKnownSafeConstantValue(object value) => value is not null;' },
+        @{ Id = 'M04-homonymous-free-parameters'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionComparer.cs'; Old = '            if (bindings is null) return ReferenceEquals(x, y);'; New = '            if (bindings is null) return ReferenceEquals(x, y) || (x.Name == y.Name && x.Type == y.Type);' },
+        @{ Id = 'M05-public-memo-not-detached'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionComparer.cs'; Old = '        using ExpressionSimplifier.ComparisonMemoScope callerMemoState = ExpressionSimplifier.DetachComparisonMemo(retain: false);
+        Expression simplifiedX = SimplifyForComparison(x);'; New = '        Expression simplifiedX = SimplifyForComparison(x);' },
+        @{ Id = 'M07-observed-memo-ignores-user-calls'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionSimplifier.ObservedComparisonMemo.cs'; Old = '            if (ExpressionComparer.UserCodeInvocationCount == userCodeBefore) StoreObservedComparisonResult(key, result);'; New = '            StoreObservedComparisonResult(key, result);' },
+        @{ Id = 'M08-guard-removed-in-algebraic'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionResourceBudget.cs'; Old = '        && decision.Resolve(GuardRisks(session.ComparisonPolicy));'; New = '        && session.ComparisonPolicy != ExpressionComparisonPolicy.Algebraic && decision.Resolve(GuardRisks(session.ComparisonPolicy));' },
+        @{ Id = 'M09-walk-ignores-extensions'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionUserCodeReach.cs'; Old = '                    // An extension node, or a node class this walk does not know: never read, assumed to reach user code.
+                    return ExpressionUserCodeRisk.OpaqueNode;'; New = '                    return ExpressionUserCodeRisk.None;' },
+        @{ Id = 'M10-getters-assumed-inert'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionEffectAnalysis.cs'; Old = '        if (member.Member is not FieldInfo field || !ExpressionReflectionProvenance.IsRuntime(field)) return ExpressionEffects.Observable | Analyze(member.Expression);'; New = '        if (member.Member is not FieldInfo field || !ExpressionReflectionProvenance.IsRuntime(field)) return Analyze(member.Expression);' },
+        @{ Id = 'M12-reentrant-public-inherits-algebraic'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionResourceBudget.cs'; Old = '            Utils.Mathematics.Expressions.ExpressionComparer => ExpressionComparisonPolicy.PublicLegacy,'; New = '            Utils.Mathematics.Expressions.ExpressionComparer => OperationDepth > 0 ? ComparisonPolicy : ExpressionComparisonPolicy.PublicLegacy,' },
+        @{ Id = 'M13-public-hash-by-reference'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionComparer.cs'; Old = '            return Hash(simplified, new ParameterScopeStack());'; New = '            return Hash(simplified, new ParameterScopeStack(safeConstantsOnly: true));' },
+        @{ Id = 'M14-conversion-code-ignored'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionUserCodeReach.cs'; Old = '        if (typeof(IConvertible).IsAssignableFrom(type)) risks |= ExpressionUserCodeRisk.Conversion;
+        foreach (Type contract in type.GetInterfaces())
+        {
+            if (contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(INumber<>)) risks |= ExpressionUserCodeRisk.Conversion;
+        }'; New = '' },
+        @{ Id = 'M15-decision-shared-across-policies'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionResourceBudget.cs'; Old = 'if (enclosing is not null && enclosingPolicy == policy && (UserCodeInherited'; New = 'if (enclosing is not null && (UserCodeInherited' },
+        @{ Id = 'M16-historical-decision-in-algebraic'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionResourceBudget.cs'; Old = '        && decision.Resolve(GuardRisks(session.ComparisonPolicy));'; New = '        && decision.Resolve(ExpressionUserCodeRisk.All);' },
+        @{ Id = 'M17-policy-not-restored'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionResourceBudget.cs'; Old = '            ComparisonPolicy = scope.ComparisonPolicy;'; New = '' },
+        @{ Id = 'M18-foreign-metadata-compared-by-its-equals'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionComparer.cs'; Old = '            if (Policy != ExpressionComparisonPolicy.Algebraic) return object.Equals(x, y);'; New = '            return object.Equals(x, y);' },
+        @{ Id = 'M19-fast-path-bypasses-provenance'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionResourceBudget.cs'; Old = '            && !decision.Resolve(ExpressionUserCodeRisk.ForeignMetadata);'; New = '            || IsActive;' },
+        @{ Id = 'M20-raw-grouping-changed'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionComparer.cs'; Old = 'new ParameterBindingContext(ExpressionComparisonPolicy.RawGrouping)'; New = 'new ParameterBindingContext(ExpressionComparisonPolicy.Algebraic)' },
+        @{ Id = 'M21-algebraic-falls-back-to-public'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionResourceBudget.cs'; Old = '            ?? throw new InvalidOperationException("A rule comparison must run inside an expression operation, which selects its comparison policy.");'; New = '            ?? ExpressionComparisonPolicy.PublicLegacy;' }
+    )
+}

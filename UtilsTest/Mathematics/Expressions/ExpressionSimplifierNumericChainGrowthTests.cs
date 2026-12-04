@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -160,9 +160,21 @@ public class ExpressionSimplifierNumericChainGrowthTests
     /// <summary>Simplifies <paramref name="expression"/> with a new built-in simplifier and returns its text.</summary>
     /// <param name="expression">The expression.</param>
     /// <returns>The simplified expression's text.</returns>
-    private static string Simplified(Expression expression)
+    private static string Simplified(Expression expression) => Text(new ExpressionSimplifier().Simplify(expression));
+
+    /// <summary>
+    /// Simplifies under the historical comparison policy (<see cref="HistoricalComparisonPolicy"/>, mission OCE-I: the simplification
+    /// the public comparer runs) and formats the result like <see cref="Simplified"/>.
+    /// </summary>
+    /// <param name="expression">The expression to simplify.</param>
+    /// <returns>The simplified expression, formatted.</returns>
+    private static string HistoricalSimplified(Expression expression) => Text(HistoricalComparisonPolicy.Simplify(expression));
+
+    /// <summary>Formats a simplified expression with the invariant culture.</summary>
+    /// <param name="result">The simplified expression.</param>
+    /// <returns>Its text.</returns>
+    private static string Text(Expression result)
     {
-        Expression result = new ExpressionSimplifier().Simplify(expression);
         CultureInfo culture = CultureInfo.CurrentCulture;
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         try
@@ -178,12 +190,13 @@ public class ExpressionSimplifierNumericChainGrowthTests
     /// <summary>Counts the comparer simplifications of one public simplification, through the diagnostic capture.</summary>
     /// <param name="source">The expression to simplify.</param>
     /// <returns>The number of comparer-triggered simplifications.</returns>
-    private static int CountComparerSimplifications(Expression source)
+    /// <param name="historical">Whether the simplification runs under the historical comparison policy (<see cref="HistoricalComparisonPolicy"/>).</param>
+    private static int CountComparerSimplifications(Expression source, bool historical = false)
     {
         ExpressionComparer.BeginDiagnosticCapture();
         try
         {
-            new ExpressionSimplifier().Simplify(source);
+            Run();
         }
         finally
         {
@@ -191,8 +204,14 @@ public class ExpressionSimplifierNumericChainGrowthTests
         }
 
         ExpressionComparer.BeginDiagnosticCapture();
-        new ExpressionSimplifier().Simplify(source);
+        Run();
         return ExpressionComparer.EndDiagnosticCapture().Count;
+
+        void Run()
+        {
+            if (historical) HistoricalComparisonPolicy.Simplify(source);
+            else new ExpressionSimplifier().Simplify(source);
+        }
     }
 
     /// <summary>Returns the innermost exception thrown by <paramref name="action"/>, or <see langword="null"/>.</summary>
@@ -605,10 +624,17 @@ public class ExpressionSimplifierNumericChainGrowthTests
         object[] values = LoggingConstants(n, log);
         object negated = sameValue ? values[1] : new LoggingConstant("m", log);
 
-        string result = Simplified(OpaqueNegatedAddition(negated, values));
+        string result = HistoricalSimplified(OpaqueNegatedAddition(negated, values));
 
         Assert.AreEqual(expectedCalls, log.Count);
         Assert.AreEqual(expectedDigest, Digest(string.Join(";", log) + "|" + result));
+
+        // Mission OCE-I: the public simplification compares the opaque constants by reference and calls nothing; the negated term
+        // still merges with the chain term holding the same value (one object), never with one holding another object.
+        log.Clear();
+        string algebraic = Simplified(OpaqueNegatedAddition(negated, values));
+        Assert.AreEqual(0, log.Count);
+        Assert.AreEqual(n + (sameValue ? 0 : 1), algebraic.Split("Truncate").Length - 1, algebraic);
     }
 
     /// <summary>A constant throwing at its k-th <see cref="object.Equals(object?)"/> call: same call, same exception.</summary>
@@ -625,10 +651,15 @@ public class ExpressionSimplifierNumericChainGrowthTests
         var log = new List<string>();
         var negated = new LoggingConstant("m", log, throwAt);
 
-        Exception? exception = Innermost(() => Simplified(OpaqueNegatedAddition(negated, LoggingConstants(5, log, throwAt))));
+        Exception? exception = Innermost(() => HistoricalSimplified(OpaqueNegatedAddition(negated, LoggingConstants(5, log, throwAt))));
 
         Assert.AreEqual(expectedMessage, exception is LoggingConstantException ? exception.Message : exception?.GetType().Name ?? "none");
         Assert.AreEqual(expectedCalls, log.Count);
+
+        // Mission OCE-I: the public simplification never calls the throwing equality: nothing is thrown, nothing is swallowed.
+        log.Clear();
+        Assert.IsNull(Innermost(() => Simplified(OpaqueNegatedAddition(new LoggingConstant("m", log, throwAt), LoggingConstants(5, log, throwAt)))));
+        Assert.AreEqual(0, log.Count);
     }
 
     /// <summary>
@@ -640,17 +671,35 @@ public class ExpressionSimplifierNumericChainGrowthTests
     {
         var log = new List<string>();
         var inner = new List<string>();
+        bool historicalNested = true;
         Action reenter = () =>
         {
-            inner.Add(Simplified(TailSortedChain(5)));
+            inner.Add(historicalNested ? HistoricalSimplified(TailSortedChain(5)) : Simplified(TailSortedChain(5)));
             inner.Add(ExpressionComparer.Default.Equals(TailSortedChain(4), TailSortedChain(4)).ToString());
         };
         var negated = new LoggingConstant("m", log, callback: reenter);
 
-        string result = Simplified(OpaqueNegatedAddition(negated, LoggingConstants(5, log)));
+        string result = HistoricalSimplified(OpaqueNegatedAddition(negated, LoggingConstants(5, log)));
 
         Assert.AreEqual(563, log.Count);
         Assert.AreEqual("42C1BCB906E80466", Digest(string.Join(";", log) + "|" + string.Join(";", inner) + "|" + result));
+
+        // Mission OCE-I (§12.2 of the record): a public simplification started from user code during a historical operation is
+        // algebraic, so it returns the form of an outermost public simplification (the dual one), not the historical one; the
+        // enclosing operation keeps its calls and its tree, and the re-entrant public comparison its answer.
+        int reentrantCalls = inner.Count;
+        log.Clear();
+        inner.Clear();
+        historicalNested = false;
+        string again = HistoricalSimplified(OpaqueNegatedAddition(new LoggingConstant("m", log, callback: reenter), LoggingConstants(5, log)));
+        Assert.AreEqual(563, log.Count);
+        Assert.AreEqual(result, again);
+        Assert.AreEqual(reentrantCalls, inner.Count);
+        for (int i = 0; i < inner.Count; i += 2)
+        {
+            Assert.AreEqual(Simplified(TailSortedChain(5)), inner[i]);
+            Assert.AreEqual("True", inner[i + 1]);
+        }
     }
 
     /// <summary>The P9 strict keys of rebuilt P16 chains: equal for the same structure, distinct otherwise.</summary>
@@ -707,12 +756,17 @@ public class ExpressionSimplifierNumericChainGrowthTests
     /// historical canonicalization and its 2,720 requests: it no longer costs what its known-safe control costs, but what that
     /// control cost on the historical engine (an observable consequence of the user-code guard, listed in §29 for validation).
     /// </para>
+    /// <para>
+    /// Mission OCE-I (§31): a public simplification compares opaque values by reference, so its guard no longer counts an opaque
+    /// value whose only user code is its equality: the opaque head costs its known-safe control again (414 requests, the P15 parity).
+    /// The simplification of the public comparer keeps the historical policy and guard, hence the 2,720 requests, checked as well.
+    /// </para>
     /// </summary>
     /// <param name="head">The head term.</param>
     /// <param name="expected">The number of comparer simplifications of the historical engine (<c>faad13a2</c>).</param>
     /// <param name="expectedDual">The number of comparer simplifications under the dual convention.</param>
     [TestMethod]
-    [DataRow("opaque", 2_720, 2_720)]
+    [DataRow("opaque", 2_720, 414)]
     [DataRow("knownSafe", 2_720, 414)]
     [DataRow("call", 8, 8)]
     [DataRow("decimal", 8, 8)]
@@ -741,6 +795,10 @@ public class ExpressionSimplifierNumericChainGrowthTests
         Assert.AreEqual(expected, HistoricalSignConvention.Run(() => CountComparerSimplifications(source)));
         Assert.AreEqual(expectedDual, CountComparerSimplifications(source));
         Assert.AreEqual(0, log.Count);
+
+        // Mission DUAL's measure of the guard, kept on the path that keeps the historical policy (the public comparer's own
+        // simplification): the opaque head costs the historical 2,720 requests there, its known-safe control 414.
+        Assert.AreEqual(head == "opaque" ? 2_720 : expectedDual, CountComparerSimplifications(source, historical: true));
     }
 
     // ------------------------------------------------------------------------------------------

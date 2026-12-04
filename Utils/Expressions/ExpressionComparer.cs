@@ -1,4 +1,4 @@
-using System.Linq.Expressions;
+﻿using System.Linq.Expressions;
 using System.Numerics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -13,13 +13,26 @@ namespace Utils.Mathematics.Expressions;
 /// before checking for structural and semantic equivalence.
 /// </summary>
 /// <remarks>
-/// This comparer is a correctness primitive: <see cref="ExpressionSimplifier"/> uses it to decide whether
+/// Its structural engine is a correctness primitive: <see cref="ExpressionSimplifier"/> uses it to decide whether
 /// algebraic rewrites (common-term cancellation, power combination, trigonometric identities, ...) are
-/// legal. A false positive here can silently change the mathematical result of a simplified expression, so
+/// legal. A false positive there can silently change the mathematical result of a simplified expression, so
 /// equality and hashing are implemented structurally, with explicit, scope-aware parameter binding for
 /// lambda alpha-equivalence and an exact (not floating-point-approximate) numeric model for cross-type
 /// numeric constants. See <c>Utils/TODO-2026-09-12-expression-simplifier-roadmap.md</c>, stage S1, for the
 /// audit this hardening addresses and for remaining known limitations.
+/// <para>
+/// <b>Relations (mission OCE-I, <c>docs/expressions/SimplifierFlatten.md</c> §31).</b> The one structural engine implements three
+/// relations (<c>ExpressionComparisonPolicy</c>). The public <see cref="Equals(Expression?, Expression?)"/> and
+/// <see cref="GetHashCode(Expression)"/> keep their historical relation, their preliminary simplification included: an opaque
+/// constant value (not a native number, not <see langword="null"/>, not a <see cref="string"/>, <see cref="bool"/>,
+/// <see cref="char"/> or enumeration value) is compared and hashed with its own <see cref="object.Equals(object?)"/> and
+/// <see cref="object.GetHashCode"/>, which may run user code and throw. That relation is a comparison, not a proof of semantic
+/// equivalence or of substitutability: two objects equal by a business equality are equal for it even when the state a tree reads
+/// from them differs (<c>Equals(m1.Value - m2.Value, 0)</c> is <see langword="true"/> for two such objects), and its properties
+/// (reflexivity on copies, symmetry, transitivity, stability, coherence of equality and hash) are those of the user equality. The
+/// algebraic decisions of a simplification use another relation, which compares opaque values by reference and refuses foreign
+/// reflection metadata; the additive grouping uses a third (raw, unsimplified operands, opaque values by reference).
+/// </para>
 ///
 /// Structural equality covers lambdas, constants, parameters, unary, binary, method-call and member nodes (S1), the
 /// scalar families of ETC R1c (conditionals, invocations, type tests, defaults, creations, array creations) and the binding
@@ -212,11 +225,13 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     }
 
     /// <summary>
-    /// The body of the public <see cref="Equals(Expression?, Expression?)"/> operation: <see cref="EqualsAfterFastPath"/>
-    /// with the caller's comparison memo detached. A public comparison made from user code while an operation is in
-    /// progress (for example from a constant's <see cref="object.Equals(object?)"/>) is an independent operation, with its
-    /// own limits: it must neither reuse nor populate the memo that operation retains (S5 P19d). Its own memo keeps the P9
-    /// lifetime, released with each session. <see cref="EqualsWithinOperation"/> does not detach.
+    /// The body of the public <see cref="Equals(Expression?, Expression?)"/> operation: simplifies both operands for comparison and
+    /// compares them with the historical public relation (<see cref="PublicStructuralEqualsAfterSimplification"/>), with the caller's
+    /// comparison memo detached. A public comparison made from user code while an operation is in progress (for example from a
+    /// constant's <see cref="object.Equals(object?)"/>, or from a hook of a derived simplifier) is an independent operation, with its own
+    /// limits and its own comparison policy (historical, mission OCE-I): it must neither reuse nor populate the memo that operation
+    /// retains (S5 P19d), whose forms may have been simplified under another policy. Its own memo keeps the P9 lifetime, released with
+    /// each session. <see cref="RuleCandidatesEqual"/> does not detach.
     /// </summary>
     /// <param name="x">The first operand, not <see langword="null"/>.</param>
     /// <param name="y">The second operand, not <see langword="null"/>.</param>
@@ -224,39 +239,75 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     private static bool EqualsDetached(Expression x, Expression y)
     {
         using ExpressionSimplifier.ComparisonMemoScope callerMemoState = ExpressionSimplifier.DetachComparisonMemo(retain: false);
-        return EqualsAfterFastPath(x, y);
-    }
-
-    /// <summary>
-    /// The part of <see cref="Equals(Expression?, Expression?)"/> that follows the fast path: simplifies both operands
-    /// for comparison and compares them structurally.
-    /// </summary>
-    /// <param name="x">The first operand, not <see langword="null"/>.</param>
-    /// <param name="y">The second operand, not <see langword="null"/>.</param>
-    /// <returns><see langword="true"/> when both operands are equivalent after simplification.</returns>
-    private static bool EqualsAfterFastPath(Expression x, Expression y)
-    {
         Expression simplifiedX = SimplifyForComparison(x);
         Expression simplifiedY = SimplifyForComparison(y);
 
-        return StructuralEqualsAfterSimplification(simplifiedX, simplifiedY);
+        return PublicStructuralEqualsAfterSimplification(simplifiedX, simplifiedY);
     }
 
     /// <summary>
-    /// The comparison the simplifier's own rules use: exactly <see cref="Default"/>'s
-    /// <see cref="Equals(Expression?, Expression?)"/>, but joining the running expression operation instead of starting
-    /// a public one, so an engine-internal comparison neither validates subtrees again nor applies
-    /// <see cref="Default"/>'s limits over the limits the caller configured. Outside any operation it is the public call.
+    /// The comparison of two candidate operands of a rule (mission OCE-I; before, <c>EqualsWithinOperation</c>): the top-level checks of
+    /// <see cref="TryRuleFastPath"/>, then <see cref="SimplifyForComparison"/> of <paramref name="x"/>, then of <paramref name="y"/>,
+    /// then <see cref="RuleCandidatesEqualAfterSimplification"/>, all joining the running operation (no input validated again, no
+    /// limit of <see cref="Default"/> applied over the caller's) and its comparison policy: algebraic in a simplification (opaque values
+    /// by reference, no user <c>Equals</c>), historical in an operation of the public comparer (its own preliminary simplification).
     /// </summary>
     /// <param name="x">The first operand.</param>
     /// <param name="y">The second operand.</param>
-    /// <returns><see langword="true"/> when both operands are equivalent after simplification.</returns>
-    internal static bool EqualsWithinOperation(Expression? x, Expression? y)
+    /// <returns><see langword="true"/> when both operands are equal for the running operation's relation.</returns>
+    /// <exception cref="InvalidOperationException">No operation runs: an algebraic decision never falls back to the public comparer.</exception>
+    internal static bool RuleCandidatesEqual(Expression? x, Expression? y)
     {
-        if (!ExpressionResourceBudget.IsActive) return Default.Equals(x, y);
-        if (TryFastPathEquals(x, y, out bool fastResult)) return fastResult;
+        if (TryRuleFastPath(x, y, out bool fastResult)) return fastResult;
 
-        return EqualsAfterFastPath(x!, y!);
+        Expression simplifiedX = SimplifyForComparison(x!);
+        Expression simplifiedY = SimplifyForComparison(y!);
+        return RuleCandidatesEqualAfterSimplification(simplifiedX, simplifiedY);
+    }
+
+    /// <summary>
+    /// The top-level checks of a rule comparison (<see cref="RuleCandidatesEqual"/>, the factor probe, the negated addition), before any
+    /// simplification. In an operation of the historical policy they are exactly <see cref="TryFastPathEquals"/>. In an algebraic
+    /// operation (mission OCE-I, phase I): <see langword="null"/> operands as before; two references to the same candidate are equal
+    /// only when <see cref="ExpressionResourceBudget.AlgebraicIdentityTrusted"/> (the exact simplifier, an input without foreign
+    /// metadata), otherwise they are left to the structural walk, which refuses foreign metadata node by node; the root-lambda check
+    /// compares the delegate types under the algebraic relation (a foreign type object is refused).
+    /// </summary>
+    /// <param name="x">The first candidate.</param>
+    /// <param name="y">The second candidate.</param>
+    /// <param name="result">The answer, meaningful only when the method returns <see langword="true"/>.</param>
+    /// <returns><see langword="true"/> when the checks decide the comparison.</returns>
+    /// <exception cref="InvalidOperationException">No operation runs.</exception>
+    internal static bool TryRuleFastPath(Expression? x, Expression? y, out bool result)
+    {
+        if (ExpressionResourceBudget.RunningComparisonPolicy != ExpressionComparisonPolicy.Algebraic) return TryFastPathEquals(x, y, out result);
+
+        if (x is null || y is null)
+        {
+            result = ReferenceEquals(x, y);
+            return true;
+        }
+
+        if (ReferenceEquals(x, y))
+        {
+            if (ExpressionResourceBudget.AlgebraicIdentityTrusted)
+            {
+                result = true;
+                return true;
+            }
+
+            if (ExpressionSimplifier.MetadataStatistics is { } statistics) statistics.IdentityFastPathDeclined++;
+        }
+
+        if (x is LambdaExpression xRoot && y is LambdaExpression yRoot
+            && (xRoot.TailCall != yRoot.TailCall || !new ParameterBindingContext(ExpressionComparisonPolicy.Algebraic).TypesEqual(xRoot.Type, yRoot.Type)))
+        {
+            result = false;
+            return true;
+        }
+
+        result = false;
+        return false;
     }
 
     /// <summary>
@@ -348,24 +399,46 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     }
 
     /// <summary>
-    /// Structurally compares two ALREADY-simplified expressions using the exact same policy the public
-    /// <see cref="Equals(Expression?, Expression?)"/> uses for its own post-simplification comparison: the
-    /// non-safe constant policy (a non-numeric, non-known-safe constant's own <see cref="object.Equals(object?)"/>
-    /// may run), not <see cref="StructuralEqualsRaw(Expression?, Expression?)"/>'s narrower safe-constant
-    /// policy. This is the method <see cref="Equals(Expression?, Expression?)"/> itself calls after
-    /// simplifying both operands; it is exposed here so a caller that has already produced (and, e.g.,
-    /// cached) each operand's simplified form - see the S5 <c>FactorEqualityProbe</c> helper - does not need
-    /// to duplicate this exact policy or re-derive it from <see cref="StructuralEqualsRaw(Expression?, Expression?)"/>,
-    /// which would be a silent, unsafe policy change (see that method's remarks and the S5 roadmap entry's
-    /// "Critical warning").
+    /// The final comparison of the public <see cref="Equals(Expression?, Expression?)"/>: structurally compares two ALREADY-simplified
+    /// expressions under the historical public relation (<see cref="ExpressionComparisonPolicy.PublicLegacy"/>: a non-numeric,
+    /// non-known-safe constant's own <see cref="object.Equals(object?)"/> runs). Only the public comparison uses it (mission OCE-I):
+    /// a rule compares its candidates with <see cref="RuleCandidatesEqualAfterSimplification"/>, which follows the policy of the running
+    /// operation, and the additive grouping with <see cref="StructuralEqualsRaw(Expression?, Expression?)"/>. The historical relation is
+    /// a comparison, not a proof of substitutability: a user equality says nothing of the state a tree reads.
     /// </summary>
     /// <param name="simplifiedX">The first expression, already simplified via <see cref="SimplifyForComparison(Expression)"/> (or equivalent).</param>
     /// <param name="simplifiedY">The second expression, already simplified via <see cref="SimplifyForComparison(Expression)"/> (or equivalent).</param>
-    /// <returns><see langword="true"/> if the two already-simplified expressions are structurally equivalent under the public, non-safe-constant policy.</returns>
-    internal static bool StructuralEqualsAfterSimplification(Expression? simplifiedX, Expression? simplifiedY)
+    /// <returns><see langword="true"/> if the two already-simplified expressions are structurally equivalent under the public relation.</returns>
+    internal static bool PublicStructuralEqualsAfterSimplification(Expression? simplifiedX, Expression? simplifiedY)
         => ExpressionResourceBudget.RunInternal(
             (X: simplifiedX, Y: simplifiedY),
-            static state => EqualsRoot(state.X, state.Y, new ParameterBindingContext()));
+            static state => EqualsRoot(state.X, state.Y, new ParameterBindingContext(ExpressionComparisonPolicy.PublicLegacy)));
+
+    /// <summary>
+    /// The structural comparison of two candidate operands of a rule, ALREADY simplified by <see cref="SimplifyForComparison"/> (mission
+    /// OCE-I): the walk of the public comparer under the comparison policy of the running operation
+    /// (<see cref="ExpressionResourceBudget.RunningComparisonPolicy"/>). In a simplification that is the algebraic relation: opaque
+    /// values by reference, never through their <c>Equals</c>; native numbers by the exact numeric model; known-safe values, parameters
+    /// (free by identity, bound by position), scopes, operators and their metadata as the public relation, except that any metadata
+    /// foreign to the runtime is refused. In an operation of the public comparer (its own preliminary simplification) it is the
+    /// historical relation, unchanged. A positive answer proves that the two candidates denote the same value; it never authorizes by
+    /// itself to drop, repeat, merge or move an evaluation.
+    /// </summary>
+    /// <param name="simplifiedX">The first candidate, simplified for comparison.</param>
+    /// <param name="simplifiedY">The second candidate, simplified for comparison.</param>
+    /// <returns><see langword="true"/> when both candidates are equal for the running operation's relation.</returns>
+    /// <exception cref="InvalidOperationException">No operation runs: an algebraic decision never falls back to the public comparer.</exception>
+    internal static bool RuleCandidatesEqualAfterSimplification(Expression? simplifiedX, Expression? simplifiedY)
+    {
+        ExpressionComparisonPolicy policy = ExpressionResourceBudget.RunningComparisonPolicy;
+        if (ExpressionSimplifier.MetadataStatistics is { } statistics)
+        {
+            if (policy == ExpressionComparisonPolicy.Algebraic) statistics.AlgebraicComparisons++;
+            else statistics.HistoricalRuleComparisons++;
+        }
+
+        return EqualsRoot(simplifiedX, simplifiedY, new ParameterBindingContext(policy));
+    }
 
     /// <summary>
     /// Recursively compares two already-simplified expressions for structural equivalence, resolving
@@ -405,14 +478,18 @@ public class ExpressionComparer : IEqualityComparer<Expression>
 
         if (x is ConstantExpression xc && y is ConstantExpression yc)
         {
-            return ConstantsEqual(xc, yc, context.SafeConstantsOnly);
+            return ConstantsEqual(xc, yc, context.Policy);
         }
 
         // ETC R4: an extension node is recognized by type tests before any virtual member (NodeType, Type) is read.
         if (ExpressionOpacity.IsOpaque(x) || ExpressionOpacity.IsOpaque(y)) return OpaqueEqual(x, y, context);
         if (x.NodeType != y.NodeType) return false;
 
-        if (x.Type != y.Type) return false;
+        // Mission OCE-I: the result type of a call, member access, index access or creation is computed from its reflection object
+        // (ReturnType, FieldType, PropertyType, DeclaringType): under the algebraic relation a foreign one is refused before that read.
+        if (context.Policy == ExpressionComparisonPolicy.Algebraic && (TypeReadsForeignMetadata(x) || TypeReadsForeignMetadata(y))) return CountForeignRefusal();
+
+        if (!context.TypesEqual(x.Type, y.Type)) return false;
 
         return (x, y) switch
         {
@@ -425,7 +502,7 @@ public class ExpressionComparer : IEqualityComparer<Expression>
             // ETC R1c (C-04): scalar families without binder. Node type and result type are already equal here.
             (ConditionalExpression xco, ConditionalExpression yco) => ConditionalsEqual(xco, yco, context),
             (InvocationExpression xi, InvocationExpression yi) => InvocationsEqual(xi, yi, context),
-            (TypeBinaryExpression xt, TypeBinaryExpression yt) => xt.TypeOperand == yt.TypeOperand && EqualsCore(xt.Expression, yt.Expression, context),
+            (TypeBinaryExpression xt, TypeBinaryExpression yt) => context.TypesEqual(xt.TypeOperand, yt.TypeOperand) && EqualsCore(xt.Expression, yt.Expression, context),
             (DefaultExpression, DefaultExpression) => true,
             (NewExpression xn, NewExpression yn) => CreationsEqual(xn, yn, context),
             (NewArrayExpression xa, NewArrayExpression ya) => SequencesEqual(xa.Expressions, ya.Expressions, context),
@@ -449,7 +526,7 @@ public class ExpressionComparer : IEqualityComparer<Expression>
             // sorted), with their members, binding kinds and Add methods; nothing is executed.
             (MemberInitExpression xmi, MemberInitExpression ymi) => EqualsCore(xmi.NewExpression, ymi.NewExpression, context) && BindingsEqual(xmi.Bindings, ymi.Bindings, context),
             (ListInitExpression xli, ListInitExpression yli) => EqualsCore(xli.NewExpression, yli.NewExpression, context) && ElementInitsEqual(xli.Initializers, yli.Initializers, context),
-            (IndexExpression xix, IndexExpression yix) => object.Equals(xix.Indexer, yix.Indexer) && EqualsCore(xix.Object, yix.Object, context) && SequencesEqual(xix.Arguments, yix.Arguments, context),
+            (IndexExpression xix, IndexExpression yix) => context.MembersEqual(xix.Indexer, yix.Indexer) && EqualsCore(xix.Object, yix.Object, context) && SequencesEqual(xix.Arguments, yix.Arguments, context),
 
             // ETC R4: dynamic operations. The binder is compared by identity only (never through its own Equals, never
             // invoked), the exact delegate type is compared, then the arguments in order. Result types are already equal.
@@ -460,6 +537,31 @@ public class ExpressionComparer : IEqualityComparer<Expression>
             _ => false,
         };
     }
+
+    /// <summary>Counts a refusal of the algebraic relation for foreign metadata (<c>ForeignMetadataRefusals</c>, OCE-I) and refuses.</summary>
+    /// <returns><see langword="false"/>.</returns>
+    private static bool CountForeignRefusal()
+    {
+        if (ExpressionSimplifier.MetadataStatistics is { } statistics) statistics.ForeignMetadataRefusals++;
+        return false;
+    }
+
+    /// <summary>
+    /// Whether reading <see cref="Expression.Type"/> of <paramref name="node"/> would read a reflection object foreign to the runtime
+    /// (mission OCE-I, phase H): the framework computes the result type of a call, a member access, an index access and a creation from
+    /// their method, member, indexer or constructor. Decided by type tests and <see cref="ExpressionReflectionProvenance.IsRuntime"/>
+    /// (no virtual member of the reflection object is read).
+    /// </summary>
+    /// <param name="node">A node that is not opaque.</param>
+    /// <returns><see langword="true"/> when its type depends on a foreign reflection object.</returns>
+    private static bool TypeReadsForeignMetadata(Expression node) => node switch
+    {
+        MethodCallExpression call => !ExpressionReflectionProvenance.IsRuntime(call.Method),
+        MemberExpression member => !ExpressionReflectionProvenance.IsRuntime(member.Member),
+        IndexExpression { Indexer: { } indexer } => !ExpressionReflectionProvenance.IsRuntime(indexer),
+        NewExpression { Constructor: { } constructor } => !ExpressionReflectionProvenance.IsRuntime(constructor),
+        _ => false,
+    };
 
     /// <summary>
     /// Entry point of one structural comparison: <see cref="EqualsCore"/> on the roots, then the check that no opaque node was
@@ -502,7 +604,7 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     /// <returns><see langword="true"/> if both operations are structurally equal.</returns>
     private static bool DynamicsEqual(DynamicExpression x, DynamicExpression y, ParameterBindingContext context)
         => ReferenceEquals(x.Binder, y.Binder)
-            && x.DelegateType == y.DelegateType
+            && context.TypesEqual(x.DelegateType, y.DelegateType)
             && SequencesEqual(x.Arguments, y.Arguments, context);
 
     /// <summary>
@@ -516,7 +618,7 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     /// <returns><see langword="true"/> if the blocks are alpha-equivalent.</returns>
     private static bool BlocksEqual(BlockExpression x, BlockExpression y, ParameterBindingContext context)
     {
-        if (x.Expressions.Count != y.Expressions.Count || !DeclarationsCompatible(x.Variables, y.Variables)) return false;
+        if (x.Expressions.Count != y.Expressions.Count || !DeclarationsCompatible(x.Variables, y.Variables, context)) return false;
 
         context.PushScope(BinderKind.Block, x.Variables, y.Variables);
         try
@@ -562,13 +664,13 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     private static bool HandlersEqual(CatchBlock x, CatchBlock y, ParameterBindingContext context)
     {
         ExpressionResourceBudget.ConsumeStructuralVisit();
-        if (x.Test != y.Test) return false;
+        if (!context.TypesEqual(x.Test, y.Test)) return false;
         if (x.Variable is null || y.Variable is null)
         {
             return x.Variable is null && y.Variable is null && EqualsCore(x.Filter, y.Filter, context) && EqualsCore(x.Body, y.Body, context);
         }
 
-        if (x.Variable.Type != y.Variable.Type || x.Variable.IsByRef != y.Variable.IsByRef) return false;
+        if (!context.TypesEqual(x.Variable.Type, y.Variable.Type) || x.Variable.IsByRef != y.Variable.IsByRef) return false;
 
         context.PushScope(BinderKind.Catch, x.Variable, y.Variable);
         try
@@ -592,7 +694,7 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     /// <returns><see langword="true"/> if the switches are structurally equivalent.</returns>
     private static bool SwitchesEqual(SwitchExpression x, SwitchExpression y, ParameterBindingContext context)
     {
-        if (!object.Equals(x.Comparison, y.Comparison) || x.Cases.Count != y.Cases.Count || !EqualsCore(x.SwitchValue, y.SwitchValue, context))
+        if (!context.MembersEqual(x.Comparison, y.Comparison) || x.Cases.Count != y.Cases.Count || !EqualsCore(x.SwitchValue, y.SwitchValue, context))
         {
             return false;
         }
@@ -626,7 +728,7 @@ public class ExpressionComparer : IEqualityComparer<Expression>
             ExpressionResourceBudget.ConsumeStructuralVisit();
             MemberBinding xb = x[i];
             MemberBinding yb = y[i];
-            if (xb.BindingType != yb.BindingType || !object.Equals(xb.Member, yb.Member)) return false;
+            if (xb.BindingType != yb.BindingType || !context.MembersEqual(xb.Member, yb.Member)) return false;
 
             bool equal = (xb, yb) switch
             {
@@ -655,7 +757,7 @@ public class ExpressionComparer : IEqualityComparer<Expression>
         for (int i = 0; i < x.Count; i++)
         {
             ExpressionResourceBudget.ConsumeStructuralVisit();
-            if (!object.Equals(x[i].AddMethod, y[i].AddMethod) || !SequencesEqual(x[i].Arguments, y[i].Arguments, context)) return false;
+            if (!context.MembersEqual(x[i].AddMethod, y[i].AddMethod) || !SequencesEqual(x[i].Arguments, y[i].Arguments, context)) return false;
         }
 
         return true;
@@ -699,21 +801,22 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     /// <returns><see langword="true"/> if the creations are structurally equivalent.</returns>
     private static bool CreationsEqual(NewExpression x, NewExpression y, ParameterBindingContext context)
     {
-        if (!object.Equals(x.Constructor, y.Constructor) || !MembersEqual(x.Members, y.Members)) return false;
+        if (!context.MembersEqual(x.Constructor, y.Constructor) || !MembersEqual(x.Members, y.Members, context)) return false;
         return SequencesEqual(x.Arguments, y.Arguments, context);
     }
 
     /// <summary>Compares two optional member lists of <see cref="NewExpression.Members"/>: both absent, or the same members in the same order.</summary>
     /// <param name="x">The first list, or <see langword="null"/>.</param>
     /// <param name="y">The second list, or <see langword="null"/>.</param>
+    /// <param name="context">The active binding context, whose policy compares the members.</param>
     /// <returns><see langword="true"/> if the lists are equal.</returns>
-    private static bool MembersEqual(IReadOnlyList<MemberInfo>? x, IReadOnlyList<MemberInfo>? y)
+    private static bool MembersEqual(IReadOnlyList<MemberInfo>? x, IReadOnlyList<MemberInfo>? y, ParameterBindingContext context)
     {
         if (x is null || y is null) return x is null && y is null;
         if (x.Count != y.Count) return false;
         for (int i = 0; i < x.Count; i++)
         {
-            if (!object.Equals(x[i], y[i])) return false;
+            if (!context.MembersEqual(x[i], y[i])) return false;
         }
 
         return true;
@@ -741,7 +844,7 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     /// <param name="context">The active parameter binding context.</param>
     /// <returns><see langword="true"/> if the unary expressions are structurally equivalent.</returns>
     private static bool UnaryEqual(UnaryExpression x, UnaryExpression y, ParameterBindingContext context)
-        => object.Equals(x.Method, y.Method)
+        => context.MembersEqual(x.Method, y.Method)
             && x.IsLifted == y.IsLifted
             && x.IsLiftedToNull == y.IsLiftedToNull
             && EqualsCore(x.Operand, y.Operand, context);
@@ -811,7 +914,7 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     /// </remarks>
     private static bool BinaryEqual(BinaryExpression x, BinaryExpression y, ParameterBindingContext context)
     {
-        if (!object.Equals(x.Method, y.Method) || x.IsLifted != y.IsLifted || x.IsLiftedToNull != y.IsLiftedToNull)
+        if (!context.MembersEqual(x.Method, y.Method) || x.IsLifted != y.IsLifted || x.IsLiftedToNull != y.IsLiftedToNull)
         {
             return false;
         }
@@ -844,7 +947,7 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     /// <param name="context">The active parameter binding context.</param>
     /// <returns><see langword="true"/> if the member accesses are structurally equivalent.</returns>
     private static bool MemberEqual(MemberExpression x, MemberExpression y, ParameterBindingContext context)
-        => object.Equals(x.Member, y.Member) && EqualsCore(x.Expression, y.Expression, context);
+        => context.MembersEqual(x.Member, y.Member) && EqualsCore(x.Expression, y.Expression, context);
 
     /// <summary>Compares two <see cref="LambdaExpression"/> nodes: metadata, parameter types (positionally), then the body under a pushed binding scope.</summary>
     /// <param name="x">The first lambda.</param>
@@ -868,7 +971,7 @@ public class ExpressionComparer : IEqualityComparer<Expression>
 
         var xParameters = x.Parameters;
         var yParameters = y.Parameters;
-        if (!DeclarationsCompatible(xParameters, yParameters)) return false;
+        if (!DeclarationsCompatible(xParameters, yParameters, context)) return false;
 
         // ETC R2: a lambda body has its own label scope, so label correspondences never leak between lambda bodies.
         context.PushScope(BinderKind.Lambda, xParameters, yParameters);
@@ -891,7 +994,7 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     /// <returns><see langword="true"/> if the calls are structurally equivalent.</returns>
     private static bool MethodCallsEqual(MethodCallExpression x, MethodCallExpression y, ParameterBindingContext context)
     {
-        if (!object.Equals(x.Method, y.Method)) return false;
+        if (!context.MembersEqual(x.Method, y.Method)) return false;
         if (x.Arguments.Count != y.Arguments.Count) return false;
         if (!EqualsCore(x.Object, y.Object, context)) return false;
 
@@ -907,7 +1010,7 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     /// Whether <paramref name="value"/>'s runtime type is one whose <see cref="object.Equals(object?)"/> and
     /// <see cref="object.GetHashCode"/> — and, for <see cref="bool"/>/<see cref="char"/>/<see cref="Enum"/>
     /// specifically, whose <see cref="IComparable"/> — implementations are fixed, non-user-overridable BCL
-    /// behavior, never culture-dependent. Shared between this comparer's <c>safeConstantsOnly</c> policy
+    /// behavior, never culture-dependent. Shared between this comparer's reference-identity policies (raw grouping and algebraic)
     /// (<see cref="ConstantsEqual"/>/<see cref="HashConstant"/>) and
     /// <c>ExpressionCanonicalOrder.ConstantKey</c>'s structural ORDER comparison, so both agree on exactly
     /// the same "known safe to compare directly" set instead of drifting independently. <see cref="string"/>
@@ -928,18 +1031,26 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     /// </summary>
     /// <param name="x">The first constant.</param>
     /// <param name="y">The second constant.</param>
-    /// <param name="safeConstantsOnly">
-    /// When <see langword="true"/>, a non-numeric constant whose value is NOT a known-safe type (see
-    /// <see cref="IsKnownSafeConstantValue(object)"/>) is compared by reference identity of its boxed
-    /// <see cref="ConstantExpression.Value"/> instead of by calling the value's own possibly user-defined
-    /// <see cref="object.Equals(object?)"/> override — see <see cref="ParameterBindingContext.SafeConstantsOnly"/>.
-    /// A known-safe value (<see cref="string"/>, <see cref="bool"/>, <see cref="char"/>, <see cref="Enum"/>)
-    /// still compares by value even when <paramref name="safeConstantsOnly"/> is <see langword="true"/>,
-    /// since its <see cref="object.Equals(object?)"/> is known-safe to call.
+    /// <param name="policy">
+    /// The relation (mission OCE-I). Under <see cref="ExpressionComparisonPolicy.PublicLegacy"/>, a non-numeric constant whose value is
+    /// not a known-safe type (see <see cref="IsKnownSafeConstantValue(object)"/>) is compared with the value's own, possibly
+    /// user-defined, <see cref="object.Equals(object?)"/>, counted in <see cref="UserCodeInvocationCount"/>. Under
+    /// <see cref="ExpressionComparisonPolicy.RawGrouping"/> and <see cref="ExpressionComparisonPolicy.Algebraic"/> it is compared by
+    /// reference identity of its boxed <see cref="ConstantExpression.Value"/>, never through its own methods: two objects equal by a
+    /// business equality are two values, and two distinct references are never equal because of a hash or a text. A known-safe value
+    /// (<see cref="string"/>, <see cref="bool"/>, <see cref="char"/>, <see cref="Enum"/>) compares by value under every policy, since
+    /// its <see cref="object.Equals(object?)"/> is known-safe to call. Under <see cref="ExpressionComparisonPolicy.Algebraic"/> a
+    /// declared type that is not a runtime type object is refused before any lookup (its hash and equality are user code).
     /// </param>
     /// <returns><see langword="true"/> if the constants represent the same value.</returns>
-    private static bool ConstantsEqual(ConstantExpression x, ConstantExpression y, bool safeConstantsOnly)
+    private static bool ConstantsEqual(ConstantExpression x, ConstantExpression y, ExpressionComparisonPolicy policy)
     {
+        if (policy == ExpressionComparisonPolicy.Algebraic
+            && (ExpressionUserCodeReach.IsForeign(x.Type) || ExpressionUserCodeReach.IsForeign(y.Type)))
+        {
+            return CountForeignRefusal();
+        }
+
         if (TryGetExactNumericValue(x, out ExactNumericValue xn) && TryGetExactNumericValue(y, out ExactNumericValue yn))
         {
             return xn.Equals(yn);
@@ -949,7 +1060,7 @@ public class ExpressionComparer : IEqualityComparer<Expression>
         if (x.Value is null || y.Value is null) return x.Value is null && y.Value is null;
 
         bool knownSafe = IsKnownSafeConstantValue(x.Value);
-        if (safeConstantsOnly && !knownSafe)
+        if (policy != ExpressionComparisonPolicy.PublicLegacy && !knownSafe)
         {
             return ReferenceEquals(x.Value, y.Value);
         }
@@ -1000,7 +1111,7 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     /// <see cref="IsKnownSafeConstantValue(object)"/>: <see cref="string"/>, <see cref="bool"/>,
     /// <see cref="char"/>, <see cref="Enum"/>) is compared by REFERENCE identity of its boxed
     /// <see cref="ConstantExpression.Value"/>, never by calling the value's own possibly user-defined
-    /// <see cref="object.Equals(object?)"/> — see <see cref="ParameterBindingContext.SafeConstantsOnly"/>. A
+    /// <see cref="object.Equals(object?)"/> — see <see cref="ParameterBindingContext.Policy"/> (<see cref="ExpressionComparisonPolicy.RawGrouping"/>). A
     /// known-safe value still compares by value, since calling its <see cref="object.Equals(object?)"/> is
     /// known not to execute user code. This is a deliberate, narrower policy than the public
     /// <see cref="Equals(Expression?, Expression?)"/> uses only for the opaque case: this raw entry point's
@@ -1017,7 +1128,7 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     internal static bool StructuralEqualsRaw(Expression? x, Expression? y)
         => ExpressionResourceBudget.RunInternal(
             (X: x, Y: y),
-            static state => EqualsRoot(state.X, state.Y, new ParameterBindingContext(safeConstantsOnly: true)));
+            static state => EqualsRoot(state.X, state.Y, new ParameterBindingContext(ExpressionComparisonPolicy.RawGrouping)));
 
     /// <summary>
     /// Structurally hashes an expression exactly like <see cref="GetHashCode(Expression)"/>, EXCEPT that
@@ -1572,20 +1683,55 @@ public class ExpressionComparer : IEqualityComparer<Expression>
         private int _lastLabelScope;
 
         /// <summary>
-        /// When <see langword="true"/>, a non-numeric <see cref="ConstantExpression"/> compared through
-        /// this context is compared by reference identity of its boxed value instead of the value's own
-        /// possibly user-defined <see cref="object.Equals(object?)"/> override. Used only by
-        /// <see cref="StructuralEqualsRaw(Expression?, Expression?)"/>: the public, simplifying
-        /// <see cref="Equals(Expression?, Expression?)"/> always uses <see langword="false"/>, preserving
-        /// its historical behavior unchanged.
+        /// The relation this comparison implements (mission OCE-I, <see cref="ExpressionComparisonPolicy"/>):
+        /// <see cref="ExpressionComparisonPolicy.PublicLegacy"/> for the public comparer's final comparison (opaque values with their own
+        /// <see cref="object.Equals(object?)"/>, as before) and for the rules of a public comparison;
+        /// <see cref="ExpressionComparisonPolicy.RawGrouping"/> for <see cref="StructuralEqualsRaw(Expression?, Expression?)"/> (opaque
+        /// values by reference, unchanged); <see cref="ExpressionComparisonPolicy.Algebraic"/> for the rule comparisons of a
+        /// simplification (opaque values by reference, foreign metadata refused).
         /// </summary>
-        public bool SafeConstantsOnly { get; }
+        public ExpressionComparisonPolicy Policy { get; }
 
         /// <summary>Initializes a new, empty <see cref="ParameterBindingContext"/>.</summary>
-        /// <param name="safeConstantsOnly">The value of <see cref="SafeConstantsOnly"/>.</param>
-        public ParameterBindingContext(bool safeConstantsOnly = false)
+        /// <param name="policy">The value of <see cref="Policy"/>.</param>
+        public ParameterBindingContext(ExpressionComparisonPolicy policy)
         {
-            SafeConstantsOnly = safeConstantsOnly;
+            Policy = policy;
+        }
+
+        /// <summary>
+        /// Compares two type objects of the compared nodes. Under the public and raw relations, with the operator <c>==</c> of
+        /// <see cref="Type"/>, exactly as before mission OCE-I. Under the algebraic relation, a type object that is not the runtime's
+        /// (a <see cref="Type"/> subclass, a builder) is refused without running any of its code, and two runtime types are equal only
+        /// when they are the same object (the runtime has one object per type).
+        /// </summary>
+        /// <param name="x">The left type, or <see langword="null"/>.</param>
+        /// <param name="y">The right type, or <see langword="null"/>.</param>
+        /// <returns><see langword="true"/> when the types are equal under the policy.</returns>
+        public bool TypesEqual(Type? x, Type? y)
+        {
+            if (Policy != ExpressionComparisonPolicy.Algebraic) return x == y;
+            if (x is null || y is null) return x is null && y is null;
+            if (ExpressionUserCodeReach.IsForeign(x) || ExpressionUserCodeReach.IsForeign(y)) return CountForeignRefusal();
+            return ReferenceEquals(x, y);
+        }
+
+        /// <summary>
+        /// Compares two reflection objects of the compared nodes (a method, member, constructor, indexer, Add method, switch
+        /// comparison). Under the public and raw relations, with <see cref="object.Equals(object?, object?)"/>, exactly as before
+        /// mission OCE-I. Under the algebraic relation, an object that is not a runtime reflection object
+        /// (<see cref="ExpressionReflectionProvenance.IsRuntime"/>) is refused, even against itself: its own equality is user code and
+        /// its identity says nothing of what it stands for. Two runtime objects are compared with the runtime's equality.
+        /// </summary>
+        /// <param name="x">The left object, or <see langword="null"/>.</param>
+        /// <param name="y">The right object, or <see langword="null"/>.</param>
+        /// <returns><see langword="true"/> when the objects are equal under the policy.</returns>
+        public bool MembersEqual(MemberInfo? x, MemberInfo? y)
+        {
+            if (Policy != ExpressionComparisonPolicy.Algebraic) return object.Equals(x, y);
+            if (x is null || y is null) return x is null && y is null;
+            if (!ExpressionReflectionProvenance.IsRuntime(x) || !ExpressionReflectionProvenance.IsRuntime(y)) return CountForeignRefusal();
+            return ReferenceEquals(x, y) || x.Equals(y);
         }
 
         /// <summary>
@@ -1684,7 +1830,7 @@ public class ExpressionComparer : IEqualityComparer<Expression>
         public bool LabelsCorrespond(LabelTarget? x, LabelTarget? y)
         {
             if (x is null || y is null) return x is null && y is null;
-            if (x.Type != y.Type) return false;
+            if (!TypesEqual(x.Type, y.Type)) return false;
 
             LabelMaps labels = _labels ??= new LabelMaps();
             bool leftMapped = TryGetLabel(labels.Left, x, out LabelTarget? leftOther);
@@ -1797,7 +1943,12 @@ public class ExpressionComparer : IEqualityComparer<Expression>
         /// <summary>The index the next new label target receives in the current label scope.</summary>
         private int _nextLabel;
 
-        /// <summary>Mirrors <see cref="ParameterBindingContext.SafeConstantsOnly"/> for the hashing side; see its remarks.</summary>
+        /// <summary>
+        /// The constant policy of the hash: <see langword="true"/> mirrors <see cref="ExpressionComparisonPolicy.RawGrouping"/> (opaque
+        /// values by <see cref="RuntimeHelpers.GetHashCode(object?)"/>), <see langword="false"/> the public relation (their own
+        /// <see cref="object.GetHashCode"/>). No algebraic decision hashes (mission OCE-I): the algebraic relation is only ever used
+        /// pairwise, so the hash keeps its two historical modes unchanged.
+        /// </summary>
         public bool SafeConstantsOnly { get; }
 
         /// <summary>Initializes a new, empty <see cref="ParameterScopeStack"/>.</summary>
@@ -1918,13 +2069,14 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     /// </summary>
     /// <param name="x">The left declarations.</param>
     /// <param name="y">The right declarations.</param>
+    /// <param name="context">The active binding context, whose policy compares the types.</param>
     /// <returns><see langword="true"/> if the declarations are compatible.</returns>
-    private static bool DeclarationsCompatible(IReadOnlyList<ParameterExpression> x, IReadOnlyList<ParameterExpression> y)
+    private static bool DeclarationsCompatible(IReadOnlyList<ParameterExpression> x, IReadOnlyList<ParameterExpression> y, ParameterBindingContext context)
     {
         if (x.Count != y.Count) return false;
         for (int i = 0; i < x.Count; i++)
         {
-            if (x[i].Type != y[i].Type || x[i].IsByRef != y[i].IsByRef) return false;
+            if (!context.TypesEqual(x[i].Type, y[i].Type) || x[i].IsByRef != y[i].IsByRef) return false;
         }
 
         return true;

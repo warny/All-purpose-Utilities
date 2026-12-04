@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -443,6 +443,8 @@ public class ExpressionSimplifierComparisonMemoTests
     [TestMethod]
     public void NaturalActivation_UserCodeInvocationCount_MatchesBaseline()
     {
+        // Mission OCE-I: the trigger of this scenario is a user Equals reached by a rule, which only the historical policy calls;
+        // the scenario runs the same simplification inside an operation of the public comparer (HistoricalComparisonPolicy).
         var c0 = new CountingConstant();
         var c1 = new CountingConstant();
         ParameterExpression[] parameters = Parameters(12);
@@ -450,7 +452,7 @@ public class ExpressionSimplifierComparisonMemoTests
         terms[0] = Expression.Multiply(Expression.Constant(2.0), SafeOpaqueTerm.Carrier(c0));
         terms[1] = Expression.Multiply(Expression.Constant(3.0), SafeOpaqueTerm.Carrier(c1));
 
-        new ExpressionSimplifier().Simplify(LeftChain(terms, Expression.Subtract));
+        HistoricalComparisonPolicy.Simplify(LeftChain(terms, Expression.Subtract));
 
         Assert.AreEqual(BaselineSpyB12C0, c0.EqualsCallCount);
         Assert.AreEqual(BaselineSpyB12C1, c1.EqualsCallCount);
@@ -461,12 +463,14 @@ public class ExpressionSimplifierComparisonMemoTests
     [TestMethod]
     public void NaturalActivation_UserCodeException_ReleasesSession()
     {
+        // Mission OCE-I: the trigger of this scenario is a user Equals reached by a rule, which only the historical policy calls;
+        // the scenario runs the same simplification inside an operation of the public comparer (HistoricalComparisonPolicy).
         ParameterExpression[] parameters = Parameters(12);
         Expression[] terms = AlternatingTerms(parameters);
         terms[0] = Expression.Multiply(Expression.Constant(2.0), SafeOpaqueTerm.Carrier(new HostileConstant()));
         terms[1] = Expression.Multiply(Expression.Constant(3.0), SafeOpaqueTerm.Carrier(new HostileConstant()));
 
-        AssertThrowsRuleException<HostileConstantException>(() => new ExpressionSimplifier().Simplify(LeftChain(terms, Expression.Subtract)));
+        AssertThrowsRuleException<HostileConstantException>(() => HistoricalComparisonPolicy.Simplify(LeftChain(terms, Expression.Subtract)));
         AssertNoMemoState();
     }
 
@@ -530,6 +534,8 @@ public class ExpressionSimplifierComparisonMemoTests
     [TestMethod]
     public void RetainedMemo_ServesLaterSessionsOfTheOperation_AndIsReleasedWithIt()
     {
+        // Mission OCE-I: the trigger of this scenario is a user Equals reached by a rule, which only the historical policy calls;
+        // the scenario runs the same simplification inside an operation of the public comparer (HistoricalComparisonPolicy).
         ParameterExpression x = Expression.Parameter(typeof(double), "x");
         Expression operand = Expression.Add(Expression.Multiply(Expression.Constant(2.0), x), Expression.Constant(1.0));
         bool sawDepthZero = false;
@@ -546,7 +552,7 @@ public class ExpressionSimplifierComparisonMemoTests
             Expression.Multiply(Expression.Constant(3.0), SafeOpaqueTerm.Carrier(new CountingConstant())));
 
         AssertNoMemoState();
-        new ExpressionSimplifier().Simplify(source);
+        HistoricalComparisonPolicy.Simplify(source);
 
         Assert.IsTrue(sawDepthZero, "The spy must run between two comparer sessions.");
         Assert.IsTrue(reused, "The second session must reuse the first session's result.");
@@ -562,6 +568,8 @@ public class ExpressionSimplifierComparisonMemoTests
     [TestMethod]
     public void PublicEquals_FromUserCode_IsDetachedFromTheRetainedMemo()
     {
+        // Mission OCE-I: the trigger of this scenario is a user Equals reached by a rule, which only the historical policy calls;
+        // the scenario runs the same simplification inside an operation of the public comparer (HistoricalComparisonPolicy).
         ParameterExpression x = Expression.Parameter(typeof(double), "x");
         Expression operand = Expression.Add(Expression.Multiply(Expression.Constant(2.0), x), Expression.Constant(1.0));
         Expression? callerResult = null;
@@ -599,7 +607,7 @@ public class ExpressionSimplifierComparisonMemoTests
             Expression.Multiply(Expression.Constant(3.0), SafeOpaqueTerm.Carrier(new CountingConstant())));
 
         AssertNoMemoState();
-        new ExpressionSimplifier().Simplify(source);
+        HistoricalComparisonPolicy.Simplify(source);
 
         Assert.IsTrue(outerRan, "The outer spy must run between two comparer sessions.");
         Assert.IsTrue(innerRan, "The inner spy must run inside the public comparison.");
@@ -610,15 +618,17 @@ public class ExpressionSimplifierComparisonMemoTests
     }
 
     /// <summary>
-    /// S5 P19d review (R1 counterpart): the engine-internal comparison <see cref="ExpressionComparer.EqualsWithinOperation"/>
+    /// S5 P19d review (R1 counterpart): the engine-internal comparison <see cref="ExpressionComparer.RuleCandidatesEqual"/>
     /// keeps joining the running operation and its retained memo. Between two sessions of an operation whose memo holds both
     /// operands, it reuses their entries (fewer structural visits than the detached public comparison of fresh copies, no new
     /// entry, same result), while the public comparison does the whole work again; the isolation of the public entry point is
     /// therefore not obtained by disabling the memo of every comparison.
     /// </summary>
     [TestMethod]
-    public void EqualsWithinOperation_KeepsReusingTheRetainedMemo_WhilePublicEqualsDoesNot()
+    public void RuleCandidatesEqual_KeepsReusingTheRetainedMemo_WhilePublicEqualsDoesNot()
     {
+        // Mission OCE-I: the trigger of this scenario is a user Equals reached by a rule, which only the historical policy calls;
+        // the scenario runs the same simplification inside an operation of the public comparer (HistoricalComparisonPolicy).
         ParameterExpression x = Expression.Parameter(typeof(double), "x");
         Expression Left() => Expression.Add(
             Expression.Add(Expression.Multiply(Expression.Constant(2.0), x), Expression.Constant(1.0)),
@@ -642,7 +652,7 @@ public class ExpressionSimplifierComparisonMemoTests
             entriesBefore = ExpressionSimplifier.ComparisonMemoEntryCount;
 
             long before = ExpressionResourceBudget.StructuralVisits;
-            internalResult = ExpressionComparer.EqualsWithinOperation(Left(), Right());
+            internalResult = ExpressionComparer.RuleCandidatesEqual(Left(), Right());
             internalCost = ExpressionResourceBudget.StructuralVisits - before;
             entriesAfterInternal = ExpressionSimplifier.ComparisonMemoEntryCount;
 
@@ -654,7 +664,7 @@ public class ExpressionSimplifierComparisonMemoTests
             Expression.Multiply(Expression.Constant(2.0), SafeOpaqueTerm.Carrier(spy)),
             Expression.Multiply(Expression.Constant(3.0), SafeOpaqueTerm.Carrier(new CountingConstant())));
 
-        new ExpressionSimplifier().Simplify(source);
+        HistoricalComparisonPolicy.Simplify(source);
 
         Assert.IsTrue(ran, "The spy must run between two comparer sessions.");
         Assert.IsTrue(entriesBefore >= 2, $"the operation's memo holds both operands ({entriesBefore})");
@@ -670,6 +680,8 @@ public class ExpressionSimplifierComparisonMemoTests
     [TestMethod]
     public void RetainedMemo_IsReleasedWhenTheOperationThrows()
     {
+        // Mission OCE-I: the trigger of this scenario is a user Equals reached by a rule, which only the historical policy calls;
+        // the scenario runs the same simplification inside an operation of the public comparer (HistoricalComparisonPolicy).
         ParameterExpression x = Expression.Parameter(typeof(double), "x");
         Expression operand = Expression.Add(Expression.Multiply(Expression.Constant(2.0), x), Expression.Constant(1.0));
         var spy = new CallbackConstant(() =>
@@ -685,7 +697,7 @@ public class ExpressionSimplifierComparisonMemoTests
         Exception? failure = null;
         try
         {
-            new ExpressionSimplifier().Simplify(source);
+            HistoricalComparisonPolicy.Simplify(source);
         }
         catch (Exception exception)
         {
@@ -705,6 +717,8 @@ public class ExpressionSimplifierComparisonMemoTests
     [TestMethod]
     public void IndependentPublicCall_FromUserCode_IsDetachedFromCallerSession()
     {
+        // Mission OCE-I: the trigger of this scenario is a user Equals reached by a rule, which only the historical policy calls;
+        // the scenario runs the same simplification inside an operation of the public comparer (HistoricalComparisonPolicy).
         ParameterExpression x = Expression.Parameter(typeof(double), "x");
         Expression cached = Expression.Add(Expression.Multiply(Expression.Constant(2.0), x), Expression.Constant(1.0));
         Expression? cachedResult = null;
@@ -729,7 +743,7 @@ public class ExpressionSimplifierComparisonMemoTests
             int entries = ExpressionSimplifier.ComparisonMemoEntryCount;
             Assert.IsTrue(entries >= 1);
 
-            new ExpressionSimplifier().Simplify(independent);
+            HistoricalComparisonPolicy.Simplify(independent);
 
             Assert.IsTrue(callbacks > 0, "The spy must have observed the independent call.");
             Assert.AreEqual(0, observedDepth);

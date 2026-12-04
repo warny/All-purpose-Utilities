@@ -1,0 +1,20 @@
+<Project>
+
+    <!--
+        Mission OCE-I: records the exact engine a probe is built against (the commit of UtilsRoot, "-dirty" when it holds
+        uncommitted changes) in an assembly metadata attribute that Shared/VariantCheck.cs prints with the contract it measured.
+        The engine itself knows nothing of the probes.
+    -->
+    <Target Name="OceRecordEngineIdentity" BeforeTargets="GetAssemblyAttributes">
+        <Exec Command="git -C &quot;$(UtilsRoot.TrimEnd('\'))&quot; describe --always --dirty --abbrev=40" ConsoleToMSBuild="true" StandardOutputImportance="low" IgnoreExitCode="true">
+            <Output TaskParameter="ConsoleOutput" PropertyName="OceEngineIdentity" />
+        </Exec>
+        <ItemGroup>
+            <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+                <_Parameter1>OceEngineIdentity</_Parameter1>
+                <_Parameter2>$(OceEngineIdentity)</_Parameter2>
+            </AssemblyAttribute>
+        </ItemGroup>
+    </Target>
+
+</Project>
