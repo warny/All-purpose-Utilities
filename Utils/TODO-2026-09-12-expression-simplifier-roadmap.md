@@ -5507,9 +5507,20 @@ of the user calls are the contract; the loss of the gains on the opaque families
 form on such a constant are accepted for now. The classification was completed (numeric-like and convertible values, foreign
 reflection objects), the walk made linear on shared member bindings, and the decision made lazy and shared (§29.14.10).
 
-### Opaque constants — comparison architecture (open, separate mission)
+### Opaque constants — comparison architecture (audit done, integration awaiting arbitration)
 
-Not started; to be run on its own branch, after PR #732. It examines:
+**Audit, mission OCE (2026-12-03).** Branch `audit/expression-opaque-constant-equality`, base `8f028180`; record
+`docs/expressions/OpaqueConstantEqualityArchitecture.md`, summary `docs/expressions/SimplifierFlatten.md` §30; experimental variants
+on the branch `exp/oce-variants` (not for merge). No production change. Findings: the four algebraic decision sites use the public
+relation (user `Equals`), every other comparison already uses reference identity; a pre-existing substitutability defect (field
+reads of two constants equal by a business `Equals` are merged, cancelled or factored: 42 wrong of 207 cases, under every policy),
+pinned as a known defect. **Arbitrated (owner, 2026-12-03): D1g** (contract option 2): simplifications compare opaque
+constants by reference and make no user call, the public comparer keeps its historical policy and guard, the dual guard of algebraic
+operations is restricted to conversions, foreign reflection and extension or unknown nodes; the refinement `p` is conditional
+(`decimal` scale observable), A rejected, no approved-equality API. `e`, `o`, `r`, `z` become polynomial (`z` costs its safe control).
+Next: the integration pull request (plan: §12.3 of the record). L-6 and L-7 stay open until it is merged.
+
+The initial scope of the mission:
 
 - the structural equality the engine uses for its decisions, and the public equality of `ExpressionComparer`, which simplifies first
   and calls the `Equals`/`GetHashCode` of opaque constant values;

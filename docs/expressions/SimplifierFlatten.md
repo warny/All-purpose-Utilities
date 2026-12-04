@@ -5834,3 +5834,67 @@ ignored) 1, G10 (bindings not walked) 2, G11 (inherited override ignored) 4; two
 (structures assumed safe: `ValueType` overrides `Equals` and `GetHashCode`, so the override test already classifies every structure).
 Suites, Debug and Release: Unit 15,372 passed (1 pre-existing ignore), Security 526 passed (3 pre-existing platform ignores),
 Functional 383 passed; both harnesses build.
+
+## 30. Opaque constants: the architecture of comparisons (mission OCE)
+
+Audit of the comparisons of opaque constants, after PR #732 (`master` `8f028180`). The full record is
+`docs/expressions/OpaqueConstantEqualityArchitecture.md`; this section summarizes it. No production code changed: the architectures
+were measured on the experimental branch `exp/oce-variants` (switch `OCE_EQ_VARIANT`, an unknown value throws). The owner retained
+D1g for the future integration (30.3); L-6 and L-7 are **not** resolved by this record, only by that integration once merged.
+
+### 30.1 What was found
+
+- **The algebraic decisions use the public relation.** The four sites that decide an identity (`FactorEqualityProbe` in
+  `AdditionOfEqualsElements`/`SubstractionOfEqualsElements`, `EqualsKeepingSimplifiedForms` in `AdditionWithNegate`,
+  `MultiplicationOfEqualsElements`, the two INumber trigonometric rules) compare with the public equality, which calls the
+  `Equals` of constant values; every grouping, key, memo and order of the engine already uses reference identity.
+- **A substitutability defect, pre-existing, under every policy.** Two constants equal by a business `Equals` (an identifier) but
+  holding different state: the reads of a field of each are merged, cancelled or factored as one evaluation (`m1.Value -
+  m2.Value -> 0`, the source gives `-1`): 42 wrong of the 207 cases of the substitutability matrix (14 shapes × 3 policies). Getters,
+  declared methods and custom conversions are not reached (the effect gate keeps them), nor quotients, powers or the cancellation
+  inside a sum (the grouping compares by reference). Pinned as it is by
+  `ExpressionOpaqueConstantEqualityAuditTests.BusinessEquality_FieldReads_AreConflated_KnownDefect`.
+- **`StructuralEqualsRaw` is not a strict memo identity** (it equates `p + q` and `q + p`, `-0.0` and `0.0`, `1` and `1.0`,
+  alpha-equivalent lambdas); the memos keep their strict keys.
+- A simplification never calls a constant's `GetHashCode` (Security test of this mission).
+
+### 30.2 Architectures measured
+
+A (memo of user answers per ordered pair and public operation), B = D2 (reference identity in every algebraic decision, the public
+final comparison by value), D1 (the same in simplifications only, the public comparer untouched), D3 (reference identity in the
+public comparer too), C (an approved equality: design only). Refinements: `g` (the dual guard keeps only conversions, foreign
+reflection objects and extension nodes), `g0` (no guard), `w` (wider P3 cacheability), `p` (boxed integral primitives and `decimal`
+by value).
+
+| | 171 scenarios (calls in simplifications / public) | Substitutability (wrong / 207) | S5 anomaly sets | First results changed (70,785) | `z16` visits | `o10` user calls |
+|---|---|---|---|---|---|---|
+| `master` | 43,343 / 25,702 | 42 | — | — | 1,112,689 | 195,313 |
+| A | 606 / 154 | 42 | identical | 0 | 1,112,689 | 8 (work still exponential) |
+| D2 (guard kept) | 0 / 21 | 0 | identical but one | 0 | 1,112,689 | 0 |
+| D2g | 0 / 21 | 0 | identical but one | 15 (`e`, `o`, `z`: the dual form) | 3,110 | 0 |
+| D1g | 0 / 16,321 | 0 | identical but one | 15 (idem) | 3,110 | 0 |
+| D3g | 0 / 0 | 0 | not run | not run | not run | not run |
+
+"Identical but one": the harness's own expectation that a simplification propagates a throwing `Equals` (it is no longer called);
+the same under the four `NaN` configurations and the permissive policy. No category or multi-pass case changed.
+
+### 30.3 Arbitration
+
+The owner retained **D1g** (contract option 2) for the future integration: the algebraic decisions of a simplification compare
+opaque constants by reference and call no user `Equals` or `GetHashCode`; the public comparer keeps its historical policy, its
+preliminary simplification included, and its historical guard; for algebraic operations the dual guard is restricted to
+conversions, foreign reflection objects and extension or unknown nodes, its complete removal refused; the caches of the two
+policies stay isolated; no approved-equality API; architecture A rejected. The refinement `p` (boxed integral primitives and
+`decimal` by value) is conditional and kept out until its domain of substitutability is shown (`decimal` scale is observable).
+D1g fixes the defect, removes the user calls of simplifications and turns `e`, `o`, `r`, `z` from exponential to polynomial (`z`
+costs exactly its safe control `k` again). The change of the user calls of simplifications is accepted; a public simplification
+started from a user `Equals` during a public comparison follows the algebraic policy. The decisions, the compatibility notes and the
+plan of the integration pull request are in the dedicated record (§12).
+
+### 30.4 Tests and suites
+
+Unit `ExpressionOpaqueConstantEqualityAuditTests` (the known defect pinned as it is, 162 shapes that keep their values under every
+policy, one mutable object around a side effect, the comparison domains, the non-reflexive limit of the public comparer); Security
+`ExpressionOpaqueConstantEqualitySecurityTests` (a simplification never calls a constant's `GetHashCode`; a hostile hash and a
+hostile `Equals` propagate and leave no operation open). Release and Debug: Unit 15,390 passed (1 pre-existing ignore), Security
+528 passed (3 pre-existing platform ignores), Functional 383 passed; both harnesses build.
