@@ -36,18 +36,31 @@ python .\cmpcalls.py .\calls\base.txt .\calls\D1g.txt
 ## Scripts and the watchdog
 
 The harness's own `--timeout` does not bound its `--unlimited` measurements (a `profile z 20` on `master` ran for more than an
-hour). Every process the OCE scripts start therefore runs under `Invoke-Watched.ps1`: past its limit, the whole process tree is
-killed (`taskkill /T /F`), the run returns 124, is recorded in an `aborted.jsonl` (command, limit, elapsed time, tails of its output
-and error streams, whether the tree is gone), its complete output is kept in `<log>.aborted`, and it is never counted as a result
-(a stopped measurement writes no `measure.jsonl` line; the family stops there and `stopped.txt` says `exit 124 (watchdog)`).
-Checked on a short reproduction (`measure z 20` on `master`, limit 5 s; a `signs` step, limit 3 s; an `s5` step, limit 25 s): exit
-124, no measurement recorded, no harness process left, the output kept.
+hour). Every process the OCE scripts start (harness runs, builds, tests) therefore runs under `Invoke-Watched.ps1`. Past its
+limit, the descendants of the process are identified (`Win32_Process`, by parent, created after the root), the tree is stopped with
+`taskkill /T /F`, and the run returns 124 and is never counted as a result (a stopped measurement writes no `measure.jsonl` line;
+the family stops there and `stopped.txt` says `exit 124 (watchdog)`). One JSON line of `aborted.jsonl` records the label (variant,
+campaign, size), the command, the limit, the elapsed time, the request to stop the tree, the exit code and output of `taskkill`,
+whether the root is gone, the descendants identified and those still alive, whether that check was possible, and the paths of the
+two files that keep the complete standard output and error (named after the label, a timestamp and the process identifier, so
+never overwritten, and kept even without an output file). The disappearance of the root is never presented as the disappearance
+of the tree: a descendant created between the enumeration and `taskkill` is stopped by `/T` but not verified. Checked on short
+reproductions: a process that ends normally or with an error keeps its exit code and its two streams in its log; a process past
+its limit, and one with a child, are stopped (child identified, then verified gone); a `measure z 20` on `master` (limit 5 s), a
+`signs` step (3 s) and an `s5` step (25 s) return 124 with no measurement recorded and no harness process left.
+
+`drive.ps1` builds the harness under the watchdog too: a build that fails or is stopped is logged with its exit code and ends the
+campaign (exit 3), so no step runs on an older harness. `mutations.ps1` saves the exact content of the mutated file and writes it
+back in a `finally` block (a local change unrelated to the mutation survives), never runs a test after a failed or stopped build,
+deletes the `.trx` files of an earlier run of the same entry, and records each entry in `mutation-status.jsonl` (`baseline`,
+`tested`, `not-applicable`, `not-compilable`, `interrupted`); `mutres.py <out>` classifies only complete, fresh entries as
+`detected` or `survived` against the baseline of their variant and reports every other one without counting it.
 
 | Script | Role |
 |---|---|
 | `drive.ps1` | The S5 campaigns of one checkout (from mission DUAL), each step under the watchdog (`-StepLimitSeconds`). |
 | `seq-var.ps1` | Campaigns, `NaN` configurations, complexity and families of one variant (`-MeasureLimitSeconds`, `-ProfileLimitSeconds`). |
-| `mutations.ps1` | The twelve mutations of §7.5, each in a separate worktree, restored by `git checkout`; builds and tests under the watchdog. |
+| `mutations.ps1`, `mutres.py` | The twelve mutations of §7.5 on a worktree of the experimental branch (`-MutationFile` for short reproductions), and their classification. |
 | `Invoke-Watched.ps1`, `edit-helper.ps1` | The watchdog; exact text replacements for the mutations. |
 | `famtable.py`, `cmpconv.py`, `trxfailed.py` | Family tables; first results and categories of `converge`; failed tests of `.trx` files. |
 

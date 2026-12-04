@@ -51,13 +51,13 @@ New-Item -ItemType Directory -Force $familyOut | Out-Null
 $aborted = Join-Path $familyOut 'aborted.jsonl'
 foreach ($family in $Families) {
     foreach ($n in $Sizes) {
-        $code = Invoke-Watched -FilePath $exe -ArgumentList @('measure', $family, "$n", '--unlimited', '--out', $familyOut, '--timeout', '60') -LimitSeconds $MeasureLimitSeconds -AbortLog $aborted
+        $code = Invoke-Watched -FilePath $exe -ArgumentList @('measure', $family, "$n", '--unlimited', '--out', $familyOut, '--timeout', '60') -LimitSeconds $MeasureLimitSeconds -AbortLog $aborted -Label "$Variant-$family-$n-measure"
         if ($code -ne 0) {
             Add-Content (Join-Path $familyOut 'stopped.txt') ("$family $n measure exit $code" + $(if ($code -eq 124) { ' (watchdog)' } else { '' }))
             break
         }
 
-        $code = Invoke-Watched -FilePath $exe -ArgumentList @('profile', $family, "$n", '--out', $familyOut, '--timeout', '60') -LimitSeconds $ProfileLimitSeconds -AbortLog $aborted
+        $code = Invoke-Watched -FilePath $exe -ArgumentList @('profile', $family, "$n", '--out', $familyOut, '--timeout', '60') -LimitSeconds $ProfileLimitSeconds -AbortLog $aborted -Label "$Variant-$family-$n-profile"
         if ($code -ne 0) { Add-Content (Join-Path $familyOut 'stopped.txt') ("$family $n profile exit $code" + $(if ($code -eq 124) { ' (watchdog)' } else { '' })) }
     }
 }

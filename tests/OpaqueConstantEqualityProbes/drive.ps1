@@ -3,9 +3,11 @@
     Runs the S5 campaigns on one checkout (the harness built inside that checkout); used by missions DUAL and OCE.
 
 .DESCRIPTION
-    Every step runs in its own process under the external watchdog of Invoke-Watched.ps1, bounded by -StepLimitSeconds: a step the
-    watchdog stops is logged as "<step> exit 124 (watchdog)" in drive.log and recorded in <Out>\aborted.jsonl, and its partial
-    output must not be read as a result.
+    The build and every step run in their own process under the external watchdog of Invoke-Watched.ps1 (-BuildLimitSeconds,
+    -StepLimitSeconds). A step the watchdog stops is logged as "<step> exit 124 (watchdog)" in drive.log and recorded in
+    <Out>\aborted.jsonl (with its kept streams, labelled with the variant and the step); its partial output must not be read as a
+    result. A build that fails or is stopped is logged with its exit code and ends the campaign (exit 3): no step runs on a harness
+    built earlier.
 #>
 param(
     [Parameter(Mandatory = $true)] [string] $Root,
@@ -15,6 +17,7 @@ param(
     [string] $KnfVariant = '',
     [switch] $NoBuild,
     [int] $StepLimitSeconds = 7200,
+    [int] $BuildLimitSeconds = 1800,
     [string[]] $Steps = @('s5', 'stability', 'stabilitybind', 'reference', 'signs', 'complexity', 'dagprobe')
 )
 
@@ -36,13 +39,18 @@ $exe = Join-Path $harness 'bin\Release\net9.0\ExpressionSimplifierAudit.exe'
 $rootArg = $Root.TrimEnd('\') + '\'
 $shell = (Get-Process -Id $PID).Path
 
+# The label of every watched process: the variant of the run (the OCE switch, or master), then the step.
+$runLabel = if ($env:OCE_EQ_VARIANT) { $env:OCE_EQ_VARIANT } else { 'master' }
+
 if (-not $NoBuild) {
     Write-Log "build"
     $buildArguments = @('build', $project, '--configuration', 'Release', "-p:AuditUtilsRoot=$rootArg", '--nologo', '--verbosity', 'quiet')
-    $ErrorActionPreference = 'Continue'
-    & dotnet @buildArguments *> (Join-Path $Out 'build.log')
-    $ErrorActionPreference = 'Stop'
-    if ($LASTEXITCODE -ne 0) { Write-Log "build failed $LASTEXITCODE"; exit 3 }
+    $buildCode = Invoke-Watched -FilePath 'dotnet' -ArgumentList $buildArguments -LimitSeconds $BuildLimitSeconds -AbortLog $aborted -OutputFile (Join-Path $Out 'build.log') -Label "$runLabel-build"
+    if ($buildCode -ne 0) {
+        # A failed or stopped build ends the campaign: no step may run on a harness built before.
+        Write-Log ("build failed $buildCode" + $(if ($buildCode -eq 124) { ' (watchdog)' } else { '' }))
+        exit 3
+    }
 }
 
 <#
@@ -51,7 +59,7 @@ if (-not $NoBuild) {
 #>
 function Invoke-Step([string] $name, [string] $filePath, [string[]] $arguments) {
     Write-Log "start $name"
-    $code = Invoke-Watched -FilePath $filePath -ArgumentList $arguments -LimitSeconds $StepLimitSeconds -AbortLog $aborted -OutputFile (Join-Path $Out ($name + '.log'))
+    $code = Invoke-Watched -FilePath $filePath -ArgumentList $arguments -LimitSeconds $StepLimitSeconds -AbortLog $aborted -OutputFile (Join-Path $Out ($name + '.log')) -Label "$runLabel-$name"
     Write-Log ("$name exit $code" + $(if ($code -eq 124) { ' (watchdog)' } else { '' }))
 }
 

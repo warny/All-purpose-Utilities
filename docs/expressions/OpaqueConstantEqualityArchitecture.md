@@ -31,7 +31,8 @@ until it is merged, the engine and its contracts are those of `master`, and L-6 
   variant is refused with exit code 2 and no output), and every harness process of the OCE scripts runs under an external
   watchdog (`Invoke-Watched.ps1`): the harness's `--timeout` does not bound its `--unlimited` measurements (a `profile z 20` on
   `master` ran for more than an hour during the campaigns and was stopped by hand), so a point stopped by the watchdog returns 124,
-  is recorded in `aborted.jsonl`, leaves no process alive and is never counted as a measurement.
+  is recorded in `aborted.jsonl` (the result of `taskkill`, the root and the identified descendants checked separately, both
+  streams kept in files named after the run) and is never counted as a measurement.
 - Outputs: `E:\projets\oce-audit` (campaigns `base`, `D1g`, `D2`, `D2g`, …; `calls`, `adv`, `mut`, `suites`).
 
 ## 2. The contracts as they are
@@ -391,7 +392,8 @@ factoring or resources fails.
 
 ### 7.5 Mutations
 
-Run on the experimental branch (`mutations.ps1`, a separate worktree, every mutation restored by `git checkout`), each against the
+Run on the experimental branch (`mutations.ps1`, a separate worktree, every mutation restored by `git checkout`; the script now restores the saved content
+of the file in a `finally` block, never tests after a failed build, and `mutres.py` classifies only complete, fresh entries), each against the
 contract tests of the variant (`OceVariantContractTests`, six tests) and the comparer, memo, dual, opaque, effect and equivariance
 classes (Unit, 277 cases) and the expression Security tests (260 cases), counting only the failures beyond the variant's own
 baseline (the historical call pins of §7.4):
