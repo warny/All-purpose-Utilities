@@ -1,9 +1,10 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Utils.Expressions;
 using Utils.Mathematics.Expressions;
 
 namespace UtilsTest.Mathematics.Expressions;
@@ -67,21 +68,49 @@ public class ExpressionSimplifierComparerBatchingTests
     private static readonly MethodInfo SubstractionOfEqualsElementsMethod = typeof(ExpressionSimplifier).GetMethod(
         "SubstractionOfEqualsElements", BindingFlags.NonPublic | BindingFlags.Instance)!;
 
-    /// <summary>Invokes <see cref="AdditionOfEqualsElementsMethod"/> directly on <paramref name="simplifier"/>.</summary>
+    /// <summary>
+    /// Invokes <see cref="AdditionOfEqualsElementsMethod"/> directly on <paramref name="simplifier"/>, inside an operation of the public
+    /// comparer (<see cref="InvokeRule"/>).
+    /// </summary>
     /// <param name="simplifier">The simplifier instance to invoke the method on.</param>
     /// <param name="left">The addition's left operand.</param>
     /// <param name="right">The addition's right operand.</param>
     /// <returns>The rule's result, or <see langword="null"/> if it did not fire.</returns>
     private static Expression? InvokeAdditionOfEqualsElements(ExpressionSimplifier simplifier, Expression left, Expression right)
-        => (Expression?)AdditionOfEqualsElementsMethod.Invoke(simplifier, [Expression.Add(left, right), left, right]);
+        => InvokeRule(AdditionOfEqualsElementsMethod, simplifier, Expression.Add(left, right), left, right);
 
-    /// <summary>Invokes <see cref="SubstractionOfEqualsElementsMethod"/> directly on <paramref name="simplifier"/>.</summary>
+    /// <summary>
+    /// Invokes <see cref="SubstractionOfEqualsElementsMethod"/> directly on <paramref name="simplifier"/>, inside an operation of the
+    /// public comparer (<see cref="InvokeRule"/>).
+    /// </summary>
     /// <param name="simplifier">The simplifier instance to invoke the method on.</param>
     /// <param name="left">The subtraction's left operand.</param>
     /// <param name="right">The subtraction's right operand.</param>
     /// <returns>The rule's result, or <see langword="null"/> if it did not fire.</returns>
     private static Expression? InvokeSubstractionOfEqualsElements(ExpressionSimplifier simplifier, Expression left, Expression right)
-        => (Expression?)SubstractionOfEqualsElementsMethod.Invoke(simplifier, [Expression.Subtract(left, right), left, right]);
+        => InvokeRule(SubstractionOfEqualsElementsMethod, simplifier, Expression.Subtract(left, right), left, right);
+
+    /// <summary>
+    /// Invokes a factoring rule inside an operation of the public comparer. A rule compares its candidates with the policy of the
+    /// running operation (mission OCE-I) and refuses to run outside one; these characterizations were written against the historical
+    /// relation, which a rule invoked outside any operation used before OCE-I (it fell back to the public comparer), so they keep it by
+    /// running in an operation of the comparer, whose policy is historical. The rule's own nested transformations still open their
+    /// own operations on <paramref name="simplifier"/>, as before.
+    /// </summary>
+    /// <param name="rule">The rule.</param>
+    /// <param name="simplifier">The simplifier instance to invoke the rule on.</param>
+    /// <param name="node">The node the rule receives.</param>
+    /// <param name="left">The left operand.</param>
+    /// <param name="right">The right operand.</param>
+    /// <returns>The rule's result, or <see langword="null"/> if it did not fire.</returns>
+    private static Expression? InvokeRule(MethodInfo rule, ExpressionSimplifier simplifier, Expression node, Expression left, Expression right)
+        => ExpressionResourceBudget.Run(
+            ExpressionResourceLimits.Default,
+            ExpressionComparer.Default,
+            null,
+            null,
+            (Rule: rule, Simplifier: simplifier, Node: node, Left: left, Right: right),
+            static state => (Expression?)state.Rule.Invoke(state.Simplifier, [state.Node, state.Left, state.Right]));
 
     // ------------------------------------------------------------------------------------------
     // Second-pass dependency: the rule's own equality probe must still recognize an unfolded

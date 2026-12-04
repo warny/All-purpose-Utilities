@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
@@ -16,6 +16,10 @@ namespace UtilsTest.Security.Expressions;
 /// neither throw out of a simplification nor observe it; the public hash propagates the exception of a hostile hash and returns no
 /// fallback; the exception of a hostile <see cref="object.Equals(object?)"/> reached by a rule propagates out of the simplification,
 /// unchanged, and leaves the thread able to simplify again.
+/// <para>
+/// Mission OCE-I: only the historical policy (the public comparer and its own simplification) still calls a value's equality, so the
+/// propagation of its exception is checked there; a public simplification never calls it.
+/// </para>
 /// </summary>
 [TestClass]
 public class ExpressionOpaqueConstantEqualitySecurityTests
@@ -113,13 +117,17 @@ public class ExpressionOpaqueConstantEqualitySecurityTests
     }
 
     /// <summary>
-    /// The exception of a hostile <see cref="object.Equals(object?)"/> reached by a rule propagates out of the simplification under
-    /// every policy, never swallowed nor translated, and the thread simplifies a plain tree afterwards with its default limits (no
-    /// operation left open). The exposed shape is the one of <c>master</c>, checked exactly rather than by unwrapping every layer: the
-    /// rules are invoked by reflection, so <see cref="ExpressionSimplifier.Simplify(Expression)"/> throws one
-    /// <see cref="TargetInvocationException"/> (the historical invocation layer, exact type) whose inner exception is the user's own
-    /// exception instance (exact type and message, no further inner exception). Any other wrapping (a resource exception, a second
-    /// invocation layer, another exception type) fails.
+    /// The exception of a hostile <see cref="object.Equals(object?)"/> reached by a rule propagates out of the simplification of the
+    /// historical policy (the simplification of the public comparer, <see cref="HistoricalComparisonPolicy"/>) under every policy, never
+    /// swallowed nor translated, and the thread simplifies a plain tree afterwards with its default limits (no operation left open).
+    /// The exposed shape is the one of <c>master</c>, checked exactly rather than by unwrapping every layer: the rules are invoked by
+    /// reflection, so the simplification throws one <see cref="TargetInvocationException"/> (the historical invocation layer, exact
+    /// type) whose inner exception is the user's own exception instance (exact type and message, no further inner exception). Any
+    /// other wrapping (a resource exception, a second invocation layer, another exception type) fails.
+    /// <para>
+    /// Mission OCE-I: a public simplification decides its algebraic identities by reference and never calls the hostile equality,
+    /// so nothing is thrown (and nothing is swallowed: the call is not made); its result keeps every term.
+    /// </para>
     /// </summary>
     [TestMethod]
     public void HostileEquals_PropagatesAndLeavesNoOperationOpen()
@@ -132,7 +140,7 @@ public class ExpressionOpaqueConstantEqualitySecurityTests
             Exception? caught = null;
             try
             {
-                _ = simplifier.Simplify(Chains(values).First());
+                _ = HistoricalComparisonPolicy.Simplify(Chains(values).First(), policy);
             }
             catch (Exception exception)
             {
@@ -149,6 +157,38 @@ public class ExpressionOpaqueConstantEqualitySecurityTests
             Assert.IsNull(inner.InnerException, policy + ": depth 2 exactly");
             Assert.IsFalse(ExpressionResourceBudget.IsActive, policy.ToString());
             Assert.AreEqual("0", simplifier.Simplify(Expression.Subtract(Expression.Multiply(Expression.Constant(2.0), x), Expression.Multiply(Expression.Constant(2.0), x))).ToString());
+
+            foreach (Expression chain in Chains(values))
+            {
+                Expression simplified = simplifier.Simplify(chain);
+                Assert.AreEqual(values.Length, simplified.ToString().Split("Truncate").Length - 1, policy + ": " + simplified);
+            }
+
+            Assert.IsFalse(ExpressionResourceBudget.IsActive, policy.ToString());
         }
+    }
+
+    /// <summary>
+    /// Mission OCE-I, phase R: the public comparer keeps calling the hostile equality, and its exception propagates, never replaced
+    /// by an answer. Its exposed shape depends on the path that reaches the call: the final comparison of
+    /// <see cref="ExpressionComparer.Equals(Expression?, Expression?)"/> calls it directly (the user's exception, bare), while a rule of
+    /// the comparer's own preliminary simplification calls it through the reflective invocation of the rules (one
+    /// <see cref="TargetInvocationException"/> over the user's exception), exactly as the simplification of <c>master</c> did. The
+    /// operation is closed afterwards and the comparer answers again.
+    /// </summary>
+    [TestMethod]
+    public void HostileEquals_PropagatesFromThePublicComparer()
+    {
+        Exception direct = Assert.ThrowsExactly<HostileException>(() => ExpressionComparer.Default.Equals(Expression.Constant(new HostileEquals()), Expression.Constant(new HostileEquals())));
+        Assert.AreEqual("equals", direct.Message);
+        Assert.IsNull(direct.InnerException);
+        Assert.IsFalse(ExpressionResourceBudget.IsActive);
+
+        object[] values = [.. Enumerable.Range(0, 4).Select(_ => (object)new HostileEquals())];
+        TargetInvocationException throughRule = Assert.ThrowsExactly<TargetInvocationException>(() => ExpressionComparer.Default.Equals(Chains(values).First(), Expression.Constant(0.0)));
+        Assert.AreEqual(typeof(HostileException), throughRule.InnerException!.GetType());
+        Assert.IsNull(throughRule.InnerException.InnerException);
+        Assert.IsFalse(ExpressionResourceBudget.IsActive);
+        Assert.IsTrue(ExpressionComparer.Default.Equals(Expression.Constant(1.0), Expression.Constant(1)));
     }
 }

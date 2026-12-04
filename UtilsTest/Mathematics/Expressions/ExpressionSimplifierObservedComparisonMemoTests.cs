@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
@@ -125,12 +125,13 @@ public class ExpressionSimplifierObservedComparisonMemoTests
     /// <summary>Counts the comparer simplifications of one public simplification, through the diagnostic capture.</summary>
     /// <param name="source">The expression to simplify.</param>
     /// <returns>The number of comparer-triggered simplifications.</returns>
-    private static int CountComparerSimplifications(Expression source)
+    /// <param name="historical">Whether the simplification runs under the historical comparison policy (<see cref="HistoricalComparisonPolicy"/>).</param>
+    private static int CountComparerSimplifications(Expression source, bool historical = false)
     {
         ExpressionComparer.BeginDiagnosticCapture();
         try
         {
-            new ExpressionSimplifier().Simplify(source);
+            Run();
         }
         finally
         {
@@ -138,8 +139,14 @@ public class ExpressionSimplifierObservedComparisonMemoTests
         }
 
         ExpressionComparer.BeginDiagnosticCapture();
-        new ExpressionSimplifier().Simplify(source);
+        Run();
         return ExpressionComparer.EndDiagnosticCapture().Count;
+
+        void Run()
+        {
+            if (historical) HistoricalComparisonPolicy.Simplify(source);
+            else new ExpressionSimplifier().Simplify(source);
+        }
     }
 
     /// <summary>Asserts that the current thread holds no comparison-memo state of either tier.</summary>
@@ -188,7 +195,7 @@ public class ExpressionSimplifierObservedComparisonMemoTests
         Expression cb = Expression.Constant(b, typeof(object));
 
         long before = ExpressionComparer.UserCodeInvocationCount;
-        ExpressionComparer.StructuralEqualsAfterSimplification(ca, cb);
+        ExpressionComparer.PublicStructuralEqualsAfterSimplification(ca, cb);
         Assert.AreEqual(before + 1, ExpressionComparer.UserCodeInvocationCount);
         Assert.AreEqual(1, a.EqualsCallCount);
 
@@ -200,7 +207,7 @@ public class ExpressionSimplifierObservedComparisonMemoTests
         before = ExpressionComparer.UserCodeInvocationCount;
         ExpressionComparer.StructuralEqualsRaw(ca, cb);
         ExpressionComparer.StructuralHashRaw(ca);
-        ExpressionComparer.StructuralEqualsAfterSimplification(Expression.Constant("text", typeof(object)), Expression.Constant("text", typeof(object)));
+        ExpressionComparer.PublicStructuralEqualsAfterSimplification(Expression.Constant("text", typeof(object)), Expression.Constant("text", typeof(object)));
         ExpressionComparer.Default.GetHashCode(Expression.Constant("text"));
         Assert.AreEqual(before, ExpressionComparer.UserCodeInvocationCount);
         Assert.AreEqual(1, a.EqualsCallCount);
@@ -208,7 +215,7 @@ public class ExpressionSimplifierObservedComparisonMemoTests
 
         var hostile = new CountingConstant(throws: true);
         before = ExpressionComparer.UserCodeInvocationCount;
-        Assert.ThrowsExactly<HostileConstantException>(() => ExpressionComparer.StructuralEqualsAfterSimplification(Expression.Constant(hostile, typeof(object)), cb));
+        Assert.ThrowsExactly<HostileConstantException>(() => ExpressionComparer.PublicStructuralEqualsAfterSimplification(Expression.Constant(hostile, typeof(object)), cb));
         Assert.AreEqual(before + 1, ExpressionComparer.UserCodeInvocationCount, "A call that throws is counted before it runs.");
     }
 
@@ -367,6 +374,8 @@ public class ExpressionSimplifierObservedComparisonMemoTests
     [TestMethod]
     public void IndependentPublicCall_FromUserCode_IsDetachedFromObservedMemo()
     {
+        // Mission OCE-I: the trigger of this scenario is a user Equals reached by a rule, which only the historical policy calls;
+        // the scenario runs the same simplification inside an operation of the public comparer (HistoricalComparisonPolicy).
         ParameterExpression x = Expression.Parameter(typeof(double), "x");
         Expression cached = Expression.Add(Expression.Call(Sin, x), x);
         Expression? cachedResult = null;
@@ -385,7 +394,7 @@ public class ExpressionSimplifierObservedComparisonMemoTests
             int entries = ExpressionSimplifier.ObservedComparisonMemoEntryCount;
             Assert.IsTrue(entries >= 1);
 
-            new ExpressionSimplifier().Simplify(independent);
+            HistoricalComparisonPolicy.Simplify(independent);
 
             Assert.IsTrue(callbacks > 0);
             Assert.IsFalse(observedCallerEntry, "The independent call must not reuse the caller's observed entry.");
@@ -443,6 +452,12 @@ public class ExpressionSimplifierObservedComparisonMemoTests
     /// historical canonicalization: it costs exactly what its control costs on the historical engine (listed in §29.14 for
     /// validation).
     /// </para>
+    /// <para>
+    /// Mission OCE-I (§31): a public simplification compares opaque values by reference and its guard no longer counts a value whose
+    /// only user code is its equality, so the opaque chain costs exactly its known-safe control again under the dual convention (the
+    /// P15 parity). The DUAL observation is kept on the path of the historical policy (<see cref="HistoricalComparisonPolicy"/>, the
+    /// simplification of the public comparer): there the opaque chain costs what its control costs on the historical engine.
+    /// </para>
     /// </summary>
     /// <param name="n">The number of terms.</param>
     [TestMethod]
@@ -458,10 +473,15 @@ public class ExpressionSimplifierObservedComparisonMemoTests
             Assert.AreEqual(historicalSafe, historicalOpaque);
         });
 
-        int opaque = CountComparerSimplifications(TailSortedChain(n, new CountingConstant()));
+        int opaque = CountComparerSimplifications(TailSortedChain(n, new CountingConstant()), historical: true);
         int safe = HistoricalSignConvention.Run(() => CountComparerSimplifications(TailSortedChain(n, "safe")));
         Assert.AreEqual(safe, opaque);
-        Assert.IsTrue(CountComparerSimplifications(TailSortedChain(n, "safe")) <= safe, "the convention does not add comparer work to the control");
+        int dualSafe = CountComparerSimplifications(TailSortedChain(n, "safe"));
+        Assert.IsTrue(dualSafe <= safe, "the convention does not add comparer work to the control");
+
+        var counting = new CountingConstant();
+        Assert.AreEqual(dualSafe, CountComparerSimplifications(TailSortedChain(n, counting)), "the P15 parity under the dual convention (OCE-I)");
+        Assert.AreEqual(0, counting.EqualsCallCount);
     }
 
     /// <summary>
