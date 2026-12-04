@@ -140,6 +140,45 @@ public class ExpressionAlgebraicConstantEqualitySecurityTests
         }
     }
 
+    /// <summary>
+    /// The algebraic relation refuses the foreign method of an operator node (an impersonation of <c>decimal.op_Addition</c>), whose
+    /// result type is stored in the node: only the comparison of the methods themselves can refuse it, without calling the
+    /// impersonation's own equality (mutation M18); the historical relation calls it, which throws once armed.
+    /// </summary>
+    [TestMethod]
+    public void AlgebraicRelation_RefusesForeignOperatorMethods_WithoutCallingTheirEquality()
+    {
+        MethodInfo addition = typeof(decimal).GetMethod("op_Addition", [typeof(decimal), typeof(decimal)])!;
+        var method = new ImpersonatingMethod(addition);
+        var other = new ImpersonatingMethod(addition);
+        Expression first = Expression.Add(Expression.Constant(1m), Expression.Constant(2m), method);
+        Expression second = Expression.Add(Expression.Constant(1m), Expression.Constant(2m), other);
+        method.Trap.Armed = true;
+        other.Trap.Armed = true;
+        try
+        {
+            Within(new ExpressionSimplifier(), null, () =>
+            {
+                Assert.IsFalse(ExpressionComparer.RuleCandidatesEqualAfterSimplification(first, second));
+                Assert.IsFalse(ExpressionComparer.RuleCandidatesEqualAfterSimplification(first, first), "refused even against itself");
+                return 0;
+            });
+            Assert.AreEqual(0, method.Trap.ArmedCalls);
+            Assert.AreEqual(0, other.Trap.ArmedCalls);
+
+            Within(ExpressionComparer.Default, null, () =>
+            {
+                Assert.ThrowsExactly<InvalidOperationException>(() => ExpressionComparer.RuleCandidatesEqualAfterSimplification(first, second), "historical: its own equality");
+                return 0;
+            });
+        }
+        finally
+        {
+            method.Trap.Armed = false;
+            other.Trap.Armed = false;
+        }
+    }
+
     /// <summary>The algebraic relation refuses a foreign type object (a <see cref="TypeDelegator"/>); the historical one compares it as before.</summary>
     [TestMethod]
     public void AlgebraicRelation_RefusesForeignTypes()
