@@ -1,4 +1,4 @@
-# Migrating the package family to 2.0.0-rc.1
+﻿# Migrating the package family to 2.0.0-rc.1
 
 This is a coordinated major-version release candidate. All product-train `omy.Utils*` references should be upgraded together; remove mixed 1.x, 2.0.0, and preview references among them. Internal dependencies between product-train packages are exact at `2.0.0-rc.1`. `omy.Utils.Collections` is the current exception: it is intentionally excluded from the product train and remains independently versioned at `0.0.1` - do not "fix" a mixed `omy.Utils.Collections` reference by pulling it to `2.0.0-rc.1`.
 
@@ -469,6 +469,36 @@ changed. One behavior of the default changes on purpose:
   `AggressiveSimplification` keeps its contract. A power is never folded (`NaN ^ 0` is `1`).
 
 <a id="omy-utils-fonts-2"></a>
+## Expression engine: algebraic decisions without user equality (mission OCE-I)
+
+Behavior change of `ExpressionSimplifier`; `ExpressionComparer` keeps its public behavior. No public signature and no option
+changed.
+
+- The algebraic decisions of a simplification (merging, cancelling and factoring equal terms, `t + (-t)`, the bases of a power,
+  `sin²(x) + cos²(x)` and `sin(x) / cos(x)`) no longer call the `Equals` or `GetHashCode` of constant values. Two opaque constants
+  (a value that is not a native number, `null`, a `string`, a `bool`, a `char` or an enumeration value) are the same value for these
+  decisions only when they are the same object. Two objects equal by their own `Equals` (a business equality comparing an
+  identifier, a record, a boxed integer or `decimal` in two distinct boxes) are two values: `m1.Value - m2.Value` with `m1.Equals(m2)`
+  but different values was simplified to `0` in 1.x, it now keeps the difference; `x * m1.Value + x * m2.Value`,
+  `m1.Value * m2.Value`, `sin²(m1.Value) + cos²(m2.Value)` likewise keep their value. Reads of one object still merge.
+- Consequently a simplification no longer runs that code: a throwing, stateful, logging or re-entrant `Equals` of a constant is not
+  called while simplifying, and its exception no longer comes out of `Simplify` (nothing is swallowed: the call is not made). The
+  1.x number and order of those calls are not kept.
+- The trees of a sum holding such a constant now take the forms of the dual sign convention like any other sum (`x - 3*y` gives
+  `x + (-3 * y)`); the 1.x additive forms are kept only when the tree holds code a simplification may still run: a numeric-like or
+  convertible value (`IConvertible`, `INumber<T>`), a reflection object that is not the runtime's, an extension node.
+- A node whose metadata (method, member, constructor, indexer, `Type`) is a user reflection object is never treated as equal to
+  another one in those decisions, even when it is the same object.
+- `ExpressionComparer.Default.Equals` and `GetHashCode`, `ExpressionComparer.Create(...)` and `ExpressionUtils.Equals` are unchanged:
+  they still simplify their operands with the 1.x relation and compare and hash constants with their own `Equals` and
+  `GetHashCode` (so `Equals(m1.Value - m2.Value, 0)` is still `true`). That relation is a comparison, not a proof that two trees can
+  replace each other. A public `Simplify` called from a constant's `Equals` during a public comparison is a simplification and
+  follows the new behavior.
+
+Values, types, exceptions of the evaluation and evaluation order are unchanged or corrected (the 42 wrong cases of the audit matrix
+are fixed). The record is in `docs/expressions/SimplifierFlatten.md` §31 and `docs/expressions/OpaqueConstantEqualityArchitecture.md`
+§13.
+
 ## Expression engine: `ExpressionOptimiser` safety audit (A10-C)
 
 Behavior changes of `ExpressionOptimiser`; one additive constructor `ExpressionOptimiser(ExpressionResourceLimits)` and the
