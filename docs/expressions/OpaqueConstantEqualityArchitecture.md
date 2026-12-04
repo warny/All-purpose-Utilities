@@ -1,11 +1,11 @@
-# Opaque constants: the architecture of comparisons (mission OCE)
+﻿# Opaque constants: the architecture of comparisons (mission OCE)
 
 Audit of the comparisons the expression engine makes between constants whose values it cannot compare by itself (opaque
 constants), and of the architectures that would separate the public equality of `ExpressionComparer` from the equality the
 simplifier needs for its algebraic decisions. This document is the record of the mission; `SimplifierFlatten.md` §30 summarizes
 it. **No production code changes with this record**: the architectures were measured on an experimental branch. The owner
-arbitrated the architecture of the future integration on 2026-12-03 (§12): D1g. The integration itself is a separate pull request;
-until it is merged, the engine and its contracts are those of `master`, and L-6 and L-7 stay open.
+arbitrated the architecture of the future integration on 2026-12-03 (§12): D1g. The integration (mission OCE-I) is recorded in §13;
+L-6 and L-7 are resolved by it, for the domain stated there, once it is merged.
 
 ## 1. Baseline and method
 
@@ -614,3 +614,77 @@ postponed. The integration is not started in #733, and L-6 and L-7 are not annou
 8. Campaigns: the ones of §7 on the integrated code, the 171 scenarios (0 call in simplifications, public comparer as `master`
    but the re-entrant simplification of §12.2), `SubstitutabilityProbe` (0 wrong), `AdversarialProbe`, all three with the variant
    check of `tests/OpaqueConstantEqualityProbes`, and the harness runs under the external watchdog.
+
+## 13. Integration (mission OCE-I)
+
+Branch `fix/expression-algebraic-constant-equality`, base `master` `46490af602012721707365494274d119eb455bda` (verified against
+`origin/master`); reference worktree `E:\wt\oce-i-base`; the experimental branch `exp/oce-variants` (`7845ff8a`) kept as reference.
+Summary and mechanism: `SimplifierFlatten.md` §31. Outputs: `E:\projets\oce-i` (`probes`, `fam-integrated`, `fam-master`,
+`camp-integrated*`, `mut`).
+
+### 13.1 Against the experimental D1g
+
+Only D1g was taken from the experimental commit, rewritten rather than cherry-picked (A, D2, D3, `g0`, `w`, `p` and the switch are
+not integrated). Corrections of the experimental implementation:
+
+| Experimental | Integrated |
+|---|---|
+| Policy chosen by `owner is not ExpressionComparer` (an ownerless walk, another transformer and the comparer-internal instance were algebraic) | explicit selection: comparer → historical, simplifier (not the comparer-internal instance) → algebraic, everything else keeps the running policy, historical when outermost |
+| A boolean on the binding context, the public entry flagged by a parameter | `ExpressionComparisonPolicy` (`PublicLegacy`, `RawGrouping`, `Algebraic`); separate entries for the public final comparison, the rules and the raw grouping; a rule outside an operation throws instead of falling back to `ExpressionComparer.Default` |
+| Opaque values by reference, metadata compared with their own equality | metadata foreign to the runtime refused (types, methods, members, constructors, indexers, `Add` methods, switch comparisons, catch tests, declarations, labels, delegate types), before the node's result type is read |
+| Identity fast path unconditional | trusted only for the exact simplifier and an input without foreign metadata |
+| `MayRunConversionCode` next to `MayRunUserCode`; a decision fixed to "conversion only" or "historical" at creation and shared with any nested operation | one categorized classification (`ExpressionUserCodeRisk`) per type; decisions answer per category set, are shared only within one policy and linked across policies by category |
+| M05 not covered | `PublicComparison_InsideAnAlgebraicOperation_IsNotServedByItsMemo` and its reverse (§13.5) |
+
+Measured against D1g (§13.3): the substitutability matrix and the adversarial probe are identical, 169 of the 171 call scenarios
+identical; the two others are the re-entrant public simplifications of `publicComparer n=7 reentrantSimplify*`, which the experimental
+guard kept historical by sharing the comparer's positive decision (a value equality) and which now return the form of an outermost
+public simplification. Every family counter is identical.
+
+### 13.2 Policies and guard (invariants)
+
+- An operation's policy is fixed when it opens, from its owner, and restored when it ends, after a success, an exception or a refusal
+  (`OperationPolicy_IsSelectedByTheOwner_AndRestored`, `OperationPolicy_IsRestoredAfterExceptionAndRefusal`); per thread
+  (`OperationPolicy_IsIsolatedPerThread`, `Policies_AreIsolatedBetweenConcurrentThreads`).
+- Re-entrance: a public comparison started inside a simplification is historical (`ReentrantPublicComparison_KeepsTheHistoricalPolicy`,
+  mutation M12); a public simplification started inside a comparison is algebraic; nested budgets only tighten
+  (`CrossPolicyReentrance_RefusedByItsBudget_RestoresTheOperation`).
+- Guard inheritance over the four transitions (`GuardDecision_IsInheritedByCategoryAcrossPolicies`, decisions pending or made
+  first): H(value)→A(plain) not suspended, H(conversion)→A(plain) suspended, A(value)→H(plain) suspended (a negative algebraic
+  decision proves nothing for the historical categories), H→H and A→A shared with exact owners.
+- The categorized walk stays linear on DAGs of expressions and of member bindings (`CategorizedWalk_IsLinearOnDags`: one walk per
+  operation decides the guard and the identity trust).
+
+### 13.3 Measurements
+
+See `SimplifierFlatten.md` §31.3: 0 wrong of 207 (42 on `master`), 0 user call in simplifications over the 171 scenarios (43,343 on
+`master`), public comparer 16,321 calls (D1g), families `z`/`e`/`o`/`r` polynomial with the counters of D1g (`z16` 3,110 = `k16`,
+`o10` 1,395, `r32` 43,419), `master` re-measured on the same scale (`z16` 1,112,689, `e16` 1,112,975, `o10` 9,082,143 visits and 195,313
+user calls), S5 anomaly sets identical to D1g.
+
+### 13.4 Historical tests
+
+Unit and Security under the integrated engine before adaptation: 51 Unit failures (14 rows of the known defect aside) and 6 Security,
+all characterizations of the user calls of a simplification or scenarios triggered by such a call (§7.4 counted 55 + 5 under D1gp, with the
+experimental test set; the two lists were not compared row by row). The extra Security failure is `HostileEquals_PropagatesAndLeavesNoOperationOpen`, the case §10 expected to change. Classification and treatment:
+
+| Class | Tests | Treatment |
+|---|---|---|
+| 1. Call counts and order | `AllOpaqueChains_*`, `AllOpaqueSubtraction_*`, `StatefulEquals_*`, `MixedChain_*`, `AlwaysEqualConstants_*`, `UserCalls_AreThoseOfTheHistoricalEngine`, `OpaqueNegatedAddition_UserCallsAndForm`, `EveryPolicy_MakesTheSameUserCallsDuringSimplification`, `NaturalActivation_UserCodeInvocationCount_MatchesBaseline` | expectations unchanged, run on the simplification of the public comparer (`HistoricalComparisonPolicy`: the same engine inside an operation of the comparer; `PublicComparerHash_MakesTheHistoricalSimplificationCalls` shows it makes the calls of `GetHashCode`'s simplification); next to them, 0 call for the public simplification |
+| 2. User `Equals` as a trigger | `Reentrant*FromUserEquals_*`, `OpaqueNegatedAddition_ReentrantEquals`, `ReentrantSimplification_WithAnotherPolicy_GivesDefaultResults`, `Reentrancy_IndependentNestedSimplify…`, `IndependentPublicCall_*`, `PublicEquals_FromUserCode_*` | trigger moved to the historical path; the nested public simplification is now algebraic, so where its result was compared it is asserted against an outermost public simplification, and the master expectation kept on a historical nested call |
+| 3. Session restoration | `RetainedMemo_*`, `NaturalActivation_UserCodeException_ReleasesSession`, `NestedPublicEquals_ThatThrows_RestoresTheOperation` | historical path, invariants unchanged |
+| 4. Budgets | `NestedPublicEquals_AppliesItsOwnStructuralBudget_WithoutTheRetainedMemo`, `UserCodeDecision_IsRestoredAfterRefusal` | historical path (with the same limits); the refusal also asserted to leave no policy |
+| 5. Threads | `UserCodeGuard_IsIsolatedPerThread`, `DualConvention_IsIsolatedPerThreadAndReentrant` | three kinds of threads (historical, algebraic, plain); the re-entrant simplification observes its own thread's switch |
+| 6. Dual guard | `UserCodeGuard_KeepsTheHistoricalFormOnlyWhereUserCodeIsReachable`, `UserCodeGuard_IsInheritedByNestedOperations`, `UncomparedOpaqueTerm_*`, `NonInertChains_KeepTheirComparerWork` | historical forms and costs kept on the historical path; the algebraic forms asserted (an opaque value with a business equality takes the convention, a convertible one keeps the guard, the P15 parity is restored: 414 = its control) |
+| 7. Public comparison | `HostileEquals_PropagatesAndLeavesNoOperationOpen` | the propagation checked on the historical simplification (one `TargetInvocationException` over the user's exception, unchanged) and from the public comparer (`HostileEquals_PropagatesFromThePublicComparer`: bare user exception from the final comparison, one invocation layer from a rule of its simplification); the public simplification throws nothing |
+| Known defect | `BusinessEquality_FieldReads_AreConflated_KnownDefect` → `BusinessEquality_FieldReads_KeepTheirValues` | the 14 shapes × 3 policies now keep the value of the source (evaluated independently, no comparer); the master trees still pinned on the historical path |
+| Rule invocations outside an operation | the reflected rules of `ExpressionSimplifierComparerBatchingTests` | run inside an operation of the comparer (historical, as their former fallback was) |
+
+### 13.5 Mutation M05
+
+`PublicComparison_InsideAnAlgebraicOperation_IsNotServedByItsMemo`: inside an algebraic operation with an activated memo, the
+algebraic form of `m1.Value - m2.Value` (kept: two objects) is recorded in the observed memo under its strict key and served to a copy;
+a public comparison of a copy with `0` must answer historically (`true`) and hash historically, which the recorded form cannot give;
+the memo is intact afterwards. The reverse (`PublicSimplification_InsideAHistoricalOperation_IsNotServedByItsMemo`): a historical memo
+holding the historical form of a chain whose only opaque value is never compared; a public simplification started inside it (a hook)
+starts without memo and computes the algebraic (dual) form of a copy. Mutation results: §13.6.

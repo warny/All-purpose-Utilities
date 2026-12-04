@@ -5898,3 +5898,86 @@ policy, one mutable object around a side effect, the comparison domains, the non
 `ExpressionOpaqueConstantEqualitySecurityTests` (a simplification never calls a constant's `GetHashCode`; a hostile hash and a
 hostile `Equals` propagate and leave no operation open). Release and Debug: Unit 15,390 passed (1 pre-existing ignore), Security
 528 passed (3 pre-existing platform ignores), Functional 383 passed; both harnesses build.
+
+## 31. Opaque constants: the algebraic comparison policy (mission OCE-I)
+
+Integration of the architecture D1g arbitrated in §30.3 (record: `docs/expressions/OpaqueConstantEqualityArchitecture.md` §13).
+Base `master` `46490af6`; branch `fix/expression-algebraic-constant-equality`. No public API changed.
+
+### 31.1 Contract
+
+| Operation | Rules compare candidates with | Final comparison and hash | Guard of the dual convention |
+|---|---|---|---|
+| Public simplification (`Simplify`, `Transform`, any `ExpressionSimplifier`, derived included) | the algebraic relation: opaque values by reference, never their `Equals`/`GetHashCode`; foreign reflection and type objects refused | — | conversions, foreign reflection objects, extension and unknown nodes |
+| Public comparer (`Equals`, `GetHashCode`, `ExpressionUtils.Equals`) and its own preliminary simplification | the historical relation (the values' own `Equals`) | historical | every category, value equalities included (unchanged) |
+| Internal comparison of a rule | the relation of the operation it joins | — | that of the operation |
+
+A public call made from user code selects its own policy: a public comparison from a hook of a simplifier is historical, a public
+simplification from a constant's `Equals` during a public comparison is algebraic (§12.2 of the record). An internal comparison never
+opens an operation to choose a policy, and a rule comparison outside any operation throws instead of falling back to
+`ExpressionComparer.Default`.
+
+### 31.2 Mechanism
+
+- **One engine, three relations.** `ExpressionComparisonPolicy` (`PublicLegacy`, `RawGrouping`, `Algebraic`) is carried by the binding
+  context of the one structural walk; the hash keeps its two historical modes (no algebraic decision hashes). Under `Algebraic`,
+  `ConstantsEqual` compares opaque values by reference (native numbers by the exact model, `null`, `string`/`bool`/`char`/enumeration
+  values by value), and every metadata comparison (`TypesEqual`, `MembersEqual`: node types, methods, members, constructors, indexers,
+  `Add` methods, switch comparisons, catch tests, declarations, label and delegate types) refuses an object that is not the
+  runtime's, even against itself, before any of its members is read, the result type of a call, member access, index access or
+  creation included (it is computed from `ReturnType`, `FieldType`, `PropertyType`, `DeclaringType`). The raw grouping and the
+  public relation are unchanged.
+- **Entries.** `PublicStructuralEqualsAfterSimplification` (the public final comparison), `RuleCandidatesEqual` and
+  `RuleCandidatesEqualAfterSimplification` (the rules, under the running policy, formerly `EqualsWithinOperation` and
+  `StructuralEqualsAfterSimplification`), `StructuralEqualsRaw` (grouping). The four algebraic sites (`FactorEqualityProbe`,
+  `EqualsKeepingSimplifiedForms`, `MultiplicationOfEqualsElements`, the INumber trigonometric rules) call the rule entries; they keep
+  their simplification of the candidates, their order (fast path, `x`, `y`, structure) and the P3/P15/P16 reuse of forms.
+- **Policy of an operation.** `ExpressionResourceBudget.Session.ComparisonPolicy`, selected by `Enter` from the owner (comparer →
+  historical; simplifier other than the comparer-internal instance → algebraic; the comparer-internal instance, an ownerless walk,
+  another transformer, the optimiser, the behavior analysis → the running policy, historical when outermost), saved in `Scope`,
+  restored by `Exit` after a success, an exception or a refusal. No global or environment switch; `OceAuditVariant` is not part of the
+  engine.
+- **Identity fast path.** Under `Algebraic`, two references to one candidate are equal without a walk only in an operation of the
+  exact simplifier whose input holds no foreign metadata (a categorized decision, made once); otherwise the structural walk decides,
+  and refuses foreign metadata. The historical fast path is unchanged.
+- **Guard by category.** `ExpressionUserCodeReach` classifies what a tree may run (`ExpressionUserCodeRisk`: value equality,
+  conversion, foreign metadata, opaque node), per runtime type in its `ConditionalWeakTable` (values do not reference their keys). A
+  walk records every category met and stops at the first one asked; a complete walk decides all of them. `UserCodeDecision` answers
+  per category set, releases its inputs once every category is decided, and is shared only between operations of one policy (as
+  before for exact owners or a known-positive decision); across policies a nested operation has its own decision, linked to the
+  enclosing one for the categories of its own policy only: a positive historical decision caused by a value equality never
+  suspends a nested algebraic operation, and a negative algebraic decision is never taken for a historical one.
+- **Memos.** Unchanged keys; every memo lives in one public operation, hence one policy; a public comparison detaches the caller's
+  memo, a public simplification opens its own (`DetachComparisonMemo`). The P15 observed reuse now keeps more forms in simplifications
+  (the user-call counter no longer moves for constants); eligibility is unchanged (`MightInvokeUserCodeWhenSimplified` and the
+  observed-key node policy, which excludes numeric-like values). Variant `w` is not integrated.
+- **`p` not integrated.** Boxed integral primitives and `decimal` stay compared by reference: the identity of a box is observable
+  (`RuntimeHelpers.GetHashCode`, reference equality reachable through a call), and the scale of a `decimal` is observable
+  (`decimal.GetBits`, formatting); no domain where every admitted transformation is blind to both was shown. The engine's current
+  effect gate keeps such calls from the rules, but that gate is a permission, not a proof of substitutability. A missed merge
+  (`2 * T((object)5) + 3 * T((object)5)` keeps two terms), never a wrong one.
+
+### 31.3 Results
+
+| Measure | `master` | experimental D1g (`7845ff8a`) | integrated |
+|---|---|---|---|
+| Substitutability matrix, wrong of 207 | 42 | 0 | **0** (output identical to D1g) |
+| 171 user-call scenarios: user `Equals` in simplifications / in the public comparer | 43,343 / 25,702 | 0 / 16,321 | **0 / 16,321** |
+| 171 scenarios against D1g | | | 169 identical; 2 re-entrant results differ (below) |
+| Adversarial probe against D1g | | | identical |
+| `z16` / `z20` / `z32` visits | 1,112,689 / not finished / — | 3,110 / 5,920 / 23,342 | **3,110 / 5,920 / 23,342** (= `k` at every size) |
+| `e16` / `o10` / `o32` / `r32` visits | 1,112,975 / 9,082,143 / — / — | 3,184 / 1,395 / 43,448 / 43,419 | **3,184 / 1,395 / 43,448 / 43,419** |
+| User calls of `e`, `o`, `r` (every size) | 3 / 195,313 at 10 / 3^(n−2) | 0 | **0** |
+
+The two scenarios that differ from the experimental branch are the public simplifications started from a user `Equals` during a
+public comparison (`publicComparer n=7 reentrantSimplify*`): the experimental code shared the comparer's positive decision (a value
+equality) with the nested algebraic operation, which kept the historical form; the integrated guard does not inherit a decision of
+another category, so the nested simplification returns the form an outermost public simplification returns (the dual form). Its calls
+(3,127) are those of D1g.
+
+S5 campaigns on the integrated engine (`E:\projets\oce-i\camp-integrated`), against `master` and the recorded D1g: every anomaly set
+identical to D1g (`terminate` 0, `converge` 54, `canon` 7, `comparer` 0, `diff` 1, `s3` 1, stability free 145 and bound 91, `signs`
+0, summary identical to `master`); against `master` only `effects` (the expectation "throwing `Equals` propagates", now asserted from
+the public comparer, the harness adapted: 1 anomaly, the pre-existing one) and the 15 first results of `e`, `o`, `z` at sizes 2–8
+(the dual form, the same 15 as D1g; `reference` counts the same 15 against the historical engine). 70,785 cases: 0 category, 0
+multi-pass case, 0 cycle changed.

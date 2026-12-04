@@ -1,4 +1,4 @@
-# S5 deep audit — `ExpressionSimplifier` (2026-11-04)
+﻿# S5 deep audit — `ExpressionSimplifier` (2026-11-04)
 
 ## Finding disposition update — 2026-11-17
 
@@ -99,10 +99,10 @@ parentheses where the family was super-linear.
 | `constabs`, `nanabs` (S5A-14) | 54 | 144 | 282 | 468 | 702 | quadratic | resolved by P19d |
 | `F`, `H`, `pow`, `Rsub`, `bal` | | | | | 79, 101, 193, 21, 21 | linear | — |
 | `subdiv*` (10 quotient families, PRs #705/#706) | 14 | 26 | 38 | 50 | 62 (`subdivL` 81) | `3n + 2` (`4n + 1`) | resolved |
-| `z`, `k` (L-6) | 169 | 3,969 | 68,809 | 1,112,689 | 17,823,609 (22,388,319), 71 s | ×16 per +4 | **exponential, documented limitation** |
-| `e` (L-6) | 263 | 4,127 | 69,031 | 1,112,975 | 17,823,959, 70 s | ×16 per +4 | **exponential, documented limitation** |
-| `o` (L-7) | 645 | 363,377 | heap guard | | | user calls | **exponential, imposed by the contract** |
-| `r` (L-7) | 228 | 13,932 | 1,122,036 | heap guard | | user calls | **exponential, imposed by the contract** |
+| `z`, `k` (L-6) | 169 | 3,969 | 68,809 | 1,112,689 | 17,823,609 (22,388,319), 71 s | ×16 per +4 | **exponential, documented limitation** — resolved by OCE-I: `z` = `k` = 450 / 3,110 / 23,342 at 8 / 16 / 32 terms (§31 of `SimplifierFlatten.md`) |
+| `e` (L-6) | 263 | 4,127 | 69,031 | 1,112,975 | 17,823,959, 70 s | ×16 per +4 | **exponential, documented limitation** — resolved by OCE-I: 492 / 3,184 / 23,480 |
+| `o` (L-7) | 645 | 363,377 | heap guard | | | user calls | **exponential, imposed by the contract** — resolved for simplifications by OCE-I (contract changed): 748 / 5,488 / 43,448, 0 user call |
+| `r` (L-7) | 228 | 13,932 | 1,122,036 | heap guard | | user calls | **exponential, imposed by the contract** — resolved for simplifications by OCE-I: 743 / 5,475 / 43,419, 0 user call |
 
 No family regressed against 2026-11-04 and no new exponential family appeared. The `z`/`e`/`k` residue
 (`100 * carrier(opaque) - x1*3 - 4*x2 - …`): 3,934 of the 3,969 visits at n = 8 are comparer simplifications; the carrier
@@ -1249,8 +1249,8 @@ Found by the same audit, same base, default policy, also present under every pol
 | L-3 | free parameters of one type tie in the S4 order (`x + y` ≠ `y + x` for the comparer; wandering forms of `g`) | S4, P10 | yes; bound parameters are identified |
 | L-4 | symbolic identities do not preserve NaN, infinities, signed zeros; `0^x -> 0` needs `x > 0`; logarithm domains | S3, P11–P13 | yes (S3 matrix) |
 | L-5 | `g` (equal coefficients) exponential | P16 | yes, §7 |
-| L-6 | first-sorted-last opaque, known-safe and call chains (`z`, `e`, `k`, `n`) exponential | P15, P16 | yes, §7 |
-| L-7 | user-code chains (`o`, `r`): user calls grow and must be re-run by the contract | P15 | yes, §7 |
+| L-6 | first-sorted-last opaque, known-safe and call chains (`z`, `e`, `k`, `n`) exponential | P15, P16 | yes, §7; **resolved** for `z`, `e` by OCE-I (`k`, `n` already polynomial) |
+| L-7 | user-code chains (`o`, `r`): user calls grow and must be re-run by the contract | P15 | yes, §7; **resolved for simplifications** by OCE-I (no user call); the public comparer keeps them |
 | L-8 | decimal factoring and reordering gated (decimal arithmetic may throw) | ETC R1b | yes (`2m*x - 2m*x` kept) |
 | L-9 | lifted nullable and custom operators atomic | S3, R1b | yes |
 | L-10 | the comparer identifies exact numeric constants across types (`1` and `1.0`) | S1 (documented model) | yes; no rule observed to misuse it |
