@@ -23,10 +23,16 @@
       <meta name="loc:tocFilter" content="Filter by title">
       <meta name="loc:nextArticle" content="Next">
       <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
       <meta name="loc:themeLight" content="Light">
       <meta name="loc:themeDark" content="Dark">
       <meta name="loc:themeAuto" content="Auto">
       <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
       <meta name="loc:copy" content="Copy">
       <meta name="loc:downloadPdf" content="Download PDF">
 
@@ -89,7 +95,8 @@
 
 
   <h1 id="Utils_NumberToString_TimeUnitEntry" data-uid="Utils.NumberToString.TimeUnitEntry" class="text-break">
-Class TimeUnitEntry  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberConverterConfiguration.cs/#L789"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Class TimeUnitEntry</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberConverterConfiguration.cs/#L789"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -244,11 +251,11 @@ Class TimeUnitEntry  <a class="header-action link-secondary" title="View source"
 </h2>
 
 
-  <a id="Utils_NumberToString_TimeUnitEntry_Count1Form_" data-uid="Utils.NumberToString.TimeUnitEntry.Count1Form*"></a>
+  <a id="Utils_NumberToString_TimeUnitEntry_Count1Form_" data-uid="Utils.NumberToString.TimeUnitEntry.Count1Form*" data-overload></a>
 
   <h3 id="Utils_NumberToString_TimeUnitEntry_Count1Form" data-uid="Utils.NumberToString.TimeUnitEntry.Count1Form">
-  Count1Form
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberConverterConfiguration.cs/#L808"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Count1Form</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberConverterConfiguration.cs/#L808"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Optional numeral form to use when count == 1, overriding the standard Convert(1) result.
@@ -278,11 +285,11 @@ Useful when the unit has a grammatical gender that requires a different form of 
 
 
 
-  <a id="Utils_NumberToString_TimeUnitEntry_ForceVariants_" data-uid="Utils.NumberToString.TimeUnitEntry.ForceVariants*"></a>
+  <a id="Utils_NumberToString_TimeUnitEntry_ForceVariants_" data-uid="Utils.NumberToString.TimeUnitEntry.ForceVariants*" data-overload></a>
 
   <h3 id="Utils_NumberToString_TimeUnitEntry_ForceVariants" data-uid="Utils.NumberToString.TimeUnitEntry.ForceVariants">
-  ForceVariants
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberConverterConfiguration.cs/#L817"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">ForceVariants</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberConverterConfiguration.cs/#L817"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Optional comma-separated &quot;dimension=value&quot; pairs (e.g. &quot;gender=feminin&quot;) forcing
@@ -313,11 +320,46 @@ other dimensions remain active. Parsed via <a class="xref" href="Utils.NumberToS
 
 
 
-  <a id="Utils_NumberToString_TimeUnitEntry_FormSelector_" data-uid="Utils.NumberToString.TimeUnitEntry.FormSelector*"></a>
+  <a id="Utils_NumberToString_TimeUnitEntry_Forms_" data-uid="Utils.NumberToString.TimeUnitEntry.Forms*" data-overload></a>
+
+  <h3 id="Utils_NumberToString_TimeUnitEntry_Forms" data-uid="Utils.NumberToString.TimeUnitEntry.Forms">
+    <span dir="auto">Forms</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberConverterConfiguration.cs/#L846"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Optional named lexical forms for this unit (e.g. an &quot;attributive&quot; form), beyond the
+&quot;singular&quot;/&quot;plural&quot; forms implicitly synthesized from <a class="xref" href="Utils.NumberToString.TimeUnitEntry.html#Utils_NumberToString_TimeUnitEntry_Singular">Singular</a>/<a class="xref" href="Utils.NumberToString.TimeUnitEntry.html#Utils_NumberToString_TimeUnitEntry_Plural">Plural</a>.
+Entries here override the synthesized &quot;singular&quot;/&quot;plural&quot; keys if reused, and add any other
+key a configured selector may request.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public LexicalFormsType? Forms { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Utils.NumberToString.LexicalFormsType.html">LexicalFormsType</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Utils_NumberToString_TimeUnitEntry_FormSelector_" data-uid="Utils.NumberToString.TimeUnitEntry.FormSelector*" data-overload></a>
 
   <h3 id="Utils_NumberToString_TimeUnitEntry_FormSelector" data-uid="Utils.NumberToString.TimeUnitEntry.FormSelector">
-  FormSelector
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberConverterConfiguration.cs/#L829"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">FormSelector</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberConverterConfiguration.cs/#L829"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Optional lexical-form-selector type name or built-in alias (currently only <code>&quot;default&quot;</code>),
@@ -351,46 +393,11 @@ behavior. Ignored when <a class="xref" href="Utils.NumberToString.TimeUnitEntry.
 
 
 
-  <a id="Utils_NumberToString_TimeUnitEntry_Forms_" data-uid="Utils.NumberToString.TimeUnitEntry.Forms*"></a>
-
-  <h3 id="Utils_NumberToString_TimeUnitEntry_Forms" data-uid="Utils.NumberToString.TimeUnitEntry.Forms">
-  Forms
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberConverterConfiguration.cs/#L846"><i class="bi bi-code-slash"></i></a>
-  </h3>
-
-  <div class="markdown level1 summary"><p>Optional named lexical forms for this unit (e.g. an &quot;attributive&quot; form), beyond the
-&quot;singular&quot;/&quot;plural&quot; forms implicitly synthesized from <a class="xref" href="Utils.NumberToString.TimeUnitEntry.html#Utils_NumberToString_TimeUnitEntry_Singular">Singular</a>/<a class="xref" href="Utils.NumberToString.TimeUnitEntry.html#Utils_NumberToString_TimeUnitEntry_Plural">Plural</a>.
-Entries here override the synthesized &quot;singular&quot;/&quot;plural&quot; keys if reused, and add any other
-key a configured selector may request.</p>
-</div>
-  <div class="markdown level1 conceptual"></div>
-
-  <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public LexicalFormsType? Forms { get; set; }</code></pre>
-  </div>
-
-
-
-
-
-  <h4 class="section">Property Value</h4>
-  <dl class="parameters">
-    <dt><a class="xref" href="Utils.NumberToString.LexicalFormsType.html">LexicalFormsType</a></dt>
-    <dd></dd>
-  </dl>
-
-
-
-
-
-
-
-
-  <a id="Utils_NumberToString_TimeUnitEntry_LexicalFormSelector_" data-uid="Utils.NumberToString.TimeUnitEntry.LexicalFormSelector*"></a>
+  <a id="Utils_NumberToString_TimeUnitEntry_LexicalFormSelector_" data-uid="Utils.NumberToString.TimeUnitEntry.LexicalFormSelector*" data-overload></a>
 
   <h3 id="Utils_NumberToString_TimeUnitEntry_LexicalFormSelector" data-uid="Utils.NumberToString.TimeUnitEntry.LexicalFormSelector">
-  LexicalFormSelector
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberConverterConfiguration.cs/#L837"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">LexicalFormSelector</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberConverterConfiguration.cs/#L837"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Optional structured selector declaration, used instead of <a class="xref" href="Utils.NumberToString.TimeUnitEntry.html#Utils_NumberToString_TimeUnitEntry_FormSelector">FormSelector</a> when
@@ -420,11 +427,11 @@ the selector needs its own configuration subtree. See
 
 
 
-  <a id="Utils_NumberToString_TimeUnitEntry_Name_" data-uid="Utils.NumberToString.TimeUnitEntry.Name*"></a>
+  <a id="Utils_NumberToString_TimeUnitEntry_Name_" data-uid="Utils.NumberToString.TimeUnitEntry.Name*" data-overload></a>
 
   <h3 id="Utils_NumberToString_TimeUnitEntry_Name" data-uid="Utils.NumberToString.TimeUnitEntry.Name">
-  Name
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberConverterConfiguration.cs/#L792"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Name</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberConverterConfiguration.cs/#L792"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Canonical unit name (e.g. &quot;hour&quot;, &quot;minute&quot;, &quot;second&quot;).</p>
@@ -452,11 +459,11 @@ the selector needs its own configuration subtree. See
 
 
 
-  <a id="Utils_NumberToString_TimeUnitEntry_Plural_" data-uid="Utils.NumberToString.TimeUnitEntry.Plural*"></a>
+  <a id="Utils_NumberToString_TimeUnitEntry_Plural_" data-uid="Utils.NumberToString.TimeUnitEntry.Plural*" data-overload></a>
 
   <h3 id="Utils_NumberToString_TimeUnitEntry_Plural" data-uid="Utils.NumberToString.TimeUnitEntry.Plural">
-  Plural
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberConverterConfiguration.cs/#L800"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Plural</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberConverterConfiguration.cs/#L800"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Plural form of the unit (e.g. &quot;heures&quot;).</p>
@@ -484,11 +491,11 @@ the selector needs its own configuration subtree. See
 
 
 
-  <a id="Utils_NumberToString_TimeUnitEntry_Singular_" data-uid="Utils.NumberToString.TimeUnitEntry.Singular*"></a>
+  <a id="Utils_NumberToString_TimeUnitEntry_Singular_" data-uid="Utils.NumberToString.TimeUnitEntry.Singular*" data-overload></a>
 
   <h3 id="Utils_NumberToString_TimeUnitEntry_Singular" data-uid="Utils.NumberToString.TimeUnitEntry.Singular">
-  Singular
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberConverterConfiguration.cs/#L796"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Singular</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberConverterConfiguration.cs/#L796"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Singular form of the unit (e.g. &quot;heure&quot;).</p>

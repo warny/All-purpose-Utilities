@@ -23,10 +23,16 @@
       <meta name="loc:tocFilter" content="Filter by title">
       <meta name="loc:nextArticle" content="Next">
       <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
       <meta name="loc:themeLight" content="Light">
       <meta name="loc:themeDark" content="Dark">
       <meta name="loc:themeAuto" content="Auto">
       <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
       <meta name="loc:copy" content="Copy">
       <meta name="loc:downloadPdf" content="Download PDF">
 
@@ -89,7 +95,8 @@
 
 
   <h1 id="Utils_Mathematics_LinearAlgebra_Matrix_1" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1" class="text-break">
-Class Matrix&lt;T&gt;  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Solve.cs/#L8"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Class Matrix&lt;T&gt;</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Solve.cs/#L8"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -258,11 +265,89 @@ Class Matrix&lt;T&gt;  <a class="header-action link-secondary" title="View sourc
 </h2>
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1__ctor_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.#ctor*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1__ctor_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.#ctor*" data-overload></a>
+
+  <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1__ctor__0_____" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.#ctor(`0[][])">
+    <span dir="auto">Matrix(T[][])</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Constructors.cs/#L85"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Initializes a matrix from a jagged array.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Matrix(T[][] array)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>array</code> T[][]</dt>
+    <dd><p>Jagged array containing the matrix values. Must be non-empty, with no null rows, and at least one row must be non-empty.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>Thrown when <code class="paramref">array</code> has no rows, contains a null row, or every row is empty.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1__ctor_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.#ctor*" data-overload></a>
+
+  <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1__ctor__0_0__0___" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.#ctor(`0[0:,0:])">
+    <span dir="auto">Matrix(T[,])</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Constructors.cs/#L66"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Initializes a matrix from a 2D array.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Matrix(T[,] array)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>array</code> T[,]</dt>
+    <dd><p>Array containing the matrix values. Must have at least one row and one column.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>Thrown when <code class="paramref">array</code> has zero rows or zero columns.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1__ctor_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.#ctor*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1__ctor_System_Int32_System_Int32_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.#ctor(System.Int32,System.Int32)">
-  Matrix(int, int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Constructors.cs/#L22"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Matrix(int, int)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Constructors.cs/#L22"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a matrix with the specified dimensions.</p>
@@ -304,11 +389,11 @@ exception-type-inconsistent behavior for invalid multidimensional array allocati
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1__ctor_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.#ctor*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1__ctor_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.#ctor*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1__ctor_Utils_Mathematics_LinearAlgebra_Matrix__0__" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.#ctor(Utils.Mathematics.LinearAlgebra.Matrix{`0})">
-  Matrix(Matrix&lt;T&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Constructors.cs/#L151"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Matrix(Matrix&lt;T&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Constructors.cs/#L151"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a copy of an existing matrix.</p>
@@ -337,11 +422,11 @@ exception-type-inconsistent behavior for invalid multidimensional array allocati
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1__ctor_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.#ctor*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1__ctor_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.#ctor*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1__ctor_Utils_Mathematics_LinearAlgebra_Vector__0____" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.#ctor(Utils.Mathematics.LinearAlgebra.Vector{`0}[])">
-  Matrix(params Vector&lt;T&gt;[])
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Constructors.cs/#L121"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Matrix(params Vector&lt;T&gt;[])</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Constructors.cs/#L121"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a matrix from column vectors.</p>
@@ -376,93 +461,15 @@ exception-type-inconsistent behavior for invalid multidimensional array allocati
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1__ctor_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.#ctor*"></a>
-
-  <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1__ctor__0_0__0___" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.#ctor(`0[0:,0:])">
-  Matrix(T[,])
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Constructors.cs/#L66"><i class="bi bi-code-slash"></i></a>
-  </h3>
-
-  <div class="markdown level1 summary"><p>Initializes a matrix from a 2D array.</p>
-</div>
-  <div class="markdown level1 conceptual"></div>
-
-  <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public Matrix(T[,] array)</code></pre>
-  </div>
-
-  <h4 class="section">Parameters</h4>
-  <dl class="parameters">
-    <dt><code>array</code> T[,]</dt>
-    <dd><p>Array containing the matrix values. Must have at least one row and one column.</p>
-</dd>
-  </dl>
-
-
-
-
-
-
-
-
-
-  <h4 class="section">Exceptions</h4>
-  <dl class="parameters">
-    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
-    <dd><p>Thrown when <code class="paramref">array</code> has zero rows or zero columns.</p>
-</dd>
-  </dl>
-
-
-
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1__ctor_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.#ctor*"></a>
-
-  <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1__ctor__0_____" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.#ctor(`0[][])">
-  Matrix(T[][])
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Constructors.cs/#L85"><i class="bi bi-code-slash"></i></a>
-  </h3>
-
-  <div class="markdown level1 summary"><p>Initializes a matrix from a jagged array.</p>
-</div>
-  <div class="markdown level1 conceptual"></div>
-
-  <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public Matrix(T[][] array)</code></pre>
-  </div>
-
-  <h4 class="section">Parameters</h4>
-  <dl class="parameters">
-    <dt><code>array</code> T[][]</dt>
-    <dd><p>Jagged array containing the matrix values. Must be non-empty, with no null rows, and at least one row must be non-empty.</p>
-</dd>
-  </dl>
-
-
-
-
-
-
-
-
-
-  <h4 class="section">Exceptions</h4>
-  <dl class="parameters">
-    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
-    <dd><p>Thrown when <code class="paramref">array</code> has no rows, contains a null row, or every row is empty.</p>
-</dd>
-  </dl>
-
-
-
   <h2 class="section" id="properties">Properties
 </h2>
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Columns_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Columns*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Columns_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Columns*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_Columns" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Columns">
-  Columns
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L90"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Columns</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L90"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the number of columns in the matrix.</p>
@@ -490,11 +497,11 @@ exception-type-inconsistent behavior for invalid multidimensional array allocati
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Determinant_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Determinant*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Determinant_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Determinant*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_Determinant" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Determinant">
-  Determinant
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L383"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Determinant</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L383"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the determinant of the matrix.</p>
@@ -522,11 +529,11 @@ exception-type-inconsistent behavior for invalid multidimensional array allocati
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsDiagonal_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsDiagonal*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsDiagonal_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsDiagonal*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsDiagonal" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsDiagonal">
-  IsDiagonal
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L200"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">IsDiagonal</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L200"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Indicates whether the matrix is diagonal (all off-diagonal elements are zero).</p>
@@ -554,11 +561,11 @@ exception-type-inconsistent behavior for invalid multidimensional array allocati
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsIdentity_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsIdentity*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsIdentity_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsIdentity*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsIdentity" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsIdentity">
-  IsIdentity
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L212"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">IsIdentity</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L212"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Indicates if the matrix is an identity matrix.</p>
@@ -586,11 +593,11 @@ exception-type-inconsistent behavior for invalid multidimensional array allocati
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsNormalSpace_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsNormalSpace*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsNormalSpace_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsNormalSpace*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsNormalSpace" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsNormalSpace">
-  IsNormalSpace
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L224"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">IsNormalSpace</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L224"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Indicates if the matrix represents a normal space.</p>
@@ -618,11 +625,11 @@ exception-type-inconsistent behavior for invalid multidimensional array allocati
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsSquare_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsSquare*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsSquare_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsSquare*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsSquare" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsSquare">
-  IsSquare
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L95"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">IsSquare</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L95"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Indicates if the matrix is square.</p>
@@ -650,11 +657,11 @@ exception-type-inconsistent behavior for invalid multidimensional array allocati
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsTriangular_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsTriangular*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsTriangular_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsTriangular*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsTriangular" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsTriangular">
-  IsTriangular
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L188"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">IsTriangular</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L188"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Indicates whether the matrix is triangular (upper or lower).</p>
@@ -682,11 +689,11 @@ exception-type-inconsistent behavior for invalid multidimensional array allocati
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Item_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Item*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Item_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Item*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_Item_System_Int32_System_Int32_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Item(System.Int32,System.Int32)">
-  this[int, int]
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L103"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">this[int, int]</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L103"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the value of an element at the specified position.</p>
@@ -724,11 +731,11 @@ exception-type-inconsistent behavior for invalid multidimensional array allocati
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Rows_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Rows*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Rows_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Rows*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_Rows" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Rows">
-  Rows
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L85"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Rows</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L85"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the number of rows in the matrix.</p>
@@ -760,11 +767,11 @@ exception-type-inconsistent behavior for invalid multidimensional array allocati
 </h2>
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Clone_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Clone*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Clone_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Clone*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_Clone" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Clone">
-  Clone()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L598"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Clone()</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L598"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a copy of the matrix.</p>
@@ -792,11 +799,11 @@ exception-type-inconsistent behavior for invalid multidimensional array allocati
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_ComputeEigenvalues_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.ComputeEigenvalues*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_ComputeEigenvalues_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.ComputeEigenvalues*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_ComputeEigenvalues_System_Int32_System_Nullable__0__System_Nullable__0__System_Nullable__0__" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.ComputeEigenvalues(System.Int32,System.Nullable{`0},System.Nullable{`0},System.Nullable{`0})">
-  ComputeEigenvalues(int, T?, T?, T?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Eigenvalues.cs/#L69"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">ComputeEigenvalues(int, T?, T?, T?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Eigenvalues.cs/#L69"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Computes the real eigenvalues and corresponding eigenvectors of a symmetric matrix
@@ -886,11 +893,11 @@ shift is still computed from (and applied to) the true active submatrix at each 
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_DecomposeQR_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.DecomposeQR*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_DecomposeQR_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.DecomposeQR*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_DecomposeQR_System_Nullable__0__" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.DecomposeQR(System.Nullable{`0})">
-  DecomposeQR(T?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.QR.cs/#L30"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">DecomposeQR(T?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.QR.cs/#L30"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Performs a QR decomposition of this matrix using Householder reflections.</p>
@@ -945,11 +952,11 @@ matrices to reach <a class="xref" href="Utils.Mathematics.LinearAlgebra.Matrix-1
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Diagonal_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Diagonal*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Diagonal_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Diagonal*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_Diagonal_System_Collections_Generic_IEnumerable__0__" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Diagonal(System.Collections.Generic.IEnumerable{`0})">
-  Diagonal(params IEnumerable&lt;T&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Factories.cs/#L39"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Diagonal(params IEnumerable&lt;T&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Factories.cs/#L39"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a square diagonal matrix whose diagonal entries are <code class="paramref">values</code>.</p>
@@ -983,11 +990,11 @@ matrices to reach <a class="xref" href="Utils.Mathematics.LinearAlgebra.Matrix-1
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_DiagonalizeLU_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.DiagonalizeLU*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_DiagonalizeLU_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.DiagonalizeLU*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_DiagonalizeLU_System_Nullable__0__" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.DiagonalizeLU(System.Nullable{`0})">
-  DiagonalizeLU(T?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Compute.cs/#L225"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">DiagonalizeLU(T?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Compute.cs/#L225"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Performs a pivoted LU decomposition of the current square matrix: a lower unitriangular
@@ -1049,11 +1056,85 @@ supplied rather than left for recomputation.</p>
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Equals_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Equals*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Equals_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Equals*" data-overload></a>
+
+  <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_Equals__0_____" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Equals(`0[][])">
+    <span dir="auto">Equals(T[][]?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L551"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Checks if this matrix is equal to a jagged array.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool Equals(T[][]? other)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>other</code> T[][]</dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Equals_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Equals*" data-overload></a>
+
+  <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_Equals__0_0__0___" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Equals(`0[0:,0:])">
+    <span dir="auto">Equals(T[,]?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L534"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Checks if this matrix is equal to a 2D array.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool Equals(T[,]? other)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>other</code> T[,]</dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Equals_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Equals*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_Equals_System_Object_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Equals(System.Object)">
-  Equals(object?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L505"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Equals(object?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L505"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Checks if this matrix is equal to another object.</p>
@@ -1086,11 +1167,11 @@ supplied rather than left for recomputation.</p>
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Equals_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Equals*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Equals_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Equals*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_Equals_Utils_Mathematics_LinearAlgebra_Matrix__0__" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Equals(Utils.Mathematics.LinearAlgebra.Matrix{`0})">
-  Equals(Matrix&lt;T&gt;?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L524"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Equals(Matrix&lt;T&gt;?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L524"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Checks if this matrix is equal to another matrix.</p>
@@ -1130,11 +1211,11 @@ differently.</p>
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Equals_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Equals*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Equals_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Equals*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_Equals_Utils_Mathematics_LinearAlgebra_Vector__0____" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Equals(Utils.Mathematics.LinearAlgebra.Vector{`0}[])">
-  Equals(params Vector&lt;T&gt;[]?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L569"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Equals(params Vector&lt;T&gt;[]?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L569"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Checks if this matrix is equal to an array of vectors.</p>
@@ -1167,85 +1248,11 @@ differently.</p>
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Equals_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Equals*"></a>
-
-  <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_Equals__0_0__0___" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Equals(`0[0:,0:])">
-  Equals(T[,]?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L534"><i class="bi bi-code-slash"></i></a>
-  </h3>
-
-  <div class="markdown level1 summary"><p>Checks if this matrix is equal to a 2D array.</p>
-</div>
-  <div class="markdown level1 conceptual"></div>
-
-  <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public bool Equals(T[,]? other)</code></pre>
-  </div>
-
-  <h4 class="section">Parameters</h4>
-  <dl class="parameters">
-    <dt><code>other</code> T[,]</dt>
-    <dd></dd>
-  </dl>
-
-  <h4 class="section">Returns</h4>
-  <dl class="parameters">
-    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
-    <dd></dd>
-  </dl>
-
-
-
-
-
-
-
-
-
-
-
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Equals_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Equals*"></a>
-
-  <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_Equals__0_____" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Equals(`0[][])">
-  Equals(T[][]?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L551"><i class="bi bi-code-slash"></i></a>
-  </h3>
-
-  <div class="markdown level1 summary"><p>Checks if this matrix is equal to a jagged array.</p>
-</div>
-  <div class="markdown level1 conceptual"></div>
-
-  <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public bool Equals(T[][]? other)</code></pre>
-  </div>
-
-  <h4 class="section">Parameters</h4>
-  <dl class="parameters">
-    <dt><code>other</code> T[][]</dt>
-    <dd></dd>
-  </dl>
-
-  <h4 class="section">Returns</h4>
-  <dl class="parameters">
-    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
-    <dd></dd>
-  </dl>
-
-
-
-
-
-
-
-
-
-
-
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_GetColumn_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.GetColumn*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_GetColumn_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.GetColumn*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_GetColumn_System_Int32_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.GetColumn(System.Int32)">
-  GetColumn(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L370"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">GetColumn(int)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L370"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the specified column as a vector.</p>
@@ -1286,11 +1293,11 @@ differently.</p>
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_GetHashCode_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.GetHashCode*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_GetHashCode_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.GetHashCode*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_GetHashCode" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.GetHashCode">
-  GetHashCode()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L588"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">GetHashCode()</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L588"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the hash code for the matrix.</p>
@@ -1318,11 +1325,11 @@ differently.</p>
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_GetRow_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.GetRow*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_GetRow_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.GetRow*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_GetRow_System_Int32_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.GetRow(System.Int32)">
-  GetRow(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L354"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">GetRow(int)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L354"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the specified row as a vector.</p>
@@ -1363,11 +1370,11 @@ differently.</p>
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Identity_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Identity*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Identity_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Identity*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_Identity_System_Int32_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Identity(System.Int32)">
-  Identity(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Factories.cs/#L14"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Identity(int)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Factories.cs/#L14"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns an n×n identity matrix.</p>
@@ -1401,11 +1408,11 @@ differently.</p>
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Invert_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Invert*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Invert_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Invert*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_Invert_System_Nullable__0__" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Invert(System.Nullable{`0})">
-  Invert(T?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Compute.cs/#L301"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Invert(T?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Compute.cs/#L301"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Inverts the matrix if it is invertible.</p>
@@ -1460,11 +1467,11 @@ standard basis vector, computed via the same forward/back substitution as <a cla
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsDiagonalWithin_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsDiagonalWithin*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsDiagonalWithin_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsDiagonalWithin*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsDiagonalWithin__0_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsDiagonalWithin(`0)">
-  IsDiagonalWithin(T)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L260"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">IsDiagonalWithin(T)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L260"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Indicates whether the matrix is diagonal within <code class="paramref">tolerance</code>. See
@@ -1505,11 +1512,11 @@ standard basis vector, computed via the same forward/back substitution as <a cla
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsIdentityWithin_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsIdentityWithin*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsIdentityWithin_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsIdentityWithin*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsIdentityWithin__0_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsIdentityWithin(`0)">
-  IsIdentityWithin(T)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L274"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">IsIdentityWithin(T)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L274"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Indicates whether the matrix is the identity matrix within <code class="paramref">tolerance</code>,
@@ -1552,11 +1559,11 @@ entries within <code class="paramref">tolerance</code> of zero, as matching. See
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsNormalSpaceWithin_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsNormalSpaceWithin*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsNormalSpaceWithin_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsNormalSpaceWithin*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsNormalSpaceWithin__0_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsNormalSpaceWithin(`0)">
-  IsNormalSpaceWithin(T)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L286"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">IsNormalSpaceWithin(T)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L286"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Indicates whether the matrix represents a normal space within <code class="paramref">tolerance</code>.
@@ -1597,11 +1604,11 @@ See <a class="xref" href="Utils.Mathematics.LinearAlgebra.Matrix-1.html#Utils_Ma
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsSymmetric_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsSymmetric*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsSymmetric_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsSymmetric*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsSymmetric" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsSymmetric">
-  IsSymmetric()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Eigenvalues.cs/#L203"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">IsSymmetric()</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Eigenvalues.cs/#L203"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a> when this square matrix is symmetric (A[i,j] == A[j,i]) within
@@ -1630,11 +1637,11 @@ the default relative-plus-absolute tolerance (see <a class="xref" href="https://
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsSymmetric_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsSymmetric*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsSymmetric_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsSymmetric*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsSymmetric_System_Nullable__0__" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsSymmetric(System.Nullable{`0})">
-  IsSymmetric(T?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Eigenvalues.cs/#L217"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">IsSymmetric(T?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Eigenvalues.cs/#L217"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a> when this square matrix is symmetric (A[i,j] == A[j,i]) within
@@ -1679,11 +1686,11 @@ finite and non-negative when supplied.</p>
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsTriangularWithin_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsTriangularWithin*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsTriangularWithin_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsTriangularWithin*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_IsTriangularWithin__0_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.IsTriangularWithin(`0)">
-  IsTriangularWithin(T)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L248"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">IsTriangularWithin(T)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L248"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Indicates whether the matrix is triangular (upper or lower) within <code class="paramref">tolerance</code>,
@@ -1727,11 +1734,11 @@ predicate rather than a silently chosen global tolerance applied to <a class="xr
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Pad_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Pad*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Pad_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Pad*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_Pad_System_Int32_System_Int32_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Pad(System.Int32,System.Int32)">
-  Pad(int, int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L316"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Pad(int, int)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L316"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Resizes the matrix to the specified new dimensions, copying the overlapping top-left prefix and
@@ -1783,11 +1790,11 @@ throwing or requiring the new dimensions to be at least the current ones. Only t
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Solve_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Solve*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Solve_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Solve*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_Solve_Utils_Mathematics_LinearAlgebra_Vector__0__System_Nullable__0__" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Solve(Utils.Mathematics.LinearAlgebra.Vector{`0},System.Nullable{`0})">
-  Solve(Vector&lt;T&gt;, T?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Solve.cs/#L35"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Solve(Vector&lt;T&gt;, T?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Solve.cs/#L35"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Solves the linear system <code>A·x = b</code> and returns <code>x</code>.
@@ -1851,11 +1858,11 @@ substitution for <code>y</code> in <code>L·y = P·b</code> followed by back sub
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_ToArray_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.ToArray*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_ToArray_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.ToArray*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_ToArray" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.ToArray">
-  ToArray()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L593"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">ToArray()</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L593"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts the matrix to a 2D array.</p>
@@ -1883,11 +1890,11 @@ substitution for <code>y</code> in <code>L·y = P·b</code> followed by back sub
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_ToString_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.ToString*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_ToString_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.ToString*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_ToString" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.ToString">
-  ToString()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L420"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">ToString()</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L420"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a string representation of the matrix.</p>
@@ -1915,11 +1922,11 @@ substitution for <code>y</code> in <code>L·y = P·b</code> followed by back sub
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_ToString_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.ToString*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_ToString_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.ToString*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_ToString_System_String_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.ToString(System.String)">
-  ToString(string?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L425"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">ToString(string?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L425"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a formatted string representation of the matrix.</p>
@@ -1952,11 +1959,11 @@ substitution for <code>y</code> in <code>L·y = P·b</code> followed by back sub
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_ToString_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.ToString*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_ToString_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.ToString*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_ToString_System_String_System_IFormatProvider_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.ToString(System.String,System.IFormatProvider)">
-  ToString(string?, IFormatProvider?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L444"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">ToString(string?, IFormatProvider?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L444"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a formatted string representation of the matrix using the specified format provider.</p>
@@ -2006,11 +2013,11 @@ element's own formatter alongside the numeric format.</p>
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_ToVectors_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.ToVectors*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_ToVectors_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.ToVectors*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_ToVectors" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.ToVectors">
-  ToVectors()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L402"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">ToVectors()</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L402"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts the matrix to an array of vectors.</p>
@@ -2039,11 +2046,11 @@ element's own formatter alongside the numeric format.</p>
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Transpose_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Transpose*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Transpose_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Transpose*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_Transpose" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Transpose">
-  Transpose()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L339"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Transpose()</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.cs/#L339"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the transpose of this matrix (rows and columns swapped).</p>
@@ -2072,11 +2079,11 @@ element's own formatter alongside the numeric format.</p>
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Zero_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Zero*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_Zero_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Zero*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_Zero_System_Int32_System_Int32_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.Zero(System.Int32,System.Int32)">
-  Zero(int, int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Factories.cs/#L28"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Zero(int, int)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Factories.cs/#L28"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a matrix of the specified dimensions with all elements set to zero.</p>
@@ -2117,11 +2124,11 @@ element's own formatter alongside the numeric format.</p>
 </h2>
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Addition_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Addition*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Addition_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Addition*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Addition_Utils_Mathematics_LinearAlgebra_Matrix__0__Utils_Mathematics_LinearAlgebra_Matrix__0__" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Addition(Utils.Mathematics.LinearAlgebra.Matrix{`0},Utils.Mathematics.LinearAlgebra.Matrix{`0})">
-  operator +(Matrix&lt;T&gt;, Matrix&lt;T&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L21"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">operator +(Matrix&lt;T&gt;, Matrix&lt;T&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L21"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Adds two matrices element-wise.</p>
@@ -2162,11 +2169,11 @@ element's own formatter alongside the numeric format.</p>
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Division_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Division*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Division_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Division*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Division_Utils_Mathematics_LinearAlgebra_Matrix__0___0_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Division(Utils.Mathematics.LinearAlgebra.Matrix{`0},`0)">
-  operator /(Matrix&lt;T&gt;, T)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L107"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">operator /(Matrix&lt;T&gt;, T)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L107"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Divides a matrix by a scalar. Not validated: this raw operator performs plain component-wise IEEE
@@ -2207,11 +2214,11 @@ than this primitive operator growing an arbitrary, undocumented &quot;near-zero&
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Equality_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Equality*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Equality_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Equality*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Equality_Utils_Mathematics_LinearAlgebra_Matrix__0__System_Object_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Equality(Utils.Mathematics.LinearAlgebra.Matrix{`0},System.Object)">
-  operator ==(Matrix&lt;T&gt;?, object?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L189"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">operator ==(Matrix&lt;T&gt;?, object?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L189"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Checks if the matrix is equal to an object.</p>
@@ -2246,11 +2253,11 @@ than this primitive operator growing an arbitrary, undocumented &quot;near-zero&
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Equality_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Equality*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Equality_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Equality*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Equality_Utils_Mathematics_LinearAlgebra_Matrix__0__Utils_Mathematics_LinearAlgebra_Matrix__0__" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Equality(Utils.Mathematics.LinearAlgebra.Matrix{`0},Utils.Mathematics.LinearAlgebra.Matrix{`0})">
-  operator ==(Matrix&lt;T&gt;?, Matrix&lt;T&gt;?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L179"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">operator ==(Matrix&lt;T&gt;?, Matrix&lt;T&gt;?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L179"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Checks if two matrices are equal.</p>
@@ -2285,11 +2292,11 @@ than this primitive operator growing an arbitrary, undocumented &quot;near-zero&
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Inequality_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Inequality*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Inequality_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Inequality*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Inequality_Utils_Mathematics_LinearAlgebra_Matrix__0__System_Object_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Inequality(Utils.Mathematics.LinearAlgebra.Matrix{`0},System.Object)">
-  operator !=(Matrix&lt;T&gt;?, object?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L194"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">operator !=(Matrix&lt;T&gt;?, object?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L194"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Checks if the matrix is not equal to an object.</p>
@@ -2324,11 +2331,11 @@ than this primitive operator growing an arbitrary, undocumented &quot;near-zero&
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Inequality_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Inequality*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Inequality_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Inequality*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Inequality_Utils_Mathematics_LinearAlgebra_Matrix__0__Utils_Mathematics_LinearAlgebra_Matrix__0__" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Inequality(Utils.Mathematics.LinearAlgebra.Matrix{`0},Utils.Mathematics.LinearAlgebra.Matrix{`0})">
-  operator !=(Matrix&lt;T&gt;?, Matrix&lt;T&gt;?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L184"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">operator !=(Matrix&lt;T&gt;?, Matrix&lt;T&gt;?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L184"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Checks if two matrices are not equal.</p>
@@ -2363,11 +2370,89 @@ than this primitive operator growing an arbitrary, undocumented &quot;near-zero&
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Multiply_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Multiply*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Multiply_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Multiply*" data-overload></a>
+
+  <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Multiply__0_Utils_Mathematics_LinearAlgebra_Matrix__0__" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Multiply(`0,Utils.Mathematics.LinearAlgebra.Matrix{`0})">
+    <span dir="auto">operator *(T, Matrix&lt;T&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L80"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Multiplies a matrix by a scalar.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static Matrix&lt;T&gt; operator *(T scalar, Matrix&lt;T&gt; matrix)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>scalar</code> <span class="xref">T</span></dt>
+    <dd></dd>
+    <dt><code>matrix</code> <a class="xref" href="Utils.Mathematics.LinearAlgebra.Matrix-1.html">Matrix</a>&lt;T&gt;</dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Utils.Mathematics.LinearAlgebra.Matrix-1.html">Matrix</a>&lt;T&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Multiply_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Multiply*" data-overload></a>
+
+  <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Multiply_Utils_Mathematics_LinearAlgebra_Matrix__0___0_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Multiply(Utils.Mathematics.LinearAlgebra.Matrix{`0},`0)">
+    <span dir="auto">operator *(Matrix&lt;T&gt;, T)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L96"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Multiplies a matrix by a scalar.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static Matrix&lt;T&gt; operator *(Matrix&lt;T&gt; matrix, T scalar)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>matrix</code> <a class="xref" href="Utils.Mathematics.LinearAlgebra.Matrix-1.html">Matrix</a>&lt;T&gt;</dt>
+    <dd></dd>
+    <dt><code>scalar</code> <span class="xref">T</span></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Utils.Mathematics.LinearAlgebra.Matrix-1.html">Matrix</a>&lt;T&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Multiply_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Multiply*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Multiply_Utils_Mathematics_LinearAlgebra_Matrix__0__Utils_Mathematics_LinearAlgebra_Matrix__0__" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Multiply(Utils.Mathematics.LinearAlgebra.Matrix{`0},Utils.Mathematics.LinearAlgebra.Matrix{`0})">
-  operator *(Matrix&lt;T&gt;, Matrix&lt;T&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L124"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">operator *(Matrix&lt;T&gt;, Matrix&lt;T&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L124"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Multiplies two matrices.</p>
@@ -2408,11 +2493,11 @@ than this primitive operator growing an arbitrary, undocumented &quot;near-zero&
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Multiply_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Multiply*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Multiply_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Multiply*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Multiply_Utils_Mathematics_LinearAlgebra_Matrix__0__Utils_Mathematics_LinearAlgebra_Vector__0__" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Multiply(Utils.Mathematics.LinearAlgebra.Matrix{`0},Utils.Mathematics.LinearAlgebra.Vector{`0})">
-  operator *(Matrix&lt;T&gt;, Vector&lt;T&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L151"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">operator *(Matrix&lt;T&gt;, Vector&lt;T&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L151"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Multiplies a matrix by a vector.</p>
@@ -2453,89 +2538,11 @@ than this primitive operator growing an arbitrary, undocumented &quot;near-zero&
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Multiply_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Multiply*"></a>
-
-  <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Multiply_Utils_Mathematics_LinearAlgebra_Matrix__0___0_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Multiply(Utils.Mathematics.LinearAlgebra.Matrix{`0},`0)">
-  operator *(Matrix&lt;T&gt;, T)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L96"><i class="bi bi-code-slash"></i></a>
-  </h3>
-
-  <div class="markdown level1 summary"><p>Multiplies a matrix by a scalar.</p>
-</div>
-  <div class="markdown level1 conceptual"></div>
-
-  <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static Matrix&lt;T&gt; operator *(Matrix&lt;T&gt; matrix, T scalar)</code></pre>
-  </div>
-
-  <h4 class="section">Parameters</h4>
-  <dl class="parameters">
-    <dt><code>matrix</code> <a class="xref" href="Utils.Mathematics.LinearAlgebra.Matrix-1.html">Matrix</a>&lt;T&gt;</dt>
-    <dd></dd>
-    <dt><code>scalar</code> <span class="xref">T</span></dt>
-    <dd></dd>
-  </dl>
-
-  <h4 class="section">Returns</h4>
-  <dl class="parameters">
-    <dt><a class="xref" href="Utils.Mathematics.LinearAlgebra.Matrix-1.html">Matrix</a>&lt;T&gt;</dt>
-    <dd></dd>
-  </dl>
-
-
-
-
-
-
-
-
-
-
-
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Multiply_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Multiply*"></a>
-
-  <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Multiply__0_Utils_Mathematics_LinearAlgebra_Matrix__0__" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Multiply(`0,Utils.Mathematics.LinearAlgebra.Matrix{`0})">
-  operator *(T, Matrix&lt;T&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L80"><i class="bi bi-code-slash"></i></a>
-  </h3>
-
-  <div class="markdown level1 summary"><p>Multiplies a matrix by a scalar.</p>
-</div>
-  <div class="markdown level1 conceptual"></div>
-
-  <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static Matrix&lt;T&gt; operator *(T scalar, Matrix&lt;T&gt; matrix)</code></pre>
-  </div>
-
-  <h4 class="section">Parameters</h4>
-  <dl class="parameters">
-    <dt><code>scalar</code> <span class="xref">T</span></dt>
-    <dd></dd>
-    <dt><code>matrix</code> <a class="xref" href="Utils.Mathematics.LinearAlgebra.Matrix-1.html">Matrix</a>&lt;T&gt;</dt>
-    <dd></dd>
-  </dl>
-
-  <h4 class="section">Returns</h4>
-  <dl class="parameters">
-    <dt><a class="xref" href="Utils.Mathematics.LinearAlgebra.Matrix-1.html">Matrix</a>&lt;T&gt;</dt>
-    <dd></dd>
-  </dl>
-
-
-
-
-
-
-
-
-
-
-
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Subtraction_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Subtraction*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Subtraction_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Subtraction*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_Subtraction_Utils_Mathematics_LinearAlgebra_Matrix__0__Utils_Mathematics_LinearAlgebra_Matrix__0__" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_Subtraction(Utils.Mathematics.LinearAlgebra.Matrix{`0},Utils.Mathematics.LinearAlgebra.Matrix{`0})">
-  operator -(Matrix&lt;T&gt;, Matrix&lt;T&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L43"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">operator -(Matrix&lt;T&gt;, Matrix&lt;T&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L43"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Subtracts one matrix from another element-wise.</p>
@@ -2576,11 +2583,11 @@ than this primitive operator growing an arbitrary, undocumented &quot;near-zero&
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_UnaryNegation_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_UnaryNegation*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_UnaryNegation_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_UnaryNegation*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_UnaryNegation_Utils_Mathematics_LinearAlgebra_Matrix__0__" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_UnaryNegation(Utils.Mathematics.LinearAlgebra.Matrix{`0})">
-  operator -(Matrix&lt;T&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L64"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">operator -(Matrix&lt;T&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L64"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Negates all elements of the matrix.</p>
@@ -2613,11 +2620,11 @@ than this primitive operator growing an arbitrary, undocumented &quot;near-zero&
 
 
 
-  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_UnaryPlus_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_UnaryPlus*"></a>
+  <a id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_UnaryPlus_" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_UnaryPlus*" data-overload></a>
 
   <h3 id="Utils_Mathematics_LinearAlgebra_Matrix_1_op_UnaryPlus_Utils_Mathematics_LinearAlgebra_Matrix__0__" data-uid="Utils.Mathematics.LinearAlgebra.Matrix`1.op_UnaryPlus(Utils.Mathematics.LinearAlgebra.Matrix{`0})">
-  operator +(Matrix&lt;T&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L174"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">operator +(Matrix&lt;T&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/LinearAlgebra/Matrix.Operators.cs/#L174"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the matrix itself (unary plus).</p>

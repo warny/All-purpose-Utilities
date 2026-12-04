@@ -23,10 +23,16 @@
       <meta name="loc:tocFilter" content="Filter by title">
       <meta name="loc:nextArticle" content="Next">
       <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
       <meta name="loc:themeLight" content="Light">
       <meta name="loc:themeDark" content="Dark">
       <meta name="loc:themeAuto" content="Auto">
       <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
       <meta name="loc:copy" content="Copy">
       <meta name="loc:downloadPdf" content="Download PDF">
 
@@ -89,7 +95,8 @@
 
 
   <h1 id="Utils_OData_ErrorReturnValue" data-uid="Utils.OData.ErrorReturnValue" class="text-break">
-Class ErrorReturnValue  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.OData/ReturnValue.cs/#L81"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Class ErrorReturnValue</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.OData/ReturnValue.cs/#L81"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -247,11 +254,11 @@ Class ErrorReturnValue  <a class="header-action link-secondary" title="View sour
 </h2>
 
 
-  <a id="Utils_OData_ErrorReturnValue__ctor_" data-uid="Utils.OData.ErrorReturnValue.#ctor*"></a>
+  <a id="Utils_OData_ErrorReturnValue__ctor_" data-uid="Utils.OData.ErrorReturnValue.#ctor*" data-overload></a>
 
   <h3 id="Utils_OData_ErrorReturnValue__ctor_System_Int32_System_String_" data-uid="Utils.OData.ErrorReturnValue.#ctor(System.Int32,System.String)">
-  ErrorReturnValue(int, string)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.OData/ReturnValue.cs/#L89"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">ErrorReturnValue(int, string)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.OData/ReturnValue.cs/#L89"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new <a class="xref" href="Utils.OData.ErrorReturnValue.html">ErrorReturnValue</a> with the given code and message.</p>
@@ -289,11 +296,11 @@ Class ErrorReturnValue  <a class="header-action link-secondary" title="View sour
 
 
 
-  <a id="Utils_OData_ErrorReturnValue__ctor_" data-uid="Utils.OData.ErrorReturnValue.#ctor*"></a>
+  <a id="Utils_OData_ErrorReturnValue__ctor_" data-uid="Utils.OData.ErrorReturnValue.#ctor*" data-overload></a>
 
   <h3 id="Utils_OData_ErrorReturnValue__ctor_System_Int32_System_String_Utils_OData_ODataErrorKind_System_Nullable_System_Int32__" data-uid="Utils.OData.ErrorReturnValue.#ctor(System.Int32,System.String,Utils.OData.ODataErrorKind,System.Nullable{System.Int32})">
-  ErrorReturnValue(int, string, ODataErrorKind, int?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.OData/ReturnValue.cs/#L102"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">ErrorReturnValue(int, string, ODataErrorKind, int?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.OData/ReturnValue.cs/#L102"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new <a class="xref" href="Utils.OData.ErrorReturnValue.html">ErrorReturnValue</a> with a code, message, error category, and optional HTTP status.</p>
@@ -341,11 +348,43 @@ Class ErrorReturnValue  <a class="header-action link-secondary" title="View sour
 </h2>
 
 
-  <a id="Utils_OData_ErrorReturnValue_HttpStatusCode_" data-uid="Utils.OData.ErrorReturnValue.HttpStatusCode*"></a>
+  <a id="Utils_OData_ErrorReturnValue_code_" data-uid="Utils.OData.ErrorReturnValue.code*" data-overload></a>
+
+  <h3 id="Utils_OData_ErrorReturnValue_code" data-uid="Utils.OData.ErrorReturnValue.code">
+    <span dir="auto">code</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.OData/ReturnValue.cs/#L118"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Application-specific or HTTP status code describing the failure.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int code { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Utils_OData_ErrorReturnValue_HttpStatusCode_" data-uid="Utils.OData.ErrorReturnValue.HttpStatusCode*" data-overload></a>
 
   <h3 id="Utils_OData_ErrorReturnValue_HttpStatusCode" data-uid="Utils.OData.ErrorReturnValue.HttpStatusCode">
-  HttpStatusCode
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.OData/ReturnValue.cs/#L133"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">HttpStatusCode</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.OData/ReturnValue.cs/#L133"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the HTTP status code associated with the failure when the error originates from an
@@ -374,11 +413,11 @@ HTTP response; otherwise <a href="https://learn.microsoft.com/dotnet/csharp/lang
 
 
 
-  <a id="Utils_OData_ErrorReturnValue_Kind_" data-uid="Utils.OData.ErrorReturnValue.Kind*"></a>
+  <a id="Utils_OData_ErrorReturnValue_Kind_" data-uid="Utils.OData.ErrorReturnValue.Kind*" data-overload></a>
 
   <h3 id="Utils_OData_ErrorReturnValue_Kind" data-uid="Utils.OData.ErrorReturnValue.Kind">
-  Kind
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.OData/ReturnValue.cs/#L127"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Kind</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.OData/ReturnValue.cs/#L127"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the category of the error, enabling callers to branch on the failure origin without
@@ -407,43 +446,11 @@ interpreting the numeric <a class="xref" href="Utils.OData.ErrorReturnValue.html
 
 
 
-  <a id="Utils_OData_ErrorReturnValue_code_" data-uid="Utils.OData.ErrorReturnValue.code*"></a>
-
-  <h3 id="Utils_OData_ErrorReturnValue_code" data-uid="Utils.OData.ErrorReturnValue.code">
-  code
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.OData/ReturnValue.cs/#L118"><i class="bi bi-code-slash"></i></a>
-  </h3>
-
-  <div class="markdown level1 summary"><p>Application-specific or HTTP status code describing the failure.</p>
-</div>
-  <div class="markdown level1 conceptual"></div>
-
-  <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public int code { get; }</code></pre>
-  </div>
-
-
-
-
-
-  <h4 class="section">Property Value</h4>
-  <dl class="parameters">
-    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
-    <dd></dd>
-  </dl>
-
-
-
-
-
-
-
-
-  <a id="Utils_OData_ErrorReturnValue_message_" data-uid="Utils.OData.ErrorReturnValue.message*"></a>
+  <a id="Utils_OData_ErrorReturnValue_message_" data-uid="Utils.OData.ErrorReturnValue.message*" data-overload></a>
 
   <h3 id="Utils_OData_ErrorReturnValue_message" data-uid="Utils.OData.ErrorReturnValue.message">
-  message
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.OData/ReturnValue.cs/#L121"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">message</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.OData/ReturnValue.cs/#L121"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Human-readable explanation of the error.</p>

@@ -23,10 +23,16 @@
       <meta name="loc:tocFilter" content="Filter by title">
       <meta name="loc:nextArticle" content="Next">
       <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
       <meta name="loc:themeLight" content="Light">
       <meta name="loc:themeDark" content="Dark">
       <meta name="loc:themeAuto" content="Auto">
       <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
       <meta name="loc:copy" content="Copy">
       <meta name="loc:downloadPdf" content="Download PDF">
 
@@ -89,7 +95,8 @@
 
 
   <h1 id="Utils_Mathematics_Polynomial_1" data-uid="Utils.Mathematics.Polynomial`1" class="text-break">
-Class Polynomial&lt;T&gt;  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L10"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Class Polynomial&lt;T&gt;</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L10"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -245,11 +252,11 @@ Coefficients are stored as <code>[a₀, a₁, …, aₙ]</code> representing <co
 </h2>
 
 
-  <a id="Utils_Mathematics_Polynomial_1__ctor_" data-uid="Utils.Mathematics.Polynomial`1.#ctor*"></a>
+  <a id="Utils_Mathematics_Polynomial_1__ctor_" data-uid="Utils.Mathematics.Polynomial`1.#ctor*" data-overload></a>
 
   <h3 id="Utils_Mathematics_Polynomial_1__ctor_System_Collections_Generic_IEnumerable__0__" data-uid="Utils.Mathematics.Polynomial`1.#ctor(System.Collections.Generic.IEnumerable{`0})">
-  Polynomial(params IEnumerable&lt;T&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L31"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Polynomial(params IEnumerable&lt;T&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L31"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a polynomial from its coefficients in ascending power order.
@@ -289,11 +296,11 @@ Trailing exact-zero coefficients are trimmed so the stored degree is minimal.</p
 </h2>
 
 
-  <a id="Utils_Mathematics_Polynomial_1_Degree_" data-uid="Utils.Mathematics.Polynomial`1.Degree*"></a>
+  <a id="Utils_Mathematics_Polynomial_1_Degree_" data-uid="Utils.Mathematics.Polynomial`1.Degree*" data-overload></a>
 
   <h3 id="Utils_Mathematics_Polynomial_1_Degree" data-uid="Utils.Mathematics.Polynomial`1.Degree">
-  Degree
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L19"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Degree</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L19"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the degree of the polynomial (highest power with a non-zero coefficient).</p>
@@ -321,11 +328,11 @@ Trailing exact-zero coefficients are trimmed so the stored degree is minimal.</p
 
 
 
-  <a id="Utils_Mathematics_Polynomial_1_Item_" data-uid="Utils.Mathematics.Polynomial`1.Item*"></a>
+  <a id="Utils_Mathematics_Polynomial_1_Item_" data-uid="Utils.Mathematics.Polynomial`1.Item*" data-overload></a>
 
   <h3 id="Utils_Mathematics_Polynomial_1_Item_System_Int32_" data-uid="Utils.Mathematics.Polynomial`1.Item(System.Int32)">
-  this[int]
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L23"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">this[int]</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L23"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the coefficient of xⁱ.</p>
@@ -363,11 +370,11 @@ Trailing exact-zero coefficients are trimmed so the stored degree is minimal.</p
 </h2>
 
 
-  <a id="Utils_Mathematics_Polynomial_1_ApproximatelyEquals_" data-uid="Utils.Mathematics.Polynomial`1.ApproximatelyEquals*"></a>
+  <a id="Utils_Mathematics_Polynomial_1_ApproximatelyEquals_" data-uid="Utils.Mathematics.Polynomial`1.ApproximatelyEquals*" data-overload></a>
 
   <h3 id="Utils_Mathematics_Polynomial_1_ApproximatelyEquals_Utils_Mathematics_Polynomial__0___0_" data-uid="Utils.Mathematics.Polynomial`1.ApproximatelyEquals(Utils.Mathematics.Polynomial{`0},`0)">
-  ApproximatelyEquals(Polynomial&lt;T&gt;?, T)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L243"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">ApproximatelyEquals(Polynomial&lt;T&gt;?, T)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L243"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Determines whether this polynomial is equal to <code class="paramref">other</code> within
@@ -414,11 +421,11 @@ approximate equality is not transitive in general and would violate the hash con
 
 
 
-  <a id="Utils_Mathematics_Polynomial_1_Derive_" data-uid="Utils.Mathematics.Polynomial`1.Derive*"></a>
+  <a id="Utils_Mathematics_Polynomial_1_Derive_" data-uid="Utils.Mathematics.Polynomial`1.Derive*" data-overload></a>
 
   <h3 id="Utils_Mathematics_Polynomial_1_Derive" data-uid="Utils.Mathematics.Polynomial`1.Derive">
-  Derive()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L86"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Derive()</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L86"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the formal derivative of this polynomial.</p>
@@ -447,11 +454,11 @@ approximate equality is not transitive in general and would violate the hash con
 
 
 
-  <a id="Utils_Mathematics_Polynomial_1_Equals_" data-uid="Utils.Mathematics.Polynomial`1.Equals*"></a>
+  <a id="Utils_Mathematics_Polynomial_1_Equals_" data-uid="Utils.Mathematics.Polynomial`1.Equals*" data-overload></a>
 
   <h3 id="Utils_Mathematics_Polynomial_1_Equals_System_Object_" data-uid="Utils.Mathematics.Polynomial`1.Equals(System.Object)">
-  Equals(object?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L255"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Equals(object?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L255"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Determines whether the specified object is equal to the current object.</p>
@@ -486,11 +493,11 @@ approximate equality is not transitive in general and would violate the hash con
 
 
 
-  <a id="Utils_Mathematics_Polynomial_1_Equals_" data-uid="Utils.Mathematics.Polynomial`1.Equals*"></a>
+  <a id="Utils_Mathematics_Polynomial_1_Equals_" data-uid="Utils.Mathematics.Polynomial`1.Equals*" data-overload></a>
 
   <h3 id="Utils_Mathematics_Polynomial_1_Equals_Utils_Mathematics_Polynomial__0__" data-uid="Utils.Mathematics.Polynomial`1.Equals(Utils.Mathematics.Polynomial{`0})">
-  Equals(Polynomial&lt;T&gt;?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L224"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Equals(Polynomial&lt;T&gt;?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L224"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Determines whether this polynomial is exactly equal to <code class="paramref">other</code>: same degree
@@ -529,11 +536,11 @@ differently, breaking the contract required by <a class="xref" href="https://lea
 
 
 
-  <a id="Utils_Mathematics_Polynomial_1_Evaluate_" data-uid="Utils.Mathematics.Polynomial`1.Evaluate*"></a>
+  <a id="Utils_Mathematics_Polynomial_1_Evaluate_" data-uid="Utils.Mathematics.Polynomial`1.Evaluate*" data-overload></a>
 
   <h3 id="Utils_Mathematics_Polynomial_1_Evaluate__0_" data-uid="Utils.Mathematics.Polynomial`1.Evaluate(`0)">
-  Evaluate(T)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L70"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Evaluate(T)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L70"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Evaluates the polynomial at <code class="paramref">x</code> using Horner's method.</p>
@@ -568,11 +575,11 @@ differently, breaking the contract required by <a class="xref" href="https://lea
 
 
 
-  <a id="Utils_Mathematics_Polynomial_1_FindRoot_" data-uid="Utils.Mathematics.Polynomial`1.FindRoot*"></a>
+  <a id="Utils_Mathematics_Polynomial_1_FindRoot_" data-uid="Utils.Mathematics.Polynomial`1.FindRoot*" data-overload></a>
 
   <h3 id="Utils_Mathematics_Polynomial_1_FindRoot__0_System_Int32_System_Nullable__0__" data-uid="Utils.Mathematics.Polynomial`1.FindRoot(`0,System.Int32,System.Nullable{`0})">
-  FindRoot(T, int, T?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L128"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">FindRoot(T, int, T?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L128"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Attempts to find a real root near <code class="paramref">initialGuess</code> using Newton–Raphson iteration.</p>
@@ -620,11 +627,11 @@ is not finite, or <code class="paramref">tolerance</code> is not finite and posi
 
 
 
-  <a id="Utils_Mathematics_Polynomial_1_GetHashCode_" data-uid="Utils.Mathematics.Polynomial`1.GetHashCode*"></a>
+  <a id="Utils_Mathematics_Polynomial_1_GetHashCode_" data-uid="Utils.Mathematics.Polynomial`1.GetHashCode*" data-overload></a>
 
   <h3 id="Utils_Mathematics_Polynomial_1_GetHashCode" data-uid="Utils.Mathematics.Polynomial`1.GetHashCode">
-  GetHashCode()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L258"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">GetHashCode()</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L258"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Serves as the default hash function.</p>
@@ -653,11 +660,11 @@ is not finite, or <code class="paramref">tolerance</code> is not finite and posi
 
 
 
-  <a id="Utils_Mathematics_Polynomial_1_Integrate_" data-uid="Utils.Mathematics.Polynomial`1.Integrate*"></a>
+  <a id="Utils_Mathematics_Polynomial_1_Integrate_" data-uid="Utils.Mathematics.Polynomial`1.Integrate*" data-overload></a>
 
   <h3 id="Utils_Mathematics_Polynomial_1_Integrate__0_" data-uid="Utils.Mathematics.Polynomial`1.Integrate(`0)">
-  Integrate(T)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L104"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Integrate(T)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L104"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns an antiderivative of this polynomial with the given integration constant.</p>
@@ -692,11 +699,11 @@ is not finite, or <code class="paramref">tolerance</code> is not finite and posi
 
 
 
-  <a id="Utils_Mathematics_Polynomial_1_ToString_" data-uid="Utils.Mathematics.Polynomial`1.ToString*"></a>
+  <a id="Utils_Mathematics_Polynomial_1_ToString_" data-uid="Utils.Mathematics.Polynomial`1.ToString*" data-overload></a>
 
   <h3 id="Utils_Mathematics_Polynomial_1_ToString" data-uid="Utils.Mathematics.Polynomial`1.ToString">
-  ToString()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L275"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">ToString()</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L275"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Renders the polynomial as e.g. <code>&quot;3x^2 - 2x + 1&quot;</code>: each term's sign is applied as a separator
@@ -733,11 +740,11 @@ rather than <code>&quot;1x&quot;</code>/<code>&quot;-1x&quot;</code>).</p>
 </h2>
 
 
-  <a id="Utils_Mathematics_Polynomial_1_op_Addition_" data-uid="Utils.Mathematics.Polynomial`1.op_Addition*"></a>
+  <a id="Utils_Mathematics_Polynomial_1_op_Addition_" data-uid="Utils.Mathematics.Polynomial`1.op_Addition*" data-overload></a>
 
   <h3 id="Utils_Mathematics_Polynomial_1_op_Addition_Utils_Mathematics_Polynomial__0__Utils_Mathematics_Polynomial__0__" data-uid="Utils.Mathematics.Polynomial`1.op_Addition(Utils.Mathematics.Polynomial{`0},Utils.Mathematics.Polynomial{`0})">
-  operator +(Polynomial&lt;T&gt;, Polynomial&lt;T&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L163"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">operator +(Polynomial&lt;T&gt;, Polynomial&lt;T&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L163"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the sum of two polynomials.</p>
@@ -772,89 +779,11 @@ rather than <code>&quot;1x&quot;</code>/<code>&quot;-1x&quot;</code>).</p>
 
 
 
-  <a id="Utils_Mathematics_Polynomial_1_op_Multiply_" data-uid="Utils.Mathematics.Polynomial`1.op_Multiply*"></a>
-
-  <h3 id="Utils_Mathematics_Polynomial_1_op_Multiply_Utils_Mathematics_Polynomial__0__Utils_Mathematics_Polynomial__0__" data-uid="Utils.Mathematics.Polynomial`1.op_Multiply(Utils.Mathematics.Polynomial{`0},Utils.Mathematics.Polynomial{`0})">
-  operator *(Polynomial&lt;T&gt;, Polynomial&lt;T&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L191"><i class="bi bi-code-slash"></i></a>
-  </h3>
-
-  <div class="markdown level1 summary"><p>Returns the product of two polynomials.</p>
-</div>
-  <div class="markdown level1 conceptual"></div>
-
-  <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static Polynomial&lt;T&gt; operator *(Polynomial&lt;T&gt; a, Polynomial&lt;T&gt; b)</code></pre>
-  </div>
-
-  <h4 class="section">Parameters</h4>
-  <dl class="parameters">
-    <dt><code>a</code> <a class="xref" href="Utils.Mathematics.Polynomial-1.html">Polynomial</a>&lt;T&gt;</dt>
-    <dd></dd>
-    <dt><code>b</code> <a class="xref" href="Utils.Mathematics.Polynomial-1.html">Polynomial</a>&lt;T&gt;</dt>
-    <dd></dd>
-  </dl>
-
-  <h4 class="section">Returns</h4>
-  <dl class="parameters">
-    <dt><a class="xref" href="Utils.Mathematics.Polynomial-1.html">Polynomial</a>&lt;T&gt;</dt>
-    <dd></dd>
-  </dl>
-
-
-
-
-
-
-
-
-
-
-
-  <a id="Utils_Mathematics_Polynomial_1_op_Multiply_" data-uid="Utils.Mathematics.Polynomial`1.op_Multiply*"></a>
-
-  <h3 id="Utils_Mathematics_Polynomial_1_op_Multiply_Utils_Mathematics_Polynomial__0___0_" data-uid="Utils.Mathematics.Polynomial`1.op_Multiply(Utils.Mathematics.Polynomial{`0},`0)">
-  operator *(Polynomial&lt;T&gt;, T)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L209"><i class="bi bi-code-slash"></i></a>
-  </h3>
-
-  <div class="markdown level1 summary"><p>Returns the polynomial scaled by a scalar.</p>
-</div>
-  <div class="markdown level1 conceptual"></div>
-
-  <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static Polynomial&lt;T&gt; operator *(Polynomial&lt;T&gt; p, T scalar)</code></pre>
-  </div>
-
-  <h4 class="section">Parameters</h4>
-  <dl class="parameters">
-    <dt><code>p</code> <a class="xref" href="Utils.Mathematics.Polynomial-1.html">Polynomial</a>&lt;T&gt;</dt>
-    <dd></dd>
-    <dt><code>scalar</code> <span class="xref">T</span></dt>
-    <dd></dd>
-  </dl>
-
-  <h4 class="section">Returns</h4>
-  <dl class="parameters">
-    <dt><a class="xref" href="Utils.Mathematics.Polynomial-1.html">Polynomial</a>&lt;T&gt;</dt>
-    <dd></dd>
-  </dl>
-
-
-
-
-
-
-
-
-
-
-
-  <a id="Utils_Mathematics_Polynomial_1_op_Multiply_" data-uid="Utils.Mathematics.Polynomial`1.op_Multiply*"></a>
+  <a id="Utils_Mathematics_Polynomial_1_op_Multiply_" data-uid="Utils.Mathematics.Polynomial`1.op_Multiply*" data-overload></a>
 
   <h3 id="Utils_Mathematics_Polynomial_1_op_Multiply__0_Utils_Mathematics_Polynomial__0__" data-uid="Utils.Mathematics.Polynomial`1.op_Multiply(`0,Utils.Mathematics.Polynomial{`0})">
-  operator *(T, Polynomial&lt;T&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L201"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">operator *(T, Polynomial&lt;T&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L201"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the polynomial scaled by a scalar.</p>
@@ -889,11 +818,89 @@ rather than <code>&quot;1x&quot;</code>/<code>&quot;-1x&quot;</code>).</p>
 
 
 
-  <a id="Utils_Mathematics_Polynomial_1_op_Subtraction_" data-uid="Utils.Mathematics.Polynomial`1.op_Subtraction*"></a>
+  <a id="Utils_Mathematics_Polynomial_1_op_Multiply_" data-uid="Utils.Mathematics.Polynomial`1.op_Multiply*" data-overload></a>
+
+  <h3 id="Utils_Mathematics_Polynomial_1_op_Multiply_Utils_Mathematics_Polynomial__0___0_" data-uid="Utils.Mathematics.Polynomial`1.op_Multiply(Utils.Mathematics.Polynomial{`0},`0)">
+    <span dir="auto">operator *(Polynomial&lt;T&gt;, T)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L209"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns the polynomial scaled by a scalar.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static Polynomial&lt;T&gt; operator *(Polynomial&lt;T&gt; p, T scalar)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>p</code> <a class="xref" href="Utils.Mathematics.Polynomial-1.html">Polynomial</a>&lt;T&gt;</dt>
+    <dd></dd>
+    <dt><code>scalar</code> <span class="xref">T</span></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Utils.Mathematics.Polynomial-1.html">Polynomial</a>&lt;T&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Utils_Mathematics_Polynomial_1_op_Multiply_" data-uid="Utils.Mathematics.Polynomial`1.op_Multiply*" data-overload></a>
+
+  <h3 id="Utils_Mathematics_Polynomial_1_op_Multiply_Utils_Mathematics_Polynomial__0__Utils_Mathematics_Polynomial__0__" data-uid="Utils.Mathematics.Polynomial`1.op_Multiply(Utils.Mathematics.Polynomial{`0},Utils.Mathematics.Polynomial{`0})">
+    <span dir="auto">operator *(Polynomial&lt;T&gt;, Polynomial&lt;T&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L191"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns the product of two polynomials.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static Polynomial&lt;T&gt; operator *(Polynomial&lt;T&gt; a, Polynomial&lt;T&gt; b)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>a</code> <a class="xref" href="Utils.Mathematics.Polynomial-1.html">Polynomial</a>&lt;T&gt;</dt>
+    <dd></dd>
+    <dt><code>b</code> <a class="xref" href="Utils.Mathematics.Polynomial-1.html">Polynomial</a>&lt;T&gt;</dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Utils.Mathematics.Polynomial-1.html">Polynomial</a>&lt;T&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Utils_Mathematics_Polynomial_1_op_Subtraction_" data-uid="Utils.Mathematics.Polynomial`1.op_Subtraction*" data-overload></a>
 
   <h3 id="Utils_Mathematics_Polynomial_1_op_Subtraction_Utils_Mathematics_Polynomial__0__Utils_Mathematics_Polynomial__0__" data-uid="Utils.Mathematics.Polynomial`1.op_Subtraction(Utils.Mathematics.Polynomial{`0},Utils.Mathematics.Polynomial{`0})">
-  operator -(Polynomial&lt;T&gt;, Polynomial&lt;T&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L177"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">operator -(Polynomial&lt;T&gt;, Polynomial&lt;T&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Polynomial.cs/#L177"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the difference of two polynomials.</p>

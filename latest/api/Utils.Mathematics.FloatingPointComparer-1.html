@@ -23,10 +23,16 @@
       <meta name="loc:tocFilter" content="Filter by title">
       <meta name="loc:nextArticle" content="Next">
       <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
       <meta name="loc:themeLight" content="Light">
       <meta name="loc:themeDark" content="Dark">
       <meta name="loc:themeAuto" content="Auto">
       <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
       <meta name="loc:copy" content="Copy">
       <meta name="loc:downloadPdf" content="Download PDF">
 
@@ -89,7 +95,8 @@
 
 
   <h1 id="Utils_Mathematics_FloatingPointComparer_1" data-uid="Utils.Mathematics.FloatingPointComparer`1" class="text-break">
-Class FloatingPointComparer&lt;T&gt;  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Mathematics/NumberComparer.cs/#L17"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Class FloatingPointComparer&lt;T&gt;</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Mathematics/NumberComparer.cs/#L17"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -262,44 +269,11 @@ or any algorithm that requires a total strict order.</p>
 </h2>
 
 
-  <a id="Utils_Mathematics_FloatingPointComparer_1__ctor_" data-uid="Utils.Mathematics.FloatingPointComparer`1.#ctor*"></a>
-
-  <h3 id="Utils_Mathematics_FloatingPointComparer_1__ctor_System_Int32_" data-uid="Utils.Mathematics.FloatingPointComparer`1.#ctor(System.Int32)">
-  FloatingPointComparer(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Mathematics/NumberComparer.cs/#L51"><i class="bi bi-code-slash"></i></a>
-  </h3>
-
-  <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Utils.Mathematics.FloatingPointComparer-1.html">FloatingPointComparer&lt;T&gt;</a> class using a decimal precision.</p>
-</div>
-  <div class="markdown level1 conceptual"></div>
-
-  <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public FloatingPointComparer(int precision)</code></pre>
-  </div>
-
-  <h4 class="section">Parameters</h4>
-  <dl class="parameters">
-    <dt><code>precision</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
-    <dd><p>The number of decimal places that must match.</p>
-</dd>
-  </dl>
-
-
-
-
-
-
-
-
-
-
-
-
-  <a id="Utils_Mathematics_FloatingPointComparer_1__ctor_" data-uid="Utils.Mathematics.FloatingPointComparer`1.#ctor*"></a>
+  <a id="Utils_Mathematics_FloatingPointComparer_1__ctor_" data-uid="Utils.Mathematics.FloatingPointComparer`1.#ctor*" data-overload></a>
 
   <h3 id="Utils_Mathematics_FloatingPointComparer_1__ctor__0_" data-uid="Utils.Mathematics.FloatingPointComparer`1.#ctor(`0)">
-  FloatingPointComparer(T)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Mathematics/NumberComparer.cs/#L60"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">FloatingPointComparer(T)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Mathematics/NumberComparer.cs/#L60"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Utils.Mathematics.FloatingPointComparer-1.html">FloatingPointComparer&lt;T&gt;</a> class with a custom interval.</p>
@@ -328,15 +302,48 @@ or any algorithm that requires a total strict order.</p>
 
 
 
+  <a id="Utils_Mathematics_FloatingPointComparer_1__ctor_" data-uid="Utils.Mathematics.FloatingPointComparer`1.#ctor*" data-overload></a>
+
+  <h3 id="Utils_Mathematics_FloatingPointComparer_1__ctor_System_Int32_" data-uid="Utils.Mathematics.FloatingPointComparer`1.#ctor(System.Int32)">
+    <span dir="auto">FloatingPointComparer(int)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Mathematics/NumberComparer.cs/#L51"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Utils.Mathematics.FloatingPointComparer-1.html">FloatingPointComparer&lt;T&gt;</a> class using a decimal precision.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public FloatingPointComparer(int precision)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>precision</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The number of decimal places that must match.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
   <h2 class="section" id="properties">Properties
 </h2>
 
 
-  <a id="Utils_Mathematics_FloatingPointComparer_1_Interval_" data-uid="Utils.Mathematics.FloatingPointComparer`1.Interval*"></a>
+  <a id="Utils_Mathematics_FloatingPointComparer_1_Interval_" data-uid="Utils.Mathematics.FloatingPointComparer`1.Interval*" data-overload></a>
 
   <h3 id="Utils_Mathematics_FloatingPointComparer_1_Interval" data-uid="Utils.Mathematics.FloatingPointComparer`1.Interval">
-  Interval
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Mathematics/NumberComparer.cs/#L25"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Interval</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Mathematics/NumberComparer.cs/#L25"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the tolerance interval used to consider two numbers equal.</p>
@@ -368,11 +375,11 @@ or any algorithm that requires a total strict order.</p>
 </h2>
 
 
-  <a id="Utils_Mathematics_FloatingPointComparer_1_Compare_" data-uid="Utils.Mathematics.FloatingPointComparer`1.Compare*"></a>
+  <a id="Utils_Mathematics_FloatingPointComparer_1_Compare_" data-uid="Utils.Mathematics.FloatingPointComparer`1.Compare*" data-overload></a>
 
   <h3 id="Utils_Mathematics_FloatingPointComparer_1_Compare__0__0_" data-uid="Utils.Mathematics.FloatingPointComparer`1.Compare(`0,`0)">
-  Compare(T, T)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Mathematics/NumberComparer.cs/#L75"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Compare(T, T)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Mathematics/NumberComparer.cs/#L75"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Compares two values, treating them as equal when their absolute difference is at most <a class="xref" href="Utils.Mathematics.FloatingPointComparer-1.html#Utils_Mathematics_FloatingPointComparer_1_Interval">Interval</a>.</p>
@@ -412,11 +419,11 @@ or any algorithm that requires a total strict order.</p>
 
 
 
-  <a id="Utils_Mathematics_FloatingPointComparer_1_ForPrecision_" data-uid="Utils.Mathematics.FloatingPointComparer`1.ForPrecision*"></a>
+  <a id="Utils_Mathematics_FloatingPointComparer_1_ForPrecision_" data-uid="Utils.Mathematics.FloatingPointComparer`1.ForPrecision*" data-overload></a>
 
   <h3 id="Utils_Mathematics_FloatingPointComparer_1_ForPrecision_System_Int32_" data-uid="Utils.Mathematics.FloatingPointComparer`1.ForPrecision(System.Int32)">
-  ForPrecision(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Mathematics/NumberComparer.cs/#L34"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">ForPrecision(int)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Mathematics/NumberComparer.cs/#L34"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a cached <a class="xref" href="Utils.Mathematics.FloatingPointComparer-1.html">FloatingPointComparer&lt;T&gt;</a> for the specified decimal <code class="paramref">precision</code>.

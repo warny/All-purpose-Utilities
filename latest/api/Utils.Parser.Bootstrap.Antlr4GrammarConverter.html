@@ -23,10 +23,16 @@
       <meta name="loc:tocFilter" content="Filter by title">
       <meta name="loc:nextArticle" content="Next">
       <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
       <meta name="loc:themeLight" content="Light">
       <meta name="loc:themeDark" content="Dark">
       <meta name="loc:themeAuto" content="Auto">
       <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
       <meta name="loc:copy" content="Copy">
       <meta name="loc:downloadPdf" content="Download PDF">
 
@@ -89,7 +95,8 @@
 
 
   <h1 id="Utils_Parser_Bootstrap_Antlr4GrammarConverter" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter" class="text-break">
-Class Antlr4GrammarConverter  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Bootstrap/Antlr4GrammarConverter.cs/#L28"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Class Antlr4GrammarConverter</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Bootstrap/Antlr4GrammarConverter.cs/#L28"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -246,11 +253,11 @@ the complete pipeline: tokenize → parse → convert → resolve.
 </h2>
 
 
-  <a id="Utils_Parser_Bootstrap_Antlr4GrammarConverter__ctor_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.#ctor*"></a>
+  <a id="Utils_Parser_Bootstrap_Antlr4GrammarConverter__ctor_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.#ctor*" data-overload></a>
 
   <h3 id="Utils_Parser_Bootstrap_Antlr4GrammarConverter__ctor_System_String_Utils_Parser_Diagnostics_DiagnosticBag_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.#ctor(System.String,Utils.Parser.Diagnostics.DiagnosticBag)">
-  Antlr4GrammarConverter(string, DiagnosticBag?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Bootstrap/Antlr4GrammarConverter.cs/#L37"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Antlr4GrammarConverter(string, DiagnosticBag?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Bootstrap/Antlr4GrammarConverter.cs/#L37"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initialises a new converter instance. The <code class="paramref">sourceText</code> parameter is reserved for future use.</p>
@@ -285,11 +292,11 @@ the complete pipeline: tokenize → parse → convert → resolve.
 </h2>
 
 
-  <a id="Utils_Parser_Bootstrap_Antlr4GrammarConverter_Compile_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.Compile*"></a>
+  <a id="Utils_Parser_Bootstrap_Antlr4GrammarConverter_Compile_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.Compile*" data-overload></a>
 
   <h3 id="Utils_Parser_Bootstrap_Antlr4GrammarConverter_Compile_System_String_Utils_Parser_Diagnostics_DiagnosticBag_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.Compile(System.String,Utils.Parser.Diagnostics.DiagnosticBag)">
-  Compile(string, DiagnosticBag?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Bootstrap/Antlr4GrammarConverter.cs/#L56"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Compile(string, DiagnosticBag?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Bootstrap/Antlr4GrammarConverter.cs/#L56"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Convenience factory: compiles <code class="paramref">grammarText</code> into a
@@ -336,11 +343,11 @@ Equivalent to <code>new CompiledGrammar(Antlr4GrammarConverter.Parse(grammarText
 
 
 
-  <a id="Utils_Parser_Bootstrap_Antlr4GrammarConverter_Compile_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.Compile*"></a>
+  <a id="Utils_Parser_Bootstrap_Antlr4GrammarConverter_Compile_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.Compile*" data-overload></a>
 
   <h3 id="Utils_Parser_Bootstrap_Antlr4GrammarConverter_Compile_System_String_Utils_Parser_Runtime_IParserActionExecutor_Utils_Parser_Diagnostics_DiagnosticBag_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.Compile(System.String,Utils.Parser.Runtime.IParserActionExecutor,Utils.Parser.Diagnostics.DiagnosticBag)">
-  Compile(string, IParserActionExecutor, DiagnosticBag?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Bootstrap/Antlr4GrammarConverter.cs/#L83"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Compile(string, IParserActionExecutor, DiagnosticBag?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Bootstrap/Antlr4GrammarConverter.cs/#L83"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Convenience factory: compiles <code class="paramref">grammarText</code> and configures
@@ -382,11 +389,11 @@ parser embedded action handling with <code class="paramref">parserActionExecutor
 
 
 
-  <a id="Utils_Parser_Bootstrap_Antlr4GrammarConverter_Compile_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.Compile*"></a>
+  <a id="Utils_Parser_Bootstrap_Antlr4GrammarConverter_Compile_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.Compile*" data-overload></a>
 
   <h3 id="Utils_Parser_Bootstrap_Antlr4GrammarConverter_Compile_System_String_Utils_Parser_Runtime_ISemanticPredicateEvaluator_Utils_Parser_Diagnostics_DiagnosticBag_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.Compile(System.String,Utils.Parser.Runtime.ISemanticPredicateEvaluator,Utils.Parser.Diagnostics.DiagnosticBag)">
-  Compile(string, ISemanticPredicateEvaluator, DiagnosticBag?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Bootstrap/Antlr4GrammarConverter.cs/#L67"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Compile(string, ISemanticPredicateEvaluator, DiagnosticBag?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Bootstrap/Antlr4GrammarConverter.cs/#L67"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Convenience factory: compiles <code class="paramref">grammarText</code> and configures
@@ -428,11 +435,11 @@ semantic predicate evaluation with <code class="paramref">semanticPredicateEvalu
 
 
 
-  <a id="Utils_Parser_Bootstrap_Antlr4GrammarConverter_Compile_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.Compile*"></a>
+  <a id="Utils_Parser_Bootstrap_Antlr4GrammarConverter_Compile_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.Compile*" data-overload></a>
 
   <h3 id="Utils_Parser_Bootstrap_Antlr4GrammarConverter_Compile_System_String_Utils_Parser_Runtime_ISemanticPredicateEvaluator_Utils_Parser_Runtime_IParserActionExecutor_Utils_Parser_Diagnostics_DiagnosticBag_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.Compile(System.String,Utils.Parser.Runtime.ISemanticPredicateEvaluator,Utils.Parser.Runtime.IParserActionExecutor,Utils.Parser.Diagnostics.DiagnosticBag)">
-  Compile(string, ISemanticPredicateEvaluator, IParserActionExecutor, DiagnosticBag?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Bootstrap/Antlr4GrammarConverter.cs/#L100"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Compile(string, ISemanticPredicateEvaluator, IParserActionExecutor, DiagnosticBag?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Bootstrap/Antlr4GrammarConverter.cs/#L100"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Convenience factory: compiles <code class="paramref">grammarText</code> and configures explicit
@@ -477,11 +484,11 @@ semantic predicate and parser action execution policies.</p>
 
 
 
-  <a id="Utils_Parser_Bootstrap_Antlr4GrammarConverter_Convert_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.Convert*"></a>
+  <a id="Utils_Parser_Bootstrap_Antlr4GrammarConverter_Convert_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.Convert*" data-overload></a>
 
   <h3 id="Utils_Parser_Bootstrap_Antlr4GrammarConverter_Convert_Utils_Parser_Runtime_ParseNode_Utils_Parser_Diagnostics_DiagnosticBag_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.Convert(Utils.Parser.Runtime.ParseNode,Utils.Parser.Diagnostics.DiagnosticBag)">
-  Convert(ParseNode, DiagnosticBag?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Bootstrap/Antlr4GrammarConverter.cs/#L186"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Convert(ParseNode, DiagnosticBag?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Bootstrap/Antlr4GrammarConverter.cs/#L186"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a parse tree whose root is a <code>grammarSpec</code> node into a
@@ -525,11 +532,11 @@ fully-resolved <a class="xref" href="Utils.Parser.Model.ParserDefinition.html">P
 
 
 
-  <a id="Utils_Parser_Bootstrap_Antlr4GrammarConverter_Convert_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.Convert*"></a>
+  <a id="Utils_Parser_Bootstrap_Antlr4GrammarConverter_Convert_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.Convert*" data-overload></a>
 
   <h3 id="Utils_Parser_Bootstrap_Antlr4GrammarConverter_Convert_Utils_Parser_Runtime_ParseNode_Utils_Parser_Diagnostics_DiagnosticBag_System_Boolean_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.Convert(Utils.Parser.Runtime.ParseNode,Utils.Parser.Diagnostics.DiagnosticBag,System.Boolean)">
-  Convert(ParseNode, DiagnosticBag?, bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Bootstrap/Antlr4GrammarConverter.cs/#L196"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Convert(ParseNode, DiagnosticBag?, bool)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Bootstrap/Antlr4GrammarConverter.cs/#L196"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a parse tree whose root is a <code>grammarSpec</code> node into a parser definition.</p>
@@ -570,11 +577,11 @@ fully-resolved <a class="xref" href="Utils.Parser.Model.ParserDefinition.html">P
 
 
 
-  <a id="Utils_Parser_Bootstrap_Antlr4GrammarConverter_Parse_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.Parse*"></a>
+  <a id="Utils_Parser_Bootstrap_Antlr4GrammarConverter_Parse_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.Parse*" data-overload></a>
 
   <h3 id="Utils_Parser_Bootstrap_Antlr4GrammarConverter_Parse_System_String_Utils_Parser_Diagnostics_DiagnosticBag_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.Parse(System.String,Utils.Parser.Diagnostics.DiagnosticBag)">
-  Parse(string, DiagnosticBag?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Bootstrap/Antlr4GrammarConverter.cs/#L127"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Parse(string, DiagnosticBag?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Bootstrap/Antlr4GrammarConverter.cs/#L127"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Full pipeline: ANTLR4 grammar text → resolved <a class="xref" href="Utils.Parser.Model.ParserDefinition.html">ParserDefinition</a>.</p>
@@ -618,11 +625,11 @@ fully-resolved <a class="xref" href="Utils.Parser.Model.ParserDefinition.html">P
 
 
 
-  <a id="Utils_Parser_Bootstrap_Antlr4GrammarConverter_ParseUnresolved_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.ParseUnresolved*"></a>
+  <a id="Utils_Parser_Bootstrap_Antlr4GrammarConverter_ParseUnresolved_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.ParseUnresolved*" data-overload></a>
 
   <h3 id="Utils_Parser_Bootstrap_Antlr4GrammarConverter_ParseUnresolved_System_String_Utils_Parser_Diagnostics_DiagnosticBag_" data-uid="Utils.Parser.Bootstrap.Antlr4GrammarConverter.ParseUnresolved(System.String,Utils.Parser.Diagnostics.DiagnosticBag)">
-  ParseUnresolved(string, DiagnosticBag?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Bootstrap/Antlr4GrammarConverter.cs/#L136"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">ParseUnresolved(string, DiagnosticBag?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Bootstrap/Antlr4GrammarConverter.cs/#L136"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Parses an ANTLR4 grammar text without running final cross-rule resolution.</p>

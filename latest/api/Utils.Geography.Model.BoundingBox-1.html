@@ -23,10 +23,16 @@
       <meta name="loc:tocFilter" content="Filter by title">
       <meta name="loc:nextArticle" content="Next">
       <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
       <meta name="loc:themeLight" content="Light">
       <meta name="loc:themeDark" content="Dark">
       <meta name="loc:themeAuto" content="Auto">
       <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
       <meta name="loc:copy" content="Copy">
       <meta name="loc:downloadPdf" content="Download PDF">
 
@@ -89,7 +95,8 @@
 
 
   <h1 id="Utils_Geography_Model_BoundingBox_1" data-uid="Utils.Geography.Model.BoundingBox`1" class="text-break">
-Class BoundingBox&lt;T&gt;  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L27"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Class BoundingBox&lt;T&gt;</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L27"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -259,59 +266,11 @@ boxes (e.g. [170°, 180°] and [-180°, -170°]) and union the results.
 </h2>
 
 
-  <a id="Utils_Geography_Model_BoundingBox_1__ctor_" data-uid="Utils.Geography.Model.BoundingBox`1.#ctor*"></a>
-
-  <h3 id="Utils_Geography_Model_BoundingBox_1__ctor_System_String_System_String_System_String_System_String_" data-uid="Utils.Geography.Model.BoundingBox`1.#ctor(System.String,System.String,System.String,System.String)">
-  BoundingBox(string, string, string, string)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L82"><i class="bi bi-code-slash"></i></a>
-  </h3>
-
-  <div class="markdown level1 summary"><p>Creates a <a class="xref" href="Utils.Geography.Model.BoundingBox-1.html">BoundingBox&lt;T&gt;</a> from four latitude/longitude strings.</p>
-</div>
-  <div class="markdown level1 conceptual"></div>
-
-  <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public BoundingBox(string minLatitude, string minLongitude, string maxLatitude, string maxLongitude)</code></pre>
-  </div>
-
-  <h4 class="section">Parameters</h4>
-  <dl class="parameters">
-    <dt><code>minLatitude</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
-    <dd><p>Minimum latitude string.</p>
-</dd>
-    <dt><code>minLongitude</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
-    <dd><p>Minimum longitude string.</p>
-</dd>
-    <dt><code>maxLatitude</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
-    <dd><p>Maximum latitude string.</p>
-</dd>
-    <dt><code>maxLongitude</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
-    <dd><p>Maximum longitude string.</p>
-</dd>
-  </dl>
-
-
-
-
-
-
-
-
-
-  <h4 class="section">Exceptions</h4>
-  <dl class="parameters">
-    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
-    <dd><p>If any coordinate is invalid or the bounding box is invalid.</p>
-</dd>
-  </dl>
-
-
-
-  <a id="Utils_Geography_Model_BoundingBox_1__ctor_" data-uid="Utils.Geography.Model.BoundingBox`1.#ctor*"></a>
+  <a id="Utils_Geography_Model_BoundingBox_1__ctor_" data-uid="Utils.Geography.Model.BoundingBox`1.#ctor*" data-overload></a>
 
   <h3 id="Utils_Geography_Model_BoundingBox_1__ctor__0__0__0__0_" data-uid="Utils.Geography.Model.BoundingBox`1.#ctor(`0,`0,`0,`0)">
-  BoundingBox(T, T, T, T)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L100"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">BoundingBox(T, T, T, T)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L100"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a <a class="xref" href="Utils.Geography.Model.BoundingBox-1.html">BoundingBox&lt;T&gt;</a> from four numeric coordinates.</p>
@@ -355,15 +314,63 @@ boxes (e.g. [170°, 180°] and [-180°, -170°]) and union the results.
 
 
 
+  <a id="Utils_Geography_Model_BoundingBox_1__ctor_" data-uid="Utils.Geography.Model.BoundingBox`1.#ctor*" data-overload></a>
+
+  <h3 id="Utils_Geography_Model_BoundingBox_1__ctor_System_String_System_String_System_String_System_String_" data-uid="Utils.Geography.Model.BoundingBox`1.#ctor(System.String,System.String,System.String,System.String)">
+    <span dir="auto">BoundingBox(string, string, string, string)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L82"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Creates a <a class="xref" href="Utils.Geography.Model.BoundingBox-1.html">BoundingBox&lt;T&gt;</a> from four latitude/longitude strings.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public BoundingBox(string minLatitude, string minLongitude, string maxLatitude, string maxLongitude)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>minLatitude</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>Minimum latitude string.</p>
+</dd>
+    <dt><code>minLongitude</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>Minimum longitude string.</p>
+</dd>
+    <dt><code>maxLatitude</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>Maximum latitude string.</p>
+</dd>
+    <dt><code>maxLongitude</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>Maximum longitude string.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>If any coordinate is invalid or the bounding box is invalid.</p>
+</dd>
+  </dl>
+
+
+
   <h2 class="section" id="properties">Properties
 </h2>
 
 
-  <a id="Utils_Geography_Model_BoundingBox_1_LatitudeSpan_" data-uid="Utils.Geography.Model.BoundingBox`1.LatitudeSpan*"></a>
+  <a id="Utils_Geography_Model_BoundingBox_1_LatitudeSpan_" data-uid="Utils.Geography.Model.BoundingBox`1.LatitudeSpan*" data-overload></a>
 
   <h3 id="Utils_Geography_Model_BoundingBox_1_LatitudeSpan" data-uid="Utils.Geography.Model.BoundingBox`1.LatitudeSpan">
-  LatitudeSpan
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L175"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">LatitudeSpan</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L175"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the latitude span of this bounding box in degrees.</p>
@@ -391,11 +398,11 @@ boxes (e.g. [170°, 180°] and [-180°, -170°]) and union the results.
 
 
 
-  <a id="Utils_Geography_Model_BoundingBox_1_LongitudeSpan_" data-uid="Utils.Geography.Model.BoundingBox`1.LongitudeSpan*"></a>
+  <a id="Utils_Geography_Model_BoundingBox_1_LongitudeSpan_" data-uid="Utils.Geography.Model.BoundingBox`1.LongitudeSpan*" data-overload></a>
 
   <h3 id="Utils_Geography_Model_BoundingBox_1_LongitudeSpan" data-uid="Utils.Geography.Model.BoundingBox`1.LongitudeSpan">
-  LongitudeSpan
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L180"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">LongitudeSpan</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L180"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the longitude span of this bounding box in degrees.</p>
@@ -423,11 +430,11 @@ boxes (e.g. [170°, 180°] and [-180°, -170°]) and union the results.
 
 
 
-  <a id="Utils_Geography_Model_BoundingBox_1_MaxLatitude_" data-uid="Utils.Geography.Model.BoundingBox`1.MaxLatitude*"></a>
+  <a id="Utils_Geography_Model_BoundingBox_1_MaxLatitude_" data-uid="Utils.Geography.Model.BoundingBox`1.MaxLatitude*" data-overload></a>
 
   <h3 id="Utils_Geography_Model_BoundingBox_1_MaxLatitude" data-uid="Utils.Geography.Model.BoundingBox`1.MaxLatitude">
-  MaxLatitude
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L57"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">MaxLatitude</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L57"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>The maximum latitude coordinate of this bounding box in degrees.</p>
@@ -455,11 +462,11 @@ boxes (e.g. [170°, 180°] and [-180°, -170°]) and union the results.
 
 
 
-  <a id="Utils_Geography_Model_BoundingBox_1_MaxLongitude_" data-uid="Utils.Geography.Model.BoundingBox`1.MaxLongitude*"></a>
+  <a id="Utils_Geography_Model_BoundingBox_1_MaxLongitude_" data-uid="Utils.Geography.Model.BoundingBox`1.MaxLongitude*" data-overload></a>
 
   <h3 id="Utils_Geography_Model_BoundingBox_1_MaxLongitude" data-uid="Utils.Geography.Model.BoundingBox`1.MaxLongitude">
-  MaxLongitude
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L62"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">MaxLongitude</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L62"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>The maximum longitude coordinate of this bounding box in degrees.</p>
@@ -487,11 +494,11 @@ boxes (e.g. [170°, 180°] and [-180°, -170°]) and union the results.
 
 
 
-  <a id="Utils_Geography_Model_BoundingBox_1_MinLatitude_" data-uid="Utils.Geography.Model.BoundingBox`1.MinLatitude*"></a>
+  <a id="Utils_Geography_Model_BoundingBox_1_MinLatitude_" data-uid="Utils.Geography.Model.BoundingBox`1.MinLatitude*" data-overload></a>
 
   <h3 id="Utils_Geography_Model_BoundingBox_1_MinLatitude" data-uid="Utils.Geography.Model.BoundingBox`1.MinLatitude">
-  MinLatitude
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L67"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">MinLatitude</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L67"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>The minimum latitude coordinate of this bounding box in degrees.</p>
@@ -519,11 +526,11 @@ boxes (e.g. [170°, 180°] and [-180°, -170°]) and union the results.
 
 
 
-  <a id="Utils_Geography_Model_BoundingBox_1_MinLongitude_" data-uid="Utils.Geography.Model.BoundingBox`1.MinLongitude*"></a>
+  <a id="Utils_Geography_Model_BoundingBox_1_MinLongitude_" data-uid="Utils.Geography.Model.BoundingBox`1.MinLongitude*" data-overload></a>
 
   <h3 id="Utils_Geography_Model_BoundingBox_1_MinLongitude" data-uid="Utils.Geography.Model.BoundingBox`1.MinLongitude">
-  MinLongitude
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L72"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">MinLongitude</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L72"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>The minimum longitude coordinate of this bounding box in degrees.</p>
@@ -555,11 +562,11 @@ boxes (e.g. [170°, 180°] and [-180°, -170°]) and union the results.
 </h2>
 
 
-  <a id="Utils_Geography_Model_BoundingBox_1_Contains_" data-uid="Utils.Geography.Model.BoundingBox`1.Contains*"></a>
+  <a id="Utils_Geography_Model_BoundingBox_1_Contains_" data-uid="Utils.Geography.Model.BoundingBox`1.Contains*" data-overload></a>
 
   <h3 id="Utils_Geography_Model_BoundingBox_1_Contains_Utils_Geography_Model_GeoPoint__0__" data-uid="Utils.Geography.Model.BoundingBox`1.Contains(Utils.Geography.Model.GeoPoint{`0})">
-  Contains(GeoPoint&lt;T&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L140"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Contains(GeoPoint&lt;T&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L140"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Determines if this bounding box contains the given <code class="paramref">geoPoint</code>.</p>
@@ -594,11 +601,11 @@ boxes (e.g. [170°, 180°] and [-180°, -170°]) and union the results.
 
 
 
-  <a id="Utils_Geography_Model_BoundingBox_1_Equals_" data-uid="Utils.Geography.Model.BoundingBox`1.Equals*"></a>
+  <a id="Utils_Geography_Model_BoundingBox_1_Equals_" data-uid="Utils.Geography.Model.BoundingBox`1.Equals*" data-overload></a>
 
   <h3 id="Utils_Geography_Model_BoundingBox_1_Equals_System_Object_" data-uid="Utils.Geography.Model.BoundingBox`1.Equals(System.Object)">
-  Equals(object?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L201"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Equals(object?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L201"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Determines whether the specified object is equal to the current bounding box.</p>
@@ -633,11 +640,11 @@ boxes (e.g. [170°, 180°] and [-180°, -170°]) and union the results.
 
 
 
-  <a id="Utils_Geography_Model_BoundingBox_1_Equals_" data-uid="Utils.Geography.Model.BoundingBox`1.Equals*"></a>
+  <a id="Utils_Geography_Model_BoundingBox_1_Equals_" data-uid="Utils.Geography.Model.BoundingBox`1.Equals*" data-overload></a>
 
   <h3 id="Utils_Geography_Model_BoundingBox_1_Equals_Utils_Geography_Model_BoundingBox__0__" data-uid="Utils.Geography.Model.BoundingBox`1.Equals(Utils.Geography.Model.BoundingBox{`0})">
-  Equals(BoundingBox&lt;T&gt;?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L187"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Equals(BoundingBox&lt;T&gt;?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L187"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Determines whether the specified bounding box has the same boundaries as the current instance.</p>
@@ -672,11 +679,11 @@ boxes (e.g. [170°, 180°] and [-180°, -170°]) and union the results.
 
 
 
-  <a id="Utils_Geography_Model_BoundingBox_1_FromString_" data-uid="Utils.Geography.Model.BoundingBox`1.FromString*"></a>
+  <a id="Utils_Geography_Model_BoundingBox_1_FromString_" data-uid="Utils.Geography.Model.BoundingBox`1.FromString*" data-overload></a>
 
   <h3 id="Utils_Geography_Model_BoundingBox_1_FromString_System_String_" data-uid="Utils.Geography.Model.BoundingBox`1.FromString(System.String)">
-  FromString(string)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L37"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">FromString(string)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L37"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a new <a class="xref" href="Utils.Geography.Model.BoundingBox-1.html">BoundingBox&lt;T&gt;</a> from a comma-separated string of coordinates in the order
@@ -718,11 +725,11 @@ boxes (e.g. [170°, 180°] and [-180°, -170°]) and union the results.
 
 
 
-  <a id="Utils_Geography_Model_BoundingBox_1_GetCenterpoint_" data-uid="Utils.Geography.Model.BoundingBox`1.GetCenterpoint*"></a>
+  <a id="Utils_Geography_Model_BoundingBox_1_GetCenterpoint_" data-uid="Utils.Geography.Model.BoundingBox`1.GetCenterpoint*" data-overload></a>
 
   <h3 id="Utils_Geography_Model_BoundingBox_1_GetCenterpoint" data-uid="Utils.Geography.Model.BoundingBox`1.GetCenterpoint">
-  GetCenterpoint()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L164"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">GetCenterpoint()</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L164"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a new <a class="xref" href="Utils.Geography.Model.GeoPoint-1.html">GeoPoint&lt;T&gt;</a> at the center of this bounding box.</p>
@@ -751,11 +758,11 @@ boxes (e.g. [170°, 180°] and [-180°, -170°]) and union the results.
 
 
 
-  <a id="Utils_Geography_Model_BoundingBox_1_GetHashCode_" data-uid="Utils.Geography.Model.BoundingBox`1.GetHashCode*"></a>
+  <a id="Utils_Geography_Model_BoundingBox_1_GetHashCode_" data-uid="Utils.Geography.Model.BoundingBox`1.GetHashCode*" data-overload></a>
 
   <h3 id="Utils_Geography_Model_BoundingBox_1_GetHashCode" data-uid="Utils.Geography.Model.BoundingBox`1.GetHashCode">
-  GetHashCode()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L211"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">GetHashCode()</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L211"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a hash code for the current bounding box.</p>
@@ -784,11 +791,11 @@ boxes (e.g. [170°, 180°] and [-180°, -170°]) and union the results.
 
 
 
-  <a id="Utils_Geography_Model_BoundingBox_1_Intersects_" data-uid="Utils.Geography.Model.BoundingBox`1.Intersects*"></a>
+  <a id="Utils_Geography_Model_BoundingBox_1_Intersects_" data-uid="Utils.Geography.Model.BoundingBox`1.Intersects*" data-overload></a>
 
   <h3 id="Utils_Geography_Model_BoundingBox_1_Intersects_Utils_Geography_Model_BoundingBox__0__" data-uid="Utils.Geography.Model.BoundingBox`1.Intersects(Utils.Geography.Model.BoundingBox{`0})">
-  Intersects(BoundingBox&lt;T&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L151"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Intersects(BoundingBox&lt;T&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L151"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Checks if this <a class="xref" href="Utils.Geography.Model.BoundingBox-1.html">BoundingBox&lt;T&gt;</a> intersects with another one.</p>
@@ -823,11 +830,11 @@ boxes (e.g. [170°, 180°] and [-180°, -170°]) and union the results.
 
 
 
-  <a id="Utils_Geography_Model_BoundingBox_1_ToString_" data-uid="Utils.Geography.Model.BoundingBox`1.ToString*"></a>
+  <a id="Utils_Geography_Model_BoundingBox_1_ToString_" data-uid="Utils.Geography.Model.BoundingBox`1.ToString*" data-overload></a>
 
   <h3 id="Utils_Geography_Model_BoundingBox_1_ToString" data-uid="Utils.Geography.Model.BoundingBox`1.ToString">
-  ToString()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L224"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">ToString()</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L224"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a parseable representation of this bounding box in the order
@@ -860,11 +867,11 @@ For a human-readable labeled representation use <code>ToString(&quot;L&quot;)</c
 
 
 
-  <a id="Utils_Geography_Model_BoundingBox_1_ToString_" data-uid="Utils.Geography.Model.BoundingBox`1.ToString*"></a>
+  <a id="Utils_Geography_Model_BoundingBox_1_ToString_" data-uid="Utils.Geography.Model.BoundingBox`1.ToString*" data-overload></a>
 
   <h3 id="Utils_Geography_Model_BoundingBox_1_ToString_System_String_" data-uid="Utils.Geography.Model.BoundingBox`1.ToString(System.String)">
-  ToString(string)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L236"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">ToString(string)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L236"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a string that represents this bounding box in a given format and culture.</p>
@@ -901,11 +908,11 @@ that is <em>not</em> parseable by <a class="xref" href="Utils.Geography.Model.Bo
 
 
 
-  <a id="Utils_Geography_Model_BoundingBox_1_ToString_" data-uid="Utils.Geography.Model.BoundingBox`1.ToString*"></a>
+  <a id="Utils_Geography_Model_BoundingBox_1_ToString_" data-uid="Utils.Geography.Model.BoundingBox`1.ToString*" data-overload></a>
 
   <h3 id="Utils_Geography_Model_BoundingBox_1_ToString_System_String_System_IFormatProvider_" data-uid="Utils.Geography.Model.BoundingBox`1.ToString(System.String,System.IFormatProvider)">
-  ToString(string?, IFormatProvider?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L248"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">ToString(string?, IFormatProvider?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L248"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a string that represents this bounding box in a given format and culture.</p>
@@ -949,11 +956,11 @@ that is <em>not</em> parseable by <a class="xref" href="Utils.Geography.Model.Bo
 </h2>
 
 
-  <a id="Utils_Geography_Model_BoundingBox_1_op_Equality_" data-uid="Utils.Geography.Model.BoundingBox`1.op_Equality*"></a>
+  <a id="Utils_Geography_Model_BoundingBox_1_op_Equality_" data-uid="Utils.Geography.Model.BoundingBox`1.op_Equality*" data-overload></a>
 
   <h3 id="Utils_Geography_Model_BoundingBox_1_op_Equality_Utils_Geography_Model_BoundingBox__0__Utils_Geography_Model_BoundingBox__0__" data-uid="Utils.Geography.Model.BoundingBox`1.op_Equality(Utils.Geography.Model.BoundingBox{`0},Utils.Geography.Model.BoundingBox{`0})">
-  operator ==(BoundingBox&lt;T&gt;?, BoundingBox&lt;T&gt;?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L278"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">operator ==(BoundingBox&lt;T&gt;?, BoundingBox&lt;T&gt;?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L278"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Determines whether two bounding boxes are equal.</p>
@@ -991,11 +998,11 @@ that is <em>not</em> parseable by <a class="xref" href="Utils.Geography.Model.Bo
 
 
 
-  <a id="Utils_Geography_Model_BoundingBox_1_op_Inequality_" data-uid="Utils.Geography.Model.BoundingBox`1.op_Inequality*"></a>
+  <a id="Utils_Geography_Model_BoundingBox_1_op_Inequality_" data-uid="Utils.Geography.Model.BoundingBox`1.op_Inequality*" data-overload></a>
 
   <h3 id="Utils_Geography_Model_BoundingBox_1_op_Inequality_Utils_Geography_Model_BoundingBox__0__Utils_Geography_Model_BoundingBox__0__" data-uid="Utils.Geography.Model.BoundingBox`1.op_Inequality(Utils.Geography.Model.BoundingBox{`0},Utils.Geography.Model.BoundingBox{`0})">
-  operator !=(BoundingBox&lt;T&gt;?, BoundingBox&lt;T&gt;?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L286"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">operator !=(BoundingBox&lt;T&gt;?, BoundingBox&lt;T&gt;?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Model/BoundingBox.cs/#L286"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Determines whether two bounding boxes are not equal.</p>

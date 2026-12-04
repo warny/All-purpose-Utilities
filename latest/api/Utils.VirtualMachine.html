@@ -23,10 +23,16 @@
       <meta name="loc:tocFilter" content="Filter by title">
       <meta name="loc:nextArticle" content="Next">
       <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
       <meta name="loc:themeLight" content="Light">
       <meta name="loc:themeDark" content="Dark">
       <meta name="loc:themeAuto" content="Auto">
       <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
       <meta name="loc:copy" content="Copy">
       <meta name="loc:downloadPdf" content="Download PDF">
 
@@ -226,16 +232,16 @@ Encapsulates capacity limits for stacks, scheduler, and virtual memory.</p>
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Utils.VirtualMachine.VirtualMemory-1.html">VirtualMemory&lt;TAddress&gt;</a></dt>
+      <dd><p>Manages a pool of physical <a class="xref" href="Utils.VirtualMachine.VirtualPage.html">VirtualPage</a> instances and a set of
+<a class="xref" href="Utils.VirtualMachine.VirtualProcess-1.html">VirtualProcess&lt;TAddress&gt;</a> objects, each with their own virtual address space.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Utils.VirtualMachine.VirtualMemoryContext-1.html">VirtualMemoryContext&lt;TAddress&gt;</a></dt>
       <dd><p>A <a class="xref" href="Utils.VirtualMachine.DefaultContext.html">DefaultContext</a> that associates an instruction stream with a specific
 <a class="xref" href="Utils.VirtualMachine.VirtualProcess-1.html">VirtualProcess&lt;TAddress&gt;</a>, allowing the executing processor to perform
 virtual memory reads and writes on behalf of that process.</p>
-</dd>
-    </dl>
-    <dl class="jumplist">
-      <dt><a class="xref" href="Utils.VirtualMachine.VirtualMemory-1.html">VirtualMemory&lt;TAddress&gt;</a></dt>
-      <dd><p>Manages a pool of physical <a class="xref" href="Utils.VirtualMachine.VirtualPage.html">VirtualPage</a> instances and a set of
-<a class="xref" href="Utils.VirtualMachine.VirtualProcess-1.html">VirtualProcess&lt;TAddress&gt;</a> objects, each with their own virtual address space.</p>
 </dd>
     </dl>
     <dl class="jumplist">
@@ -252,15 +258,15 @@ into process virtual address spaces with per-process access rights.</p>
 </dd>
     </dl>
     <dl class="jumplist">
-      <dt><a class="xref" href="Utils.VirtualMachine.VirtualProcessorException.html">VirtualProcessorException</a></dt>
-      <dd><p>Represents errors that occur while executing a <a class="xref" href="Utils.VirtualMachine.VirtualProcessor-1.html">VirtualProcessor&lt;T&gt;</a>.</p>
-</dd>
-    </dl>
-    <dl class="jumplist">
       <dt><a class="xref" href="Utils.VirtualMachine.VirtualProcessor-1.html">VirtualProcessor&lt;T&gt;</a></dt>
       <dd><p>Provides an abstract base class for a virtual processor that interprets and executes
 instructions from a byte array-based context. Instructions are defined by methods
 annotated with <a class="xref" href="Utils.VirtualMachine.InstructionAttribute.html">InstructionAttribute</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.VirtualMachine.VirtualProcessorException.html">VirtualProcessorException</a></dt>
+      <dd><p>Represents errors that occur while executing a <a class="xref" href="Utils.VirtualMachine.VirtualProcessor-1.html">VirtualProcessor&lt;T&gt;</a>.</p>
 </dd>
     </dl>
     <dl class="jumplist">

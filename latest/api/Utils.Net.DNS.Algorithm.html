@@ -23,10 +23,16 @@
       <meta name="loc:tocFilter" content="Filter by title">
       <meta name="loc:nextArticle" content="Next">
       <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
       <meta name="loc:themeLight" content="Light">
       <meta name="loc:themeDark" content="Dark">
       <meta name="loc:themeAuto" content="Auto">
       <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
       <meta name="loc:copy" content="Copy">
       <meta name="loc:downloadPdf" content="Download PDF">
 
@@ -90,7 +96,8 @@
 
 
   <h1 id="Utils_Net_DNS_Algorithm" data-uid="Utils.Net.DNS.Algorithm" class="text-break">
-Enum Algorithm  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/Enums.cs/#L9"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Enum Algorithm</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/Enums.cs/#L9"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -203,13 +210,13 @@ Defined primarily for keys and signatures in DNSSEC records.</p>
   <h2 id="fields">Fields
 </h2>
   <dl class="parameters">
-    <dt id="Utils_Net_DNS_Algorithm_DSA_SHA1"><code>DSA_SHA1 = 3</code></dt>
-  
-  <dd><p>DSA (Digital Signature Algorithm) with SHA-1 hashing.</p>
-</dd>
     <dt id="Utils_Net_DNS_Algorithm_DiffieHellman"><code>DiffieHellman = 2</code></dt>
   
   <dd><p>Diffie-Hellman key agreement algorithm.</p>
+</dd>
+    <dt id="Utils_Net_DNS_Algorithm_DSA_SHA1"><code>DSA_SHA1 = 3</code></dt>
+  
+  <dd><p>DSA (Digital Signature Algorithm) with SHA-1 hashing.</p>
 </dd>
     <dt id="Utils_Net_DNS_Algorithm_EllipticCurve"><code>EllipticCurve = 4</code></dt>
   
@@ -227,14 +234,6 @@ Defined primarily for keys and signatures in DNSSEC records.</p>
   
   <dd><p>A private algorithm indicated by an OID (Object Identifier).</p>
 </dd>
-    <dt id="Utils_Net_DNS_Algorithm_RSA_MD5"><code>RSA_MD5 = 1</code></dt>
-  
-  <dd><p>RSA with MD5 hashing (deprecated).</p>
-</dd>
-    <dt id="Utils_Net_DNS_Algorithm_RSA_SHA1"><code>RSA_SHA1 = 5</code></dt>
-  
-  <dd><p>RSA with SHA-1 hashing.</p>
-</dd>
     <dt id="Utils_Net_DNS_Algorithm_Reserved0"><code>Reserved0 = 0</code></dt>
   
   <dd><p>Reserved (not a valid or supported algorithm).</p>
@@ -242,6 +241,14 @@ Defined primarily for keys and signatures in DNSSEC records.</p>
     <dt id="Utils_Net_DNS_Algorithm_Reserved255"><code>Reserved255 = 255</code></dt>
   
   <dd><p>Reserved (not a valid or supported algorithm).</p>
+</dd>
+    <dt id="Utils_Net_DNS_Algorithm_RSA_MD5"><code>RSA_MD5 = 1</code></dt>
+  
+  <dd><p>RSA with MD5 hashing (deprecated).</p>
+</dd>
+    <dt id="Utils_Net_DNS_Algorithm_RSA_SHA1"><code>RSA_SHA1 = 5</code></dt>
+  
+  <dd><p>RSA with SHA-1 hashing.</p>
 </dd>
   </dl>
 

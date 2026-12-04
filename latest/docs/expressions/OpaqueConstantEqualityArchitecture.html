@@ -1,0 +1,1486 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Opaque constants: the architecture of comparisons (mission OCE) | omy.Utils Documentation </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Opaque constants: the architecture of comparisons (mission OCE) | omy.Utils Documentation ">
+      
+      
+      <link rel="icon" href="../../favicon.ico">
+      <link rel="stylesheet" href="../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../public/main.css">
+      <meta name="docfx:navrel" content="../../toc.html">
+      <meta name="docfx:tocrel" content="../../toc.html">
+      
+      <meta name="docfx:rel" content="../../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/warny/All-purpose-Utilities/blob/master/docs/expressions/OpaqueConstantEqualityArchitecture.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../index.html">
+            <img id="logo" class="svg" src="../../logo.svg" alt="All-purpose Utilities">
+            All-purpose Utilities
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+
+      <div class="content">
+        <div class="actionbar">
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="opaque-constants-the-architecture-of-comparisons-mission-oce">Opaque constants: the architecture of comparisons (mission OCE)</h1>
+
+<p>Audit of the comparisons the expression engine makes between constants whose values it cannot compare by itself (opaque
+constants), and of the architectures that would separate the public equality of <code>ExpressionComparer</code> from the equality the
+simplifier needs for its algebraic decisions. This document is the record of the mission; <code>SimplifierFlatten.md</code> §30 summarizes
+it. <strong>No production code changes with this record</strong>: the architectures were measured on an experimental branch. The owner
+arbitrated the architecture of the future integration on 2026-12-03 (§12): D1g. The integration itself is a separate pull request;
+until it is merged, the engine and its contracts are those of <code>master</code>, and L-6 and L-7 stay open.</p>
+<h2 id="1-baseline-and-method">1. Baseline and method</h2>
+<ul>
+<li><code>master</code> <code>8f028180d175f26c8681113b3f62ea2906de7795</code> (PR #732 merged), verified against <code>origin/master</code>; reference worktree
+<code>E:\wt\oce-base</code> (detached on that commit).</li>
+<li>Experimental branch <code>exp/oce-variants</code> (<code>7845ff8a</code>, worktree <code>E:\wt\oce-exp</code>): every architecture lives behind one switch,
+the <code>OCE_EQ_VARIANT</code> environment variable read once by <code>Utils.Expressions.OceAuditVariant</code>. Unset or <code>master</code>, the engine is
+<code>master</code> (171 of 171 user-call scenarios and every probe identical, allocations aside); an unknown value throws a <code>TypeInitializationException</code>,
+and the audit harness and the probes refuse a requested variant the engine does not have (exit code 2).</li>
+<li>Reproductions rebuilt for this mission (the DUAL probes lived in a deleted job directory), kept in
+<code>tests/OpaqueConstantEqualityProbes</code> with the comparison scripts and the campaign and mutation scripts:
+<ul>
+<li><code>callprobe</code>, the 171 user-call scenarios of §29.14.2 (15 <code>Equals</code> behaviors × 8 chain shapes, the mixed chain, the P16
+negated addition and the public comparer), rebuilt from the recorded output format; on <code>master</code> its output is identical, line
+for line, to the record of PR #732 (<code>E:\projets\dual-audit\calls-final\master.txt</code>);</li>
+<li><code>advprobe</code>, the adversarial values of phase D (15 <code>Equals</code>/<code>GetHashCode</code> behaviors on distinct and shared values, inherited,
+typed-only and hidden equalities, a structure holding a user reference, boxed <code>int</code>, <code>decimal</code>, <code>DateTime</code>, <code>BigInteger</code>,
+strings, convertible values, a collectible type): simplification, user-call log, values, public equality and hash, a hash set,
+reflexivity on a structural copy;</li>
+<li><code>subprobe</code>, the substitutability matrix of phase E (207 cases: 7 access kinds × 9 shapes × 3 policies, two occurrences of one
+mutable object, a structure);</li>
+<li>the S5 harness (<code>tests/ExpressionSimplifierAudit</code>), unchanged on <code>master</code>, with a variant check on the experimental branch.</li>
+</ul>
+</li>
+<li>The three probes check the variant of the engine they loaded before measuring (<code>Shared/VariantCheck.cs</code>: an absent or unknown
+variant is refused with exit code 2 and no output), and every harness process of the OCE scripts runs under an external
+watchdog (<code>Invoke-Watched.ps1</code>): the harness's <code>--timeout</code> does not bound its <code>--unlimited</code> measurements (a <code>profile z 20</code> on
+<code>master</code> ran for more than an hour during the campaigns and was stopped by hand), so a point stopped by the watchdog returns 124,
+is recorded in <code>aborted.jsonl</code> (the result of <code>taskkill</code>, the root and the identified descendants checked separately, both
+streams kept in files named after the run) and is never counted as a measurement.</li>
+<li>Outputs: <code>E:\projets\oce-audit</code> (campaigns <code>base</code>, <code>D1g</code>, <code>D2</code>, <code>D2g</code>, …; <code>calls</code>, <code>adv</code>, <code>mut</code>, <code>suites</code>).</li>
+</ul>
+<h2 id="2-the-contracts-as-they-are">2. The contracts as they are</h2>
+<h3 id="21-public-guarantees">2.1 Public guarantees</h3>
+<table>
+<thead>
+<tr>
+<th>Subject</th>
+<th>Guarantee (documentation of <code>master</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ExpressionComparer.Equals</code></td>
+<td>Simplifies both operands (<code>ExpressionSimplifier</code> with the default options, outside any lambda scope), then compares them structurally; a non-numeric constant that is not known safe (<code>string</code>, <code>bool</code>, <code>char</code>, <code>Enum</code>) is compared with its own <code>Equals(object)</code>. Same instance or <code>null</code> decided by the fast path, without simplification.</td>
+</tr>
+<tr>
+<td><code>ExpressionComparer.GetHashCode</code></td>
+<td>Simplifies, then hashes structurally, mirroring <code>Equals</code>; calls the value's own <code>GetHashCode</code> under the same condition. Always validates its input.</td>
+</tr>
+<tr>
+<td>Equality/hash coherence</td>
+<td>&quot;Equal objects have equal hash codes&quot; for the comparer's own operations, <em>provided the user values' <code>Equals</code> and <code>GetHashCode</code> are coherent</em>.</td>
+</tr>
+<tr>
+<td><code>ExpressionSimplifier</code> symbolic contract (S3)</td>
+<td>The result is symbolically equivalent over the identities' domain; since ETC R1b (C-06) no evaluation that is not proven inert is dropped, repeated, merged or moved.</td>
+</tr>
+<tr>
+<td>User code during simplification</td>
+<td>User code can run while simplifying (the <code>Equals</code>/<code>GetHashCode</code> of custom constants, through the comparer); its exceptions propagate; the P3, P9 and P15 caches keep the number and order of those calls exactly as an uncached comparison would.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="22-invariants-kept-by-the-project-not-public-guarantees">2.2 Invariants kept by the project (not public guarantees)</h3>
+<ul>
+<li><strong>The historical user calls</strong> (§29.14.2): the number, order, receiver and argument of the user <code>Equals</code> calls a simplification
+makes are kept by every rewrite mission unless a decision changes them; the P15/P16 tests and the 171 scenarios characterize
+them. Mission DUAL kept them with the user-code guard (option 1, §29.14.10).</li>
+<li>The canonical order never calls user code (opaque constants tie, <code>ExpressionCanonicalOrder.ConstantKey</code>).</li>
+<li>The additive grouping, the metadata keys (C3a), the factor tables (C3c, F3, the dual grouping) never call user code
+(<code>StructuralEqualsRaw</code>, <code>StructuralHashRaw</code>: reference identity of opaque values).</li>
+<li>A cache never changes the user calls (P3 round 6, P9, P15, P19d).</li>
+</ul>
+<h3 id="23-historical-decisions">2.3 Historical decisions</h3>
+<ul>
+<li>The rules decide algebraic identities with the public comparison (<code>SubstractionOfEqualsElements</code> and the other factor probes
+were written against <code>ExpressionComparer.Default</code>; P3 and P15 made that use cheaper without changing its policy).</li>
+<li><code>IsKnownSafeConstantValue</code> is deliberately narrow (S4): a boxed primitive is not &quot;known safe&quot;, so it is compared by its
+<code>Equals</code> in the public path (BCL code, not user code: <code>ExpressionUserCodeReach</code> already classifies it so) and by reference in
+the raw path.</li>
+</ul>
+<h3 id="24-the-properties-of-each-relation">2.4 The properties of each relation</h3>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Public equality</th>
+<th>Rules (= public)</th>
+<th>Raw grouping</th>
+<th>Canonical order</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reflexive</td>
+<td>on one instance (fast path); on copies only if the user <code>Equals</code> is</td>
+<td>as public</td>
+<td>on opaque values, yes (reference); on the rest of a node, as the structural walk (parameters by binding)</td>
+<td>ties, total preorder</td>
+</tr>
+<tr>
+<td>Symmetric</td>
+<td>iff the user <code>Equals</code> is</td>
+<td>as public</td>
+<td>on opaque values, yes</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Transitive</td>
+<td>iff the user <code>Equals</code> is</td>
+<td>as public</td>
+<td>on opaque values, yes</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Stable</td>
+<td>iff the user <code>Equals</code> is (stateful, count-dependent equalities change answers)</td>
+<td>as public</td>
+<td>on opaque values, yes</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Pure</td>
+<td>no (user code, exceptions, re-entrance)</td>
+<td>no</td>
+<td><strong>for the values only</strong>: no <code>Equals</code>/<code>GetHashCode</code> of an opaque value is called; the metadata of the nodes (methods, members, constructors, <code>Type</code> objects) are still compared with their own equality, which is user code for a foreign reflection object (§10)</td>
+<td>the same qualification for the metadata it reads</td>
+</tr>
+<tr>
+<td>Total</td>
+<td>no (exceptions propagate)</td>
+<td>no</td>
+<td>no: bounded by the resource limits (structural visits, stack), it throws <code>ExpressionResourceLimitException</code> past them</td>
+<td>same</td>
+</tr>
+<tr>
+<td>Equality/hash coherent</td>
+<td>iff the user pair is</td>
+<td>— (no hash)</td>
+<td>yes (reference identity and <code>RuntimeHelpers.GetHashCode</code> for opaque values)</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Substitutable</strong></td>
+<td><strong>no</strong>: a user equality says nothing of the state the tree reads</td>
+<td><strong>no</strong> (§4)</td>
+<td><strong>only as the identity of the value</strong>: the same object is one value, but that does not make two evaluations of a member of it equal (a side effect between them may change its state), nor allow an evaluation to be dropped, repeated, merged or moved: the effect analysis decides that (<code>CanDiscard</code>, <code>CanRepeat</code>, <code>SplitPinnedTerms</code>)</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>A user equality that satisfies the .NET contract (reflexive, symmetric, transitive, stable, coherent hash) is still not a proof
+that two values can replace each other in an evaluation: a business equality compares an identifier and ignores the rest of the
+state. A deterministic comparison is not that proof either. The qualifications of the raw column are the domain where its
+properties are shown: the reference identity of opaque values, inside the resource limits, independently of the user code that
+foreign metadata and the evaluations of the tree may contain.</p>
+<h2 id="3-map-of-the-comparisons-phase-b">3. Map of the comparisons (phase B)</h2>
+<p>Domains: <strong>P</strong> public, <strong>A</strong> algebraic decision, <strong>G</strong> grouping, <strong>M</strong> strict memo identity, <strong>O</strong> canonical order, <strong>D</strong>
+diagnostic. Policy: <strong>user</strong> (the value's <code>Equals</code>/<code>GetHashCode</code>), <strong>ref</strong> (reference identity, <code>RuntimeHelpers.GetHashCode</code>),
+<strong>none</strong> (opaque values tie or are never compared).</p>
+<table>
+<thead>
+<tr>
+<th>Caller</th>
+<th>Domain</th>
+<th>Constant policy</th>
+<th>Operands</th>
+<th>Lexical context</th>
+<th>Effects gate</th>
+<th>User code possible</th>
+<th>Caches</th>
+<th>A wrong <code>true</code></th>
+<th>A conservative <code>false</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ExpressionComparer.Equals</code> / <code>ExpressionUtils.Equals</code></td>
+<td>P</td>
+<td>user</td>
+<td>simplified by the comparer's own instance (default options, no scope)</td>
+<td>fresh, outside any lambda</td>
+<td>—</td>
+<td><code>Equals</code>, conversions, reflection, re-entrance</td>
+<td>P9 memo (session, not retained)</td>
+<td>wrong public answer, wrong dictionary key</td>
+<td>a missed equality</td>
+</tr>
+<tr>
+<td><code>ExpressionComparer.GetHashCode</code></td>
+<td>P</td>
+<td>user</td>
+<td>simplified</td>
+<td>fresh</td>
+<td>—</td>
+<td><code>GetHashCode</code>, re-entrance</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>FactorEqualityProbe</code> (<code>AdditionOfEqualsElements</code>, <code>SubstractionOfEqualsElements</code>, the final cancellation)</td>
+<td><strong>A</strong></td>
+<td>user (via <code>StructuralEqualsAfterSimplification</code>)</td>
+<td>simplified by the comparer (<code>SimplifyForComparison</code>), possibly reused</td>
+<td>the comparer's: no scope</td>
+<td><code>AllowsRules</code> on the node</td>
+<td><code>Equals</code>, conversions</td>
+<td>P3 per-probe list (statically cacheable only), P15 observed reuse, P9/P19d memo</td>
+<td><strong>wrong algebra</strong> (§4): merge, cancellation, factoring of non-substitutable reads</td>
+<td>a missed merge</td>
+</tr>
+<tr>
+<td><code>EqualsKeepingSimplifiedForms</code> (<code>AdditionWithNegate</code>)</td>
+<td><strong>A</strong></td>
+<td>user</td>
+<td>simplified; forms reused when inert arithmetic</td>
+<td>the comparer's</td>
+<td>idem</td>
+<td>idem</td>
+<td>P9/P19d; reuse of forms (P16)</td>
+<td><code>t + (-t) -&gt; 0</code> wrongly</td>
+<td>none</td>
+</tr>
+<tr>
+<td><code>MultiplicationOfEqualsElements</code> (power bases)</td>
+<td><strong>A</strong></td>
+<td>user (<code>EqualsWithinOperation</code>)</td>
+<td>simplified</td>
+<td>the comparer's</td>
+<td>idem</td>
+<td>idem</td>
+<td>P9/P19d</td>
+<td><code>a * b -&gt; a ** 2</code> wrongly</td>
+<td>a missed power</td>
+</tr>
+<tr>
+<td><code>AdditionOfCos2andSin2Number</code>, <code>TryMatchTrigonometricPair</code> (INumber)</td>
+<td><strong>A</strong></td>
+<td>user (<code>EqualsWithinOperation</code>)</td>
+<td>simplified</td>
+<td>the comparer's</td>
+<td>idem</td>
+<td>idem</td>
+<td>P9/P19d</td>
+<td><code>sin²a + cos²b -&gt; 1</code> wrongly</td>
+<td>a missed identity</td>
+</tr>
+<tr>
+<td><code>GroupEquals</code> / <code>AdditiveGroupingEqualityComparer</code></td>
+<td>G</td>
+<td>ref</td>
+<td>raw (already final)</td>
+<td>sibling sub-trees, free parameters by reference</td>
+<td>pinned terms split first</td>
+<td>none (<code>StructuralHashRaw</code>)</td>
+<td>C3a metadata hashes</td>
+<td>merged groups (cancellation) of two objects: impossible with ref</td>
+<td>none</td>
+</tr>
+<tr>
+<td><code>DualGroupingEqualityComparer</code>, <code>FactorEqualityComparer</code> (C3c), F3 tables, <code>HaveSameFactors</code>, <code>TryFindCommonFactor</code>, <code>GroupByFactors</code> (term analysis)</td>
+<td>G</td>
+<td>ref</td>
+<td>raw</td>
+<td>idem</td>
+<td>idem</td>
+<td>none</td>
+<td>C3a</td>
+<td>idem</td>
+<td>idem</td>
+</tr>
+<tr>
+<td><code>BinaryFinishing</code> small-tree test</td>
+<td>G</td>
+<td>ref</td>
+<td>raw</td>
+<td>idem</td>
+<td>—</td>
+<td>none</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Observed memo keys (P15), comparison memo keys (P9)</td>
+<td><strong>M</strong></td>
+<td>ref (P15), numeric-only (P9)</td>
+<td>raw keys, strict structural equality</td>
+<td>parameters by reference, no lambda</td>
+<td>—</td>
+<td>none</td>
+<td>themselves</td>
+<td>reuse of a foreign form</td>
+<td>a miss</td>
+</tr>
+<tr>
+<td><code>ExpressionCanonicalOrder</code></td>
+<td>O</td>
+<td>none (opaque ties)</td>
+<td>raw</td>
+<td>scope keys</td>
+<td>—</td>
+<td>none</td>
+<td>C3a keys</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>ExpressionTraceCycleAnalyzer</code></td>
+<td>D</td>
+<td>ref</td>
+<td>raw</td>
+<td>—</td>
+<td>—</td>
+<td>none</td>
+<td>—</td>
+<td>a cycle reported wrongly</td>
+<td>a cycle missed</td>
+</tr>
+<tr>
+<td><code>ExpressionOptimiser</code></td>
+<td>—</td>
+<td>does not use the comparer (reference and type tests only)</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Ambiguous callers.</strong> The four algebraic sites use the <em>public</em> relation, documented as a correctness primitive, for a decision
+that needs <em>substitutability</em>; the public relation never promised it. The factor probe's documentation even calls its contract
+&quot;the public <code>ExpressionComparer</code> contract&quot; — the responsibility is ambiguous by construction. Every other site already uses
+reference identity.</p>
+<p><strong>The other paths to user code</strong> (unchanged by any architecture of constant equality): the conversions of a numeric-like value
+(<code>ConstantNumeric</code> matching: <code>NumberUtils.IsNumeric</code>, <code>Convert.ToDouble</code>), the equality of reflection objects that are not runtime
+objects (<code>object.Equals(x.Method, y.Method)</code>, the members of bindings, <code>x.Type != y.Type</code>), the members of an extension node or of
+an unknown node class (never read since ETC R4), the hooks of a derived simplifier, a tracer (<code>ToString</code> of values when formatting;
+a tracer cannot open an operation).</p>
+<h2 id="4-the-substitutability-defect-phases-e-r">4. The substitutability defect (phases E, R)</h2>
+<p><strong>Confirmed on <code>master</code>, under every policy.</strong> Two <code>Measurement</code> objects equal by <code>Id</code>, with different <code>Value</code>:</p>
+<pre><code class="lang-csharp">var m1 = Expression.Constant(new Measurement(1, 1.0));
+var m2 = Expression.Constant(new Measurement(1, 2.0));
+var source = Expression.Subtract(Expression.Field(m1, &quot;Value&quot;), Expression.Field(m2, &quot;Value&quot;));
+new ExpressionSimplifier().Simplify(source);   // &quot;0&quot;, the source evaluates to -1
+</code></pre>
+<p>A field read of a non-null constant receiver is inert for the effect analysis (a read-only field has no effect, a mutable one
+only reads state), so the rules run and decide <code>m1.Value == m2.Value</code> with the public equality, which compares the receivers with
+the business <code>Equals</code>. Over the 207 cases of <code>subprobe</code>, 42 are wrong on <code>master</code> (14 shapes × 3 policies: default, trusted
+declarations, permissive):</p>
+<table>
+<thead>
+<tr>
+<th>Access</th>
+<th>Wrong shapes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>read-only field, mutable field</td>
+<td>difference (<code>0</code>), sum (<code>2 * a</code>), product (<code>a ** 2</code>), factoring (<code>2 * (x * a)</code>), subtracted factoring (<code>0</code>), <code>sin a - sin b</code> (<code>0</code>)</td>
+</tr>
+<tr>
+<td>field of a structure equal by <code>Id</code> (inherited <code>ValueType</code> boxing, the override decides)</td>
+<td>difference, factoring</td>
+</tr>
+</tbody>
+</table>
+<p>Not reached, under every policy: property getters (declared deterministic or not), deterministic methods (instance or static),
+custom conversions (all user code for the effect analysis, so the node's rules do not run), quotients and power quotients (no
+rule merges <code>a / b</code> of distinct reads), and the cancellation inside a sum (<code>(x + a) - b</code>): the additive grouping compares by
+reference. Two reads of <strong>one</strong> object with a side effect between them keep their evaluations (<code>SplitPinnedTerms</code>); two reads of
+one object with nothing between them merge, which is correct.</p>
+<p><code>ExpressionOpaqueConstantEqualityAuditTests.BusinessEquality_FieldReads_AreConflated_KnownDefect</code> pins the 14 shapes as they are
+(text and wrong value); <code>BusinessEquality_OtherShapes_KeepTheirValues</code> pins the 162 shapes that must keep their values under any
+architecture. The defect is pre-existing (it predates DUAL, NAN and F3): it is the consequence of using the public relation as an
+algebraic one, not of a recent rewrite.</p>
+<h2 id="5-adversarial-values-phase-d">5. Adversarial values (phase D)</h2>
+<p>On <code>master</code> (<code>advprobe</code>), every scenario keeps the value of the source when the simplification ends; what changes with the
+behavior is the call log, the exceptions and the trees. Notable observations:</p>
+<ul>
+<li>A simplification never calls <code>GetHashCode</code> of a constant (0 hash calls over all scenarios); the public hash does, and its
+exception propagates (<code>ExpressionOpaqueConstantEqualitySecurityTests</code>).</li>
+<li>A non-reflexive equality makes the public comparer non-reflexive on a structural copy, and a <code>HashSet&lt;Expression&gt;</code> keeps both
+(<code>PublicComparer_NonReflexiveUserEquality_IsNotReflexiveOnCopies</code>); a receiver-dependent equality merges whole chains into the
+term of the &quot;universal&quot; receiver (<code>receiver</code>: <code>-(10 * T(d0))</code>), an asymmetric one into the smallest identifier.</li>
+<li>Typed equality only (<code>IEquatable&lt;T&gt;</code>), an equality hidden by <code>new</code>: the comparer calls <code>object.Equals</code>, i.e. reference identity;
+no user code runs.</li>
+<li>Inherited equality and a structure holding a user reference: the override (and <code>ValueType.Equals</code>, which calls the field's
+<code>Equals</code>) run, as user code, and are classified so by <code>ExpressionUserCodeReach</code>.</li>
+<li>Boxed <code>int</code>, <code>decimal</code>, <code>DateTime</code>, <code>BigInteger</code> in fresh boxes: compared with their BCL <code>Equals</code>, merged by value.</li>
+<li>A collectible type overriding <code>Equals</code> is classified without being kept alive by the engine (the probe itself holds its
+instances, so its own collection test is inconclusive; the <code>ConditionalWeakTable</code> of <code>ExpressionUserCodeReach</code> is covered by the
+Security tests of mission DUAL).</li>
+</ul>
+<h2 id="6-the-architectures-phases-f-to-j">6. The architectures (phases F to J)</h2>
+<p>All are built on the existing structural engine: no second implementation of the comparer.</p>
+<h3 id="61-the-existing-mechanism-safeconstantsonly">6.1 The existing mechanism: <code>safeConstantsOnly</code></h3>
+<p><code>ConstantsEqual(x, y, safeConstantsOnly)</code> and <code>HashConstant</code> already implement the policy an algebraic decision needs: native
+numeric constants by the exact numeric model, <code>null</code>, the known-safe values by value, every other value by reference
+(<code>RuntimeHelpers.GetHashCode</code>). <code>ParameterBindingContext</code>/<code>ParameterScopeStack</code> carry the flag through the whole structural walk
+(lambdas, blocks, catch variables, labels, scopes). The algebraic sites therefore need <strong>the same walk with the flag set, on the
+simplified operands</strong> — not <code>StructuralEqualsRaw</code> on raw operands, which would lose the symbolic equivalences the simplification
+of the operands provides. A boolean suffices for the experiments; an internal enumeration (public-legacy, algebraic,
+strict-memo) is the better shape for an integration, because the strict memo identity is a different relation (oriented, no
+commutative fallback, primitive constants by exact bits; §8) and must not be folded into the boolean.</p>
+<h3 id="62-a--memorization-of-the-user-answers">6.2 A — memorization of the user answers</h3>
+<p>One answer per ordered pair of value references (<code>(receiver, argument)</code>, keys by reference, never by the user's methods, <code>(a, b)</code>
+and <code>(b, a)</code> distinct), stored for the lifetime of one public operation (a re-entrant public call has its own memo), bounded to
+65,536 entries, an exception never stored. 171 scenarios: 32 identical, 139 call logs changed (123 fewer calls, none more), 50
+exceptions changed (a throwing call that is never repeated no longer throws), 1 tree changed; 69,045 user calls → 760 (5,398
+answers served by the memo). Substitutability: unchanged (42 wrong of 207): the memo makes the defect cheaper, not correct.
+Campaigns: every anomaly set identical to <code>master</code> (the throwing <code>Equals</code> still propagates on its first call), 0 first result
+changed. Complexity: the work of <code>z</code> is exactly that of <code>master</code> (1,112,689 visits at 16 terms, 17,823,609 at 20), since <code>z</code>
+makes no user call and the guard is kept; the memo removes repeated calls, not the repeated simplifications: on <code>o</code> the user
+calls fall from 195,313 to 8 at 10 terms, but the work stays exponential (49,017 visits at 10 terms, 3,240,141 at 16). It changes the
+user-call contract like B does, without its benefits. <strong>Rejected as an architecture</strong>; kept
+as a point of comparison.</p>
+<h3 id="63-b--algebraic-reference-equality-variant-d2">6.3 B — algebraic reference equality (variant <code>D2</code>)</h3>
+<p>The four algebraic sites compare with <code>safeConstantsOnly</code> set on the simplified operands; the comparer's own simplification uses
+the same rules, hence the same policy; the public final comparison keeps the user <code>Equals</code>. In a simplification, no rule calls
+user <code>Equals</code> any more: 0 user calls in the 156 simplification scenarios (43,343 on <code>master</code>). Every value is kept. Substitutability:
+0 wrong of 207.</p>
+<p><strong>Refinement <code>p</code>.</strong> Reference identity loses legitimate merges of BCL values in distinct boxes (<code>(object)5</code> twice: <code>master</code> merges
+to <code>93 * T(5)</code>, B keeps three terms). Treating boxed integral primitives and <code>decimal</code> as known-safe values restores them (variant <code>p</code>,
+measured). Their <code>Equals</code> is BCL code, but equality is not substitutability for every one of them: two equal <code>decimal</code> values may
+differ in scale (<code>1.0m</code> and <code>1.00m</code>), which <code>decimal.GetBits</code>, formatting and serialization observe; and the identity of a box,
+for an integer, is observable by any code that tests references. <strong>Not validated</strong> by the owner (§12): <code>p</code> is conditional, kept out
+of the integration until the domain where each of these values is substitutable is shown. Floating values are left out on purpose
+(<code>0.0.Equals(-0.0)</code> is <code>true</code>, and the two are not substitutable under division). <code>DateTime</code>, <code>Guid</code>, <code>BigInteger</code>, boxed <code>float</code>
+and <code>double</code> and user structures stay by reference: a missed merge, never a wrong one.</p>
+<h3 id="64-c--explicitly-approved-equality-design-study">6.4 C — explicitly approved equality (design study)</h3>
+<p>Admitting a value equality into algebraic decisions requires a declaration that the equality is a <strong>substitutability</strong>: two
+values it equates give the same result for every member the tree may read, at any time of the operation. That is stronger than
+<code>[Deterministic]</code> (which speaks of a method's outcome on equal inputs, and leaves &quot;equal&quot; to the user) and stronger than the .NET
+equality contract. The declaration must also promise reflexivity, symmetry, transitivity, stability within an operation, purity
+(no side effect, no state read), absence of exceptions, a coherent hash. Options:</p>
+<table>
+<thead>
+<tr>
+<th>Shape</th>
+<th>For</th>
+<th>Against</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Marker interface on the value type</td>
+<td>discoverable, per type</td>
+<td>not for third-party or BCL types; a public API</td>
+</tr>
+<tr>
+<td>Attribute on the type</td>
+<td>no interface pollution</td>
+<td>idem; read by reflection (<code>IsDefined</code>, never instantiated)</td>
+</tr>
+<tr>
+<td>Policy per type in <code>ExpressionSimplifierOptions</code> (a set of approved types)</td>
+<td>works for third-party types; explicit per instance</td>
+<td>a public option; the comparer (fixed default options) does not see it</td>
+</tr>
+<tr>
+<td>External equality provider (<code>IEqualityComparer&lt;object&gt;</code>)</td>
+<td>most expressive</td>
+<td>arbitrary user code in every decision: reintroduces exceptions, re-entrance and the guard</td>
+</tr>
+<tr>
+<td>Registry configured once</td>
+<td>global state</td>
+<td>forbidden (no global mutable state)</td>
+</tr>
+</tbody>
+</table>
+<p>Interaction with <code>ExpressionTrustPolicy</code>: an approved equality is a declaration, so it should count only under
+<code>TrustDeclarations</code>, exactly as <code>[Deterministic]</code>; under <code>Verified</code> the engine keeps reference identity. An approved equality is
+still user code (it runs), so the dual guard must keep treating such values as user code, unless the declaration also promises
+purity and the engine accepts not to preserve its calls. The name <code>AssumePureConstantEquality</code> is not retained: it describes a
+purity assumption, not substitutability. <strong>Recommendation:</strong> no public API now; define the contract above first, and introduce it
+only if a user needs value merges of non-BCL objects. A per-instance option listing approved types is the least invasive shape.</p>
+<h3 id="65-d--separated-domains">6.5 D — separated domains</h3>
+<table>
+<thead>
+<tr>
+<th>Variant</th>
+<th>Rules in a simplification</th>
+<th>Rules in a public comparison</th>
+<th>Public final comparison and hash</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D1</td>
+<td>algebraic (ref)</td>
+<td>historical (user)</td>
+<td>historical (user)</td>
+</tr>
+<tr>
+<td>D2 (= B)</td>
+<td>algebraic</td>
+<td>algebraic</td>
+<td>historical</td>
+</tr>
+<tr>
+<td>D3</td>
+<td>algebraic</td>
+<td>algebraic</td>
+<td>ref (public contract changed)</td>
+</tr>
+<tr>
+<td>D4</td>
+<td>an explicit public policy, the historical behavior by default (a new public option or comparer instance); D1 or D2 inside</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>The policy is a property of the <strong>public operation</strong> (set when <code>ExpressionResourceBudget.Run</code> opens it, restored when it ends):
+the owner's type decides (a simplifier instance → algebraic; the comparer → per variant). A public call made from user code
+opens its own operation and gets its own policy; an internal comparison joins the running operation and keeps its policy. No
+global mutable state, no thread-static switch, no second comparer: the policy travels in the session scope next to the budgets
+and the user-code decision, already restored in <code>finally</code> after an exception or a refusal.</p>
+<p>Measured consequences on the public comparer (<code>subprobe</code>, <code>advprobe</code>, 171 scenarios):</p>
+<ul>
+<li><strong>D1</strong> keeps the public comparer exactly: the 15 public-comparer scenarios are identical to <code>master</code> but one (a re-entrant
+simplification started from a user <code>Equals</code> is a simplification, so it runs the algebraic policy: 12,508 → 3,127 calls), and
+<code>Equals(m1.Value - m2.Value, 0)</code> is still <code>true</code>. The public comparer keeps its exponential user calls (<code>o</code>, <code>r</code> in a comparison).</li>
+<li><strong>D2</strong> keeps the final public relation but not its congruence with simplification: <code>Equals(m1.Value, m2.Value)</code> is <code>true</code> (the
+business equality, as on <code>master</code>), but <code>Equals(m1.Value - m2.Value, 0)</code> becomes <code>false</code> (<code>master</code>: <code>true</code>). For a well-behaved
+user equality (reference, value, inherited, structure, hash inconsistent or unstable) every public answer is unchanged; the calls
+drop (public comparer, 7 terms: 3,127 → 1). For an ill-behaved one, answers change: <code>receiver</code> (<code>true</code> → <code>false</code>), <code>mutable shared</code> (<code>false</code> → <code>true</code>), and reflexivity on copies is lost for <code>receiver</code> (a hash set keeps two entries), because <code>master</code>'s
+simplification had merged the chain into the &quot;universal&quot; receiver.</li>
+<li><strong>D3</strong> changes the public relation itself: two <code>Measurement</code> objects equal by <code>Id</code> are no longer equal expressions
+(<code>Equals(Constant(m1), Constant(m2))</code>: <code>true</code> → <code>false</code>), hashing by identity. A breaking change for any caller that relies on
+value constants in dictionaries of expressions.</li>
+</ul>
+<p>Equality/hash coherence holds in every variant for one comparer instance (same simplification policy in <code>Equals</code> and
+<code>GetHashCode</code>, same constant policy in the final comparison and the hash; <code>OceVariantContractTests.PublicEqualityAndHash_AreConsistent</code>).</p>
+<h2 id="7-results">7. Results</h2>
+<h3 id="71-user-calls-the-171-scenarios-of-732">7.1 User calls (the 171 scenarios of #732)</h3>
+<table>
+<thead>
+<tr>
+<th>Engine</th>
+<th style="text-align: right;">Identical</th>
+<th style="text-align: right;">Call log changed (fewer / more)</th>
+<th style="text-align: right;">Exception changed</th>
+<th style="text-align: right;">Re-entrant results changed</th>
+<th style="text-align: right;">Tree changed</th>
+<th style="text-align: right;">Value changed</th>
+<th>User <code>Equals</code> calls (simplify / public)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>master</code></td>
+<td style="text-align: right;">171</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td>43,343 / 25,702</td>
+</tr>
+<tr>
+<td>A</td>
+<td style="text-align: right;">32</td>
+<td style="text-align: right;">139 (123 / 0)</td>
+<td style="text-align: right;">50</td>
+<td style="text-align: right;">27</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td>606 / 154</td>
+</tr>
+<tr>
+<td>D1g, D1gp</td>
+<td style="text-align: right;">14</td>
+<td style="text-align: right;">157 (157 / 0)</td>
+<td style="text-align: right;">60</td>
+<td style="text-align: right;">24</td>
+<td style="text-align: right;">88</td>
+<td style="text-align: right;">0</td>
+<td>0 / 16,321</td>
+</tr>
+<tr>
+<td>D2 (guard kept)</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">171 (170 / 0)</td>
+<td style="text-align: right;">67</td>
+<td style="text-align: right;">27</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">1 (public)</td>
+<td>0 / 21</td>
+</tr>
+<tr>
+<td>D2g, D2gp, D2g0, D2gw</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">171 (170 / 0)</td>
+<td style="text-align: right;">67</td>
+<td style="text-align: right;">27</td>
+<td style="text-align: right;">89</td>
+<td style="text-align: right;">1 (public)</td>
+<td>0 / 21</td>
+</tr>
+<tr>
+<td>D3g, D3gp</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">171 (171 / 0)</td>
+<td style="text-align: right;">67</td>
+<td style="text-align: right;">27</td>
+<td style="text-align: right;">90</td>
+<td style="text-align: right;">2 (public)</td>
+<td>0 / 0</td>
+</tr>
+</tbody>
+</table>
+<p>&quot;Value changed&quot; counts only produced values; every simplified tree keeps the value of its source in every variant. The changed
+public values are the ill-behaved equalities of §6.5. No variant makes more user calls than <code>master</code> in any scenario.
+Exceptions change because the calls that threw are no longer made (a simplification no longer runs the user <code>Equals</code>).</p>
+<h3 id="72-s5-campaigns">7.2 S5 campaigns</h3>
+<p><code>terminate</code>, <code>inventory</code>, <code>converge</code>, <code>canon</code>, <code>comparer</code>, <code>diff</code>, <code>effects</code>, <code>s3</code>, <code>stability</code> (free and bound, 4,000 seeds and
+4,000 nested cases), <code>signs</code>, on <code>master</code> (<code>E:\projets\oce-audit\base</code>) and on D1g, D2, D2g; the four <code>NaN</code> configurations
+(<code>Mathematical</code>, <code>Mathematical</code> + trusted declarations, <code>Aggressive</code>, permissive policy) on <code>master</code> and D2g:</p>
+<table>
+<thead>
+<tr>
+<th>Campaign</th>
+<th>D1g, D2, D2g against <code>master</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>terminate</code>, <code>inventory</code>, <code>comparer</code>, <code>signs</code></td>
+<td>0 anomaly, as <code>master</code></td>
+</tr>
+<tr>
+<td><code>converge</code> (54), <code>canon</code> (7), <code>diff</code> (1), <code>s3</code> (1), <code>stability</code> free (145) and bound (91)</td>
+<td>identical anomaly sets</td>
+</tr>
+<tr>
+<td><code>effects</code></td>
+<td><code>master</code> 1, variants 2: the harness's expectation &quot;throwing <code>Equals</code> propagates&quot; (a simplification no longer calls it): the contract change of option 2, not a regression</td>
+</tr>
+<tr>
+<td>First results (<code>converge</code>, 70,785 cases)</td>
+<td>D2: 0 changed; D1g, D2g: 15 changed, all in <code>e</code>, <code>o</code>, <code>z</code> at sizes 2–8, each the dual form (<code>(-3 * x1)</code> for <code>(0 - (3 * x1))</code>), i.e. the result the convention gives without the guard</td>
+</tr>
+<tr>
+<td>Categories, multi-pass cases, cycles</td>
+<td>0 changed</td>
+</tr>
+<tr>
+<td><code>NaN</code> configurations and permissive policy (D2g)</td>
+<td>the same pattern under each: identical anomaly sets but the <code>effects</code> expectation, 15 first results in <code>e</code>, <code>o</code>, <code>z</code>, no category changed (the permissive policy keeps its 20 <code>comparer</code> and 46 <code>diff</code> anomalies of <code>master</code>)</td>
+</tr>
+<tr>
+<td>Complexity (§7.3)</td>
+<td>305 common points: 279 identical, 26 lower (<code>e</code>, <code>o</code>, <code>r</code>, <code>z</code>), 0 higher</td>
+</tr>
+<tr>
+<td>DAG probes</td>
+<td>41 common points identical; the others are points the watchdog stopped on one side only (<code>mdag16</code>, <code>mdagtree16</code> finished by D1g only; <code>mdaglong8</code>, <code>mdagq16</code> by <code>master</code> only), as in §29.10</td>
+</tr>
+</tbody>
+</table>
+<p>The variant D1gp (D1g with boxed integral primitives and <code>decimal</code> by value, the conditional refinement of §12.2) was replayed on the same campaigns: the
+same anomaly sets as D1g, 0 first result different from D1g over the 70,785 cases, identical family counters (<code>z</code>, <code>o</code>, <code>r</code>,
+<code>dualfactored</code> at 8, 16, 32 terms); the corpora hold no boxed primitive in an <code>object</code> constant, so <code>p</code> only shows in <code>advprobe</code>.</p>
+<p>gen#402, nested#3713, gen#643, gen#983, gen#3391 and the ten placements of §25.12 keep their results (no first result outside
+<code>e</code>, <code>o</code>, <code>z</code> changed); the K/N/F, F2/F3 and <code>NaN</code> corrections and the #732 cancellations are untouched (their families and
+campaigns are identical).</p>
+<h3 id="73-complexity-of-the-families">7.3 Complexity of the families</h3>
+<p>Complexity campaign (<code>run-audit.ps1 -Campaigns complexity -Unlimited</code>, 35 families × 9 sizes, one process per point, the
+historical watchdog), <code>master</code> against D1g: 305 common points, <strong>279 identical, 26 lower, 0 higher, no outcome changed</strong>; <code>master</code>
+could not finish 10 points within the watchdog (<code>z20</code>, <code>e20</code>, <code>o12</code>–<code>o20</code>, <code>r16</code>–<code>r20</code>), D1g finishes all 315. The lower points
+are exactly the families <code>e</code>, <code>o</code>, <code>r</code>, <code>z</code>. (The mission brief also names families <code>a</code> and <code>c</code>: the harness has no family of
+those names; the campaign covers every complexity family it defines.)</p>
+<table>
+<thead>
+<tr>
+<th>Family</th>
+<th style="text-align: right;">n</th>
+<th><code>master</code>: visits / comparer simplifications / user calls</th>
+<th>D1g</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>z</code> (one opaque head, never compared)</td>
+<td style="text-align: right;">16</td>
+<td>1,112,689 / 785,104 / 0</td>
+<td>3,110 / 3,646 / 0</td>
+</tr>
+<tr>
+<td></td>
+<td style="text-align: right;">18</td>
+<td>4,454,665 / 3,144,056 / 0</td>
+<td>4,365 / 5,254 / 0</td>
+</tr>
+<tr>
+<td></td>
+<td style="text-align: right;">20</td>
+<td>not finished</td>
+<td>5,920 / 7,278 / 0</td>
+</tr>
+<tr>
+<td><code>e</code> (two opaque terms)</td>
+<td style="text-align: right;">16</td>
+<td>1,112,975 / 785,151 / 3</td>
+<td>3,184 / 3,648 / 0</td>
+</tr>
+<tr>
+<td></td>
+<td style="text-align: right;">18</td>
+<td>4,454,983 / 3,144,107 / 3</td>
+<td>4,447 / 5,256 / 0</td>
+</tr>
+<tr>
+<td><code>o</code> (every term opaque)</td>
+<td style="text-align: right;">8</td>
+<td>363,377 / 150,406 / 7,813</td>
+<td>748 / 422 / 0</td>
+</tr>
+<tr>
+<td></td>
+<td style="text-align: right;">10</td>
+<td>9,082,143 / 3,759,786 / 195,313</td>
+<td>1,395 / 848 / 0</td>
+</tr>
+<tr>
+<td></td>
+<td style="text-align: right;">20</td>
+<td>not finished</td>
+<td>10,650 / 7,298 / 0</td>
+</tr>
+<tr>
+<td><code>r</code> (opaque, compared)</td>
+<td style="text-align: right;">12</td>
+<td>1,122,036 / 679,060 / 59,049</td>
+<td>2,349 / 1,498 / 0</td>
+</tr>
+<tr>
+<td></td>
+<td style="text-align: right;">14</td>
+<td>10,097,496 / 6,111,568 / 531,441</td>
+<td>3,690 / 2,420 / 0</td>
+</tr>
+<tr>
+<td></td>
+<td style="text-align: right;">20</td>
+<td>not finished</td>
+<td>10,633 / 7,298 / 0</td>
+</tr>
+<tr>
+<td><code>k</code> (the safe control of <code>z</code>)</td>
+<td style="text-align: right;">16</td>
+<td>3,110 / 3,646 / 0</td>
+<td>3,110 / 3,646 / 0</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The classes change.</strong> On <code>master</code>, <code>z</code>, <code>e</code> (×4 per two terms, ≈ 4^(n/2)), <code>o</code> (×25 per two terms; user calls 13, 313, 7,813,
+195,313) and <code>r</code> (×9 per two terms; user calls 3^(n−2)) are exponential. Under D1g the four families grow like the
+safe chains (visits roughly n²: <code>z</code> 3,110 → 23,342 from 16 to 32 terms, <code>o</code> 5,488 → 43,448), and <strong><code>z</code> costs exactly its safe
+control <code>k</code> at every size</strong>: the P15 parity &quot;an uncompared opaque term costs its known-safe control&quot;, lost by the guard (§29.14.2),
+holds again. This is a change of complexity class, not of constant factor. The user calls of <code>o</code> and <code>r</code> disappear because the
+comparisons no longer call the user <code>Equals</code> (contract option 2); the work disappears because the dual convention applies again
+(the subtracted chains no longer take the 3^(n−2) structure of <code>SubstractionOfEqualsElements</code>, §29.14.2). The guard alone explains
+<code>z</code>: D2, which changes the comparisons but keeps the historical guard, measures exactly the counters of <code>master</code> on <code>z</code> (1,112,689
+visits at 16 terms, 17,823,609 at 20) with 0 user call, and keeps <code>o</code> exponential without any user call (32,435 visits at 10 terms,
+2,159,267 at 16, ×4 per two terms): removing the calls is not enough, the guard must stop depending on opaque values.</p>
+<p>Families (<code>measure</code>, sizes 4, 6, 8, 10, 12, 16, 20, 24, 32, <code>--unlimited</code>, per-point watchdog 60 s; 16 families). D1g and D2g
+measure <strong>identical work counters on all 126 points</strong> (visits, comparer simplifications, user calls, rule applications, output
+size; median allocation ratio 1.00): the two differ only inside a public comparison. At 32 terms (D1g):</p>
+<table>
+<thead>
+<tr>
+<th>Family</th>
+<th style="text-align: right;">visits</th>
+<th style="text-align: right;">comparer simplifications</th>
+<th style="text-align: right;">user calls</th>
+<th style="text-align: right;">KB per operation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>z</code></td>
+<td style="text-align: right;">23,342</td>
+<td style="text-align: right;">30,846</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">65,696</td>
+</tr>
+<tr>
+<td><code>e</code></td>
+<td style="text-align: right;">23,480</td>
+<td style="text-align: right;">30,848</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">65,642</td>
+</tr>
+<tr>
+<td><code>o</code></td>
+<td style="text-align: right;">43,448</td>
+<td style="text-align: right;">30,878</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">73,021</td>
+</tr>
+<tr>
+<td><code>r</code></td>
+<td style="text-align: right;">43,419</td>
+<td style="text-align: right;">30,878</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">61,424</td>
+</tr>
+<tr>
+<td><code>k</code> (control)</td>
+<td style="text-align: right;">23,342</td>
+<td style="text-align: right;">30,846</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">66,214</td>
+</tr>
+<tr>
+<td><code>dualfactored</code></td>
+<td style="text-align: right;">27,057</td>
+<td style="text-align: right;">8,680</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">30,255</td>
+</tr>
+<tr>
+<td><code>dualquot</code></td>
+<td style="text-align: right;">32,391</td>
+<td style="text-align: right;">30,816</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">67,437</td>
+</tr>
+<tr>
+<td><code>p</code>, <code>B</code>, <code>n</code>, <code>dualsubpos</code>, <code>nanabs</code>, <code>nanpow</code>, <code>dagfactor</code></td>
+<td style="text-align: right;">linear (129–540)</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;"></td>
+</tr>
+</tbody>
+</table>
+<p>The families without opaque value (<code>k</code>, <code>p</code>, <code>B</code>, <code>n</code>, <code>dual*</code>, <code>nan*</code>, <code>dagfactor</code>) have the counters of <code>master</code> (complexity
+campaign above; <code>dualfactored</code> 837 / 4,585 / 27,057 visits at 8 / 16 / 32 terms, as in §29.14.3). On <code>master</code> and on D2 the
+<code>profile</code> of <code>z20</code> did not end within an hour despite its 60 s watchdog and was stopped (<code>E:\projets\oce-audit\profile-killed.txt</code>):
+the exponential sizes were not pushed further, as the mission requires.</p>
+<p>Allocations follow the visits (<code>z16</code>: 994,532 KB per operation on <code>master</code>, 6,013 KB under D1g). Times were not used: the
+workstation ran up to five campaigns at once, so every time is inconclusive; the work counters and allocations are deterministic.</p>
+<h3 id="74-existing-tests-under-the-variants">7.4 Existing tests under the variants</h3>
+<p>The full suites, run with the experimental engine (the historical assertions unchanged):</p>
+<table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>D1gp</th>
+<th>D2gp</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unit (15,379)</td>
+<td>55 failed</td>
+<td>57 failed: the 55, and two pins of the public comparer's own calls (<code>PublicComparer_OnRebuiltOpaqueChains_KeepsBaselineCalls</code>, <code>ComparerExceptionOrder_IsPreservedInSession</code>)</td>
+</tr>
+<tr>
+<td>Security (529)</td>
+<td>5 failed</td>
+<td>the same 5</td>
+</tr>
+</tbody>
+</table>
+<p>Every failure is a characterization of the user calls a simplification makes, or a scenario that uses such a call as its trigger:
+the call sequences pinned by P15/P16 and DUAL (<code>UserCalls_AreThoseOfTheHistoricalEngine</code>, <code>AllOpaqueChains_KeepUserCallCountAndOrder</code>,
+<code>OpaqueNegatedAddition_*</code>, <code>StatefulEquals_*</code>, <code>ThrowingEquals_*</code>), the memo tests whose user code runs inside a simplification
+(<code>ActivatedSession_*</code>, <code>RetainedMemo_*</code>, <code>IndependentPublicCall_FromUserCode_*</code>), the guard tests (<code>UserCodeGuard_*</code>: the canonical
+form no longer depends on an opaque value), and five Security tests whose nested public call or refused operation is started from a
+user <code>Equals</code> during a simplification (<code>NestedPublicEquals_*</code>, <code>UserCodeDecision_IsRestoredAfterRefusal</code>, <code>*_IsIsolatedPerThread*</code>):
+their invariants (budgets, isolation, restoration) are unchanged, but their trigger no longer fires; an integration must start
+them from the public comparer or from a derived simplifier's hook. No test of values, forms of plain trees, effects, <code>NaN</code>,
+factoring or resources fails.</p>
+<p><strong>This branch</strong> (documentation and the tests of this mission, no production change), Release and Debug: Unit 15,390 passed
+(1 pre-existing ignore), Security 528 passed (3 pre-existing platform ignores), Functional 383 passed; both harnesses build.</p>
+<h3 id="75-mutations">7.5 Mutations</h3>
+<p>Run on the experimental branch (<code>mutations.ps1</code>, a separate worktree, every mutation restored by <code>git checkout</code>; the script now restores the saved content
+of the file in a <code>finally</code> block, never tests after a failed build, and <code>mutres.py</code> classifies only complete, fresh entries), each against the
+contract tests of the variant (<code>OceVariantContractTests</code>, six tests) and the comparer, memo, dual, opaque, effect and equivariance
+classes (Unit, 277 cases) and the expression Security tests (260 cases), counting only the failures beyond the variant's own
+baseline (the historical call pins of §7.4):</p>
+<table>
+<thead>
+<tr>
+<th>Mutation</th>
+<th>Variant</th>
+<th style="text-align: right;">Unit</th>
+<th style="text-align: right;">Security</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M01 a rule's comparison calls the user <code>Equals</code> again</td>
+<td>D2gp</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M02 the public hash calls the user <code>GetHashCode</code> (D3)</td>
+<td>D3gp</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M03 a business equality is a proof (every value &quot;known safe&quot;)</td>
+<td>D2gp</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr>
+<td>M04 two free parameters of the same name are one</td>
+<td>D2gp</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M05 a public comparison does not detach the caller's memo</td>
+<td>D1gp</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M07 the observed memo ignores the user calls</td>
+<td>D1gp</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M08 the guard removed in algebraic operations</td>
+<td>D2gp</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M09 the narrowed walk ignores extension nodes</td>
+<td>D2gp</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M10 getters assumed inert (effect protection removed)</td>
+<td>D2gp</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">6</td>
+</tr>
+<tr>
+<td>M12 a re-entrant public call inherits the algebraic policy</td>
+<td>D1gp</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>M13 the public hash by reference while the equality is by value</td>
+<td>D2gp</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td>M14 the conversion category ignored by the narrowed guard</td>
+<td>D2gp</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table>
+<p>Ten of twelve are detected. M02 is equivalent <strong>only with regard to the property studied, the coherence of equality and hash, and
+only for a stable hash</strong>: an equality by reference implies the same object, hence the same user hash as long as that hash does not
+change between two calls. It is not equivalent with regard to the calls and the exceptions: under M02 the public hash calls the
+user <code>GetHashCode</code> (an unstable hash makes two hashes of one tree differ, a throwing hash propagates), which D3 promises not to do;
+only a test counting the hash calls, or with a throwing hash, would see it (to add if D3 were ever chosen; it is not, §12). M05
+remains a <strong>gap of coverage</strong> to correct in the integration pull request: the scenario of
+<code>ReentrantPublicComparison_DoesNotInheritTheAlgebraicPolicy</code> never places in the memo an algebraic form of the operand the public
+comparison then simplifies; the integration must add a test that simplifies one operand in a simplification and compares it from a
+hook (the memo of the enclosing operation must not serve the public comparison). The mutation of a memo reused after an exception
+(A only) and of a result reused after a change of scope (unchanged code, covered by the P9/P15/P19d mutations of their missions)
+were not repeated.</p>
+<h2 id="8-caches-phase-m">8. Caches (phase M)</h2>
+<table>
+<thead>
+<tr>
+<th>Cache</th>
+<th>Key</th>
+<th>Lifetime</th>
+<th>Policy it depends on</th>
+<th>Admission today</th>
+<th>Under an algebraic policy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P3 factor cache (<code>FactorEqualityProbe</code>, a list of at most four operands)</td>
+<td>operand reference</td>
+<td>one rule invocation</td>
+<td>the operation's (every comparison of one probe runs in one operation)</td>
+<td>statically cacheable operands only (<code>MightInvokeUserCodeWhenSimplified</code>: an opaque constant excludes the operand)</td>
+<td>the exclusion is stale for comparisons; conversions still need it. Variant <code>w</code> admits opaque constants that cannot convert.</td>
+</tr>
+<tr>
+<td>P15 observed reuse (inside the probe)</td>
+<td>operand reference + strict observed key</td>
+<td>one rule invocation</td>
+<td>idem</td>
+<td>kept when <code>UserCodeInvocationCount</code> did not move and the key is eligible (numeric-like values excluded: conversions)</td>
+<td>the counter never moves for constants, so every eligible operand is kept: the observed reuse already widens itself without any change</td>
+</tr>
+<tr>
+<td>P9 comparison memo / P19d retention</td>
+<td>strict key, numeric constants only (<code>IsMemoizableNumericType</code>)</td>
+<td>the comparison session; retained per <code>Transform</code> frame (one public simplification)</td>
+<td>the operation's: a public comparison detaches the caller's memo (<code>DetachComparisonMemo</code>), a public simplification opens a new one</td>
+<td>trees without opaque constants</td>
+<td>unchanged; since every public operation has its own memo and one policy, results of two policies are never mixed (the D1 re-entrant case: the comparer's memo is detached, the nested simplification gets a new one)</td>
+</tr>
+<tr>
+<td>Observed comparison memo (P15, session level)</td>
+<td>strict structural key: oriented, no commutative fallback, parameters and opaque values by reference, primitive constants by exact bits</td>
+<td>as P9</td>
+<td>idem</td>
+<td>stored only when the counter did not move</td>
+<td>idem; more entries stored, all keyed strictly</td>
+</tr>
+<tr>
+<td>C3a metadata table</td>
+<td>node reference → raw hash, canonical key, simplified flag</td>
+<td>one public operation (reset at <code>Enter</code>, every nested operation included)</td>
+<td>none (raw relations)</td>
+<td>always</td>
+<td>unchanged</td>
+</tr>
+<tr>
+<td><code>ExpressionUserCodeReach</code> type decisions</td>
+<td>runtime type (weak)</td>
+<td>process</td>
+<td>the meaning of &quot;user code&quot;</td>
+<td>one answer: comparison, hash or conversion</td>
+<td>an integration with a narrowed guard needs two answers per type (comparison, conversion): a small flags value instead of a <code>bool</code></td>
+</tr>
+<tr>
+<td><code>UserCodeInvocationCount</code></td>
+<td>—</td>
+<td>thread</td>
+<td>counts the comparer's calls into values</td>
+<td>—</td>
+<td>stays the proof the observed memo relies on; no longer moves during a simplification</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The raw relation is not a strict memo identity.</strong> <code>StructuralEqualsRaw</code> (checked on <code>master</code>) equates <code>p + q</code> and <code>q + p</code>
+(commutative fallback), <code>-0.0</code> and <code>0.0</code>, <code>1</code> (<code>int</code>) and <code>1.0</code> (<code>double</code>) through the exact numeric model, <code>NaN</code> and <code>NaN</code>, and
+alpha-equivalent lambdas. A cache keyed by it could return the form of another tree (another order of evaluation, another signed
+zero, another type). The memos must keep their strict keys; an algebraic policy changes nothing there. No variant introduces a
+global cache, and no cache stores results of two policies: the policy is fixed for a public operation, and every cache that
+outlives a comparison lives in one operation.</p>
+<h2 id="9-the-guard-of-the-dual-convention-phase-p">9. The guard of the dual convention (phase P)</h2>
+<p>The guard (<code>ExpressionResourceBudget.UserCodeReachable</code>, <code>UserCodeDecision</code>, <code>ExpressionUserCodeReach</code>) suspends every mechanism
+of the dual convention in an operation that may run user code, so that the historical canonicalization, hence the historical
+comparisons and user calls, are kept. It covers four paths: the <code>Equals</code>/<code>GetHashCode</code> of constants, the conversions of
+numeric-like values, foreign reflection objects, extension and unknown nodes.</p>
+<p>Under an algebraic policy the first path disappears from <strong>simplifications</strong> (no rule calls a user <code>Equals</code>; the public hash is
+not used by a simplification), but not from a <strong>public comparison</strong> whose final comparison keeps the user equality (D1, D2), nor
+the three other paths. Four options were measured:</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Variant</th>
+<th>Guard</th>
+<th>171 scenarios</th>
+<th>Families <code>e</code>, <code>o</code>, <code>z</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Historical</td>
+<td><code>D2</code></td>
+<td>as <code>master</code></td>
+<td>calls as D2g (no user call in a simplification), trees of the historical canonicalization (36 changed: merges a user equality decided)</td>
+<td><code>master</code> costs (<code>z16</code> 1,112,689 visits)</td>
+</tr>
+<tr>
+<td>2. Limited to the remaining categories</td>
+<td><code>D2g</code>, <code>D1g</code></td>
+<td>conversions, foreign reflection, extension nodes; opaque values with object-like equality no longer count</td>
+<td>0 user call in a simplification; the dual form</td>
+<td>polynomial: <code>z16</code> 3,110 visits (its control <code>k</code>), <code>o32</code> 43,448, <code>r32</code> 43,419</td>
+</tr>
+<tr>
+<td>3. Off only in algebraic decisions proven safe</td>
+<td>—</td>
+<td>equivalent to 2 here: every remaining category is a category the convention itself must not touch</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>4. Removed in algebraic operations</td>
+<td><code>D2g0</code></td>
+<td>none</td>
+<td>identical to D2g on the 171 scenarios (none holds a conversion or an extension)</td>
+<td>identical to option 2 (<code>z</code>, <code>o</code>, <code>r</code> at 8, 16, 32 terms): removing the rest of the guard gains nothing</td>
+</tr>
+</tbody>
+</table>
+<p>Option 4 is not admissible: an extension node or a convertible value would reach the user code of its own path while the
+convention rewrites around it; <code>OceVariantContractTests.Guard_StillCoversTheRemainingUserCode</code> fails under it (mutation M08,
+§7.5). Option 2 removes the dependence of the canonical form on the presence of an opaque constant never compared (<code>z</code>), and on
+the presence of any opaque value with an object-like or overridden equality. In D1 a public comparison keeps the full guard, since its
+own simplification is historical and calls the user <code>Equals</code> (D1 keeps the historical engine in the comparer on purpose); in D2 its
+simplification is algebraic, so the narrowed guard applies there too (as measured).</p>
+<h2 id="10-security-phase-q">10. Security (phase Q)</h2>
+<ul>
+<li><strong>Reflection.</strong> <code>safeConstantsOnly</code> protects the equality of values only. The structural walk still compares <code>Method</code>,
+<code>Member</code>, <code>Constructor</code>, <code>Indexer</code>, <code>AddMethod</code>, switch comparison methods and <code>Type</code> objects with their own equality; for a
+runtime reflection object that is the runtime's, for a foreign one (a subclass of <code>MethodInfo</code>, a <code>TypeDelegator</code>, a builder)
+it is user code. Today the effect analysis (A-10) and <code>ExpressionUserCodeReach</code> classify foreign objects before reading members
+that depend on them, and the effect gate keeps the nodes that carry them from being rewritten. An algebraic policy must not
+treat the reference identity of a hostile reflection object as a proof that two operations are the same: the recommendation is
+to <strong>refuse</strong> (compare unequal) a pair of nodes whose metadata is not a runtime reflection object in the algebraic relation,
+rather than to compare it by reference, and to keep the public relation unchanged. This is not measured by the variants (no
+rule reaches such nodes: they are not inert), it is a rule for the integration.</li>
+<li><strong>Conversions.</strong> <code>NumberUtils.IsNumeric</code> reads interfaces only; <code>Convert.ToDouble</code> of an <code>IConvertible</code> value is user code
+(<code>ConstantNumeric</code> matching). Unchanged by every architecture; covered by the narrowed guard.</li>
+<li><strong>Extensions and unknown nodes</strong> are never read (ETC R4); unchanged.</li>
+<li><strong>Hash.</strong> A simplification never calls a value's <code>GetHashCode</code> on <code>master</code> (Security test of this mission); the public hash
+propagates a hostile hash's exception; D3 removes the user hash from the public hash too.</li>
+<li><strong>Exceptions.</strong> On <code>master</code> a throwing user <code>Equals</code> reached by a rule propagates out of <code>Simplify</code> and leaves no operation open
+(Security test of this mission). The exposed shape, under the five policies, is exactly one <code>TargetInvocationException</code> (the
+reflective invocation of the rules) whose inner exception is the user's own, with no further inner exception; the test checks
+that shape rather than unwrapping every layer. Three mutations of <code>ExpressionResourceBudget.Run</code> (a second wrapping layer, a
+translation into <code>ExpressionResourceLimitException</code>, the removal of the invocation layer), each restored afterwards, fail it; the
+former unwrapping assertion let all three pass. Under an algebraic policy a simplification no longer calls it, so no exception propagates
+from it: a change of observable behavior (§11, contract option 2), not a weakening of a guarantee (no exception is swallowed: the
+call is not made).</li>
+<li><strong>Re-entrance and threads.</strong> The policy is part of the per-thread session and of the scope restored at <code>Exit</code>; a public call
+from user code opens its own operation (its own policy, memo, user-code decision); <code>ReentrantPublicComparison_DoesNotInheritTheAlgebraicPolicy</code>
+checks it through a derived simplifier's hook (mutation M12). Budgets are unchanged: the algebraic relation does strictly less
+work per comparison (no user call, the same structural walk).</li>
+<li><strong>Tracing.</strong> A tracer formats values with their <code>ToString</code>, user code outside the engine's operation; unchanged.</li>
+<li><strong>A-10 and ETC</strong> guarantees are untouched by every variant (no change to the effect analysis, the provenance checks, the
+opacity rules or the budgets).</li>
+</ul>
+<h2 id="11-decision-matrix-and-contract-options-phase-y">11. Decision matrix and contract options (phase Y)</h2>
+<h3 id="111-matrix">11.1 Matrix</h3>
+<p>Ratings relative to <code>master</code>: ++ much better, + better, = same, − worse, −− much worse.</p>
+<table>
+<thead>
+<tr>
+<th>Criterion</th>
+<th><code>master</code> (guard)</th>
+<th>A memo</th>
+<th>B = D2</th>
+<th>C approved</th>
+<th>D1</th>
+<th>D3</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Algebraic correctness (substitutability)</td>
+<td>−− (42/207 wrong)</td>
+<td>−− (42/207)</td>
+<td>++ (0/207)</td>
+<td>depends on the declaration (a business equality declared &quot;approved&quot; is wrong again)</td>
+<td>++ in simplifications; the public comparer keeps <code>Equals(m1.V - m2.V, 0) = true</code></td>
+<td>++</td>
+</tr>
+<tr>
+<td>Public compatibility (answers of <code>ExpressionComparer</code>)</td>
+<td>=</td>
+<td>= for well-behaved equalities; calls fewer</td>
+<td>= for well-behaved equalities; congruence with simplification lost; ill-behaved equalities change</td>
+<td>=</td>
+<td>= (but a public simplification started from user code is algebraic)</td>
+<td>−− (value equality of constants gone)</td>
+</tr>
+<tr>
+<td>User calls compatibility</td>
+<td>=</td>
+<td>−− (contract changed, defect kept)</td>
+<td>−− (none in a simplification)</td>
+<td>−</td>
+<td>−− in simplifications, = in public comparisons</td>
+<td>−− (none anywhere)</td>
+</tr>
+<tr>
+<td>Convergence, canonicity</td>
+<td>=</td>
+<td>=</td>
+<td>= (0 category changed; dual form on e/o/z)</td>
+<td>=</td>
+<td>=</td>
+<td>=</td>
+</tr>
+<tr>
+<td>Complexity (e, o, r, z)</td>
+<td>exponential</td>
+<td>exponential (<code>o16</code> 3,240,141 visits for 14 user calls)</td>
+<td>polynomial with <code>g</code> (exponential on <code>z</code>, <code>e</code> with the historical guard)</td>
+<td>as B for unapproved values</td>
+<td>polynomial in simplifications; public comparer as <code>master</code></td>
+<td>polynomial</td>
+</tr>
+<tr>
+<td>Allocations</td>
+<td>=</td>
+<td>+ a memo per operation (bounded)</td>
+<td>far less on <code>e</code>, <code>o</code>, <code>r</code>, <code>z</code> (§7.3), = elsewhere</td>
+<td>as B</td>
+<td>as B</td>
+<td>as B</td>
+</tr>
+<tr>
+<td>Security</td>
+<td>=</td>
+<td>− (a memo of user answers keeps references; bounded)</td>
+<td>+ (no user code in decisions)</td>
+<td>− (user code in decisions again)</td>
+<td>+</td>
+<td>++</td>
+</tr>
+<tr>
+<td>Re-entrance</td>
+<td>=</td>
+<td>per-operation memo</td>
+<td>per-operation policy</td>
+<td>per-operation policy</td>
+<td>per-operation policy</td>
+<td>per-operation policy</td>
+</tr>
+<tr>
+<td>Maintainability</td>
+<td>=</td>
+<td>+ one dictionary</td>
+<td>+ one flag in the existing walk</td>
+<td>− a public declaration to specify</td>
+<td>+ one flag, policy by owner type</td>
+<td>+</td>
+</tr>
+<tr>
+<td>Context propagation</td>
+<td>—</td>
+<td>the session</td>
+<td>the session (one bool)</td>
+<td>the session + the options</td>
+<td>the session (one bool, by owner)</td>
+<td>the session</td>
+</tr>
+<tr>
+<td>Removes the dual guard's dependence on opaque values</td>
+<td>no</td>
+<td>no</td>
+<td>yes (with <code>g</code>)</td>
+<td>partly</td>
+<td>yes in simplifications</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>New public API</td>
+<td>no</td>
+<td>no</td>
+<td>no</td>
+<td>yes (eventually)</td>
+<td>no</td>
+<td>no (contract change)</td>
+</tr>
+<tr>
+<td>Migration</td>
+<td>—</td>
+<td>compatibility entry (calls)</td>
+<td>compatibility entry (calls, ill-behaved equalities, congruence)</td>
+<td>new API</td>
+<td>compatibility entry (calls in simplifications)</td>
+<td>breaking change</td>
+</tr>
+</tbody>
+</table>
+<h3 id="112-contract-options">11.2 Contract options</h3>
+<ol>
+<li><strong>Keep the public equality and the historical user calls entirely</strong> (<code>master</code>). Unavoidable consequences: the
+substitutability defect stays (§4) and cannot be fixed without changing the calls (a fix stops calling the business <code>Equals</code> for
+the decision); the families stay exponential; the guard stays.</li>
+<li><strong>Keep the public equality by value, change the internal algebraic decisions</strong> (D1, retained by the arbitration of §12.2; D2 is a stronger form). A
+simplification no longer calls the <code>Equals</code> of constant values; the public comparer answers as before (D1) or answers as before
+for well-behaved equalities (D2). Compatibility entry: &quot;<code>ExpressionSimplifier</code> no longer calls the <code>Equals</code> of constant values
+while simplifying; two constants are the same value for an algebraic rule only when they are the same object, the same native
+number or the same known-safe value.&quot;</li>
+<li><strong>An explicit public policy</strong> (D4): an option of the comparer (<code>Create(limits, policy)</code>) or a second instance selecting
+the historical or the algebraic relation; the default stays historical. A public API to design; useful only if a caller asks
+for an algebraic public comparer.</li>
+<li><strong>Reference identity by default for opaque constants everywhere</strong> (D3): one relation for everything, no user code at all in the
+engine; a breaking change of <code>ExpressionComparer</code> (value constants in dictionaries of expressions).</li>
+<li><strong>Value equality only by explicit declaration</strong> (C over B or D1): reference identity by default in algebraic decisions, an
+approved equality admitted under <code>TrustDeclarations</code>; requires the substitutability contract of §6.4 and a public API.</li>
+</ol>
+<p>Unavoidable changes: fixing §4 requires that an algebraic decision stops trusting a user equality (options 2 to 5). Avoidable
+changes: the public relation (D1 keeps it), the public hash (D1, D2 keep it), any public API (D1, D2 need none).</p>
+<h2 id="12-arbitration-compatibility-integration-plan">12. Arbitration, compatibility, integration plan</h2>
+<h3 id="121-recommendation-of-the-audit">12.1 Recommendation of the audit</h3>
+<p>The audit recommended D1 with the narrowed guard, and the refinement <code>p</code> (D1gp). Measured effects of D1g (§7): the substitutability
+defect fixed in every simplification (0 wrong of 207), no user call in simplifications (and none of the exceptions and re-entrances
+they caused), the opaque families polynomial (<code>z16</code> 1,112,689 → 3,110 visits, its control <code>k</code>; <code>o10</code> 195,313 user calls → 0), every
+S5 anomaly set kept but the harness's own expectation that a simplification propagates a throwing <code>Equals</code> (§7.2), and no public
+answer of the comparer changed. D1gp and D1g measure the same on every campaign (§7.2).</p>
+<h3 id="122-arbitration-of-the-owner-2026-12-03">12.2 Arbitration of the owner (2026-12-03)</h3>
+<p>The architecture retained for the future integration is <strong>D1g</strong>. Decisions:</p>
+<ol>
+<li>The algebraic decisions of a simplification no longer call the <code>Equals</code> or <code>GetHashCode</code> of user values to compare opaque
+constants.</li>
+<li>Opaque constants are compared by reference in those decisions.</li>
+<li>The public comparer keeps its historical policy, its preliminary simplification included.</li>
+<li>The historical public behavior is not presented as a general proof of semantic equivalence (§2.4: a user equality is not
+substitutability).</li>
+<li>The caches of different policies stay isolated (§8: one policy per public operation, every cache inside one operation).</li>
+<li>For algebraic operations, the guard of the dual convention is restricted to conversions, foreign reflection objects, and
+extension or unknown nodes (option 2 of §9).</li>
+<li>The historical guard stays applicable to the public comparer.</li>
+<li>The complete removal of the guard is refused (option 4 of §9).</li>
+<li>No public API of approved equality is introduced (§6.4).</li>
+<li>Architecture A is not retained.</li>
+</ol>
+<p><strong>The refinement <code>p</code> is conditional.</strong> The admission of boxed <code>decimal</code> by its numeric <code>Equals</code> is not validated: two equal
+<code>decimal</code> values may have different scales or physical representations, observable through <code>decimal.GetBits</code>, formatting or
+serialization. The admission of boxed integers must also be checked in the contexts where the identity of the box could be
+observable. D1g is the base, independent of <code>p</code>; the integration keeps only the refinements whose domain of substitutability is
+shown, and never widens <code>IsKnownSafeConstantValue</code> globally. Boxed <code>DateTime</code>, <code>Guid</code>, <code>BigInteger</code>, <code>float</code>, <code>double</code> and user
+structures stay compared by reference for this mission.</p>
+<p><strong>Compatibility.</strong> The change of the user calls made during a simplification is explicitly accepted (the invariant of §29.14.2 and
+P15 changes: the 171 scenarios change their calls in simplifications, none remains there). The historical public equality is not
+modified. A public simplification started from a user <code>Equals</code> during a public comparison is a simplification, so it follows the
+algebraic policy, as its own responsibility requires: this re-entrance therefore differs from <code>master</code> (measured: the public
+comparer scenario <code>reentrantSimplify</code> makes 3,127 user calls instead of 12,508, its re-entrant results unchanged), while the
+enclosing comparison keeps the historical calls. Possible new APIs (a public algebraic comparison, an approved equality) are
+postponed. The integration is not started in #733, and L-6 and L-7 are not announced as resolved before it is merged.</p>
+<h3 id="123-plan-of-the-integration-pull-request">12.3 Plan of the integration pull request</h3>
+<ol>
+<li><code>ExpressionComparer</code>: replace the <code>SafeConstantsOnly</code> boolean of <code>ParameterBindingContext</code>/<code>ParameterScopeStack</code> by an
+internal <code>ConstantComparison</code> enumeration (<code>UserEquality</code>, <code>Reference</code>); add an internal entry
+<code>AlgebraicEqualsAfterSimplification</code> (the walk with <code>Reference</code>) and keep <code>StructuralEqualsAfterSimplification</code> for the public
+final comparison; <code>EqualsWithinOperation</code> chooses by the operation's policy. Refuse foreign reflection objects in the
+<code>Reference</code> mode. No <code>p</code> refinement unless its domain of substitutability is shown first (§12.2); if one is admitted later, a
+separate predicate (never <code>IsKnownSafeConstantValue</code>, which the canonical order and the counters also read).</li>
+<li><code>ExpressionResourceBudget</code>: an <code>AlgebraicComparisons</code> flag of the session, set by <code>Enter</code> from the owner's type (any
+<code>ExpressionSimplifier</code>, derived included → algebraic; <code>ExpressionComparer</code> → public), saved in <code>Scope</code>, restored by <code>Exit</code>.</li>
+<li>The four algebraic sites (<code>FactorEqualityProbe</code>, <code>EqualsKeepingSimplifiedForms</code>, <code>MultiplicationOfEqualsElements</code>, the two
+INumber trigonometric rules) call the algebraic entry.</li>
+<li><code>ExpressionUserCodeReach</code>: two answers per type (comparison, conversion); the decision of an algebraic operation counts the
+conversion answer only.</li>
+<li>Caches: no change of keys; optionally widen the P3 static cacheability to opaque values that cannot convert (variant <code>w</code>,
+measured separately in §7.3).</li>
+<li>Tests: flip <code>ExpressionOpaqueConstantEqualityAuditTests.BusinessEquality_FieldReads_AreConflated_KnownDefect</code> to the
+corrected values (an explicit decision of this PR), keep <code>BusinessEquality_OtherShapes_KeepTheirValues</code>; move the historical
+call expectations of the P15/P16/DUAL tests to the public comparer (which keeps them under D1) and assert 0 call in the
+simplifications; port <code>OceVariantContractTests</code> (6 contracts) and the mutations of §7.5, with the test M05 lacks; start the
+five Security tests of §7.4 (nested public calls, refused operations, thread isolation) from the public comparer or a derived
+simplifier's hook, since a simplification no longer calls a user <code>Equals</code>.</li>
+<li>Documentation: the &quot;User code during simplification&quot; remarks of <code>ExpressionSimplifier</code>, the remarks of <code>ExpressionComparer</code>
+(the public relation is not an algebraic one), a compatibility entry in <code>MigrationTo2.0.md</code>, <code>SimplifierFlatten.md</code> §29.12
+(the user-code limit lifted), the re-entrance difference of §12.2, the roadmap (L-6, L-7 resolved once merged).</li>
+<li>Campaigns: the ones of §7 on the integrated code, the 171 scenarios (0 call in simplifications, public comparer as <code>master</code>
+but the re-entrant simplification of §12.2), <code>SubstitutabilityProbe</code> (0 wrong), <code>AdversarialProbe</code>, all three with the variant
+check of <code>tests/OpaqueConstantEqualityProbes</code>, and the harness runs under the external watchdog.</li>
+</ol>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/docs/expressions/OpaqueConstantEqualityArchitecture.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          All-purpose Utilities — Apache 2.0
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -23,10 +23,16 @@
       <meta name="loc:tocFilter" content="Filter by title">
       <meta name="loc:nextArticle" content="Next">
       <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
       <meta name="loc:themeLight" content="Light">
       <meta name="loc:themeDark" content="Dark">
       <meta name="loc:themeAuto" content="Auto">
       <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
       <meta name="loc:copy" content="Copy">
       <meta name="loc:downloadPdf" content="Download PDF">
 
@@ -89,7 +95,8 @@
 
 
   <h1 id="Utils_Objects_SpanExtensions" data-uid="Utils.Objects.SpanExtensions" class="text-break">
-Class SpanExtensions  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/SpanExtensions.cs/#L7"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Class SpanExtensions</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/SpanExtensions.cs/#L7"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -153,11 +160,11 @@ Class SpanExtensions  <a class="header-action link-secondary" title="View source
 </h2>
 
 
-  <a id="Utils_Objects_SpanExtensions_Mid_" data-uid="Utils.Objects.SpanExtensions.Mid*"></a>
+  <a id="Utils_Objects_SpanExtensions_Mid_" data-uid="Utils.Objects.SpanExtensions.Mid*" data-overload></a>
 
   <h3 id="Utils_Objects_SpanExtensions_Mid__1_System_ReadOnlySpan___0__System_Int32_" data-uid="Utils.Objects.SpanExtensions.Mid``1(System.ReadOnlySpan{``0},System.Int32)">
-  Mid&lt;T&gt;(ReadOnlySpan&lt;T&gt;, int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/SpanExtensions.cs/#L120"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Mid&lt;T&gt;(ReadOnlySpan&lt;T&gt;, int)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/SpanExtensions.cs/#L120"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Retrieves a sub-<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan&lt;T&gt;</a> from this instance. The sub-<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan&lt;T&gt;</a> starts at a specified character position.</p>
@@ -210,11 +217,11 @@ ReadOnlySpan&lt;char&gt; endSpan = originalSpan.Mid(-6);
 
 
 
-  <a id="Utils_Objects_SpanExtensions_Mid_" data-uid="Utils.Objects.SpanExtensions.Mid*"></a>
+  <a id="Utils_Objects_SpanExtensions_Mid_" data-uid="Utils.Objects.SpanExtensions.Mid*" data-overload></a>
 
   <h3 id="Utils_Objects_SpanExtensions_Mid__1_System_ReadOnlySpan___0__System_Int32_System_Int32_" data-uid="Utils.Objects.SpanExtensions.Mid``1(System.ReadOnlySpan{``0},System.Int32,System.Int32)">
-  Mid&lt;T&gt;(ReadOnlySpan&lt;T&gt;, int, int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/SpanExtensions.cs/#L77"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Mid&lt;T&gt;(ReadOnlySpan&lt;T&gt;, int, int)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/SpanExtensions.cs/#L77"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Retrieves a sub-<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan&lt;T&gt;</a> from this instance. The sub-<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan&lt;T&gt;</a> starts at a specified character position and has a defined length.</p>
@@ -272,11 +279,58 @@ ReadOnlySpan&lt;char&gt; endSpan = originalSpan.Mid(-5, 5);
 
 
 
-  <a id="Utils_Objects_SpanExtensions_TrimEnd_" data-uid="Utils.Objects.SpanExtensions.TrimEnd*"></a>
+  <a id="Utils_Objects_SpanExtensions_Trim_" data-uid="Utils.Objects.SpanExtensions.Trim*" data-overload></a>
+
+  <h3 id="Utils_Objects_SpanExtensions_Trim__1_System_ReadOnlySpan___0__System_Func___0_System_Boolean__" data-uid="Utils.Objects.SpanExtensions.Trim``1(System.ReadOnlySpan{``0},System.Func{``0,System.Boolean})">
+    <span dir="auto">Trim&lt;T&gt;(ReadOnlySpan&lt;T&gt;, Func&lt;T, bool&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/SpanExtensions.cs/#L15"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Removes elements from the beginning and end of <code class="paramref">s</code> that match the result of the specified function.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static ReadOnlySpan&lt;T&gt; Trim&lt;T&gt;(this ReadOnlySpan&lt;T&gt; s, Func&lt;T, bool&gt; trimTester)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>s</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;T&gt;</dt>
+    <dd><p>Reference span</p>
+</dd>
+    <dt><code>trimTester</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.func-2">Func</a>&lt;T, <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a>&gt;</dt>
+    <dd><p>Test function (returns <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a> to remove the element)</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;T&gt;</dt>
+    <dd><p>Span with removed elements</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Type Parameters</h4>
+  <dl class="parameters">
+    <dt><code>T</code></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+  <a id="Utils_Objects_SpanExtensions_TrimEnd_" data-uid="Utils.Objects.SpanExtensions.TrimEnd*" data-overload></a>
 
   <h3 id="Utils_Objects_SpanExtensions_TrimEnd__1_System_ReadOnlySpan___0__System_Func___0_System_Boolean__" data-uid="Utils.Objects.SpanExtensions.TrimEnd``1(System.ReadOnlySpan{``0},System.Func{``0,System.Boolean})">
-  TrimEnd&lt;T&gt;(ReadOnlySpan&lt;T&gt;, Func&lt;T, bool&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/SpanExtensions.cs/#L43"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">TrimEnd&lt;T&gt;(ReadOnlySpan&lt;T&gt;, Func&lt;T, bool&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/SpanExtensions.cs/#L43"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Removes elements from the end of <code class="paramref">s</code> that match the result of the specified function.</p>
@@ -319,11 +373,11 @@ ReadOnlySpan&lt;char&gt; endSpan = originalSpan.Mid(-5, 5);
 
 
 
-  <a id="Utils_Objects_SpanExtensions_TrimStart_" data-uid="Utils.Objects.SpanExtensions.TrimStart*"></a>
+  <a id="Utils_Objects_SpanExtensions_TrimStart_" data-uid="Utils.Objects.SpanExtensions.TrimStart*" data-overload></a>
 
   <h3 id="Utils_Objects_SpanExtensions_TrimStart__1_System_ReadOnlySpan___0__System_Func___0_System_Boolean__" data-uid="Utils.Objects.SpanExtensions.TrimStart``1(System.ReadOnlySpan{``0},System.Func{``0,System.Boolean})">
-  TrimStart&lt;T&gt;(ReadOnlySpan&lt;T&gt;, Func&lt;T, bool&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/SpanExtensions.cs/#L26"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">TrimStart&lt;T&gt;(ReadOnlySpan&lt;T&gt;, Func&lt;T, bool&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/SpanExtensions.cs/#L26"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Removes elements from the beginning of <code class="paramref">s</code> that match the result of the specified function.</p>
@@ -332,53 +386,6 @@ ReadOnlySpan&lt;char&gt; endSpan = originalSpan.Mid(-5, 5);
 
   <div class="codewrapper">
     <pre><code class="lang-csharp hljs">public static ReadOnlySpan&lt;T&gt; TrimStart&lt;T&gt;(this ReadOnlySpan&lt;T&gt; s, Func&lt;T, bool&gt; trimTester)</code></pre>
-  </div>
-
-  <h4 class="section">Parameters</h4>
-  <dl class="parameters">
-    <dt><code>s</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;T&gt;</dt>
-    <dd><p>Reference span</p>
-</dd>
-    <dt><code>trimTester</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.func-2">Func</a>&lt;T, <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a>&gt;</dt>
-    <dd><p>Test function (returns <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a> to remove the element)</p>
-</dd>
-  </dl>
-
-  <h4 class="section">Returns</h4>
-  <dl class="parameters">
-    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;T&gt;</dt>
-    <dd><p>Span with removed elements</p>
-</dd>
-  </dl>
-
-  <h4 class="section">Type Parameters</h4>
-  <dl class="parameters">
-    <dt><code>T</code></dt>
-    <dd></dd>
-  </dl>
-
-
-
-
-
-
-
-
-
-
-  <a id="Utils_Objects_SpanExtensions_Trim_" data-uid="Utils.Objects.SpanExtensions.Trim*"></a>
-
-  <h3 id="Utils_Objects_SpanExtensions_Trim__1_System_ReadOnlySpan___0__System_Func___0_System_Boolean__" data-uid="Utils.Objects.SpanExtensions.Trim``1(System.ReadOnlySpan{``0},System.Func{``0,System.Boolean})">
-  Trim&lt;T&gt;(ReadOnlySpan&lt;T&gt;, Func&lt;T, bool&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/SpanExtensions.cs/#L15"><i class="bi bi-code-slash"></i></a>
-  </h3>
-
-  <div class="markdown level1 summary"><p>Removes elements from the beginning and end of <code class="paramref">s</code> that match the result of the specified function.</p>
-</div>
-  <div class="markdown level1 conceptual"></div>
-
-  <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static ReadOnlySpan&lt;T&gt; Trim&lt;T&gt;(this ReadOnlySpan&lt;T&gt; s, Func&lt;T, bool&gt; trimTester)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>

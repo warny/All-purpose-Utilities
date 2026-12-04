@@ -23,10 +23,16 @@
       <meta name="loc:tocFilter" content="Filter by title">
       <meta name="loc:nextArticle" content="Next">
       <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
       <meta name="loc:themeLight" content="Light">
       <meta name="loc:themeDark" content="Dark">
       <meta name="loc:themeAuto" content="Auto">
       <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
       <meta name="loc:copy" content="Copy">
       <meta name="loc:downloadPdf" content="Download PDF">
 
@@ -89,7 +95,8 @@
 
 
   <h1 id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager" class="text-break">
-Class StackParserRuleInvocationFrameManager  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L15"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Class StackParserRuleInvocationFrameManager</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L15"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -254,11 +261,11 @@ are retained only in the parent frame's explicit managed store.</p>
 </h2>
 
 
-  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager__ctor_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.#ctor*"></a>
+  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager__ctor_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.#ctor*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager__ctor_System_Action_Utils_Parser_Runtime_ParserRuleCallResult__System_Action_Utils_Parser_Runtime_ParserLabeledRuleCallResultStore__" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.#ctor(System.Action{Utils.Parser.Runtime.ParserRuleCallResult},System.Action{Utils.Parser.Runtime.ParserLabeledRuleCallResultStore})">
-  StackParserRuleInvocationFrameManager(Action&lt;ParserRuleCallResult?&gt;?, Action&lt;ParserLabeledRuleCallResultStore&gt;?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L41"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">StackParserRuleInvocationFrameManager(Action&lt;ParserRuleCallResult?&gt;?, Action&lt;ParserLabeledRuleCallResultStore&gt;?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L41"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new stack-aware invocation-frame manager.</p>
@@ -297,11 +304,11 @@ parent frame but are not included in managed execution-state snapshots.</p>
 </h2>
 
 
-  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_Current_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.Current*"></a>
+  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_Current_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.Current*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_Current" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.Current">
-  Current
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L52"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Current</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L52"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the current invocation frame at the top of the active call stack, or <code>null</code> when outside any rule.</p>
@@ -333,11 +340,11 @@ parent frame but are not included in managed execution-state snapshots.</p>
 </h2>
 
 
-  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_AnnotateLastChildCallLabel_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.AnnotateLastChildCallLabel*"></a>
+  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_AnnotateLastChildCallLabel_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.AnnotateLastChildCallLabel*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_AnnotateLastChildCallLabel_System_String_Utils_Parser_Runtime_ParserRuleReferenceLabelKind_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.AnnotateLastChildCallLabel(System.String,Utils.Parser.Runtime.ParserRuleReferenceLabelKind)">
-  AnnotateLastChildCallLabel(string?, ParserRuleReferenceLabelKind)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L285"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">AnnotateLastChildCallLabel(string?, ParserRuleReferenceLabelKind)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L285"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Annotates the current frame's <a class="xref" href="Utils.Parser.Runtime.ParserRuleInvocationFrame.html#Utils_Parser_Runtime_ParserRuleInvocationFrame_LastCompletedChildCall">LastCompletedChildCall</a> with
@@ -372,11 +379,11 @@ No-op when the current frame has no completed child call.</p>
 
 
 
-  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_AnnotateLastChildCallRawArguments_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.AnnotateLastChildCallRawArguments*"></a>
+  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_AnnotateLastChildCallRawArguments_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.AnnotateLastChildCallRawArguments*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_AnnotateLastChildCallRawArguments_System_String_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.AnnotateLastChildCallRawArguments(System.String)">
-  AnnotateLastChildCallRawArguments(string?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L268"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">AnnotateLastChildCallRawArguments(string?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L268"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Annotates the current frame's <a class="xref" href="Utils.Parser.Runtime.ParserRuleInvocationFrame.html#Utils_Parser_Runtime_ParserRuleInvocationFrame_LastCompletedChildCall">LastCompletedChildCall</a> with
@@ -410,11 +417,11 @@ carries no argument clause. Not evaluated, not bound to child parameters.</p>
 
 
 
-  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_ClearPendingChildParameters_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.ClearPendingChildParameters*"></a>
+  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_ClearPendingChildParameters_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.ClearPendingChildParameters*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_ClearPendingChildParameters_System_String_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.ClearPendingChildParameters(System.String)">
-  ClearPendingChildParameters(string?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L140"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">ClearPendingChildParameters(string?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L140"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Clears pending child-rule parameter seeds from the current frame.
@@ -445,11 +452,11 @@ No-op when no frame is active.</p>
 
 
 
-  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_Enter_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.Enter*"></a>
+  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_Enter_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.Enter*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_Enter_System_String_System_Int32_Utils_Parser_Runtime_ParserRuleInvocationDescriptor_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.Enter(System.String,System.Int32,Utils.Parser.Runtime.ParserRuleInvocationDescriptor)">
-  Enter(string, int, ParserRuleInvocationDescriptor?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L63"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Enter(string, int, ParserRuleInvocationDescriptor?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L63"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a new invocation frame whose parent is the current frame, pushes it onto the call stack, and returns it.
@@ -492,11 +499,11 @@ or 0 when there is no current frame.</p>
 
 
 
-  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_Exit_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.Exit*"></a>
+  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_Exit_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.Exit*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_Exit_Utils_Parser_Runtime_ParserRuleInvocationFrame_System_Boolean_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.Exit(Utils.Parser.Runtime.ParserRuleInvocationFrame,System.Boolean)">
-  Exit(ParserRuleInvocationFrame, bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L198"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Exit(ParserRuleInvocationFrame, bool)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L198"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Pops <code class="paramref">frame</code> from the call stack and restores its parent as current.
@@ -543,11 +550,11 @@ Mismatched exits indicate a bug in the call-stack maintenance logic.</p>
 
 
 
-  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_GetCurrentLabeledCallResults_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.GetCurrentLabeledCallResults*"></a>
+  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_GetCurrentLabeledCallResults_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.GetCurrentLabeledCallResults*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_GetCurrentLabeledCallResults" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.GetCurrentLabeledCallResults">
-  GetCurrentLabeledCallResults()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L298"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">GetCurrentLabeledCallResults()</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L298"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the current frame's immutable labeled-result store, or the shared empty store when no frame is active.</p>
@@ -576,11 +583,11 @@ Mismatched exits indicate a bug in the call-stack maintenance logic.</p>
 
 
 
-  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_GetCurrentPendingSeeds_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.GetCurrentPendingSeeds*"></a>
+  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_GetCurrentPendingSeeds_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.GetCurrentPendingSeeds*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_GetCurrentPendingSeeds" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.GetCurrentPendingSeeds">
-  GetCurrentPendingSeeds()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L85"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">GetCurrentPendingSeeds()</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L85"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the pending child-parameter seed store from the current frame, or <code>null</code> when no frame is active or no seeds are pending.
@@ -609,11 +616,11 @@ Used by the managed execution-state mechanism to capture seed state in backtrack
 
 
 
-  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_GetCurrentReturnSnapshot_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.GetCurrentReturnSnapshot*"></a>
+  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_GetCurrentReturnSnapshot_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.GetCurrentReturnSnapshot*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_GetCurrentReturnSnapshot" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.GetCurrentReturnSnapshot">
-  GetCurrentReturnSnapshot()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L93"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">GetCurrentReturnSnapshot()</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L93"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a snapshot of return values from the active current-rule frame.
@@ -644,11 +651,11 @@ roll back with failed alternatives.</p>
 
 
 
-  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_PrepareCallResultForSnapshot_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.PrepareCallResultForSnapshot*"></a>
+  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_PrepareCallResultForSnapshot_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.PrepareCallResultForSnapshot*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_PrepareCallResultForSnapshot_Utils_Parser_Runtime_ParserRuleInvocationFrame_System_Boolean_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.PrepareCallResultForSnapshot(Utils.Parser.Runtime.ParserRuleInvocationFrame,System.Boolean)">
-  PrepareCallResultForSnapshot(ParserRuleInvocationFrame, bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L222"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">PrepareCallResultForSnapshot(ParserRuleInvocationFrame, bool)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L222"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Called by <code>ParserEngine</code> just before the post-rule execution-state snapshot is captured.
@@ -685,11 +692,11 @@ On failed exit or root-level exit (no parent), no call result is captured.</p>
 
 
 
-  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_SetPendingChildParameter_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.SetPendingChildParameter*"></a>
+  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_SetPendingChildParameter_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.SetPendingChildParameter*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_SetPendingChildParameter_System_String_System_String_System_Object_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.SetPendingChildParameter(System.String,System.String,System.Object)">
-  SetPendingChildParameter(string, string, object?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L127"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">SetPendingChildParameter(string, string, object?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L127"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Sets a pending child-rule parameter seed on the current frame when one is active.
@@ -726,11 +733,11 @@ availability reporting should use <a class="xref" href="Utils.Parser.Runtime.Sta
 
 
 
-  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_SyncCallResultToCurrentFrame_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.SyncCallResultToCurrentFrame*"></a>
+  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_SyncCallResultToCurrentFrame_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.SyncCallResultToCurrentFrame*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_SyncCallResultToCurrentFrame_Utils_Parser_Runtime_ParserRuleCallResult_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.SyncCallResultToCurrentFrame(Utils.Parser.Runtime.ParserRuleCallResult)">
-  SyncCallResultToCurrentFrame(ParserRuleCallResult?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L249"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">SyncCallResultToCurrentFrame(ParserRuleCallResult?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L249"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Syncs <code class="paramref">result</code> to the current frame's <a class="xref" href="Utils.Parser.Runtime.ParserRuleInvocationFrame.html#Utils_Parser_Runtime_ParserRuleInvocationFrame_LastCompletedChildCall">LastCompletedChildCall</a>.
@@ -762,11 +769,11 @@ failed parser alternatives.</p>
 
 
 
-  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_SyncLabeledCallResultsToCurrentFrame_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.SyncLabeledCallResultsToCurrentFrame*"></a>
+  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_SyncLabeledCallResultsToCurrentFrame_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.SyncLabeledCallResultsToCurrentFrame*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_SyncLabeledCallResultsToCurrentFrame_Utils_Parser_Runtime_ParserLabeledRuleCallResultStore_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.SyncLabeledCallResultsToCurrentFrame(Utils.Parser.Runtime.ParserLabeledRuleCallResultStore)">
-  SyncLabeledCallResultsToCurrentFrame(ParserLabeledRuleCallResultStore?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L305"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">SyncLabeledCallResultsToCurrentFrame(ParserLabeledRuleCallResultStore?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L305"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Synchronizes a restored labeled-result snapshot to the active frame.</p>
@@ -795,11 +802,11 @@ failed parser alternatives.</p>
 
 
 
-  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_SyncPendingSeedsToCurrentFrame_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.SyncPendingSeedsToCurrentFrame*"></a>
+  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_SyncPendingSeedsToCurrentFrame_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.SyncPendingSeedsToCurrentFrame*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_SyncPendingSeedsToCurrentFrame_Utils_Parser_Runtime_ParserRuleParameterSeedStore_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.SyncPendingSeedsToCurrentFrame(Utils.Parser.Runtime.ParserRuleParameterSeedStore)">
-  SyncPendingSeedsToCurrentFrame(ParserRuleParameterSeedStore?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L150"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">SyncPendingSeedsToCurrentFrame(ParserRuleParameterSeedStore?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L150"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Syncs <code class="paramref">seeds</code> to the current frame's <span class="xref">Utils.Parser.Runtime.ParserRuleInvocationFrame.PendingChildSeeds</span>.
@@ -829,11 +836,11 @@ leak across failed parser alternatives.</p>
 
 
 
-  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_SyncReturnSnapshotToCurrentFrame_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.SyncReturnSnapshotToCurrentFrame*"></a>
+  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_SyncReturnSnapshotToCurrentFrame_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.SyncReturnSnapshotToCurrentFrame*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_SyncReturnSnapshotToCurrentFrame_Utils_Parser_Runtime_ParserRuleReturnSnapshot_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.SyncReturnSnapshotToCurrentFrame(Utils.Parser.Runtime.ParserRuleReturnSnapshot)">
-  SyncReturnSnapshotToCurrentFrame(ParserRuleReturnSnapshot?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L164"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">SyncReturnSnapshotToCurrentFrame(ParserRuleReturnSnapshot?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L164"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Synchronizes restored return values to the active current-rule frame.
@@ -864,11 +871,11 @@ do not leak return writes into later alternatives.</p>
 
 
 
-  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_TryBindLastCompletedChildCallToCurrentLabel_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.TryBindLastCompletedChildCallToCurrentLabel*"></a>
+  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_TryBindLastCompletedChildCallToCurrentLabel_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.TryBindLastCompletedChildCallToCurrentLabel*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_TryBindLastCompletedChildCallToCurrentLabel" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.TryBindLastCompletedChildCallToCurrentLabel">
-  TryBindLastCompletedChildCallToCurrentLabel()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L318"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">TryBindLastCompletedChildCallToCurrentLabel()</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L318"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Binds the final completed child call result into the active parent frame's assignment or list label store.
@@ -898,11 +905,11 @@ Unlabeled results and calls without an active frame are not retained.</p>
 
 
 
-  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_TrySetPendingChildParameters_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.TrySetPendingChildParameters*"></a>
+  <a id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_TrySetPendingChildParameters_" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.TrySetPendingChildParameters*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_StackParserRuleInvocationFrameManager_TrySetPendingChildParameters_System_String_System_Collections_Generic_IReadOnlyDictionary_System_String_System_Object__" data-uid="Utils.Parser.Runtime.StackParserRuleInvocationFrameManager.TrySetPendingChildParameters(System.String,System.Collections.Generic.IReadOnlyDictionary{System.String,System.Object})">
-  TrySetPendingChildParameters(string, IReadOnlyDictionary&lt;string, object?&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L104"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">TrySetPendingChildParameters(string, IReadOnlyDictionary&lt;string, object?&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/StackParserRuleInvocationFrameManager.cs/#L104"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Attempts to atomically merge pending child-rule parameter seeds on the current frame.</p>

@@ -23,10 +23,16 @@
       <meta name="loc:tocFilter" content="Filter by title">
       <meta name="loc:nextArticle" content="Next">
       <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
       <meta name="loc:themeLight" content="Light">
       <meta name="loc:themeDark" content="Dark">
       <meta name="loc:themeAuto" content="Auto">
       <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
       <meta name="loc:copy" content="Copy">
       <meta name="loc:downloadPdf" content="Download PDF">
 
@@ -89,7 +95,8 @@
 
 
   <h1 id="Utils_Parser_Runtime_IParserRuleInvocationFrameManager" data-uid="Utils.Parser.Runtime.IParserRuleInvocationFrameManager" class="text-break">
-Interface IParserRuleInvocationFrameManager  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/IParserRuleInvocationFrameManager.cs/#L7"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Interface IParserRuleInvocationFrameManager</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/IParserRuleInvocationFrameManager.cs/#L7"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -213,11 +220,11 @@ Implementations may observe rule entry and exit, but they must not own parser co
 </h2>
 
 
-  <a id="Utils_Parser_Runtime_IParserRuleInvocationFrameManager_Current_" data-uid="Utils.Parser.Runtime.IParserRuleInvocationFrameManager.Current*"></a>
+  <a id="Utils_Parser_Runtime_IParserRuleInvocationFrameManager_Current_" data-uid="Utils.Parser.Runtime.IParserRuleInvocationFrameManager.Current*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_IParserRuleInvocationFrameManager_Current" data-uid="Utils.Parser.Runtime.IParserRuleInvocationFrameManager.Current">
-  Current
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/IParserRuleInvocationFrameManager.cs/#L28"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Current</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/IParserRuleInvocationFrameManager.cs/#L28"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the current invocation frame when the implementation tracks one.</p>
@@ -249,11 +256,11 @@ Implementations may observe rule entry and exit, but they must not own parser co
 </h2>
 
 
-  <a id="Utils_Parser_Runtime_IParserRuleInvocationFrameManager_AnnotateLastChildCallLabel_" data-uid="Utils.Parser.Runtime.IParserRuleInvocationFrameManager.AnnotateLastChildCallLabel*"></a>
+  <a id="Utils_Parser_Runtime_IParserRuleInvocationFrameManager_AnnotateLastChildCallLabel_" data-uid="Utils.Parser.Runtime.IParserRuleInvocationFrameManager.AnnotateLastChildCallLabel*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_IParserRuleInvocationFrameManager_AnnotateLastChildCallLabel_System_String_Utils_Parser_Runtime_ParserRuleReferenceLabelKind_" data-uid="Utils.Parser.Runtime.IParserRuleInvocationFrameManager.AnnotateLastChildCallLabel(System.String,Utils.Parser.Runtime.ParserRuleReferenceLabelKind)">
-  AnnotateLastChildCallLabel(string?, ParserRuleReferenceLabelKind)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/IParserRuleInvocationFrameManager.cs/#L83"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">AnnotateLastChildCallLabel(string?, ParserRuleReferenceLabelKind)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/IParserRuleInvocationFrameManager.cs/#L83"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Called by <code>ParserEngine</code> after a direct child parser-rule call completes successfully
@@ -289,11 +296,11 @@ Metadata only: no implicit variable or automatic binding.</p>
 
 
 
-  <a id="Utils_Parser_Runtime_IParserRuleInvocationFrameManager_AnnotateLastChildCallRawArguments_" data-uid="Utils.Parser.Runtime.IParserRuleInvocationFrameManager.AnnotateLastChildCallRawArguments*"></a>
+  <a id="Utils_Parser_Runtime_IParserRuleInvocationFrameManager_AnnotateLastChildCallRawArguments_" data-uid="Utils.Parser.Runtime.IParserRuleInvocationFrameManager.AnnotateLastChildCallRawArguments*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_IParserRuleInvocationFrameManager_AnnotateLastChildCallRawArguments_System_String_" data-uid="Utils.Parser.Runtime.IParserRuleInvocationFrameManager.AnnotateLastChildCallRawArguments(System.String)">
-  AnnotateLastChildCallRawArguments(string?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/IParserRuleInvocationFrameManager.cs/#L68"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">AnnotateLastChildCallRawArguments(string?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/IParserRuleInvocationFrameManager.cs/#L68"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Called by <code>ParserEngine</code> after a direct child parser-rule call completes successfully
@@ -328,11 +335,11 @@ the call site carries no argument clause. Not evaluated, not bound to child para
 
 
 
-  <a id="Utils_Parser_Runtime_IParserRuleInvocationFrameManager_Enter_" data-uid="Utils.Parser.Runtime.IParserRuleInvocationFrameManager.Enter*"></a>
+  <a id="Utils_Parser_Runtime_IParserRuleInvocationFrameManager_Enter_" data-uid="Utils.Parser.Runtime.IParserRuleInvocationFrameManager.Enter*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_IParserRuleInvocationFrameManager_Enter_System_String_System_Int32_Utils_Parser_Runtime_ParserRuleInvocationDescriptor_" data-uid="Utils.Parser.Runtime.IParserRuleInvocationFrameManager.Enter(System.String,System.Int32,Utils.Parser.Runtime.ParserRuleInvocationDescriptor)">
-  Enter(string, int, ParserRuleInvocationDescriptor?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/IParserRuleInvocationFrameManager.cs/#L16"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Enter(string, int, ParserRuleInvocationDescriptor?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/IParserRuleInvocationFrameManager.cs/#L16"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Enters a parser rule invocation and creates the passive invocation frame for that attempt.</p>
@@ -373,11 +380,11 @@ the call site carries no argument clause. Not evaluated, not bound to child para
 
 
 
-  <a id="Utils_Parser_Runtime_IParserRuleInvocationFrameManager_Exit_" data-uid="Utils.Parser.Runtime.IParserRuleInvocationFrameManager.Exit*"></a>
+  <a id="Utils_Parser_Runtime_IParserRuleInvocationFrameManager_Exit_" data-uid="Utils.Parser.Runtime.IParserRuleInvocationFrameManager.Exit*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_IParserRuleInvocationFrameManager_Exit_Utils_Parser_Runtime_ParserRuleInvocationFrame_System_Boolean_" data-uid="Utils.Parser.Runtime.IParserRuleInvocationFrameManager.Exit(Utils.Parser.Runtime.ParserRuleInvocationFrame,System.Boolean)">
-  Exit(ParserRuleInvocationFrame, bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/IParserRuleInvocationFrameManager.cs/#L23"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Exit(ParserRuleInvocationFrame, bool)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/IParserRuleInvocationFrameManager.cs/#L23"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Leaves a parser rule invocation that was previously entered.</p>
@@ -409,11 +416,11 @@ the call site carries no argument clause. Not evaluated, not bound to child para
 
 
 
-  <a id="Utils_Parser_Runtime_IParserRuleInvocationFrameManager_PrepareCallResultForSnapshot_" data-uid="Utils.Parser.Runtime.IParserRuleInvocationFrameManager.PrepareCallResultForSnapshot*"></a>
+  <a id="Utils_Parser_Runtime_IParserRuleInvocationFrameManager_PrepareCallResultForSnapshot_" data-uid="Utils.Parser.Runtime.IParserRuleInvocationFrameManager.PrepareCallResultForSnapshot*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_IParserRuleInvocationFrameManager_PrepareCallResultForSnapshot_Utils_Parser_Runtime_ParserRuleInvocationFrame_System_Boolean_" data-uid="Utils.Parser.Runtime.IParserRuleInvocationFrameManager.PrepareCallResultForSnapshot(Utils.Parser.Runtime.ParserRuleInvocationFrame,System.Boolean)">
-  PrepareCallResultForSnapshot(ParserRuleInvocationFrame, bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/IParserRuleInvocationFrameManager.cs/#L52"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">PrepareCallResultForSnapshot(ParserRuleInvocationFrame, bool)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/IParserRuleInvocationFrameManager.cs/#L52"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Called by <code>ParserEngine</code> just before the post-rule execution-state snapshot is captured,
@@ -449,11 +456,11 @@ The default implementation performs no action.</p>
 
 
 
-  <a id="Utils_Parser_Runtime_IParserRuleInvocationFrameManager_TryBindLastCompletedChildCallToCurrentLabel_" data-uid="Utils.Parser.Runtime.IParserRuleInvocationFrameManager.TryBindLastCompletedChildCallToCurrentLabel*"></a>
+  <a id="Utils_Parser_Runtime_IParserRuleInvocationFrameManager_TryBindLastCompletedChildCallToCurrentLabel_" data-uid="Utils.Parser.Runtime.IParserRuleInvocationFrameManager.TryBindLastCompletedChildCallToCurrentLabel*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_IParserRuleInvocationFrameManager_TryBindLastCompletedChildCallToCurrentLabel" data-uid="Utils.Parser.Runtime.IParserRuleInvocationFrameManager.TryBindLastCompletedChildCallToCurrentLabel">
-  TryBindLastCompletedChildCallToCurrentLabel()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/IParserRuleInvocationFrameManager.cs/#L92"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">TryBindLastCompletedChildCallToCurrentLabel()</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/IParserRuleInvocationFrameManager.cs/#L92"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Binds the current frame's final completed child call result into its current call-site label store.
@@ -483,11 +490,11 @@ The default implementation reports that no active managed frame retained the res
 
 
 
-  <a id="Utils_Parser_Runtime_IParserRuleInvocationFrameManager_TrySetPendingChildParameters_" data-uid="Utils.Parser.Runtime.IParserRuleInvocationFrameManager.TrySetPendingChildParameters*"></a>
+  <a id="Utils_Parser_Runtime_IParserRuleInvocationFrameManager_TrySetPendingChildParameters_" data-uid="Utils.Parser.Runtime.IParserRuleInvocationFrameManager.TrySetPendingChildParameters*" data-overload></a>
 
   <h3 id="Utils_Parser_Runtime_IParserRuleInvocationFrameManager_TrySetPendingChildParameters_System_String_System_Collections_Generic_IReadOnlyDictionary_System_String_System_Object__" data-uid="Utils.Parser.Runtime.IParserRuleInvocationFrameManager.TrySetPendingChildParameters(System.String,System.Collections.Generic.IReadOnlyDictionary{System.String,System.Object})">
-  TrySetPendingChildParameters(string, IReadOnlyDictionary&lt;string, object?&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/IParserRuleInvocationFrameManager.cs/#L38"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">TrySetPendingChildParameters(string, IReadOnlyDictionary&lt;string, object?&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/IParserRuleInvocationFrameManager.cs/#L38"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Attempts to atomically merge rollback-managed parameter seeds for the next invocation of the named child rule.

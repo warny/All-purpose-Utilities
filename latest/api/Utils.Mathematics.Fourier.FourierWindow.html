@@ -23,10 +23,16 @@
       <meta name="loc:tocFilter" content="Filter by title">
       <meta name="loc:nextArticle" content="Next">
       <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
       <meta name="loc:themeLight" content="Light">
       <meta name="loc:themeDark" content="Dark">
       <meta name="loc:themeAuto" content="Auto">
       <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
       <meta name="loc:copy" content="Copy">
       <meta name="loc:downloadPdf" content="Download PDF">
 
@@ -89,7 +95,8 @@
 
 
   <h1 id="Utils_Mathematics_Fourier_FourierWindow" data-uid="Utils.Mathematics.Fourier.FourierWindow" class="text-break">
-Class FourierWindow  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Fourier/FourierWindow.cs/#L28"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Class FourierWindow</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Fourier/FourierWindow.cs/#L28"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -173,11 +180,11 @@ no more accurate than double's in the first place.
 </h2>
 
 
-  <a id="Utils_Mathematics_Fourier_FourierWindow_Blackman_" data-uid="Utils.Mathematics.Fourier.FourierWindow.Blackman*"></a>
+  <a id="Utils_Mathematics_Fourier_FourierWindow_Blackman_" data-uid="Utils.Mathematics.Fourier.FourierWindow.Blackman*" data-overload></a>
 
   <h3 id="Utils_Mathematics_Fourier_FourierWindow_Blackman__1_System_Int32_" data-uid="Utils.Mathematics.Fourier.FourierWindow.Blackman``1(System.Int32)">
-  Blackman&lt;T&gt;(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Fourier/FourierWindow.cs/#L65"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Blackman&lt;T&gt;(int)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Fourier/FourierWindow.cs/#L65"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Computes the Blackman window: w[n] = 0.42 − 0.5·cos(2πn/(N−1)) + 0.08·cos(4πn/(N−1)).
@@ -221,11 +228,11 @@ rounding can produce a coefficient a few ulps below zero right at the edges.</p>
 
 
 
-  <a id="Utils_Mathematics_Fourier_FourierWindow_FlatTop_" data-uid="Utils.Mathematics.Fourier.FourierWindow.FlatTop*"></a>
+  <a id="Utils_Mathematics_Fourier_FourierWindow_FlatTop_" data-uid="Utils.Mathematics.Fourier.FourierWindow.FlatTop*" data-overload></a>
 
   <h3 id="Utils_Mathematics_Fourier_FourierWindow_FlatTop__1_System_Int32_" data-uid="Utils.Mathematics.Fourier.FourierWindow.FlatTop``1(System.Int32)">
-  FlatTop&lt;T&gt;(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Fourier/FourierWindow.cs/#L82"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">FlatTop&lt;T&gt;(int)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Fourier/FourierWindow.cs/#L82"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Computes the Flat Top window (IEC 61672 coefficients):
@@ -271,11 +278,11 @@ flat-top shape is negative by design near its edges (down to roughly −0.2).</p
 
 
 
-  <a id="Utils_Mathematics_Fourier_FourierWindow_Hamming_" data-uid="Utils.Mathematics.Fourier.FourierWindow.Hamming*"></a>
+  <a id="Utils_Mathematics_Fourier_FourierWindow_Hamming_" data-uid="Utils.Mathematics.Fourier.FourierWindow.Hamming*" data-overload></a>
 
   <h3 id="Utils_Mathematics_Fourier_FourierWindow_Hamming__1_System_Int32_" data-uid="Utils.Mathematics.Fourier.FourierWindow.Hamming``1(System.Int32)">
-  Hamming&lt;T&gt;(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Fourier/FourierWindow.cs/#L53"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Hamming&lt;T&gt;(int)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Fourier/FourierWindow.cs/#L53"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Computes the Hamming window: w[n] = 0.54 − 0.46 · cos(2πn/(N−1)).
@@ -318,11 +325,11 @@ Coefficients lie in [0.08, 1].</p>
 
 
 
-  <a id="Utils_Mathematics_Fourier_FourierWindow_Hann_" data-uid="Utils.Mathematics.Fourier.FourierWindow.Hann*"></a>
+  <a id="Utils_Mathematics_Fourier_FourierWindow_Hann_" data-uid="Utils.Mathematics.Fourier.FourierWindow.Hann*" data-overload></a>
 
   <h3 id="Utils_Mathematics_Fourier_FourierWindow_Hann__1_System_Int32_" data-uid="Utils.Mathematics.Fourier.FourierWindow.Hann``1(System.Int32)">
-  Hann&lt;T&gt;(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Fourier/FourierWindow.cs/#L42"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Hann&lt;T&gt;(int)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Mathematics/Fourier/FourierWindow.cs/#L42"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Computes the Hann (Hanning) window: w[n] = 0.5 · (1 − cos(2πn/(N−1))).

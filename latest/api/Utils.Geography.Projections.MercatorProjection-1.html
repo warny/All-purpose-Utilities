@@ -23,10 +23,16 @@
       <meta name="loc:tocFilter" content="Filter by title">
       <meta name="loc:nextArticle" content="Next">
       <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
       <meta name="loc:themeLight" content="Light">
       <meta name="loc:themeDark" content="Dark">
       <meta name="loc:themeAuto" content="Auto">
       <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
       <meta name="loc:copy" content="Copy">
       <meta name="loc:downloadPdf" content="Download PDF">
 
@@ -89,7 +95,8 @@
 
 
   <h1 id="Utils_Geography_Projections_MercatorProjection_1" data-uid="Utils.Geography.Projections.MercatorProjection`1" class="text-break">
-Class MercatorProjection&lt;T&gt;  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Projections/MercatorProjection.cs/#L21"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Class MercatorProjection&lt;T&gt;</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Projections/MercatorProjection.cs/#L21"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -262,11 +269,11 @@ lat = 2 * [ atan( exp(Y) ) - 45° ]</p>
 </h2>
 
 
-  <a id="Utils_Geography_Projections_MercatorProjection_1_Bounds_" data-uid="Utils.Geography.Projections.MercatorProjection`1.Bounds*"></a>
+  <a id="Utils_Geography_Projections_MercatorProjection_1_Bounds_" data-uid="Utils.Geography.Projections.MercatorProjection`1.Bounds*" data-overload></a>
 
   <h3 id="Utils_Geography_Projections_MercatorProjection_1_Bounds" data-uid="Utils.Geography.Projections.MercatorProjection`1.Bounds">
-  Bounds
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Projections/MercatorProjection.cs/#L43"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Bounds</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Projections/MercatorProjection.cs/#L43"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the rectangular bounds, expressed in this projection's own native output units, that
@@ -315,11 +322,11 @@ actually try to use it without overriding it. All 7 projections built into this 
 
 
 
-  <a id="Utils_Geography_Projections_MercatorProjection_1_MaxLatitude_" data-uid="Utils.Geography.Projections.MercatorProjection`1.MaxLatitude*"></a>
+  <a id="Utils_Geography_Projections_MercatorProjection_1_MaxLatitude_" data-uid="Utils.Geography.Projections.MercatorProjection`1.MaxLatitude*" data-overload></a>
 
   <h3 id="Utils_Geography_Projections_MercatorProjection_1_MaxLatitude" data-uid="Utils.Geography.Projections.MercatorProjection`1.MaxLatitude">
-  MaxLatitude
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Projections/MercatorProjection.cs/#L39"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">MaxLatitude</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Projections/MercatorProjection.cs/#L39"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the maximum (and, by symmetry, minimum negated) latitude this projection treats as
@@ -361,11 +368,11 @@ solution of <code>2·atan(e^π) - π/2</code>, i.e. the latitude at which this p
 </h2>
 
 
-  <a id="Utils_Geography_Projections_MercatorProjection_1_GeoPointToMapPoint_" data-uid="Utils.Geography.Projections.MercatorProjection`1.GeoPointToMapPoint*"></a>
+  <a id="Utils_Geography_Projections_MercatorProjection_1_GeoPointToMapPoint_" data-uid="Utils.Geography.Projections.MercatorProjection`1.GeoPointToMapPoint*" data-overload></a>
 
   <h3 id="Utils_Geography_Projections_MercatorProjection_1_GeoPointToMapPoint_Utils_Geography_Model_GeoPoint__0__" data-uid="Utils.Geography.Projections.MercatorProjection`1.GeoPointToMapPoint(Utils.Geography.Model.GeoPoint{`0})">
-  GeoPointToMapPoint(GeoPoint&lt;T&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Projections/MercatorProjection.cs/#L58"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">GeoPointToMapPoint(GeoPoint&lt;T&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Projections/MercatorProjection.cs/#L58"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Projects a geographic point (latitude/longitude in degrees) into a 2D &quot;Mercator in degrees&quot;
@@ -401,11 +408,11 @@ space so that (0°,0°) → (0,0).</p>
 
 
 
-  <a id="Utils_Geography_Projections_MercatorProjection_1_MapPointToGeoPoint_" data-uid="Utils.Geography.Projections.MercatorProjection`1.MapPointToGeoPoint*"></a>
+  <a id="Utils_Geography_Projections_MercatorProjection_1_MapPointToGeoPoint_" data-uid="Utils.Geography.Projections.MercatorProjection`1.MapPointToGeoPoint*" data-overload></a>
 
   <h3 id="Utils_Geography_Projections_MercatorProjection_1_MapPointToGeoPoint_Utils_Geography_Model_ProjectedPoint__0__" data-uid="Utils.Geography.Projections.MercatorProjection`1.MapPointToGeoPoint(Utils.Geography.Model.ProjectedPoint{`0})">
-  MapPointToGeoPoint(ProjectedPoint&lt;T&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Projections/MercatorProjection.cs/#L82"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">MapPointToGeoPoint(ProjectedPoint&lt;T&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Geography/Geography/Projections/MercatorProjection.cs/#L82"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Unprojects a map point (X, Y) back to latitude/longitude in degrees.
