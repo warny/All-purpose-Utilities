@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -451,8 +451,25 @@ internal static partial class Campaigns
             Expression.Multiply(Expression.Constant(2.0), Families.Carrier(a)),
             Expression.Multiply(Expression.Constant(2.0), Families.Carrier(b)));
 
+        // Mission OCE-I: under an algebraic contract (the integrated engine, an experimental D variant) a simplification compares opaque
+        // values by reference and never calls their Equals, so the expected outcome is "no exception"; the propagation of the user's
+        // exception is then expected from the public comparer, which keeps the historical relation on every engine.
         (Expression? r1, Exception? e1) = Simplification.Run(Chain(new ThrowingEquals(), new ThrowingEquals()));
-        yield return new ScenarioResult("throwing Equals propagates", e1 is null ? "no exception: " + AuditText.Format(r1) : AuditText.Describe(e1), e1 is not null && AuditText.Innermost(e1) is ThrowingEqualsException);
+        bool algebraic = Program.AlgebraicComparisonContract;
+        yield return algebraic
+            ? new ScenarioResult("throwing Equals is not called by a simplification", e1 is null ? "no exception: " + AuditText.Format(r1) : AuditText.Describe(e1), e1 is null)
+            : new ScenarioResult("throwing Equals propagates", e1 is null ? "no exception: " + AuditText.Format(r1) : AuditText.Describe(e1), e1 is not null && AuditText.Innermost(e1) is ThrowingEqualsException);
+        Exception? e1Public = null;
+        try
+        {
+            _ = Utils.Mathematics.Expressions.ExpressionComparer.Default.Equals(Chain(new ThrowingEquals(), new ThrowingEquals()), Expression.Constant(0.0));
+        }
+        catch (Exception exception)
+        {
+            e1Public = exception;
+        }
+
+        yield return new ScenarioResult("throwing Equals propagates from the public comparer", e1Public is null ? "no exception" : AuditText.Describe(e1Public), e1Public is not null && AuditText.Innermost(e1Public) is ThrowingEqualsException);
 
         var unstable = new UnstableEquals();
         (Expression? r2, Exception? e2) = Simplification.Run(Chain(unstable, new UnstableEquals()));

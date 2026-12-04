@@ -66,8 +66,15 @@ public static class Program
         }
 
         Console.Error.WriteLine("engine comparison contract: " + contract);
+        AlgebraicComparisonContract = contract == "integrated-D1g" || contract.StartsWith('D');
         return true;
     }
+
+    /// <summary>
+    /// Gets whether the audited engine decides the algebraic identities of a simplification by reference (missions OCE and OCE-I:
+    /// the integrated engine, or an experimental <c>D</c> variant), set by <see cref="CheckComparisonContract"/>.
+    /// </summary>
+    internal static bool AlgebraicComparisonContract { get; private set; }
 
     /// <summary>Runs a command.</summary>
     /// <param name="args">The arguments.</param>
