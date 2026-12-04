@@ -246,7 +246,7 @@ public partial class ExpressionSimplifier
             return null;
         }
 
-        if (ExpressionComparer.EqualsWithinOperation(leftArgument, rightArgument)) return Expression.Constant(Convert.ChangeType(1.0, left.Type));
+        if (ExpressionComparer.RuleCandidatesEqual(leftArgument, rightArgument)) return Expression.Constant(Convert.ChangeType(1.0, left.Type));
 
         return null;
     }
@@ -278,7 +278,7 @@ public partial class ExpressionSimplifier
         }
 
         result = function;
-        return ExpressionComparer.EqualsWithinOperation(argument, rightArgument);
+        return ExpressionComparer.RuleCandidatesEqual(argument, rightArgument);
     }
 
     /// <summary>
