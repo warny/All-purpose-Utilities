@@ -473,6 +473,13 @@ public class ExpressionComparer : IEqualityComparer<Expression>
         // they were right after the node-type test).
         if (x is ParameterExpression xp && y is ParameterExpression yp)
         {
+            // OCE-I review, P3.3: a parameter's type is stored; under the algebraic relation a foreign one is refused like any other
+            // foreign metadata, even for the same parameter.
+            if (context.Policy == ExpressionComparisonPolicy.Algebraic && (ExpressionUserCodeReach.IsForeign(xp.Type) || ExpressionUserCodeReach.IsForeign(yp.Type)))
+            {
+                return CountForeignRefusal();
+            }
+
             return context.AreEquivalent(xp, yp);
         }
 
@@ -485,9 +492,14 @@ public class ExpressionComparer : IEqualityComparer<Expression>
         if (ExpressionOpacity.IsOpaque(x) || ExpressionOpacity.IsOpaque(y)) return OpaqueEqual(x, y, context);
         if (x.NodeType != y.NodeType) return false;
 
-        // Mission OCE-I: the result type of a call, member access, index access or creation is computed from its reflection object
-        // (ReturnType, FieldType, PropertyType, DeclaringType): under the algebraic relation a foreign one is refused before that read.
-        if (context.Policy == ExpressionComparisonPolicy.Algebraic && (TypeReadsForeignMetadata(x) || TypeReadsForeignMetadata(y))) return CountForeignRefusal();
+        // Mission OCE-I: the result type of several node classes is computed from a reflection object or from another node (a call,
+        // a member, an index, a creation, an initialization, a conditional, a block, an assignment, a coalescing): under the algebraic
+        // relation a pair whose type would be computed from foreign metadata or an opaque node is refused before that read.
+        if (context.Policy == ExpressionComparisonPolicy.Algebraic
+            && (ExpressionUserCodeReach.TypeReadRisk(x) != ExpressionUserCodeRisk.None || ExpressionUserCodeReach.TypeReadRisk(y) != ExpressionUserCodeRisk.None))
+        {
+            return CountForeignRefusal();
+        }
 
         if (!context.TypesEqual(x.Type, y.Type)) return false;
 
@@ -545,23 +557,6 @@ public class ExpressionComparer : IEqualityComparer<Expression>
         if (ExpressionSimplifier.MetadataStatistics is { } statistics) statistics.ForeignMetadataRefusals++;
         return false;
     }
-
-    /// <summary>
-    /// Whether reading <see cref="Expression.Type"/> of <paramref name="node"/> would read a reflection object foreign to the runtime
-    /// (mission OCE-I, phase H): the framework computes the result type of a call, a member access, an index access and a creation from
-    /// their method, member, indexer or constructor. Decided by type tests and <see cref="ExpressionReflectionProvenance.IsRuntime"/>
-    /// (no virtual member of the reflection object is read).
-    /// </summary>
-    /// <param name="node">A node that is not opaque.</param>
-    /// <returns><see langword="true"/> when its type depends on a foreign reflection object.</returns>
-    private static bool TypeReadsForeignMetadata(Expression node) => node switch
-    {
-        MethodCallExpression call => !ExpressionReflectionProvenance.IsRuntime(call.Method),
-        MemberExpression member => !ExpressionReflectionProvenance.IsRuntime(member.Member),
-        IndexExpression { Indexer: { } indexer } => !ExpressionReflectionProvenance.IsRuntime(indexer),
-        NewExpression { Constructor: { } constructor } => !ExpressionReflectionProvenance.IsRuntime(constructor),
-        _ => false,
-    };
 
     /// <summary>
     /// Entry point of one structural comparison: <see cref="EqualsCore"/> on the roots, then the check that no opaque node was

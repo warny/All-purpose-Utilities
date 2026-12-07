@@ -127,6 +127,15 @@ internal static class ExpressionUserCodeReach
     /// <returns>The risks of its value.</returns>
     internal static ExpressionUserCodeRisk ConstantRisks(ConstantExpression constant)
     {
+        // The declared type is a field of the node; a foreign one is never looked up in a hash set (its GetHashCode and Equals
+        // are user code): the value is then classified by its runtime type alone, conservatively (OCE-I review, P3.2).
+        if (IsForeign(constant.Type))
+        {
+            return constant.Value is { } foreignValue && !ExpressionComparer.IsKnownSafeConstantValue(foreignValue)
+                ? TypeRisks(foreignValue.GetType())
+                : ExpressionUserCodeRisk.None;
+        }
+
         if (constant.Value is not { } value || NumericTypes.Contains(constant.Type)) return ExpressionUserCodeRisk.None;
         if (ExpressionComparer.IsKnownSafeConstantValue(value)) return ExpressionUserCodeRisk.None;
         return TypeRisks(value.GetType());
@@ -151,6 +160,78 @@ internal static class ExpressionUserCodeReach
     /// <param name="type">The type object, or <see langword="null"/>.</param>
     /// <returns>The risk.</returns>
     private static ExpressionUserCodeRisk Risk(Type? type) => IsForeign(type) ? ExpressionUserCodeRisk.ForeignMetadata : ExpressionUserCodeRisk.None;
+
+    /// <summary>
+    /// The risk of reading <see cref="Expression.Type"/> of <paramref name="node"/> (OCE-I review, P1 and P3): the framework computes the
+    /// result type of several node classes from a reflection object or from another node instead of storing it: a call
+    /// (<c>ReturnType</c>), a member access (<c>FieldType</c>, <c>PropertyType</c>), an indexer (<c>PropertyType</c>), a creation
+    /// (<c>DeclaringType</c> of its constructor), an array access (the element type of its array operand), a member or list
+    /// initialization (its creation), a conditional (its first branch), a block (its last expression), an assignment (its target) and a
+    /// coalescing (its right operand; conservatively, whether its type is stored or not). The chain is followed iteratively, by type
+    /// tests and field reads only, until a node whose type is stored or constant: <see cref="ExpressionUserCodeRisk.ForeignMetadata"/>
+    /// when it reaches a reflection object foreign to the runtime, <see cref="ExpressionUserCodeRisk.OpaqueNode"/> when it reaches an
+    /// extension or unknown node (whose <c>Type</c> is user code), otherwise none: <see cref="Expression.Type"/> may then be read.
+    /// </summary>
+    /// <param name="node">The node whose type is about to be read.</param>
+    /// <returns>The risk of that read.</returns>
+    /// <remarks>
+    /// The chain is a path of the tree, never a sub-tree: its length is bounded by the depth of <paramref name="node"/>, as the
+    /// framework's own recursive computation of the type it protects.
+    /// </remarks>
+    internal static ExpressionUserCodeRisk TypeReadRisk(Expression node)
+    {
+        Expression current = node;
+        while (true)
+        {
+            if (ExpressionOpacity.IsOpaque(current)) return ExpressionUserCodeRisk.OpaqueNode;
+            switch (current)
+            {
+                case MethodCallExpression call:
+                    return Risk(call.Method);
+                case MemberExpression member:
+                    return Risk(member.Member);
+                case IndexExpression index when index.Indexer is { } indexer:
+                    return Risk(indexer);
+                case IndexExpression { Object: { } array }:
+                    current = array;
+                    continue;
+                case NewExpression creation:
+                    return Risk(creation.Constructor);
+                case MemberInitExpression memberInit:
+                    current = memberInit.NewExpression;
+                    continue;
+                case ListInitExpression listInit:
+                    current = listInit.NewExpression;
+                    continue;
+                case ConditionalExpression conditional:
+                    current = conditional.IfTrue;
+                    continue;
+                case BlockExpression block:
+                    current = block.Result;
+                    continue;
+                case BinaryExpression { NodeType: ExpressionType.Assign } assignment:
+                    current = assignment.Left;
+                    continue;
+                case BinaryExpression { NodeType: ExpressionType.Coalesce } coalesce:
+                    current = coalesce.Right;
+                    continue;
+                default:
+                    return ExpressionUserCodeRisk.None;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The risk of the result type of <paramref name="node"/>: the risk of reading it (<see cref="TypeReadRisk"/>) when that read would
+    /// reach user code, which is then never made; otherwise whether the type object read is foreign.
+    /// </summary>
+    /// <param name="node">The node.</param>
+    /// <returns>The risk.</returns>
+    private static ExpressionUserCodeRisk TypeRisk(Expression node)
+    {
+        ExpressionUserCodeRisk read = TypeReadRisk(node);
+        return read != ExpressionUserCodeRisk.None ? read : Risk(node.Type);
+    }
 
     /// <summary>Determines the risks of the <c>Equals</c>, <c>GetHashCode</c> and conversions of a runtime type.</summary>
     /// <param name="type">The runtime type of a constant value.</param>
@@ -249,11 +330,11 @@ internal static class ExpressionUserCodeReach
             switch (node)
             {
                 case ConstantExpression constant:
-                    return Risk(constant.Type) | ConstantRisks(constant);
+                    return TypeRisk(constant) | ConstantRisks(constant);
                 case ParameterExpression parameter:
-                    return Risk(parameter.Type);
+                    return TypeRisk(parameter);
                 case DefaultExpression @default:
-                    return Risk(@default.Type);
+                    return TypeRisk(@default);
                 case DebugInfoExpression:
                     return ExpressionUserCodeRisk.None;
                 case RuntimeVariablesExpression variables:
@@ -263,10 +344,10 @@ internal static class ExpressionUserCodeReach
                     Push(binary.Left);
                     Push(binary.Right);
                     Push(binary.Conversion);
-                    return Risk(binary.Method) | Risk(binary.Type);
+                    return Risk(binary.Method) | TypeRisk(binary);
                 case UnaryExpression unary:
                     Push(unary.Operand);
-                    return Risk(unary.Method) | Risk(unary.Type);
+                    return Risk(unary.Method) | TypeRisk(unary);
                 case MethodCallExpression call:
                     Push(call.Object);
                     PushAll(call.Arguments);
@@ -277,19 +358,19 @@ internal static class ExpressionUserCodeReach
                 case LambdaExpression lambda:
                     PushAll(lambda.Parameters);
                     Push(lambda.Body);
-                    return Risk(lambda.Type);
+                    return TypeRisk(lambda);
                 case InvocationExpression invocation:
                     Push(invocation.Expression);
                     PushAll(invocation.Arguments);
-                    return Risk(invocation.Type);
+                    return TypeRisk(invocation);
                 case ConditionalExpression conditional:
                     Push(conditional.Test);
                     Push(conditional.IfTrue);
                     Push(conditional.IfFalse);
-                    return Risk(conditional.Type);
+                    return TypeRisk(conditional);
                 case NewExpression creation:
                 {
-                    ExpressionUserCodeRisk risks = Risk(creation.Constructor) | Risk(creation.Type);
+                    ExpressionUserCodeRisk risks = Risk(creation.Constructor) | TypeRisk(creation);
                     if (creation.Members is { } members)
                     {
                         foreach (MemberInfo created in members) risks |= Risk(created);
@@ -300,7 +381,7 @@ internal static class ExpressionUserCodeReach
                 }
                 case NewArrayExpression array:
                     PushAll(array.Expressions);
-                    return Risk(array.Type);
+                    return TypeRisk(array);
                 case MemberInitExpression memberInit:
                     Push(memberInit.NewExpression);
                     foreach (MemberBinding binding in memberInit.Bindings) Push(binding);
@@ -315,31 +396,31 @@ internal static class ExpressionUserCodeReach
                 case BlockExpression block:
                     PushAll(block.Variables);
                     PushAll(block.Expressions);
-                    return Risk(block.Type);
+                    return TypeRisk(block);
                 case IndexExpression index:
                     Push(index.Object);
                     PushAll(index.Arguments);
-                    return Risk(index.Indexer) | Risk(index.Type);
+                    return Risk(index.Indexer) | TypeRisk(index);
                 case SwitchExpression switchExpression:
                     Push(switchExpression.SwitchValue);
                     Push(switchExpression.DefaultBody);
                     foreach (SwitchCase switchCase in switchExpression.Cases) Push(switchCase);
-                    return Risk(switchExpression.Comparison) | Risk(switchExpression.Type);
+                    return Risk(switchExpression.Comparison) | TypeRisk(switchExpression);
                 case TryExpression tryExpression:
                     Push(tryExpression.Body);
                     Push(tryExpression.Finally);
                     Push(tryExpression.Fault);
                     foreach (CatchBlock handler in tryExpression.Handlers) Push(handler);
-                    return Risk(tryExpression.Type);
+                    return TypeRisk(tryExpression);
                 case LoopExpression loop:
                     Push(loop.Body);
-                    return Risk(loop.Type);
+                    return TypeRisk(loop);
                 case GotoExpression jump:
                     Push(jump.Value);
-                    return Risk(jump.Type);
+                    return TypeRisk(jump);
                 case LabelExpression label:
                     Push(label.DefaultValue);
-                    return Risk(label.Type);
+                    return TypeRisk(label);
                 case DynamicExpression dynamic:
                     PushAll(dynamic.Arguments);
                     return Risk(dynamic.DelegateType);
