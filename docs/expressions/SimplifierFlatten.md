@@ -5924,9 +5924,9 @@ opens an operation to choose a policy, and a rule comparison outside any operati
   `ConstantsEqual` compares opaque values by reference (native numbers by the exact model, `null`, `string`/`bool`/`char`/enumeration
   values by value), and every metadata comparison (`TypesEqual`, `MembersEqual`: node types, methods, members, constructors, indexers,
   `Add` methods, switch comparisons, catch tests, declarations, label and delegate types) refuses an object that is not the
-  runtime's, even against itself, before any of its members is read, the result type of a call, member access, index access or
-  creation included (it is computed from `ReturnType`, `FieldType`, `PropertyType`, `DeclaringType`). The raw grouping and the
-  public relation are unchanged.
+  runtime's, even against itself, before any of its members is read; a pair is also refused before its result type is read when
+  the framework would compute that type from foreign metadata or from an opaque node (`ExpressionUserCodeReach.TypeReadRisk`, review
+  round §31.7), and a parameter of a foreign type is refused. The raw grouping and the public relation are unchanged.
 - **Entries.** `PublicStructuralEqualsAfterSimplification` (the public final comparison), `RuleCandidatesEqual` and
   `RuleCandidatesEqualAfterSimplification` (the rules, under the running policy, formerly `EqualsWithinOperation` and
   `StructuralEqualsAfterSimplification`), `StructuralEqualsRaw` (grouping). The four algebraic sites (`FactorEqualityProbe`,
@@ -5943,10 +5943,12 @@ opens an operation to choose a policy, and a rule comparison outside any operati
 - **Guard by category.** `ExpressionUserCodeReach` classifies what a tree may run (`ExpressionUserCodeRisk`: value equality,
   conversion, foreign metadata, opaque node), per runtime type in its `ConditionalWeakTable` (values do not reference their keys). A
   walk records every category met and stops at the first one asked; a complete walk decides all of them. `UserCodeDecision` answers
-  per category set, releases its inputs once every category is decided, and is shared only between operations of one policy (as
-  before for exact owners or a known-positive decision); across policies a nested operation has its own decision, linked to the
-  enclosing one for the categories of its own policy only: a positive historical decision caused by a value equality never
-  suspends a nested algebraic operation, and a negative algebraic decision is never taken for a historical one.
+  per category set and releases its inputs once every category is decided. Every nested public operation with inputs has a decision
+  of its own, linked to the enclosing one (review round §31.7: it was shared within one policy before): its own inputs are always
+  classified, the link adds the enclosing inputs' risks of the categories asked, and a question the enclosing decision already
+  answered positively is answered at once. A positive historical decision caused by a value equality never suspends a nested
+  algebraic operation, a negative algebraic decision is never taken for a historical one, and a positive answer for one category
+  never stands for the absence of another.
 - **Memos.** Unchanged keys; every memo lives in one public operation, hence one policy; a public comparison detaches the caller's
   memo, a public simplification opens its own (`DetachComparisonMemo`). The P15 observed reuse now keeps more forms in simplifications
   (the user-call counter no longer moves for constants); eligibility is unchanged (`MightInvokeUserCodeWhenSimplified` and the
@@ -6022,8 +6024,9 @@ M02 concerned D3 and was not repeated.
 
 ### 31.5 Suites
 
-Release and Debug: Unit 15,409 (15,408 passed, 1 pre-existing ignore), Security 541 (538 passed, 3 pre-existing platform ignores),
-Functional 383 passed; `ExpressionSimplifierAudit`, `ExpressionTracingBench` and the three OCE probes build.
+Release and Debug: Unit 15,409 (15,408 passed, 1 pre-existing ignore), Security 545 after the review round (542 passed, 3
+pre-existing platform ignores), Functional 383 passed; `ExpressionSimplifierAudit`, `ExpressionTracingBench` and the three OCE probes
+build.
 
 ### 31.6 Limits that remain
 
@@ -6039,3 +6042,71 @@ Functional 383 passed; `ExpressionSimplifierAudit`, `ExpressionTracingBench` and
   compared by the structural walk (a cost, not a difference of result).
 - L-6 is resolved for `z` and `e`, L-7 for simplifications only; L-3 and the sign conventions C1/C2 are unchanged.
 
+### 31.7 Review round (2026-12-07)
+
+Review of `4fbdae3f` (CI 47330588476 green). The principle and the results of D1g are kept; the corrections concern the safety of
+the classification of metadata and the sharing of guard decisions.
+
+**Regressions reproduced and corrected.**
+
+- **P1. Computed types read before the provenance check.** Turning the boolean walk of `ExpressionUserCodeReach` into a collection of
+  categories had removed two short-circuits of `master`: `Risk(creation.Type)` read `Constructor.DeclaringType` and `Risk(index.Type)`
+  read `Indexer.PropertyType` of a foreign object. One helper, `ExpressionUserCodeReach.TypeReadRisk`, now follows the chain the
+  framework computes a node's type from, by type tests and field reads only, and reports foreign metadata or an opaque node before
+  that read; the walk keeps collecting every category of the safe children.
+- **P2. A positive decision shared with a new public operation.** A nested operation shared the enclosing decision when its owner was
+  exact or the enclosing decision was known positive for the guard. With questions per category, that positive answer (a conversion)
+  stood for the foreign-metadata question of the nested inputs, which were never classified: a nested algebraic operation could trust
+  its identity fast path on a foreign node (reproduced at the session; the public paths that open such an operation are a hook of a
+  derived simplifier and a conversion calling the public simplifier). Every nested operation with inputs now has a decision of its
+  own, linked to the enclosing one, which still answers at once a question the enclosing decision answered positively; only an
+  operation without inputs shares. The sharing by exact owner (`UserCodeInherited`, from mission DUAL) is removed: the engine's own
+  continuations join the running operation (`JoinsRunningOperation`, `RunInternal`), so a nested public operation is always started by
+  user code, on inputs nobody classified. Its cost was measured: the DUAL walk-count tests (one walk of the input, nested comparer
+  operations included) and every family counter are unchanged.
+
+**Audit of the computed types (P3.1).** Types computed from a reflection object: call (`ReturnType`), field and property (`FieldType`,
+`PropertyType`), indexer (`PropertyType`), creation (`DeclaringType`). Types computed from another node: array access (the element type
+of its operand), member and list initialization (their creation), conditional (its first branch, unless its type is stored), block
+(its last expression, unless stored), assignment (its target), coalescing with a conversion (its right operand). Stored or constant:
+unary, ordinary binary, logical binary, lambda, invocation, new array, type test, default, switch, try, loop, goto and label (the
+type of a label target is a field), dynamic, runtime variables, debug information, parameter, constant. The helper follows the
+second kind, conservatively when the type may be stored, and reports an opaque node (whose `Type` is user code) on the chain. The walk
+of `master` read the type of a conditional and of a block over a foreign call too (pre-existing in the classification, corrected
+here); the public relation and the raw grouping still read node types without this check (historical, unchanged, out of the scope of
+the algebraic relation).
+
+**P3.2, P3.3.** A constant declared with a foreign type object is no longer looked up in the set of native numeric types (its hash and
+equality are user code): the value is classified by its runtime type, the declared type counted as foreign metadata, and the algebraic
+relation refuses it. A parameter of a foreign type is refused by the algebraic relation, even against itself (it compared parameters
+by identity before the general type check). **P3.4.** The identity fast path is trusted only for the exact simplifier and a decision
+of its own inputs (P2), which now classifies the computed types (P1). **P3.5.** These guarantees hold for the algebraic relation and the
+classification walk; the framework itself still reads members of foreign objects when the engine rebuilds a node (A-10's residual
+limitation), and the public relation keeps its historical reads.
+
+**Tests.** Security: hostile constructors, methods, fields, properties and indexers armed after construction, directly and through
+conditionals, blocks, array accesses and member initializations, under the three category sets the engine asks (no member read, the
+foreign metadata and the conversion of a safe child found, convention suspended, fast path not trusted, relation refusing, session
+reusable); the nested operation under a positive decision (with its walk count: the enclosing input walked twice, the nested input
+once); the answers per category of nested decisions over the transitions of policies and owners, enclosing decision pending or made,
+negative or positive for each category, and their restoration after an exception and a refusal; hostile declared types of constants
+and parameters. The assignment chain is covered by the helper but not constructible with an impersonated field (the framework refuses
+to assign it). The historical tests stay in their domain with their assertions; the algebraic counterparts of their security
+invariants (policy and decision restoration, memo detachment in both directions, budget refusal, thread isolation, cross-policy
+re-entrance) are covered by `ExpressionAlgebraicConstantEqualitySecurityTests` and `ExpressionAlgebraicConstantEqualityTests`.
+
+**Mutations.** 24 entries: 23 applicable, **23 detected** (M22 creation type read unguarded, M23 index type read unguarded, M24 indirect
+chain ignored, M25 foreign declared type looked up, M26 positive decision shared, M27 foreign parameter type accepted; M25 survived a
+first run with a `TypeDelegator`, whose hash is not hostile, and is detected with a hostile declared type). M15 (decision shared across
+policies) no longer applies: the code it mutated is gone, its case is the sharing M26 restores.
+
+**Results on `c481c588`** (the later commits change tests, documentation, encoding and line endings only). Probes identical to
+`86afa90c` (0 wrong of 207, 171 of 171 scenarios identical, 0 / 16,321 user calls, adversarial identical). Families: the 144 points
+identical (`z16` 3,110 = `k16`, `o10` 1,395; median allocation ratio 1.0). Complexity campaign: 315 points identical; against `master`
+279 identical, 26 lower, 0 higher. S5, the four `NaN` configurations and the permissive policy: anomaly sets identical to `86afa90c`
+but `effects`, now run with the adapted harness, which equals `master` under every configuration; 0 category, multi-pass case or cycle
+changed, the 15 first results of `e`, `o`, `z` as before; `signs` and `reference` identical. DAG probes: every point completed on both
+sides identical. Suites green in Debug and Release.
+
+**Encoding.** The edits of the integration had added a byte-order mark to files that had none and normalized the line endings of the
+roadmap (an 11,201-line diff); both are restored, only the lines the mission changed differ from `master`.

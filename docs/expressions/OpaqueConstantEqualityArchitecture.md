@@ -695,3 +695,11 @@ starts without memo and computes the algebraic (dual) form of a copy. Mutation r
 `NaN` and permissive campaigns, complexity and DAG probes: §31.3. Remaining limits: §31.6. `p`: not integrated (§31.2), the
 conditions of §12.2 not met.
 
+### 13.7 Review round
+
+Two regressions of the integration were reproduced and corrected (`SimplifierFlatten.md` §31.7): the categorized classification read
+the computed type of a creation or an index access whose reflection object is foreign (and, as on `master`, the type of a conditional
+or a block over a foreign call); a nested public operation shared an enclosing decision whose positive answer for one category stood
+for the absence of another in inputs it had never classified. The audit of the computed types, the contract of the decisions per
+category (a decision of its own for every nested operation with inputs, linked to the enclosing one), the new reproductions, the
+23 of 23 detected mutations and the unchanged measurements are recorded there.
