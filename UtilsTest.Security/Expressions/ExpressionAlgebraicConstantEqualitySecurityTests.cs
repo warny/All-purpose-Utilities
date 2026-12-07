@@ -288,16 +288,351 @@ public class ExpressionAlgebraicConstantEqualitySecurityTests
             Assert.IsTrue(Nested(Algebraic, plain, resolveFirst, Historical, valueEquality, out _), "A(plain) -> H(value)" + label);
             Assert.IsFalse(Nested(Algebraic, plain, resolveFirst, Historical, plain, out _), "A(plain) -> H(plain)" + label);
 
-            // Same policy: shared with an exact owner.
+            // Same policy: a nested public operation with inputs has a decision of its own, linked (OCE-I review, P2), with the answers
+            // the shared decision gave.
             Assert.IsTrue(Nested(Historical, valueEquality, resolveFirst, Historical, plain, out shared), "H(value) -> H(plain)" + label);
-            Assert.IsTrue(shared);
+            Assert.IsFalse(shared);
             Assert.IsFalse(Nested(Algebraic, valueEquality, resolveFirst, Algebraic, plain, out shared), "A(value) -> A(plain)" + label);
-            Assert.IsTrue(shared);
+            Assert.IsFalse(shared);
             Assert.IsTrue(Nested(Algebraic, conversion, resolveFirst, Algebraic, plain, out _), "A(conversion) -> A(plain)" + label);
         }
 
         Assert.AreEqual(0, ExpressionResourceBudget.OperationDepth);
         Assert.IsFalse(ExpressionResourceBudget.UserCodeReachable);
+    }
+
+    /// <summary>A holder of the members the hostile reflection objects impersonate.</summary>
+    public sealed class Cell
+    {
+        /// <summary>A field.</summary>
+        public double Value = 1;
+
+        /// <summary>A property.</summary>
+        public double Property => Value;
+
+        /// <summary>An indexer.</summary>
+        /// <param name="index">The index.</param>
+        /// <returns>The value.</returns>
+        public double this[int index] => Value + index;
+
+        /// <summary>Returns an array.</summary>
+        /// <returns>A one-element array.</returns>
+        public static double[] Array() => [1.0];
+    }
+
+    /// <summary>
+    /// A user <see cref="ConstructorInfo"/> impersonating a real constructor; once armed, every member throws, and its
+    /// <see cref="DeclaringType"/> (from which a <see cref="NewExpression"/> computes its type) is counted.
+    /// </summary>
+    /// <param name="real">The impersonated constructor.</param>
+    private sealed class ImpersonatingConstructor(ConstructorInfo real) : ConstructorInfo
+    {
+        /// <summary>Gets or sets whether the members throw.</summary>
+        public bool Armed { get; set; }
+
+        /// <summary>Gets the number of calls made while armed.</summary>
+        public int ArmedCalls { get; private set; }
+
+        /// <summary>Counts and refuses a call when armed.</summary>
+        /// <typeparam name="T">The value type.</typeparam>
+        /// <param name="value">The forwarded value.</param>
+        /// <returns><paramref name="value"/>.</returns>
+        private T Hit<T>(T value)
+        {
+            if (!Armed) return value;
+            ArmedCalls++;
+            throw new InvalidOperationException("A member of an impersonating constructor was called.");
+        }
+
+        /// <inheritdoc/>
+        public override MethodAttributes Attributes => Hit(real.Attributes);
+
+        /// <inheritdoc/>
+        public override RuntimeMethodHandle MethodHandle => Hit(real.MethodHandle);
+
+        /// <inheritdoc/>
+        public override Type? DeclaringType => Hit(real.DeclaringType);
+
+        /// <inheritdoc/>
+        public override string Name => Hit(real.Name);
+
+        /// <inheritdoc/>
+        public override Type? ReflectedType => Hit(real.ReflectedType);
+
+        /// <inheritdoc/>
+        public override object[] GetCustomAttributes(bool inherit) => Hit(real.GetCustomAttributes(inherit));
+
+        /// <inheritdoc/>
+        public override object[] GetCustomAttributes(Type attributeType, bool inherit) => Hit(real.GetCustomAttributes(attributeType, inherit));
+
+        /// <inheritdoc/>
+        public override MethodImplAttributes GetMethodImplementationFlags() => Hit(real.GetMethodImplementationFlags());
+
+        /// <inheritdoc/>
+        public override ParameterInfo[] GetParameters() => Hit(real.GetParameters());
+
+        /// <inheritdoc/>
+        public override object Invoke(BindingFlags invokeAttr, Binder? binder, object?[]? parameters, System.Globalization.CultureInfo? culture)
+            => Hit(real.Invoke(invokeAttr, binder, parameters, culture));
+
+        /// <inheritdoc/>
+        public override object? Invoke(object? obj, BindingFlags invokeAttr, Binder? binder, object?[]? parameters, System.Globalization.CultureInfo? culture)
+            => Hit(real.Invoke(obj, invokeAttr, binder, parameters, culture));
+
+        /// <inheritdoc/>
+        public override bool IsDefined(Type attributeType, bool inherit) => Hit(real.IsDefined(attributeType, inherit));
+
+        /// <inheritdoc/>
+        public override bool Equals(object? obj) => Hit(ReferenceEquals(this, obj));
+
+        /// <inheritdoc/>
+        public override int GetHashCode() => Hit(real.GetHashCode());
+    }
+
+    /// <summary>
+    /// OCE-I review, P1 and P3: the trees whose result type the framework computes from a hostile reflection object, directly (a call,
+    /// a field, a property, an indexer, a creation) or through another node (a conditional, a block, an array access, a member
+    /// initialization, an assignment), each next to a safe child holding a convertible value. Every hostile object is armed after
+    /// the tree is built; the classification walk, under the three category sets the engine asks, reads none of its members, not even
+    /// the computed type reads (<c>ReturnType</c>, <c>FieldType</c>, <c>PropertyType</c>, <c>DeclaringType</c>), finds the foreign
+    /// metadata, still finds the conversion of the safe child, suspends the convention, never trusts the identity fast path, and the
+    /// algebraic relation refuses the node before reading its type; the session stays usable.
+    /// </summary>
+    [TestMethod]
+    public void ClassificationAndRelation_NeverReadComputedTypesOfForeignMetadata()
+    {
+        var cell = new Cell();
+        Expression cellConstant = Expression.Constant(cell);
+        Expression conversion = Term(2, new System.Numerics.BigInteger(3));
+        var cases = new List<(string Name, Expression Hostile, Action Arm, Func<int> Calls)>();
+        var disarm = new List<Action>();
+
+        void AddMethod(string name, Func<ImpersonatingMethod, Expression> build, MethodInfo real)
+        {
+            var hostile = new ImpersonatingMethod(real);
+            cases.Add((name, build(hostile), () => hostile.Trap.Armed = true, () => hostile.Trap.ArmedCalls + hostile.Trap.TypeReads));
+            disarm.Add(() => hostile.Trap.Armed = false);
+        }
+
+        AddMethod("call", m => Expression.Call(m, X), Sin);
+        AddMethod("conditional", m => Expression.Condition(Expression.Constant(true), Expression.Call(m, X), X), Sin);
+        AddMethod("block", m => Expression.Block(X, Expression.Call(m, X)), Sin);
+        AddMethod("array access", m => Expression.ArrayAccess(Expression.Call(m), Expression.Constant(0)), typeof(Cell).GetMethod(nameof(Cell.Array))!);
+
+        var field = new ImpersonatingField(typeof(Cell).GetField(nameof(Cell.Value))!);
+        cases.Add(("field", Expression.Field(cellConstant, field), () => field.Trap.Armed = true, () => field.Trap.ArmedCalls + field.Trap.TypeReads));
+        disarm.Add(() => field.Trap.Armed = false);
+        var property = new ImpersonatingProperty(typeof(Cell).GetProperty(nameof(Cell.Property))!);
+        cases.Add(("property", Expression.Property(cellConstant, property), () => property.Trap.Armed = true, () => property.Trap.ArmedCalls + property.Trap.TypeReads));
+        disarm.Add(() => property.Trap.Armed = false);
+        var indexer = new ImpersonatingProperty(typeof(Cell).GetProperty("Item")!);
+        cases.Add(("indexer", Expression.Property(cellConstant, indexer, Expression.Constant(1)), () => indexer.Trap.Armed = true, () => indexer.Trap.ArmedCalls + indexer.Trap.TypeReads));
+        disarm.Add(() => indexer.Trap.Armed = false);
+        var constructor = new ImpersonatingConstructor(typeof(Cell).GetConstructor(Type.EmptyTypes)!);
+        cases.Add(("creation", Expression.New(constructor), () => constructor.Armed = true, () => constructor.ArmedCalls));
+        disarm.Add(() => constructor.Armed = false);
+        var initialized = new ImpersonatingConstructor(typeof(Cell).GetConstructor(Type.EmptyTypes)!);
+        cases.Add(("member initialization", Expression.MemberInit(Expression.New(initialized), Expression.Bind(typeof(Cell).GetField(nameof(Cell.Value))!, Expression.Constant(3.0))), () => initialized.Armed = true, () => initialized.ArmedCalls));
+        disarm.Add(() => initialized.Armed = false);
+
+        try
+        {
+            CheckClassification(cases, conversion);
+        }
+        finally
+        {
+            // The framework caches the parameters of the methods it validated, keyed by the method: an armed impersonation left in
+            // that cache would be compared with the next method of the same hash.
+            foreach (Action action in disarm) action();
+        }
+
+        Assert.AreEqual(0, ExpressionResourceBudget.OperationDepth);
+        Assert.AreEqual("0", new ExpressionSimplifier().Simplify(Expression.Subtract(X, X)).ToString(), "the session stays usable");
+    }
+
+    /// <summary>The body of <see cref="ClassificationAndRelation_NeverReadComputedTypesOfForeignMetadata"/>, the objects armed in turn.</summary>
+    /// <param name="cases">The cases.</param>
+    /// <param name="conversion">The safe child holding a convertible value.</param>
+    private static void CheckClassification(List<(string Name, Expression Hostile, Action Arm, Func<int> Calls)> cases, Expression conversion)
+    {
+        foreach ((string name, Expression hostile, Action arm, Func<int> calls) in cases)
+        {
+            Expression tree = Expression.Block(conversion, hostile);
+            arm();
+            foreach (ExpressionUserCodeRisk asked in new[] { ExpressionUserCodeRisk.All, ExpressionUserCodeRisk.Algebraic, ExpressionUserCodeRisk.ForeignMetadata })
+            {
+                ExpressionUserCodeRisk found = ExpressionUserCodeReach.Scan(tree, asked, out _);
+                Assert.AreNotEqual(ExpressionUserCodeRisk.None, found & asked, name + " " + asked);
+                Assert.IsTrue(ExpressionUserCodeReach.MayReachUserCode(tree, ExpressionUserCodeRisk.ForeignMetadata), name);
+                Assert.IsTrue(ExpressionUserCodeReach.MayReachUserCode(tree, ExpressionUserCodeRisk.Conversion), name + ": the safe child's conversion");
+            }
+
+            (bool reachable, bool trusted, bool foreign, bool equal) = Within(new ExpressionSimplifier(), tree, () =>
+            (
+                ExpressionResourceBudget.UserCodeReachable,
+                ExpressionResourceBudget.AlgebraicIdentityTrusted,
+                ExpressionResourceBudget.ActiveSession!.UserCode!.Resolve(ExpressionUserCodeRisk.ForeignMetadata),
+                ExpressionComparer.RuleCandidatesEqualAfterSimplification(hostile, hostile)));
+            Assert.IsTrue(reachable, name + ": the convention is suspended");
+            Assert.IsFalse(trusted, name + ": the identity fast path is not trusted");
+            Assert.IsTrue(foreign, name);
+            Assert.IsFalse(equal, name + ": the algebraic relation refuses the node");
+            Assert.AreEqual(0, calls(), name + ": no member of the hostile object was read");
+        }
+    }
+
+    /// <summary>
+    /// OCE-I review, P2: an algebraic operation whose input holds a conversion (and no foreign metadata) has resolved its guard
+    /// positively; a public algebraic operation nested in it, whose own input holds a foreign method, is suspended, finds the foreign
+    /// metadata, does not trust the identity fast path, and its relation refuses the node. Before the review the nested operation
+    /// shared the enclosing positive decision, which answered the foreign-metadata question from the enclosing input alone (no) and
+    /// trusted the fast path. The public path that opens such a nested operation inside a simplification is a hook of a derived
+    /// simplifier or a conversion calling the public simplifier; A-10's effect gate keeps the rules from such a node all the same, so
+    /// the trust was a defense in depth that was missing, not an observable wrong rewrite.
+    /// </summary>
+    [TestMethod]
+    public void NestedOperation_WithForeignMetadata_UnderAPositiveDecision_IsNotTrusted()
+    {
+        var method = new ImpersonatingMethod(Sin);
+        Expression hostile = Expression.Call(method, X);
+        Expression nestedInput = Expression.Add(hostile, hostile);
+        Expression enclosingInput = Expression.Add(X, Term(2, new System.Numerics.BigInteger(3)));
+        method.Trap.Armed = true;
+        var statistics = new SimplificationMetadataStatistics();
+        ExpressionSimplifier.MetadataStatistics = statistics;
+        try
+        {
+            var outcome = Within(new ExpressionSimplifier(), enclosingInput, () =>
+            {
+                bool enclosingReachable = ExpressionResourceBudget.UserCodeReachable;
+                bool enclosingTrusted = ExpressionResourceBudget.AlgebraicIdentityTrusted;
+                ExpressionResourceBudget.UserCodeDecision? enclosing = ExpressionResourceBudget.ActiveSession!.UserCode;
+                (bool Reachable, bool Foreign, bool Trusted, bool FastDecided, bool Equal, bool Shared) nested = Within(new ExpressionSimplifier(), nestedInput, () =>
+                (
+                    ExpressionResourceBudget.UserCodeReachable,
+                    ExpressionResourceBudget.ActiveSession!.UserCode!.Resolve(ExpressionUserCodeRisk.ForeignMetadata),
+                    ExpressionResourceBudget.AlgebraicIdentityTrusted,
+                    ExpressionComparer.TryRuleFastPath(hostile, hostile, out _),
+                    ExpressionComparer.RuleCandidatesEqualAfterSimplification(hostile, hostile),
+                    ReferenceEquals(enclosing, ExpressionResourceBudget.ActiveSession!.UserCode)));
+                return (enclosingReachable, enclosingTrusted, nested, ExpressionResourceBudget.AlgebraicIdentityTrusted);
+            });
+
+            Assert.IsTrue(outcome.enclosingReachable, "the conversion suspends the enclosing operation");
+            Assert.IsTrue(outcome.enclosingTrusted, "the enclosing input holds no foreign metadata");
+            Assert.IsTrue(outcome.nested.Reachable);
+            Assert.IsTrue(outcome.nested.Foreign, "the nested input's foreign metadata is found");
+            Assert.IsFalse(outcome.nested.Trusted, "the identity fast path is not trusted for the nested input");
+            Assert.IsFalse(outcome.nested.FastDecided);
+            Assert.IsFalse(outcome.nested.Equal);
+            Assert.IsFalse(outcome.nested.Shared, "a decision of its own, linked to the enclosing one");
+            Assert.IsTrue(outcome.Item4, "the enclosing decision is restored afterwards");
+            Assert.AreEqual(0, method.Trap.ArmedCalls + method.Trap.TypeReads);
+
+            // P5: the enclosing input is walked twice (the guard stops at the conversion, the trust needs the walk completed), the
+            // nested input once (its guard answered at once by the enclosing positive answer, its foreign-metadata question by its own
+            // walk); nothing is walked again after the nested operation.
+            Assert.AreEqual(3, statistics.UserCodeReachScans);
+        }
+        finally
+        {
+            method.Trap.Armed = false;
+            ExpressionSimplifier.MetadataStatistics = null;
+        }
+    }
+
+    /// <summary>
+    /// OCE-I review, P2.4: the answers per category set of a nested decision over the transitions of policies, the enclosing decision
+    /// pending, negative or positive for a conversion, a value equality or foreign metadata, the nested input plain or holding another
+    /// category; and its restoration after an exception and after a refusal.
+    /// </summary>
+    [TestMethod]
+    public void NestedDecisions_AnswerPerCategory()
+    {
+        Expression plain = Expression.Add(X, Expression.Constant(1.0));
+        Expression value = Expression.Add(X, Term(2, new BusinessValue(1)));
+        Expression conversion = Expression.Add(X, Term(2, new System.Numerics.BigInteger(3)));
+        var method = new ImpersonatingMethod(Sin);
+        Expression foreign = Expression.Add(X, Expression.Call(method, X));
+        (string Name, Expression Input, ExpressionUserCodeRisk Risks)[] inputs =
+        [
+            ("plain", plain, ExpressionUserCodeRisk.None),
+            ("value", value, ExpressionUserCodeRisk.ValueEquality),
+            ("conversion", conversion, ExpressionUserCodeRisk.Conversion | ExpressionUserCodeRisk.ValueEquality),
+            ("foreign", foreign, ExpressionUserCodeRisk.ForeignMetadata),
+        ];
+        object[] owners = [new ExpressionSimplifier(), ExpressionComparer.Default];
+        ExpressionUserCodeRisk[] questions = [ExpressionUserCodeRisk.All, ExpressionUserCodeRisk.Algebraic, ExpressionUserCodeRisk.ForeignMetadata, ExpressionUserCodeRisk.Conversion, ExpressionUserCodeRisk.ValueEquality];
+        method.Trap.Armed = true;
+        try
+        {
+            foreach (object outerOwner in owners)
+            {
+                foreach (object innerOwner in owners)
+                {
+                    foreach ((string outerName, Expression outerInput, ExpressionUserCodeRisk outerRisks) in inputs)
+                    {
+                        foreach ((string innerName, Expression innerInput, ExpressionUserCodeRisk innerRisks) in inputs)
+                        {
+                            foreach (bool resolveFirst in new[] { false, true })
+                            {
+                                foreach (ExpressionUserCodeRisk question in questions)
+                                {
+                                    bool answer = Within(outerOwner, outerInput, () =>
+                                    {
+                                        if (resolveFirst) _ = ExpressionResourceBudget.UserCodeReachable;
+                                        return Within(innerOwner, innerInput, () => ExpressionResourceBudget.ActiveSession!.UserCode!.Resolve(question));
+                                    });
+                                    bool expected = ((outerRisks | innerRisks) & question) != ExpressionUserCodeRisk.None;
+                                    Assert.AreEqual(expected, answer, $"{outerOwner.GetType().Name}({outerName}) -> {innerOwner.GetType().Name}({innerName}), {question}, resolved first: {resolveFirst}");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Restoration after an exception and after a refusal of the nested operation.
+            Within(new ExpressionSimplifier(), conversion, () =>
+            {
+                ExpressionResourceBudget.UserCodeDecision? before = ExpressionResourceBudget.ActiveSession!.UserCode;
+                Assert.ThrowsExactly<InvalidOperationException>(() => Within<int>(new ExpressionSimplifier(), foreign, () => throw new InvalidOperationException("nested")));
+                Assert.AreSame(before, ExpressionResourceBudget.ActiveSession!.UserCode);
+                Assert.ThrowsExactly<ExpressionResourceLimitException>(() => ExpressionResourceBudget.Run(new ExpressionResourceLimits { MaxNodes = 2 }, new ExpressionSimplifier(), foreign, null, 0, static _ => 0));
+                Assert.AreSame(before, ExpressionResourceBudget.ActiveSession!.UserCode);
+                Assert.IsTrue(ExpressionResourceBudget.UserCodeReachable);
+                Assert.IsFalse(ExpressionResourceBudget.ActiveSession!.UserCode!.Resolve(ExpressionUserCodeRisk.ForeignMetadata));
+                return 0;
+            });
+            Assert.AreEqual(0, method.Trap.ArmedCalls + method.Trap.TypeReads);
+        }
+        finally
+        {
+            method.Trap.Armed = false;
+        }
+    }
+
+    /// <summary>
+    /// OCE-I review, P3.2 and P3.3: a constant declared with a foreign type object is classified without looking that type up (its
+    /// value classified by its runtime type), and a parameter of a foreign type is refused by the algebraic relation, even against
+    /// itself; the historical relation keeps the identity of a parameter.
+    /// </summary>
+    [TestMethod]
+    public void ForeignDeclaredTypes_OfConstantsAndParameters()
+    {
+        var delegator = new TypeDelegator(typeof(object));
+        ParameterExpression foreignParameter = Expression.Parameter(delegator, "p");
+        Assert.IsTrue(ExpressionUserCodeReach.MayReachUserCode(foreignParameter, ExpressionUserCodeRisk.ForeignMetadata));
+        Assert.IsFalse(Within(new ExpressionSimplifier(), null, () => ExpressionComparer.RuleCandidatesEqualAfterSimplification(foreignParameter, foreignParameter)));
+        Assert.IsTrue(Within(ExpressionComparer.Default, null, () => ExpressionComparer.RuleCandidatesEqualAfterSimplification(foreignParameter, foreignParameter)));
+        ParameterExpression runtime = Expression.Parameter(typeof(double), "p");
+        Assert.IsTrue(Within(new ExpressionSimplifier(), null, () => ExpressionComparer.RuleCandidatesEqualAfterSimplification(runtime, runtime)));
+        Assert.IsFalse(Within(new ExpressionSimplifier(), null, () => ExpressionComparer.RuleCandidatesEqualAfterSimplification(runtime, Expression.Parameter(typeof(double), "p"))));
+
+        ConstantExpression foreignConstant = Expression.Constant(new BusinessValue(1), delegator);
+        ExpressionUserCodeRisk risks = ExpressionUserCodeReach.Scan(foreignConstant, ExpressionUserCodeRisk.None, out bool complete);
+        Assert.IsTrue(complete);
+        Assert.AreEqual(ExpressionUserCodeRisk.ForeignMetadata | ExpressionUserCodeRisk.ValueEquality, risks);
     }
 
     /// <summary>A derived simplifier whose finalization starts a public comparison under tight limits, then one that throws.</summary>
