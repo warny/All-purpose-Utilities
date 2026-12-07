@@ -629,10 +629,54 @@ public class ExpressionAlgebraicConstantEqualitySecurityTests
         Assert.IsTrue(Within(new ExpressionSimplifier(), null, () => ExpressionComparer.RuleCandidatesEqualAfterSimplification(runtime, runtime)));
         Assert.IsFalse(Within(new ExpressionSimplifier(), null, () => ExpressionComparer.RuleCandidatesEqualAfterSimplification(runtime, Expression.Parameter(typeof(double), "p"))));
 
-        ConstantExpression foreignConstant = Expression.Constant(new BusinessValue(1), delegator);
+        var hostileType = new HostileType(typeof(object));
+        ConstantExpression foreignConstant = Expression.Constant(new BusinessValue(1), hostileType);
+        hostileType.Armed = true;
         ExpressionUserCodeRisk risks = ExpressionUserCodeReach.Scan(foreignConstant, ExpressionUserCodeRisk.None, out bool complete);
         Assert.IsTrue(complete);
         Assert.AreEqual(ExpressionUserCodeRisk.ForeignMetadata | ExpressionUserCodeRisk.ValueEquality, risks);
+        Assert.IsFalse(Within(new ExpressionSimplifier(), null, () => ExpressionComparer.RuleCandidatesEqualAfterSimplification(foreignConstant, foreignConstant)));
+        Assert.AreEqual(0, hostileType.ArmedCalls, "the declared type's own equality and hash are never called");
+    }
+
+    /// <summary>A user type object whose equality and hash throw once armed (a declared type of a constant).</summary>
+    /// <param name="delegatingType">The type it delegates to.</param>
+    private sealed class HostileType(Type delegatingType) : TypeDelegator(delegatingType)
+    {
+        /// <summary>Gets or sets whether the equality and hash throw.</summary>
+        public bool Armed { get; set; }
+
+        /// <summary>Gets the number of calls made while armed.</summary>
+        public int ArmedCalls { get; private set; }
+
+        /// <summary>Counts and refuses a call when armed.</summary>
+        private void Hit()
+        {
+            if (!Armed) return;
+            ArmedCalls++;
+            throw new InvalidOperationException("The equality of a hostile type object was called.");
+        }
+
+        /// <inheritdoc/>
+        public override bool Equals(object? o)
+        {
+            Hit();
+            return ReferenceEquals(this, o);
+        }
+
+        /// <inheritdoc/>
+        public override bool Equals(Type? o)
+        {
+            Hit();
+            return ReferenceEquals(this, o);
+        }
+
+        /// <inheritdoc/>
+        public override int GetHashCode()
+        {
+            Hit();
+            return 1;
+        }
     }
 
     /// <summary>A derived simplifier whose finalization starts a public comparison under tight limits, then one that throws.</summary>
