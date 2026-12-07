@@ -186,22 +186,22 @@ internal static class ExpressionResourceBudget
     /// extension or unknown nodes); an opaque constant whose only user code is its equality no longer suspends the dual convention.
     /// </para>
     /// <para>
-    /// <b>Which input decides.</b> An outermost operation decides on its own inputs. A nested operation of the <b>same policy</b> shares
-    /// the decision of the operation it is nested in when that operation may run user code, whoever starts the nested one, or when the
-    /// enclosing operation is owned by an instance of the exact built-in types (<c>ExpressionSimplifier</c>,
-    /// <see cref="Utils.Mathematics.Expressions.ExpressionComparer"/>), as since mission DUAL: such an operation runs no user code when
-    /// its decision is negative, so a nested operation can only be started by the engine itself, on parts of the enclosing trees. Any
-    /// other nested operation, and every nested operation of <b>another policy</b> (a public comparison started from a hook of a
-    /// simplifier, a public simplification started from a user <c>Equals</c> during a public comparison), has a decision of its own,
-    /// linked to the enclosing one: it may run user code of its categories when the enclosing operation's inputs hold some, or when its
-    /// own inputs do. A decision of another policy is therefore never shared: a positive historical decision caused by a value equality
-    /// does not suspend a nested algebraic operation, and a negative algebraic decision is never taken as a proof that a nested public
-    /// comparison is free of value equalities.
+    /// <b>Which input decides.</b> An outermost operation decides on its own inputs. Every nested public operation with inputs of its
+    /// own (a public comparison started from a hook of a simplifier, a public simplification started from a user <c>Equals</c> or from a
+    /// conversion, a derived simplifier's nested call) has a decision of its own, linked to the enclosing one: it may run user code of
+    /// the categories asked when its own inputs hold some, or when the enclosing operation's do. Its own inputs are always classified:
+    /// a positive answer of the enclosing decision for some categories (a conversion) never stands for the absence of another one
+    /// (foreign metadata) in the new inputs (OCE-I review, P2). A question the enclosing decision already answered positively is
+    /// answered at once, without walking. Only a nested operation without inputs, of the same policy, shares the enclosing decision.
+    /// Before the review, an operation nested in one owned by an exact built-in instance shared that decision (mission DUAL): the
+    /// engine's own continuations join the running operation instead (<c>JoinsRunningOperation</c>, <c>RunInternal</c>), so a nested
+    /// public operation there was always started by user code, on inputs the enclosing decision had not classified.
     /// </para>
     /// <para>
     /// <b>Cost.</b> Nothing is walked when an operation opens: a decision walks its inputs only when a mechanism asks for it, at most
     /// once per category set asked (in practice the guard of the policy and, for the identity fast path of the algebraic relation, the
-    /// foreign metadata), and an inherited decision is the same object, so nested operations never walk their inputs again.
+    /// foreign metadata); a nested public operation walks its own inputs at most once per category set, and never the enclosing ones
+    /// again (their answers are kept by the enclosing decision).
     /// </para>
     /// </remarks>
     internal static bool UserCodeReachable => _session is { OperationDepth: > 0, UserCode: { } decision } session
@@ -291,6 +291,7 @@ internal static class ExpressionResourceBudget
         internal bool IsKnownPossible(ExpressionUserCodeRisk risks)
         {
             if ((_found & risks) != ExpressionUserCodeRisk.None) return true;
+            if (_parent is not null && _parent.IsKnownPossible(risks)) return true;
             if (_positiveSets is { } positives)
             {
                 foreach (ExpressionUserCodeRisk known in positives)
@@ -657,11 +658,6 @@ internal static class ExpressionResourceBudget
         /// <summary>The user-code decision of the innermost public operation (see <see cref="UserCodeReachable"/>), or <see langword="null"/>.</summary>
         public UserCodeDecision? UserCode;
 
-        /// <summary>
-        /// Whether the innermost operation is owned by an instance of the exact built-in types, so that the operations nested in it
-        /// share its decision (see <see cref="UserCodeReachable"/>).
-        /// </summary>
-        public bool UserCodeInherited;
 
         /// <summary>
         /// The comparison policy of the innermost operation (mission OCE-I, <see cref="ExpressionComparisonPolicy"/>): the relation its
@@ -688,21 +684,20 @@ internal static class ExpressionResourceBudget
         };
 
         /// <summary>
-        /// Sets the user-code decision of an operation being opened (see <see cref="UserCodeReachable"/>), without making any: a
-        /// nested operation shares the enclosing decision when the enclosing owner is an engine instance or the decision is already
-        /// positive; otherwise it gets a pending decision on its own inputs, linked to the enclosing one.
+        /// Sets the user-code decision of an operation being opened (see <see cref="UserCodeReachable"/>), without making any: an
+        /// operation with inputs of its own gets a pending decision on them, linked to the enclosing one (OCE-I review, P2); a nested
+        /// operation without inputs of the same policy shares the enclosing decision.
         /// </summary>
-        /// <param name="owner">The entering instance.</param>
         /// <param name="root">The first input, or <see langword="null"/>.</param>
         /// <param name="secondRoot">The second input, or <see langword="null"/>.</param>
         /// <param name="enclosingPolicy">The comparison policy of the enclosing operation.</param>
         /// <param name="policy">The comparison policy of the operation being opened.</param>
-        private void EnterUserCodeDecision(object? owner, System.Linq.Expressions.Expression? root, System.Linq.Expressions.Expression? secondRoot, ExpressionComparisonPolicy enclosingPolicy, ExpressionComparisonPolicy policy)
+        private void EnterUserCodeDecision(System.Linq.Expressions.Expression? root, System.Linq.Expressions.Expression? secondRoot, ExpressionComparisonPolicy enclosingPolicy, ExpressionComparisonPolicy policy)
         {
             UserCodeDecision? enclosing = OperationDepth > 0 ? UserCode : null;
-            if (enclosing is not null && enclosingPolicy == policy && (UserCodeInherited || enclosing.IsKnownPossible(GuardRisks(policy))))
+            if (enclosing is not null && enclosingPolicy == policy && root is null && secondRoot is null)
             {
-                // Shared: one decision, made at most once per category set, for the whole chain of operations of one policy.
+                // Shared: an operation without input of its own (an internal walk opened inside the chain) brings no new object.
             }
             else if (root is null && secondRoot is null && enclosing is null)
             {
@@ -710,13 +705,12 @@ internal static class ExpressionResourceBudget
             }
             else
             {
-                // A decision of its own, linked to the enclosing one: asked with the same categories, the link never transmits an
-                // answer about other categories (mission OCE-I).
+                // A decision of its own, linked to the enclosing one (OCE-I review, P2): its own inputs are classified, whatever the
+                // enclosing decision already answered, so a category the enclosing inputs lack is never taken as absent from these;
+                // the link only adds the enclosing inputs' risks of the categories asked, and answers at once a question the enclosing
+                // decision already answered positively.
                 UserCode = new UserCodeDecision(root, secondRoot, enclosing);
             }
-
-            UserCodeInherited = owner is not null
-                && (owner.GetType() == typeof(Utils.Mathematics.Expressions.ExpressionSimplifier) || owner.GetType() == typeof(Utils.Mathematics.Expressions.ExpressionComparer));
         }
 
         /// <summary>Opens or joins an operation and returns the state to restore.</summary>
@@ -747,11 +741,10 @@ internal static class ExpressionResourceBudget
                 AdmittedFactorableRoot,
                 AdmittedGroupedQuotientRoot,
                 UserCode,
-                UserCodeInherited,
                 ComparisonPolicy);
             ExpressionComparisonPolicy enclosingPolicy = ComparisonPolicy;
             ExpressionComparisonPolicy policy = SelectPolicy(owner);
-            EnterUserCodeDecision(owner, root, secondRoot, enclosingPolicy, policy);
+            EnterUserCodeDecision(root, secondRoot, enclosingPolicy, policy);
             ComparisonPolicy = policy;
 
             // Mission C3a: every public operation, nested ones included, starts with an empty metadata table and never reads
@@ -821,7 +814,6 @@ internal static class ExpressionResourceBudget
             AdmittedFactorableRoot = scope.AdmittedFactorableRoot;
             AdmittedGroupedQuotientRoot = scope.AdmittedGroupedQuotientRoot;
             UserCode = scope.UserCode;
-            UserCodeInherited = scope.UserCodeInherited;
             ComparisonPolicy = scope.ComparisonPolicy;
             if (scope.IsOutermost)
             {
@@ -860,7 +852,6 @@ internal static class ExpressionResourceBudget
     /// <param name="AdmittedFactorableRoot">The factorable root admitted by the enclosing operation, detached while this one runs.</param>
     /// <param name="AdmittedGroupedQuotientRoot">The grouped quotient root admitted by the enclosing operation, detached while this one runs.</param>
     /// <param name="UserCode">The user-code decision of the enclosing operation (review of mission DUAL), restored when this one ends.</param>
-    /// <param name="UserCodeInherited">Whether the enclosing operation shares its decision with the operations nested in it.</param>
     /// <param name="ComparisonPolicy">The comparison policy of the enclosing operation (mission OCE-I), restored when this one ends.</param>
     internal readonly record struct Scope(
         object? Owner,
@@ -878,7 +869,6 @@ internal static class ExpressionResourceBudget
         System.Linq.Expressions.Expression? AdmittedFactorableRoot,
         System.Linq.Expressions.Expression? AdmittedGroupedQuotientRoot,
         UserCodeDecision? UserCode,
-        bool UserCodeInherited,
         ExpressionComparisonPolicy ComparisonPolicy)
     {
         /// <summary>Gets whether this scope is the outermost operation of the thread.</summary>
