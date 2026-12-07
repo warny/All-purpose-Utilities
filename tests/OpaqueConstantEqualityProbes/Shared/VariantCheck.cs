@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using Utils.Mathematics.Expressions;
 
 namespace OceProbes;

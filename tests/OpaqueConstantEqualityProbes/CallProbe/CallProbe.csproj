@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
     <!--
         Mission OCE probe (docs/expressions/OpaqueConstantEqualityArchitecture.md): not part of Utils.sln, not packable, never run

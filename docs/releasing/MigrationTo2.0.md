@@ -1,4 +1,4 @@
-﻿# Migrating the package family to 2.0.0-rc.1
+# Migrating the package family to 2.0.0-rc.1
 
 This is a coordinated major-version release candidate. All product-train `omy.Utils*` references should be upgraded together; remove mixed 1.x, 2.0.0, and preview references among them. Internal dependencies between product-train packages are exact at `2.0.0-rc.1`. `omy.Utils.Collections` is the current exception: it is intentionally excluded from the product train and remains independently versioned at `0.0.1` - do not "fix" a mixed `omy.Utils.Collections` reference by pulling it to `2.0.0-rc.1`.
 

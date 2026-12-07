@@ -1,4 +1,4 @@
-﻿# Opaque constants: the architecture of comparisons (mission OCE)
+# Opaque constants: the architecture of comparisons (mission OCE)
 
 Audit of the comparisons the expression engine makes between constants whose values it cannot compare by itself (opaque
 constants), and of the architectures that would separate the public equality of `ExpressionComparer` from the equality the
