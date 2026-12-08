@@ -321,6 +321,12 @@ public class ExpressionSimplifierOppositeCoefficientTests
         Assert.IsFalse(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.Multiply(Expression.Constant(2f), f), Expression.Multiply(Expression.Convert(Expression.Constant(-2.0), typeof(float)), f)));
         Assert.IsFalse(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.Multiply(K(2), X), Expression.Multiply(Expression.Constant(-2.0, typeof(double)), K(3))));
 
+        // Equal, nearly opposite or different magnitudes are never opposites.
+        Assert.IsFalse(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.Multiply(K(2), X), Expression.Multiply(K(2), Y)));
+        Assert.IsFalse(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.Multiply(K(-2), X), Expression.Multiply(K(-2), Y)));
+        Assert.IsFalse(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.Multiply(K(-2), X), Expression.Multiply(K(2.0000000000000004), Y)));
+        Assert.IsFalse(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.Multiply(K(-2), X), Expression.Multiply(K(3), Y)));
+
         // The coefficient is never searched inside a factor: a nested product or a quotient holding -2 is not a direct coefficient.
         Assert.IsFalse(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.Multiply(Expression.Multiply(K(-2), X), Y), Expression.Multiply(K(2), Z)));
         Assert.IsFalse(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.Divide(Expression.Multiply(K(-2), X), Y), Expression.Multiply(K(2), Z)));
