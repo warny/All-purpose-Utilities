@@ -1976,6 +1976,12 @@ namespace Utils.Mathematics.Expressions
         /// (<c>x*(y - 1) + x*(y - 1)</c> gives <c>2 * (x * (-1 + y))</c>, not <c>(-1 + y) * (x + x)</c>). The decision reuses the two
         /// comparisons of the first test, so no comparison is added; a derived simplifier keeps the historical factoring.
         /// </para>
+        /// <para>
+        /// Mission SIGN-P1: when no comparison finds a common factor, two products whose admitted direct coefficients are exact
+        /// opposites (<c>(-2 * x) + 2 * (1 + x)</c>) are factored by their magnitude as the historical difference
+        /// <c>2 * (1 + x) - 2 * x</c> is, giving <c>2</c> (<see cref="TryFactorOppositeCoefficients"/>). The historical comparisons keep
+        /// their priority, and a pair F3 relates is left to the canonicalization.
+        /// </para>
         /// </remarks>
         [ExpressionSignature(ExpressionType.Add)]
         protected Expression AdditionOfEqualsElements(BinaryExpression e, Expression left, Expression right)
@@ -2059,7 +2065,9 @@ namespace Utils.Mathematics.Expressions
             }
             else
             {
-                return null;
+                // Mission SIGN-P1: no common factor; two products with opposite admitted coefficients are factored as the
+                // historical difference (c * v) - (c * u) is (TryFactorOppositeCoefficients).
+                return !leftAugmented && !rightAugmented && TryFactorOppositeCoefficients(left, right, out Expression? opposite) ? opposite : null;
             }
 
             // Factor out without recursively re-entering this rule on the same shape.

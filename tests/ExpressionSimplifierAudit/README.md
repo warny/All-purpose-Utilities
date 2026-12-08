@@ -106,6 +106,8 @@ summaries of `signs` and `reference` print the requested and the effective varia
 `ref` and prints the active variant, the reference variant, the state of the dual convention and the other selectors. `S5_SIGNC_VARIANT`
 is refused (exit code 3) together with `S5_SIGN_VARIANT` (both set the dual convention) or `S5_REFERENCE_SWITCH` (another comparison). The families `scneg`, `scalt`, `scmixsum`, `scfactneg`, `scnocoef`, `scshared` and `scnest` measure the negated products.
 
+Set `S5_P1_VARIANT` to run any campaign under an opposite-coefficient variant of `SimplifierFlatten.md` §33 (mission SIGN-P1): `ref` (the engine as it is), `A` (recognition before the historical comparisons of `AdditionOfEqualsElements`), `B` (residual), `C` (residual, through the historical difference), each optionally suffixed `+W` (the widened `TryAddOppositeProduct`). The variants live in branch `exp/p1-variants`; `ref` runs on any checkout, any other variant fails the run (exit code 3) on a checkout without the audit switches or when a switch does not read back; `S5_P1_VARIANT` is refused together with `S5_SIGNC_VARIANT`, `S5_SIGN_VARIANT` or `S5_REFERENCE_SWITCH`. `reference` compares the variant with `ref`; without a variant it toggles `OppositeCoefficientFactoringDisabled`, the switch of the integrated factoring. The families `p1pair`, `p1flat`, `p1alt`, `p1extra`, `p1mixsum`, `p1shared`, `p1diffmag` and `p1nocoef` measure it.
+
 Exit codes: `0` no anomaly, `1` anomalies found, `2` usage error, `3` harness failure, `5` a case exceeded `--timeout`, `6` the
 managed heap exceeded `--memory` (MB). On `5` and `6` the case is appended to `<campaign>-aborted.txt`; `run-audit.ps1` resumes
 the campaign after it (`--start`, `--resume`).
