@@ -27,11 +27,9 @@
         @{ Id = 'M18-foreign-metadata-compared-by-its-equals'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionComparer.cs'; Old = '            if (Policy != ExpressionComparisonPolicy.Algebraic) return object.Equals(x, y);'; New = '            return object.Equals(x, y);' },
         @{ Id = 'M19-fast-path-bypasses-provenance'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionResourceBudget.cs'; Old = '            && !decision.Resolve(ExpressionUserCodeRisk.ForeignMetadata);'; New = '            || IsActive;' },
         @{ Id = 'M20-raw-grouping-changed'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionComparer.cs'; Old = 'new ParameterBindingContext(ExpressionComparisonPolicy.RawGrouping)'; New = 'new ParameterBindingContext(ExpressionComparisonPolicy.Algebraic)' },
-        @{ Id = 'M22-creation-type-read-unguarded'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionUserCodeReach.cs'; Old = '                    ExpressionUserCodeRisk risks = Risk(creation.Constructor) | TypeRisk(creation);'; New = '                    ExpressionUserCodeRisk risks = Risk(creation.Constructor) | Risk(creation.Type);' },
-        @{ Id = 'M23-index-type-read-unguarded'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionUserCodeReach.cs'; Old = '                    return Risk(index.Indexer) | TypeRisk(index);'; New = '                    return Risk(index.Indexer) | Risk(index.Type);' },
-        @{ Id = 'M24-indirect-type-chain-ignored'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionUserCodeReach.cs'; Old = '                case ConditionalExpression conditional:
-                    current = conditional.IfTrue;
-                    continue;'; New = '' },
+        @{ Id = 'M22-creation-type-read-unguarded'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionUserCodeReach.cs'; Old = '                    ExpressionUserCodeRisk risks = Risk(creation.Constructor) | TypeRisk(creation, ref _typeMemo);'; New = '                    ExpressionUserCodeRisk risks = Risk(creation.Constructor) | Risk(creation.Type);' },
+        @{ Id = 'M23-index-type-read-unguarded'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionUserCodeReach.cs'; Old = '                    return Risk(index.Indexer) | TypeRisk(index, ref _typeMemo);'; New = '                    return Risk(index.Indexer) | Risk(index.Type);' },
+        @{ Id = 'M24-indirect-type-chain-ignored'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionUserCodeReach.cs'; Old = '                ConditionalExpression conditional => conditional.IfTrue,'; New = '' },
         @{ Id = 'M25-foreign-declared-type-looked-up'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionUserCodeReach.cs'; Old = '        if (IsForeign(constant.Type))
         {'; New = '        if (false)
         {' },

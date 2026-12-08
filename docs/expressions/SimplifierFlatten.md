@@ -6110,3 +6110,71 @@ sides identical. Suites green in Debug and Release.
 
 **Encoding.** The edits of the integration had added a byte-order mark to files that had none and normalized the line endings of the
 roadmap (an 11,201-line diff); both are restored, only the lines the mission changed differ from `master`.
+
+### 31.8 Resource review (2026-12-08)
+
+Review of `fe673d1f` (CI 47947197209 green): the work of the new type resolution and of the decision chains.
+
+**P9. Type resolution reproduced quadratic, now linear.** `TypeReadRisk` followed the chain of a node's computed type from scratch at
+every node: the walk's reference set does not see the steps of a chain. Measured with the new counters `TypeReadRiskCalls` and
+`TypeReadRiskSteps` (walk with every category, then the algebraic comparison of two copies):
+
+| Family (n) | Chain depth | Walk visits | Walk steps before → after | Comparison steps before → after |
+|---|---:|---:|---|---|
+| nested blocks (200 / 400) | 200 / 400 | 201 / 401 | 20,301 / 80,601 → 401 / 801 | 40,600 / 161,200 → 800 / 1,600 |
+| nested conditionals (200 / 400) | 200 / 400 | 401 / 801 | 20,501 / 81,001 → 601 / 1,201 | 40,600 / 161,200 → 800 / 1,600 |
+| coalescing chains (200 / 400) | 200 / 400 | 202 / 402 | 20,302 / 80,602 → 402 / 802 | 40,600 / 161,200 → 800 / 1,600 |
+| DAG of conditionals over shared blocks (200 / 400) | 400 / 800 | 601 / 1,201 | 80,801 / 321,601 → 1,001 / 2,001 | (structural comparison of a DAG: exponential in paths, historical) |
+| mixed blocks, conditionals, array accesses (200 / 400) | short chains | 400 / 800 | 601 / 1,200 → 600 / 1,200 | 932 / 1,866 → 932 / 1,866 |
+
+The correction is a memo local to the walk (`ExpressionUserCodeReach.Walk`) or to the comparison (`ParameterBindingContext.TypeMemo`),
+by node reference (`ReferenceEqualityComparer`: no user code, no structural key, no global state), created at the first chain of more
+than one node, so ordinary nodes never allocate it. Every node of a resolved chain records the risk of its own suffix (foreign
+metadata, opaque node), so a later resolution stops at the first resolved node: each node of the chains is inspected at most once per
+walk and per comparison. Allocations follow the distinct chain nodes (the memo's entries).
+
+**P9.3. The effective read of `Expression.Type`.** Once the resolution reports no risk, the type is read from the node, and the
+framework computes the type of a block, a conditional, an array access, an initialization, an assignment or a coalescing by asking the
+same chain again (a recursion of the framework, not of the engine): O(depth of the chain) virtual calls per read, so O(Σ depths) for a
+walk, quadratic on a single nested chain (400 nested blocks: about 80,000 framework calls, a fraction of a millisecond). The engine
+cannot avoid it with the public API: a block, a conditional or a coalescing may store an explicit type different from the child's,
+which only the framework's own (internal) classes know, and substituting the child's type would change the effective type of a valid
+tree. That cost is the framework's, paid by every consumer reading node types (the public comparer and its hash included, before and
+after this mission); it is bounded by the validated depth of the input (`MaxDepth`, 512 by default) per read, and is not counted by
+the engine's counters. Documented as a residual limit, not corrected.
+
+**P9.4. Indirect types.** An array access computes its type with `Type.GetElementType()` on the type of its operand: when that type is a
+foreign type object (a parameter of a user `Type`), the call is user code. Reproduced with a hostile array type; the resolution now
+reports foreign metadata for the access (and every node above it on the chain) without the call, the classification keeps the other
+categories, and the algebraic relation refuses the access. Checked without finding a read of user code: the types of label targets,
+loops, gotos and labels are fields of the `LabelTarget` (the type object itself is only tested by `GetType`); a foreign declared type
+at the end of a chain is returned as an object and classified by `GetType`, never queried; an opaque node on a chain is reported
+before its `Type` is read.
+
+**P10. Decision chains.** `UserCodeDecision.IsKnownPossible` recursed over the linked decisions before any stack check, and `Resolve`
+re-scanned the chain at every level (O(d²) for a chain of depth d). Both are iterative: the answers already known along the chain
+first (a positive one ends the search, a negative one bounds it), then the own inputs of each decision below the bound, nearest first,
+each walked at most once per category set; the answer is recorded on every decision of the chain it was made for. Measured with
+`DecisionChainSteps` on chains of 100,000 linked decisions on a 256 KB stack: at most 2d + 2 steps per new category set, one step for a
+repeated question, d walks of the own inputs in all, no stack overflow. A chain of linked decisions is in practice as deep as the
+nesting of public operations, which the call stack itself bounds; the iterative form removes the dependence on it.
+
+**Tests (Security).** `TypeResolution_IsLinearOnChains` (four families at two sizes: steps within 2 × the visits of the walk and
+4 × the nodes per side of a comparison, doubling with the size), `ArrayAccess_OverAForeignArrayType_IsNeverAskedItsElementType`,
+`DecisionChains_AreResolvedIterativelyAndLinearly` (no risk, near and far positives, another category, recorded answers, linear steps,
+small stack). Mutations M28 (memo not kept), M29 (element-type rule ignored), M30 (answers not recorded), M31 (recursive
+`IsKnownPossible`).
+
+**Mutations after the resource review** (worktree at `7f4cac4d`, the same Unit and Security filters): 28 entries, 27 applicable, all
+detected. 26 by failed tests (M01–M14, M16–M30 but M15; M22–M24 with their patterns updated to the memoized resolution), and M31
+(a recursive `IsKnownPossible`) by the abortion of the Security run: the 100,000-decision chain overflows the stack of its 256 KB
+thread, which ends the test host (`mutres.py` counts only the failures recorded in a `.trx`, so it lists M31 as surviving; the run
+log shows the stack overflow inside `IsKnownPossible`). M15 still does not apply (its code is gone, M26 covers it).
+
+**Results on `7f4cac4d`.** Probes identical (0 wrong of 207, 171 of 171 scenarios identical, 0 / 16,321 user calls, adversarial
+identical). Families: the 144 points identical (`z16` = `k16` = 3,110, `o10` 1,395; median allocation ratio 1.002); the profiles carry
+the new counters (`e32`: 145 resolutions, 151 steps; `o10`: 291 resolutions, 375 steps; `DecisionChainSteps` there counts the
+questions asked of a one-decision chain). Complexity campaign: 315 points identical; against `master` 279 identical, 26 lower, 0
+higher. S5, the four `NaN` configurations and the permissive policy: anomaly sets and first results identical to `c481c588`; `signs`
+and `reference` identical; DAG probes identical on every point completed on both sides (`mdagnone 16` stopped by the watchdog on one
+side). Suites green in Debug and Release (Unit 15,409, Security 548, Functional 383); both harnesses and the three probes build.
