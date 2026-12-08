@@ -1,0 +1,219 @@
+{"corpus":"converge","label":"a * (b - c) | a=-2,b=0,c=x","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"converge","label":"a * (b - c) | a=-2,b=0,c=y","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"converge","label":"a * (b - c) | a=-2,b=0,c=z","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"converge","label":"(a * b) * c | a=x,b=-1,c=-2","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"converge","label":"(a * b) * c | a=x,b=-2,c=-1","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"converge","label":"(a * b) * c | a=y,b=-1,c=-2","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"converge","label":"(a * b) * c | a=y,b=-2,c=-1","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"converge","label":"(a * b) * c | a=z,b=-1,c=-2","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"converge","label":"(a * b) * c | a=z,b=-2,c=-1","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"converge","label":"(a * b) * c | a=-1,b=x,c=-2","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"converge","label":"(a * b) * c | a=-1,b=y,c=-2","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"converge","label":"(a * b) * c | a=-1,b=z,c=-2","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"converge","label":"(a * b) * c | a=-2,b=x,c=-1","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"converge","label":"(a * b) * c | a=-2,b=y,c=-1","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"converge","label":"(a * b) * c | a=-2,b=z,c=-1","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"converge","label":"a * (b * c) | a=-1,b=x,c=-2","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"converge","label":"a * (b * c) | a=-1,b=y,c=-2","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"converge","label":"a * (b * c) | a=-1,b=z,c=-2","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"converge","label":"a * (b * c) | a=-1,b=-2,c=x","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"converge","label":"a * (b * c) | a=-1,b=-2,c=y","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"converge","label":"a * (b * c) | a=-1,b=-2,c=z","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"converge","label":"a * (b * c) | a=-2,b=x,c=-1","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"converge","label":"a * (b * c) | a=-2,b=y,c=-1","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"converge","label":"a * (b * c) | a=-2,b=z,c=-1","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"converge","label":"a * (b * c) | a=-2,b=-1,c=x","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"converge","label":"a * (b * c) | a=-2,b=-1,c=y","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"converge","label":"a * (b * c) | a=-2,b=-1,c=z","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"converge","label":"a / (b / c) | a=-2,b=-1,c=x","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"converge","label":"a / (b / c) | a=-2,b=-1,c=y","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"converge","label":"a / (b / c) | a=-2,b=-1,c=z","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"converge","label":"a * (b / c) | a=-2,b=x,c=-1","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"converge","label":"a * (b / c) | a=-2,b=y,c=-1","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"converge","label":"a * (b / c) | a=-2,b=z,c=-1","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"converge","label":"(a / b) * c | a=x,b=-1,c=-2","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"converge","label":"(a / b) * c | a=y,b=-1,c=-2","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"converge","label":"(a / b) * c | a=z,b=-1,c=-2","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=1,b=-2,c=-1,d=x","kind":"not-F|fixed","h":"-(-0.5 * x)","f":"-(-0.5 * x)","branch":"0.5 * x","branch2":"0.5 * x"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=1,b=-2,c=-1,d=y","kind":"not-F|fixed","h":"-(-0.5 * y)","f":"-(-0.5 * y)","branch":"0.5 * y","branch2":"0.5 * y"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=1,b=-2,c=-1,d=z","kind":"not-F|fixed","h":"-(-0.5 * z)","f":"-(-0.5 * z)","branch":"0.5 * z","branch2":"0.5 * z"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=-1,b=2,c=-1,d=x","kind":"not-F|fixed","h":"-(-0.5 * x)","f":"-(-0.5 * x)","branch":"0.5 * x","branch2":"0.5 * x"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=-1,b=2,c=-1,d=y","kind":"not-F|fixed","h":"-(-0.5 * y)","f":"-(-0.5 * y)","branch":"0.5 * y","branch2":"0.5 * y"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=-1,b=2,c=-1,d=z","kind":"not-F|fixed","h":"-(-0.5 * z)","f":"-(-0.5 * z)","branch":"0.5 * z","branch2":"0.5 * z"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=-1,b=0.5,c=-1,d=x","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=-1,b=0.5,c=-1,d=y","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=-1,b=0.5,c=-1,d=z","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=-1,b=1E\u002B300,c=-1,d=x","kind":"not-F|fixed","h":"-(-1E-300 * x)","f":"-(-1E-300 * x)","branch":"1E-300 * x","branch2":"1E-300 * x"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=-1,b=1E\u002B300,c=-1,d=y","kind":"not-F|fixed","h":"-(-1E-300 * y)","f":"-(-1E-300 * y)","branch":"1E-300 * y","branch2":"1E-300 * y"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=-1,b=1E\u002B300,c=-1,d=z","kind":"not-F|fixed","h":"-(-1E-300 * z)","f":"-(-1E-300 * z)","branch":"1E-300 * z","branch2":"1E-300 * z"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=2,b=-1,c=-1,d=x","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=2,b=-1,c=-1,d=y","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=2,b=-1,c=-1,d=z","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=-2,b=1,c=-1,d=x","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=-2,b=1,c=-1,d=y","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=-2,b=1,c=-1,d=z","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=-2,b=0.5,c=-1,d=x","kind":"not-F|fixed","h":"-(-4 * x)","f":"-(-4 * x)","branch":"4 * x","branch2":"4 * x"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=-2,b=0.5,c=-1,d=y","kind":"not-F|fixed","h":"-(-4 * y)","f":"-(-4 * y)","branch":"4 * y","branch2":"4 * y"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=-2,b=0.5,c=-1,d=z","kind":"not-F|fixed","h":"-(-4 * z)","f":"-(-4 * z)","branch":"4 * z","branch2":"4 * z"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=-2,b=1E\u002B300,c=-1,d=x","kind":"not-F|fixed","h":"-(-2E-300 * x)","f":"-(-2E-300 * x)","branch":"2E-300 * x","branch2":"2E-300 * x"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=-2,b=1E\u002B300,c=-1,d=y","kind":"not-F|fixed","h":"-(-2E-300 * y)","f":"-(-2E-300 * y)","branch":"2E-300 * y","branch2":"2E-300 * y"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=-2,b=1E\u002B300,c=-1,d=z","kind":"not-F|fixed","h":"-(-2E-300 * z)","f":"-(-2E-300 * z)","branch":"2E-300 * z","branch2":"2E-300 * z"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=0.5,b=-1,c=-1,d=x","kind":"not-F|fixed","h":"-(-0.5 * x)","f":"-(-0.5 * x)","branch":"0.5 * x","branch2":"0.5 * x"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=0.5,b=-1,c=-1,d=y","kind":"not-F|fixed","h":"-(-0.5 * y)","f":"-(-0.5 * y)","branch":"0.5 * y","branch2":"0.5 * y"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=0.5,b=-1,c=-1,d=z","kind":"not-F|fixed","h":"-(-0.5 * z)","f":"-(-0.5 * z)","branch":"0.5 * z","branch2":"0.5 * z"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=0.5,b=-2,c=-1,d=x","kind":"not-F|fixed","h":"-(-0.25 * x)","f":"-(-0.25 * x)","branch":"0.25 * x","branch2":"0.25 * x"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=0.5,b=-2,c=-1,d=y","kind":"not-F|fixed","h":"-(-0.25 * y)","f":"-(-0.25 * y)","branch":"0.25 * y","branch2":"0.25 * y"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=0.5,b=-2,c=-1,d=z","kind":"not-F|fixed","h":"-(-0.25 * z)","f":"-(-0.25 * z)","branch":"0.25 * z","branch2":"0.25 * z"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=1E\u002B300,b=-1,c=-1,d=x","kind":"not-F|fixed","h":"-(-1E\u002B300 * x)","f":"-(-1E\u002B300 * x)","branch":"1E\u002B300 * x","branch2":"1E\u002B300 * x"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=1E\u002B300,b=-1,c=-1,d=y","kind":"not-F|fixed","h":"-(-1E\u002B300 * y)","f":"-(-1E\u002B300 * y)","branch":"1E\u002B300 * y","branch2":"1E\u002B300 * y"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=1E\u002B300,b=-1,c=-1,d=z","kind":"not-F|fixed","h":"-(-1E\u002B300 * z)","f":"-(-1E\u002B300 * z)","branch":"1E\u002B300 * z","branch2":"1E\u002B300 * z"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=1E\u002B300,b=-2,c=-1,d=x","kind":"not-F|fixed","h":"-(-5E\u002B299 * x)","f":"-(-5E\u002B299 * x)","branch":"5E\u002B299 * x","branch2":"5E\u002B299 * x"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=1E\u002B300,b=-2,c=-1,d=y","kind":"not-F|fixed","h":"-(-5E\u002B299 * y)","f":"-(-5E\u002B299 * y)","branch":"5E\u002B299 * y","branch2":"5E\u002B299 * y"}
+{"corpus":"converge","label":"(a / b) / (c / d) | a=1E\u002B300,b=-2,c=-1,d=z","kind":"not-F|fixed","h":"-(-5E\u002B299 * z)","f":"-(-5E\u002B299 * z)","branch":"5E\u002B299 * z","branch2":"5E\u002B299 * z"}
+{"corpus":"converge","label":"(a * b) / c | a=x,b=-2,c=-1","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"converge","label":"(a * b) / c | a=y,b=-2,c=-1","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"converge","label":"(a * b) / c | a=z,b=-2,c=-1","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"converge","label":"(a * b) / c | a=-2,b=x,c=-1","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"converge","label":"(a * b) / c | a=-2,b=y,c=-1","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"converge","label":"(a * b) / c | a=-2,b=z,c=-1","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"converge","label":"c*(a - b) | a=0,b=x,c=-2","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"converge","label":"c*(a - b) | a=0,b=y,c=-2","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"converge","label":"c*(a - b) | a=0,b=z,c=-2","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"converge","label":"nested#56 a / (1 / b) | a=[(a * b) * c | a=z,b=-2,c=1],b=[a - (b - (c - d)) | a=1,b=x,c=-1,d=0]","kind":"not-F|fixed","h":"-(-2 * (z * x))","f":"-(-2 * (z * x))","branch":"2 * (z * x)","branch2":"2 * (z * x)"}
+{"corpus":"converge","label":"nested#181 log(x) \u002B log(y) | x=[((a - b) - c) - d | a=0,b=y,c=2,d=-2],y=[((a - b) - c) - d | a=y,b=0,c=1E\u002B300,d=y]","kind":"not-F|fixed","h":"Double.Log(-(-1E\u002B300 * y))","f":"Double.Log(-(-1E\u002B300 * y))","branch":"Double.Log(1E\u002B300 * y)","branch2":"Double.Log(1E\u002B300 * y)"}
+{"corpus":"converge","label":"nested#233 a * (b / c) | a=[(a / b) / (c / d) | a=x,b=-1,c=0.5,d=2],b=-2,c=[a / (b / c) | a=-1,b=x,c=-1]","kind":"not-F|fixed","h":"-(-2 * (x * (x / 0.25)))","f":"-(-2 * (x * (x / 0.25)))","branch":"2 * (x * (x / 0.25))","branch2":"2 * (x * (x / 0.25))"}
+{"corpus":"converge","label":"nested#563 c*(a - b) | a=2,b=[((a - b) - c) - d | a=1,b=-2,c=-2,d=0],c=[((a - b) - c) - d | a=z,b=0,c=z,d=x]","kind":"not-F|fixed","h":"-(-3 * x)","f":"-(-3 * x)","branch":"3 * x","branch2":"3 * x"}
+{"corpus":"converge","label":"nested#601 (a * b) * c | a=0.5,b=[((a - b) - c) - d | a=-2,b=2,c=1,d=0],c=[((a - b) - c) - d | a=0,b=0,c=z,d=-1]","kind":"not-F|fixed","h":"-(-2.5 * (-1 \u002B z))","f":"-(-2.5 * (-1 \u002B z))","branch":"2.5 * (-1 \u002B z)","branch2":"2.5 * (-1 \u002B z)"}
+{"corpus":"converge","label":"nested#777 (a / b) * c | a=y,b=[a^b \u002B c^d | a=0,b=y,c=-1,d=1],c=-2","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"converge","label":"nested#1028 a*x - b*x | a=-1,b=[((a - b) - c) - d | a=1,b=1,c=-1,d=1E\u002B300],x=z","kind":"not-F|fixed","h":"-(-1E\u002B300 * z)","f":"-(-1E\u002B300 * z)","branch":"1E\u002B300 * z","branch2":"1E\u002B300 * z"}
+{"corpus":"converge","label":"nested#1398 a * b | a=[(a / b) * c | a=x,b=z,c=-1],b=-2","kind":"not-F|fixed","h":"-(-2 * (x / z))","f":"-(-2 * (x / z))","branch":"2 * (x / z)","branch2":"2 * (x / z)"}
+{"corpus":"converge","label":"nested#1650 c*(a - b) | a=[x - (y \u002B z) | x=2,y=1E\u002B300,z=-2],b=[a^b \u002B c^d | a=2,b=1,c=-1,d=-1],c=[(a / b) / (c / d) | a=z,b=0.5,c=-2,d=x]","kind":"not-F|fixed","h":"-(-1E\u002B300 * (z * x))","f":"-(-1E\u002B300 * (z * x))","branch":"1E\u002B300 * (z * x)","branch2":"1E\u002B300 * (z * x)"}
+{"corpus":"converge","label":"nested#1867 (a / b) / (c / d) | a=[(a / b) * c | a=-1,b=1,c=0.5],b=[(a / b) / c | a=-1,b=x,c=1E\u002B300],c=2,d=0","kind":"not-F|fixed","h":"-((-5E\u002B299 * x) / Infinity)","f":"-((-5E\u002B299 * x) / Infinity)","branch":"(5E\u002B299 * x) / Infinity","branch2":"(5E\u002B299 * x) / Infinity"}
+{"corpus":"converge","label":"nested#2144 log(x) \u002B log(y) | x=[c*(a - b) | a=0,b=y,c=-2],y=-2","kind":"not-F|fixed","h":"Double.Log(-(4 * y))","f":"Double.Log(-(4 * y))","branch":"Double.Log(-4 * y)","branch2":"Double.Log(-4 * y)"}
+{"corpus":"converge","label":"nested#2176 (x^a)^b | a=[a * (b * c) | a=-2,b=x,c=-1],b=x,x=2","kind":"not-F|fixed","h":"(2 ** (-(-2 * x))) ** x","f":"(2 ** (-(-2 * x))) ** x","branch":"(2 ** (2 * x)) ** x","branch2":"(2 ** (2 * x)) ** x"}
+{"corpus":"converge","label":"nested#2259 (a * b) * c | a=z,b=-1,c=[((a - b) - c) - d | a=2,b=1E\u002B300,c=2,d=1E\u002B300]","kind":"not-F|fixed","h":"-(-2E\u002B300 * z)","f":"-(-2E\u002B300 * z)","branch":"2E\u002B300 * z","branch2":"2E\u002B300 * z"}
+{"corpus":"converge","label":"nested#3002 a*x - b*x | a=[(a / b) / (c / d) | a=x,b=z,c=x,d=-1],b=[((a - b) - c) - d | a=z,b=z,c=2,d=z],x=[((a - b) - c) - d | a=x,b=x,c=0,d=2]","kind":"not-F|fixed","h":"2 * (-2 \u002B ((0 - z) \u002B (x / (z * x))))","f":"2 * (-2 \u002B ((0 - z) \u002B (x / (z * x))))","branch":"(-2 * (2 \u002B z)) \u002B (2 * (x / (z * x)))","branch2":"(-2 * (2 \u002B z)) \u002B (2 * (x / (z * x)))"}
+{"corpus":"converge","label":"nested#3370 a * (b * c) | a=[c*(a - b) | a=y,b=1,c=-2],b=[((a - b) - c) - d | a=x,b=1,c=-2,d=0.5],c=-1","kind":"not-F|fixed","h":"-(-2 * ((-1 \u002B y) * (0.5 \u002B x)))","f":"-(-2 * ((-1 \u002B y) * (0.5 \u002B x)))","branch":"2 * ((-1 \u002B y) * (0.5 \u002B x))","branch2":"2 * ((-1 \u002B y) * (0.5 \u002B x))"}
+{"corpus":"converge","label":"nested#3492 a * (b * c) | a=-2,b=[(a / b) / (c / d) | a=z,b=-1,c=2,d=z],c=[(a - b) - c | a=-2,b=1,c=1E\u002B300]","kind":"not-F|fixed","h":"-(2E\u002B300 * ((z ** 2) / 2))","f":"-(2E\u002B300 * ((z ** 2) / 2))","branch":"-2E\u002B300 * ((z ** 2) / 2)","branch2":"-2E\u002B300 * ((z ** 2) / 2)"}
+{"corpus":"converge","label":"nested#3509 a * (b * c) | a=-1,b=-2,c=y","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"converge","label":"nested#3607 (a \u002B b) - c | a=1,b=[a - (b - (c - d)) | a=0,b=0.5,c=1E\u002B300,d=1],c=[a - (b - (c - d)) | a=1,b=y,c=1E\u002B300,d=y]","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"converge","label":"nested#3713 a*x \u002B (1-a)*x | a=[((a - b) - c) - d | a=y,b=x,c=x,d=1E\u002B300],x=[a * (b * c) | a=-1,b=-2,c=y]","kind":"not-F|NOT-FIXED","h":"0","f":"0","branch":"2 * ((y * (-1E\u002B300 \u002B (y \u002B (-2 * x)))) \u002B (y * (1E\u002B300 \u002B ((0 - y) \u002B (2 * x)))))","branch2":"0"}
+{"corpus":"converge","label":"nested#3852 a * (b * c) | a=[a - (b - (c - d)) | a=0.5,b=2,c=-2,d=-2],b=[a*x \u002B b*x | a=-1,b=z,x=1],c=[a * (b / c) | a=-1,b=x,c=-2]","kind":"not-F|fixed","h":"-(-1.5 * ((-1 \u002B z) * (x / -2)))","f":"-(-1.5 * ((-1 \u002B z) * (x / -2)))","branch":"1.5 * ((-1 \u002B z) * (x / -2))","branch2":"1.5 * ((-1 \u002B z) * (x / -2))"}
+{"corpus":"converge","label":"nested#3886 (a / 1) / b | a=-1,b=[(a / b) / (c / d) | a=1,b=x,c=-2,d=z]","kind":"not-F|fixed","h":"-((-2 * x) / z)","f":"-((-2 * x) / z)","branch":"(2 * x) / z","branch2":"(2 * x) / z"}
+{"corpus":"converge","label":"gen#70","kind":"not-F|fixed","h":"-((1 / (z ** 2)) * (Double.Log(0) / (-2 * x)))","f":"-((1 / (z ** 2)) * (Double.Log(0) / (-2 * x)))","branch":"(1 / (z ** 2)) * (Double.Log(0) / (2 * x))","branch2":"(1 / (z ** 2)) * (Double.Log(0) / (2 * x))"}
+{"corpus":"converge","label":"gen#80","kind":"not-F|fixed","h":"-(-3 * y)","f":"-(-3 * y)","branch":"3 * y","branch2":"3 * y"}
+{"corpus":"converge","label":"gen#88","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"converge","label":"gen#187","kind":"not-F|fixed","h":"-0.5 * ((Double.Sqrt(2 * x) / Double.Sqrt(2 * x)) \u002B (0 - Double.Sqrt(2 * x)))","f":"-0.5 * ((Double.Sqrt(2 * x) / Double.Sqrt(2 * x)) \u002B (0 - Double.Sqrt(2 * x)))","branch":"((Double.Sqrt(2 * x) / Double.Sqrt(2 * x)) \u002B (0 - Double.Sqrt(2 * x))) * ((0.5 * x) \u002B (-0.5 * (1 \u002B x)))","branch2":"((Double.Sqrt(2 * x) / Double.Sqrt(2 * x)) \u002B (0 - Double.Sqrt(2 * x))) * ((0.5 * x) \u002B (-0.5 * (1 \u002B x)))"}
+{"corpus":"converge","label":"gen#1143","kind":"not-F|fixed","h":"-1 \u002B (z \u002B (0 - (2 / (-3 * (x * ((z / z) \u002B (-2 * z)))))))","f":"-1 \u002B (z \u002B (0 - (2 / (-3 * (x * ((z / z) \u002B (-2 * z)))))))","branch":"-1 \u002B (z \u002B (2 / (3 * (x * ((z / z) \u002B (-2 * z))))))","branch2":"-1 \u002B (z \u002B (2 / (3 * (x * ((z / z) \u002B (-2 * z))))))"}
+{"corpus":"converge","label":"gen#1591","kind":"not-F|fixed","h":"-(-1 \u002B Double.Log(-(-1E\u002B300 * x)))","f":"-(-1 \u002B Double.Log(-(-1E\u002B300 * x)))","branch":"-(-1 \u002B Double.Log(1E\u002B300 * x))","branch2":"-(-1 \u002B Double.Log(1E\u002B300 * x))"}
+{"corpus":"converge","label":"gen#2282","kind":"not-F|fixed","h":"-(-2 * (z ** 2))","f":"-(-2 * (z ** 2))","branch":"2 * (z ** 2)","branch2":"2 * (z ** 2)"}
+{"corpus":"converge","label":"gen#2750","kind":"not-F|fixed","h":"Double.Log(-(-2 * (1 / (x \u002B z))))","f":"Double.Log(-(-2 * (1 / (x \u002B z))))","branch":"Double.Log(2 * (1 / (x \u002B z)))","branch2":"Double.Log(2 * (1 / (x \u002B z)))"}
+{"corpus":"converge","label":"gen#3110","kind":"not-F|fixed","h":"-(1E-300 * y)","f":"-(1E-300 * y)","branch":"-1E-300 * y","branch2":"-1E-300 * y"}
+{"corpus":"converge","label":"gen#3891","kind":"not-F|fixed","h":"(((-2 * x) / (-2 * x)) \u002B (z * ((z * ((0 - y) \u002B x)) / x))) / (3 * ((0 - (z * (1 \u002B (z ** z)))) \u002B (z ** (1 \u002B z))))","f":"(((-2 * x) / (-2 * x)) \u002B (z * ((z * ((0 - y) \u002B x)) / x))) / (3 * ((0 - (z * (1 \u002B (z ** z)))) \u002B (z ** (1 \u002B z))))","branch":"(((-2 * x) / (-2 * x)) \u002B (z * ((z * ((0 - y) \u002B x)) / x))) / ((-3 * (z * (1 \u002B (z ** z)))) \u002B (3 * (z ** (1 \u002B z))))","branch2":"(((-2 * x) / (-2 * x)) \u002B (z * ((z * ((0 - y) \u002B x)) / x))) / ((-3 * (z * (1 \u002B (z ** z)))) \u002B (3 * (z ** (1 \u002B z))))"}
+{"corpus":"converge","label":"gen#3925","kind":"not-F|fixed","h":"-((-3 * y) / -0)","f":"-((-3 * y) / -0)","branch":"(3 * y) / -0","branch2":"(3 * y) / -0"}
+{"corpus":"terminate","label":"a * (b - c) | a=-2,b=0,c=x","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"terminate","label":"a * (b - c) | a=-2,b=0,c=y","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"terminate","label":"a * (b - c) | a=-2,b=0,c=z","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"terminate","label":"(a * b) * c | a=x,b=-1,c=-2","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"terminate","label":"(a * b) * c | a=x,b=-2,c=-1","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"terminate","label":"(a * b) * c | a=y,b=-1,c=-2","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"terminate","label":"(a * b) * c | a=y,b=-2,c=-1","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"terminate","label":"(a * b) * c | a=z,b=-1,c=-2","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"terminate","label":"(a * b) * c | a=z,b=-2,c=-1","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"terminate","label":"(a * b) * c | a=-1,b=x,c=-2","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"terminate","label":"(a * b) * c | a=-1,b=y,c=-2","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"terminate","label":"(a * b) * c | a=-1,b=z,c=-2","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"terminate","label":"(a * b) * c | a=-2,b=x,c=-1","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"terminate","label":"(a * b) * c | a=-2,b=y,c=-1","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"terminate","label":"(a * b) * c | a=-2,b=z,c=-1","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"terminate","label":"a * (b * c) | a=-1,b=x,c=-2","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"terminate","label":"a * (b * c) | a=-1,b=y,c=-2","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"terminate","label":"a * (b * c) | a=-1,b=z,c=-2","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"terminate","label":"a * (b * c) | a=-1,b=-2,c=x","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"terminate","label":"a * (b * c) | a=-1,b=-2,c=y","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"terminate","label":"a * (b * c) | a=-1,b=-2,c=z","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"terminate","label":"a * (b * c) | a=-2,b=x,c=-1","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"terminate","label":"a * (b * c) | a=-2,b=y,c=-1","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"terminate","label":"a * (b * c) | a=-2,b=z,c=-1","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"terminate","label":"a * (b * c) | a=-2,b=-1,c=x","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"terminate","label":"a * (b * c) | a=-2,b=-1,c=y","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"terminate","label":"a * (b * c) | a=-2,b=-1,c=z","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"terminate","label":"a / (b / c) | a=-2,b=-1,c=x","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"terminate","label":"a / (b / c) | a=-2,b=-1,c=y","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"terminate","label":"a / (b / c) | a=-2,b=-1,c=z","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"terminate","label":"a * (b / c) | a=-2,b=x,c=-1","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"terminate","label":"a * (b / c) | a=-2,b=y,c=-1","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"terminate","label":"a * (b / c) | a=-2,b=z,c=-1","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"terminate","label":"(a / b) * c | a=x,b=-1,c=-2","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"terminate","label":"(a / b) * c | a=y,b=-1,c=-2","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"terminate","label":"(a / b) * c | a=z,b=-1,c=-2","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=1,b=-2,c=-1,d=x","kind":"not-F|fixed","h":"-(-0.5 * x)","f":"-(-0.5 * x)","branch":"0.5 * x","branch2":"0.5 * x"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=1,b=-2,c=-1,d=y","kind":"not-F|fixed","h":"-(-0.5 * y)","f":"-(-0.5 * y)","branch":"0.5 * y","branch2":"0.5 * y"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=1,b=-2,c=-1,d=z","kind":"not-F|fixed","h":"-(-0.5 * z)","f":"-(-0.5 * z)","branch":"0.5 * z","branch2":"0.5 * z"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=-1,b=2,c=-1,d=x","kind":"not-F|fixed","h":"-(-0.5 * x)","f":"-(-0.5 * x)","branch":"0.5 * x","branch2":"0.5 * x"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=-1,b=2,c=-1,d=y","kind":"not-F|fixed","h":"-(-0.5 * y)","f":"-(-0.5 * y)","branch":"0.5 * y","branch2":"0.5 * y"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=-1,b=2,c=-1,d=z","kind":"not-F|fixed","h":"-(-0.5 * z)","f":"-(-0.5 * z)","branch":"0.5 * z","branch2":"0.5 * z"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=-1,b=0.5,c=-1,d=x","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=-1,b=0.5,c=-1,d=y","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=-1,b=0.5,c=-1,d=z","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=-1,b=1E\u002B300,c=-1,d=x","kind":"not-F|fixed","h":"-(-1E-300 * x)","f":"-(-1E-300 * x)","branch":"1E-300 * x","branch2":"1E-300 * x"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=-1,b=1E\u002B300,c=-1,d=y","kind":"not-F|fixed","h":"-(-1E-300 * y)","f":"-(-1E-300 * y)","branch":"1E-300 * y","branch2":"1E-300 * y"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=-1,b=1E\u002B300,c=-1,d=z","kind":"not-F|fixed","h":"-(-1E-300 * z)","f":"-(-1E-300 * z)","branch":"1E-300 * z","branch2":"1E-300 * z"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=2,b=-1,c=-1,d=x","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=2,b=-1,c=-1,d=y","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=2,b=-1,c=-1,d=z","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=-2,b=1,c=-1,d=x","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=-2,b=1,c=-1,d=y","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=-2,b=1,c=-1,d=z","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=-2,b=0.5,c=-1,d=x","kind":"not-F|fixed","h":"-(-4 * x)","f":"-(-4 * x)","branch":"4 * x","branch2":"4 * x"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=-2,b=0.5,c=-1,d=y","kind":"not-F|fixed","h":"-(-4 * y)","f":"-(-4 * y)","branch":"4 * y","branch2":"4 * y"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=-2,b=0.5,c=-1,d=z","kind":"not-F|fixed","h":"-(-4 * z)","f":"-(-4 * z)","branch":"4 * z","branch2":"4 * z"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=-2,b=1E\u002B300,c=-1,d=x","kind":"not-F|fixed","h":"-(-2E-300 * x)","f":"-(-2E-300 * x)","branch":"2E-300 * x","branch2":"2E-300 * x"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=-2,b=1E\u002B300,c=-1,d=y","kind":"not-F|fixed","h":"-(-2E-300 * y)","f":"-(-2E-300 * y)","branch":"2E-300 * y","branch2":"2E-300 * y"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=-2,b=1E\u002B300,c=-1,d=z","kind":"not-F|fixed","h":"-(-2E-300 * z)","f":"-(-2E-300 * z)","branch":"2E-300 * z","branch2":"2E-300 * z"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=0.5,b=-1,c=-1,d=x","kind":"not-F|fixed","h":"-(-0.5 * x)","f":"-(-0.5 * x)","branch":"0.5 * x","branch2":"0.5 * x"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=0.5,b=-1,c=-1,d=y","kind":"not-F|fixed","h":"-(-0.5 * y)","f":"-(-0.5 * y)","branch":"0.5 * y","branch2":"0.5 * y"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=0.5,b=-1,c=-1,d=z","kind":"not-F|fixed","h":"-(-0.5 * z)","f":"-(-0.5 * z)","branch":"0.5 * z","branch2":"0.5 * z"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=0.5,b=-2,c=-1,d=x","kind":"not-F|fixed","h":"-(-0.25 * x)","f":"-(-0.25 * x)","branch":"0.25 * x","branch2":"0.25 * x"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=0.5,b=-2,c=-1,d=y","kind":"not-F|fixed","h":"-(-0.25 * y)","f":"-(-0.25 * y)","branch":"0.25 * y","branch2":"0.25 * y"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=0.5,b=-2,c=-1,d=z","kind":"not-F|fixed","h":"-(-0.25 * z)","f":"-(-0.25 * z)","branch":"0.25 * z","branch2":"0.25 * z"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=1E\u002B300,b=-1,c=-1,d=x","kind":"not-F|fixed","h":"-(-1E\u002B300 * x)","f":"-(-1E\u002B300 * x)","branch":"1E\u002B300 * x","branch2":"1E\u002B300 * x"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=1E\u002B300,b=-1,c=-1,d=y","kind":"not-F|fixed","h":"-(-1E\u002B300 * y)","f":"-(-1E\u002B300 * y)","branch":"1E\u002B300 * y","branch2":"1E\u002B300 * y"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=1E\u002B300,b=-1,c=-1,d=z","kind":"not-F|fixed","h":"-(-1E\u002B300 * z)","f":"-(-1E\u002B300 * z)","branch":"1E\u002B300 * z","branch2":"1E\u002B300 * z"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=1E\u002B300,b=-2,c=-1,d=x","kind":"not-F|fixed","h":"-(-5E\u002B299 * x)","f":"-(-5E\u002B299 * x)","branch":"5E\u002B299 * x","branch2":"5E\u002B299 * x"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=1E\u002B300,b=-2,c=-1,d=y","kind":"not-F|fixed","h":"-(-5E\u002B299 * y)","f":"-(-5E\u002B299 * y)","branch":"5E\u002B299 * y","branch2":"5E\u002B299 * y"}
+{"corpus":"terminate","label":"(a / b) / (c / d) | a=1E\u002B300,b=-2,c=-1,d=z","kind":"not-F|fixed","h":"-(-5E\u002B299 * z)","f":"-(-5E\u002B299 * z)","branch":"5E\u002B299 * z","branch2":"5E\u002B299 * z"}
+{"corpus":"terminate","label":"(a * b) / c | a=x,b=-2,c=-1","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"terminate","label":"(a * b) / c | a=y,b=-2,c=-1","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"terminate","label":"(a * b) / c | a=z,b=-2,c=-1","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"terminate","label":"(a * b) / c | a=-2,b=x,c=-1","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"terminate","label":"(a * b) / c | a=-2,b=y,c=-1","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"terminate","label":"(a * b) / c | a=-2,b=z,c=-1","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"terminate","label":"c*(a - b) | a=0,b=x,c=-2","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"terminate","label":"c*(a - b) | a=0,b=y,c=-2","kind":"not-F|fixed","h":"-(-2 * y)","f":"-(-2 * y)","branch":"2 * y","branch2":"2 * y"}
+{"corpus":"terminate","label":"c*(a - b) | a=0,b=z,c=-2","kind":"not-F|fixed","h":"-(-2 * z)","f":"-(-2 * z)","branch":"2 * z","branch2":"2 * z"}
+{"corpus":"terminate","label":"nested#148 a * (b - c) | a=-2,b=[a - (b - (c - d)) | a=0,b=0,c=0.5,d=z],c=[x - (y - z) | x=z,y=0,z=0.5]","kind":"not-F|fixed","h":"-(-4 * z)","f":"-(-4 * z)","branch":"4 * z","branch2":"4 * z"}
+{"corpus":"terminate","label":"nested#240 (a * b) * c | a=[((a - b) - c) - d | a=0,b=0,c=x,d=1E\u002B300],b=[(a / b) / (c / d) | a=1E\u002B300,b=2,c=-1,d=0.5],c=[(a / b) / (c / d) | a=2,b=z,c=0,d=z]","kind":"not-F|fixed","h":"-(-2.5E\u002B299 * ((1E\u002B300 \u002B x) * ((2 / z) / 0)))","f":"-(-2.5E\u002B299 * ((1E\u002B300 \u002B x) * ((2 / z) / 0)))","branch":"2.5E\u002B299 * ((1E\u002B300 \u002B x) * ((2 / z) / 0))","branch2":"2.5E\u002B299 * ((1E\u002B300 \u002B x) * ((2 / z) / 0))"}
+{"corpus":"terminate","label":"nested#402 (a / b) / (c / d) | a=[a^b \u002B c^d | a=z,b=0,c=-2,d=2],b=[a - (b - (c - d)) | a=y,b=1,c=2,d=-2],c=-1,d=[(a / b) / (c / d) | a=-2,b=y,c=-1,d=2]","kind":"not-F|fixed","h":"-(-10 / (-0.5 * (y * (3 \u002B y))))","f":"-(-10 / (-0.5 * (y * (3 \u002B y))))","branch":"-10 / (0.5 * (y * (3 \u002B y)))","branch2":"-10 / (0.5 * (y * (3 \u002B y)))"}
+{"corpus":"terminate","label":"nested#648 (a * b) * c | a=[(a / b) / (c / d) | a=x,b=z,c=2,d=0],b=[x - (y \u002B z) | x=-1,y=0,z=0.5],c=-1","kind":"not-F|fixed","h":"-(-1.5 * (x / (Infinity * z)))","f":"-(-1.5 * (x / (Infinity * z)))","branch":"1.5 * (x / (Infinity * z))","branch2":"1.5 * (x / (Infinity * z))"}
+{"corpus":"terminate","label":"nested#751 a*x - b*x | a=[c*(a - b) | a=0,b=0,c=0],b=[a - (b - (c - d)) | a=1,b=0,c=x,d=-1],x=-2","kind":"not-F|fixed","h":"-(-2 * (2 \u002B x))","f":"-(-2 * (2 \u002B x))","branch":"2 * (2 \u002B x)","branch2":"2 * (2 \u002B x)"}
+{"corpus":"terminate","label":"nested#1485 a*x \u002B (1-a)*x | a=[a^b \u002B c^d | a=-1,b=y,c=x,d=-1],x=[(a / b) / (c / d) | a=-1,b=0.5,c=-1,d=x]","kind":"not-F|NOT-FIXED","h":"2 * ((0 - (x * (-1 \u002B ((1 / x) \u002B (-1 ** y))))) \u002B (x * ((1 / x) \u002B (-1 ** y))))","f":"2 * x","branch":"2 * ((x * (1 \u002B ((0 - (1 / x)) \u002B (0 - (-1 ** y))))) \u002B (x * ((1 / x) \u002B (-1 ** y))))","branch2":"2 * x"}
+{"corpus":"terminate","label":"nested#1888 a / b | a=[a * (b * c) | a=-2,b=y,c=-1],b=[(a / b) / (c / d) | a=y,b=2,c=2,d=0]","kind":"not-F|NOT-FIXED","h":"-((Infinity * (-2 * y)) / y)","f":"-((-Infinity * y) / y)","branch":"(Infinity * (2 * y)) / y","branch2":"(Infinity * y) / y"}
+{"corpus":"terminate","label":"nested#1961 a*x - b*x | a=[a - (b - (c - d)) | a=-1,b=-1,c=-2,d=-2],b=[a^b \u002B c^d | a=0,b=x,c=-2,d=-1],x=x","kind":"not-F|fixed","h":"-(-0.5 * x)","f":"-(-0.5 * x)","branch":"0.5 * x","branch2":"0.5 * x"}
+{"corpus":"terminate","label":"nested#2254 a*x \u002B (1-a)*x | a=[(a / b) / (c / d) | a=x,b=0,c=z,d=-1],x=[a * (b / c) | a=y,b=2,c=-1]","kind":"not-F|fixed","h":"2 * ((0 - (y * (1 \u002B ((x / 0) / z)))) \u002B (y * ((x / 0) / z)))","f":"-(2 * y)","branch":"(-2 * (y * (1 \u002B ((x / 0) / z)))) \u002B (2 * (y * ((x / 0) / z)))","branch2":"(-2 * (y * (1 \u002B ((x / 0) / z)))) \u002B (2 * (y * ((x / 0) / z)))"}
+{"corpus":"terminate","label":"nested#2413 a * (b / c) | a=[a^b \u002B c^d | a=1,b=-2,c=-2,d=-2],b=[a * (b * c) | a=-1,b=y,c=-2],c=[x - y - z | x=1,y=1E\u002B300,z=z]","kind":"not-F|fixed","h":"-(1.25 * ((-2 * y) / (-1E\u002B300 \u002B (0 - z))))","f":"-(1.25 * ((-2 * y) / (-1E\u002B300 \u002B (0 - z))))","branch":"1.25 * ((2 * y) / (-1E\u002B300 \u002B (0 - z)))","branch2":"1.25 * ((2 * y) / (-1E\u002B300 \u002B (0 - z)))"}
+{"corpus":"terminate","label":"nested#2495 x / -1 | x=[a * (b / c) | a=x,b=-2,c=1E\u002B300]","kind":"not-F|fixed","h":"-(-2E-300 * x)","f":"-(-2E-300 * x)","branch":"2E-300 * x","branch2":"2E-300 * x"}
+{"corpus":"terminate","label":"nested#2733 a * b | a=[a - (b - (c - d)) | a=2,b=x,c=-2,d=y],b=[(a / b) / (c / d) | a=0.5,b=-1,c=0.5,d=2]","kind":"not-F|fixed","h":"-(-2 * (x \u002B y))","f":"-(-2 * (x \u002B y))","branch":"2 * (x \u002B y)","branch2":"2 * (x \u002B y)"}
+{"corpus":"terminate","label":"nested#2830 x / -1 | x=[a * (b \u002B c) | a=x,b=-2,c=0.5]","kind":"not-F|fixed","h":"-(-1.5 * x)","f":"-(-1.5 * x)","branch":"1.5 * x","branch2":"1.5 * x"}
+{"corpus":"terminate","label":"nested#3085 a^b \u002B c^d | a=[((a - b) - c) - d | a=y,b=y,c=1,d=z],b=[(a / b) / (c / d) | a=1,b=-2,c=-1,d=x],c=[a^b \u002B c^d | a=-2,b=0.5,c=0.5,d=y],d=[((a - b) - c) - d | a=-1,b=0.5,c=-2,d=z]","kind":"not-F|fixed","h":"(NaN ** (0.5 \u002B (0 - z))) \u002B ((-1 \u002B (0 - z)) ** (-(-0.5 * x)))","f":"(NaN ** (0.5 \u002B (0 - z))) \u002B ((-1 \u002B (0 - z)) ** (-(-0.5 * x)))","branch":"(NaN ** (0.5 \u002B (0 - z))) \u002B ((-1 \u002B (0 - z)) ** (0.5 * x))","branch2":"(NaN ** (0.5 \u002B (0 - z))) \u002B ((-1 \u002B (0 - z)) ** (0.5 * x))"}
+{"corpus":"terminate","label":"nested#3743 a * (b / c) | a=-2,b=x,c=-1","kind":"not-F|fixed","h":"-(-2 * x)","f":"-(-2 * x)","branch":"2 * x","branch2":"2 * x"}
+{"corpus":"diff","label":"diff#29 float","kind":"not-F|fixed","h":"-(-2.5f * x)","f":"-(-2.5f * x)","branch":"2.5f * x","branch2":"2.5f * x"}
+{"corpus":"diff","label":"diff#70 double","kind":"not-F|fixed","h":"-((1 / (z ** 2)) * (Double.Log(0) / (-2 * x)))","f":"-((1 / (z ** 2)) * (Double.Log(0) / (-2 * x)))","branch":"(1 / (z ** 2)) * (Double.Log(0) / (2 * x))","branch2":"(1 / (z ** 2)) * (Double.Log(0) / (2 * x))"}
+{"corpus":"diff","label":"diff#1625 float","kind":"not-F|fixed","h":"-(-0.5f * y)","f":"-(-0.5f * y)","branch":"0.5f * y","branch2":"0.5f * y"}
+{"corpus":"diff","label":"diff#2081 int","kind":"not-F|fixed","h":"-(-2 * (y * y))","f":"-(-2 * (y * y))","branch":"2 * (y * y)","branch2":"2 * (y * y)"}
+{"corpus":"diff","label":"diff#2103 long","kind":"not-F|fixed","h":"(0 - (-10 * (x * (y * (-(x * (0 / (-x)))))))) \u002B ((-9 / ((1 \u002B (0 - x)) / (1 / x))) * (-(x * (0 / (-x)))))","f":"(0 - (-10 * (x * (y * (-(x * (0 / (-x)))))))) \u002B ((-9 / ((1 \u002B (0 - x)) / (1 / x))) * (-(x * (0 / (-x)))))","branch":"(10 * (x * (y * (-(x * (0 / (-x))))))) \u002B ((-9 / ((1 \u002B (0 - x)) / (1 / x))) * (-(x * (0 / (-x)))))","branch2":"(10 * (x * (y * (-(x * (0 / (-x))))))) \u002B ((-9 / ((1 \u002B (0 - x)) / (1 / x))) * (-(x * (0 / (-x)))))"}
+{"corpus":"diff","label":"diff#2282 double","kind":"not-F|fixed","h":"-(-2 * (z ** 2))","f":"-(-2 * (z ** 2))","branch":"2 * (z ** 2)","branch2":"2 * (z ** 2)"}
+{"corpus":"diff","label":"diff#3342 long","kind":"not-F|fixed","h":"-(-2 * (y * ((-y) / (-y))))","f":"-(-2 * (y * ((-y) / (-y))))","branch":"2 * (y * ((-y) / (-y)))","branch2":"2 * (y * ((-y) / (-y)))"}
+{"corpus":"effects","label":"effects#2109","kind":"not-F|fixed","h":"-(-1E\u002B300 * EffectLeaves.Fail())","f":"-(-1E\u002B300 * EffectLeaves.Fail())","branch":"1E\u002B300 * EffectLeaves.Fail()","branch2":"1E\u002B300 * EffectLeaves.Fail()"}
+{"corpus":"effects","label":"effects#2190","kind":"not-F|fixed","h":"Double.Tan(1E\u002B300) / ((EffectLeaves.Next() * (y \u002B x)) \u002B (0 - (-3 * (y \u002B x))))","f":"Double.Tan(1E\u002B300) / ((EffectLeaves.Next() * (y \u002B x)) \u002B (0 - (-3 * (y \u002B x))))","branch":"Double.Tan(1E\u002B300) / ((EffectLeaves.Next() * (y \u002B x)) \u002B (3 * (y \u002B x)))","branch2":"Double.Tan(1E\u002B300) / ((EffectLeaves.Next() * (y \u002B x)) \u002B (3 * (y \u002B x)))"}
+{"corpus":"effects","label":"effects#3370","kind":"not-F|fixed","h":"-(-2 * ((1 / (z ** 2)) \u002B (-0.5 * z)))","f":"-(-2 * ((1 / (z ** 2)) \u002B (-0.5 * z)))","branch":"2 * ((1 / (z ** 2)) \u002B (-0.5 * z))","branch2":"2 * ((1 / (z ** 2)) \u002B (-0.5 * z))"}

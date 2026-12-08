@@ -1,0 +1,1 @@
+{"seed":28,"type":"double","worst":"VALUE","signature":"double|VALUE|(-1, 0, 0.5): 1 vs 0","detail":"(-1, 0, 0.5): 1 vs 0","source":"(0 ** y) \u002B 0","simplified":"0","minimal":"0 ** y","minimalSimplified":"0","generator":{"MaxDepth":2,"HardWeight":4,"Shared":true,"Effects":false}}

@@ -1,0 +1,131 @@
+set	template	binding	pass1	fixed	calls	status	values	rules
+B	-(-2 * x)	free	-(-2 * x)	-(-2 * x)	1	fixed	ok	
+B	-(-2 * x)	bound	-(-2 * x)	-(-2 * x)	1	fixed	ok	
+B	-(2 * x)	free	-(2 * x)	-(2 * x)	1	fixed	ok	
+B	-(2 * x)	bound	-(2 * x)	-(2 * x)	1	fixed	ok	
+B	-((-2 * x) - (2 * y))	free	2 * (x + y)	2 * (x + y)	1	fixed	DIFF -0 vs 0	FlattenAdditiveChain
+B	-((-2 * x) - (2 * y))	bound	2 * (x + y)	2 * (x + y)	1	fixed	DIFF -0 vs 0	FlattenAdditiveChain
+B	(-2 * (x + y)) + (-2 * z)	free	-(2 * (x + (y + z)))	-(2 * (x + (y + z)))	1	fixed	ok	FlattenAdditiveChain,AdditionOfEqualsElements
+B	(-2 * (x + y)) + (-2 * z)	bound	-(2 * (x + (y + z)))	-(2 * (x + (y + z)))	1	fixed	ok	FlattenAdditiveChain,AdditionOfEqualsElements
+B	-2 * (-x)	free	-(-2 * x)	-(-2 * x)	1	fixed	ok	MultiplicationWithNegate(BinaryExpression, Expression, UnaryExpression)
+B	-2 * (-x)	bound	-(-2 * x)	-(-2 * x)	1	fixed	ok	MultiplicationWithNegate(BinaryExpression, Expression, UnaryExpression)
+B	-(2 * (x - y))	free	2 * ((0 - x) + y)	2 * ((0 - x) + y)	1	fixed	DIFF -0 vs 0	FlattenAdditiveChain
+B	-(2 * (x - y))	bound	2 * ((0 - x) + y)	2 * ((0 - x) + y)	1	fixed	DIFF -0 vs 0	FlattenAdditiveChain
+B	-(-2 * (x - y))	free	-2 * ((0 - x) + y)	-2 * ((0 - x) + y)	1	fixed	DIFF 0 vs -0	FlattenAdditiveChain
+B	-(-2 * (x - y))	bound	-2 * ((0 - x) + y)	-2 * ((0 - x) + y)	1	fixed	DIFF 0 vs -0	FlattenAdditiveChain
+B	-(x * (2 * y))	free	-(2 * (x * y))	-(2 * (x * y))	1	fixed	ok	MultiplicationOfEqualsElements(BinaryExpression, Expression, BinaryExpression)
+B	-(x * (2 * y))	bound	-(2 * (x * y))	-(2 * (x * y))	1	fixed	ok	MultiplicationOfEqualsElements(BinaryExpression, Expression, BinaryExpression)
+B	-(2 * (x * y))	free	-(2 * (x * y))	-(2 * (x * y))	1	fixed	ok	
+B	-(2 * (x * y))	bound	-(2 * (x * y))	-(2 * (x * y))	1	fixed	ok	
+B	0 - (2 * x)	free	-(2 * x)	-(2 * x)	1	fixed	ok	FlattenAdditiveChain
+B	0 - (2 * x)	bound	-(2 * x)	-(2 * x)	1	fixed	ok	FlattenAdditiveChain
+B	0 - (-2 * x)	free	-(-2 * x)	-(-2 * x)	1	fixed	DIFF 0 vs -0	FlattenAdditiveChain
+B	0 - (-2 * x)	bound	-(-2 * x)	-(-2 * x)	1	fixed	DIFF 0 vs -0	FlattenAdditiveChain
+B	(1 - (2 * x)) - 1	free	-(2 * x)	-(2 * x)	1	fixed	DIFF 0 vs -1E-323	FlattenAdditiveChain
+B	(1 - (2 * x)) - 1	bound	-(2 * x)	-(2 * x)	1	fixed	DIFF 0 vs -1E-323	FlattenAdditiveChain
+B	-(x * -2)	free	-(-2 * x)	-(-2 * x)	1	fixed	ok	Multiplication(BinaryExpression, Expression, ConstantExpression)
+B	-(x * -2)	bound	-(-2 * x)	-(-2 * x)	1	fixed	ok	Multiplication(BinaryExpression, Expression, ConstantExpression)
+B	-(x * 2)	free	-(2 * x)	-(2 * x)	1	fixed	ok	Multiplication(BinaryExpression, Expression, ConstantExpression)
+B	-(x * 2)	bound	-(2 * x)	-(2 * x)	1	fixed	ok	Multiplication(BinaryExpression, Expression, ConstantExpression)
+B	-(-(-2 * x))	free	-2 * x	-2 * x	1	fixed	ok	
+B	-(-(-2 * x))	bound	-2 * x	-2 * x	1	fixed	ok	
+B	-(2 * -x)	free	2 * x	2 * x	1	fixed	ok	MultiplicationWithNegate(BinaryExpression, Expression, UnaryExpression)
+B	-(2 * -x)	bound	2 * x	2 * x	1	fixed	ok	MultiplicationWithNegate(BinaryExpression, Expression, UnaryExpression)
+B	x * -1 * (2 * y)	free	-(2 * (x * y))	-(2 * (x * y))	1	fixed	ok	MultiplicationWithZeroOrOne(BinaryExpression, Expression, ConstantExpression),MultiplicationOfEqualsElements(BinaryExpression, Expression, BinaryExpression),MultiplicationWithNegate(BinaryExpression, UnaryExpression, Expression)
+B	x * -1 * (2 * y)	bound	-(2 * (x * y))	-(2 * (x * y))	1	fixed	ok	MultiplicationWithZeroOrOne(BinaryExpression, Expression, ConstantExpression),MultiplicationOfEqualsElements(BinaryExpression, Expression, BinaryExpression),MultiplicationWithNegate(BinaryExpression, UnaryExpression, Expression)
+B	-(2.5 * x)	free	-(2.5 * x)	-(2.5 * x)	1	fixed	ok	
+B	-(2.5 * x)	bound	-(2.5 * x)	-(2.5 * x)	1	fixed	ok	
+B	-(1 * x)	free	-x	-x	1	fixed	ok	MultiplicationWithZeroOrOne(BinaryExpression, ConstantExpression, Expression)
+B	-(1 * x)	bound	-x	-x	1	fixed	ok	MultiplicationWithZeroOrOne(BinaryExpression, ConstantExpression, Expression)
+B	-(-1 * x)	free	x	x	1	fixed	ok	MultiplicationWithZeroOrOne(BinaryExpression, ConstantExpression, Expression)
+B	-(-1 * x)	bound	x	x	1	fixed	ok	MultiplicationWithZeroOrOne(BinaryExpression, ConstantExpression, Expression)
+H	-(2 * (x + y))	free	-(2 * (x + y))	-(2 * (x + y))	1	fixed	ok	FlattenAdditiveChain
+H	-(2 * (x + y))	bound	-(2 * (x + y))	-(2 * (x + y))	1	fixed	ok	FlattenAdditiveChain
+H	-(-2 * (x + y))	free	-(-2 * (x + y))	-(-2 * (x + y))	1	fixed	ok	FlattenAdditiveChain
+H	-(-2 * (x + y))	bound	-(-2 * (x + y))	-(-2 * (x + y))	1	fixed	ok	FlattenAdditiveChain
+H	-(2 * (0 - x - y))	free	2 * (x + y)	2 * (x + y)	1	fixed	DIFF -0 vs 0	FlattenAdditiveChain,MultiplicationWithNegate(BinaryExpression, Expression, UnaryExpression)
+H	-(2 * (0 - x - y))	bound	2 * (x + y)	2 * (x + y)	1	fixed	DIFF -0 vs 0	FlattenAdditiveChain,MultiplicationWithNegate(BinaryExpression, Expression, UnaryExpression)
+H	-(2 * (x - y)) + 2 * (y - x)	free	4 * ((0 - x) + y)	4 * ((0 - x) + y)	1	fixed	ok	FlattenAdditiveChain,AdditionOfEqualsElements
+H	-(2 * (x - y)) + 2 * (y - x)	bound	4 * ((0 - x) + y)	4 * ((0 - x) + y)	1	fixed	ok	FlattenAdditiveChain,AdditionOfEqualsElements
+H	-(2 * (x - y)) - 2 * (y - x)	free	0	0	1	fixed	DIFF -0 vs 0	FlattenAdditiveChain,SubstractionOfEqualsElements
+H	-(2 * (x - y)) - 2 * (y - x)	bound	0	0	1	fixed	DIFF -0 vs 0	FlattenAdditiveChain,SubstractionOfEqualsElements
+H	a - 2 * (x - y)	free	a + (2 * ((0 - x) + y))	a + (2 * ((0 - x) + y))	1	fixed	ok	FlattenAdditiveChain
+H	a - 2 * (x - y)	bound	a + (2 * ((0 - x) + y))	a + (2 * ((0 - x) + y))	1	fixed	ok	FlattenAdditiveChain
+H	a + -(2 * (x - y))	free	a + (2 * ((0 - x) + y))	a + (2 * ((0 - x) + y))	1	fixed	ok	FlattenAdditiveChain
+H	a + -(2 * (x - y))	bound	a + (2 * ((0 - x) + y))	a + (2 * ((0 - x) + y))	1	fixed	ok	FlattenAdditiveChain
+H	a - -(2 * (x - y))	free	a + (2 * ((0 - y) + x))	a + (2 * ((0 - y) + x))	1	fixed	ok	FlattenAdditiveChain
+H	a - -(2 * (x - y))	bound	a + (2 * (x + (0 - y)))	a + (2 * (x + (0 - y)))	1	fixed	ok	FlattenAdditiveChain
+H	a + -2 * (x - y)	free	a + (-2 * ((0 - y) + x))	a + (-2 * ((0 - y) + x))	1	fixed	ok	FlattenAdditiveChain
+H	a + -2 * (x - y)	bound	a + (-2 * (x + (0 - y)))	a + (-2 * (x + (0 - y)))	1	fixed	ok	FlattenAdditiveChain
+H	(4 * (y - x)) + (2 * (x - y))	free	2 * ((0 - x) + y)	2 * ((0 - x) + y)	1	fixed	ok	FlattenAdditiveChain
+H	(4 * (y - x)) + (2 * (x - y))	bound	2 * ((0 - x) + y)	2 * ((0 - x) + y)	1	fixed	ok	FlattenAdditiveChain
+H	2 * (x - y) - 4 * (x - y)	free	-2 * ((0 - y) + x)	-2 * ((0 - y) + x)	1	fixed	DIFF 0 vs -0	FlattenAdditiveChain,SubstractionOfEqualsElements
+H	2 * (x - y) - 4 * (x - y)	bound	-2 * (x + (0 - y))	-2 * (x + (0 - y))	1	fixed	DIFF 0 vs -0	FlattenAdditiveChain,SubstractionOfEqualsElements
+H	4 * (y - x) + 2 * (x - y)	free	2 * ((0 - x) + y)	2 * ((0 - x) + y)	1	fixed	ok	FlattenAdditiveChain
+H	4 * (y - x) + 2 * (x - y)	bound	2 * ((0 - x) + y)	2 * ((0 - x) + y)	1	fixed	ok	FlattenAdditiveChain
+H	((q - t) - t) + t	free	(0 - t) + q	(0 - t) + q	1	fixed	ok	FlattenAdditiveChain
+H	((q - t) - t) + t	bound	q + (0 - t)	q + (0 - t)	1	fixed	ok	FlattenAdditiveChain
+H	(q - (t + t)) + t	free	(0 - t) + q	(0 - t) + q	1	fixed	ok	FlattenAdditiveChain
+H	(q - (t + t)) + t	bound	q + (0 - t)	q + (0 - t)	1	fixed	ok	FlattenAdditiveChain
+H	(q + t) - (t + t)	free	(0 - t) + q	(0 - t) + q	1	fixed	ok	FlattenAdditiveChain
+H	(q + t) - (t + t)	bound	q + (0 - t)	q + (0 - t)	1	fixed	ok	FlattenAdditiveChain
+H	-(2 * (x - y)) + -(2 * (x - y))	free	4 * ((0 - x) + y)	4 * ((0 - x) + y)	1	fixed	DIFF -0 vs 0	FlattenAdditiveChain,AdditionOfEqualsElements
+H	-(2 * (x - y)) + -(2 * (x - y))	bound	4 * ((0 - x) + y)	4 * ((0 - x) + y)	1	fixed	DIFF -0 vs 0	FlattenAdditiveChain,AdditionOfEqualsElements
+H	-(2 * (x - y)) * 3	free	6 * ((0 - x) + y)	6 * ((0 - x) + y)	1	fixed	DIFF -0 vs 0	FlattenAdditiveChain,Multiplication(BinaryExpression, ConstantExpression, BinaryExpression),Multiplication(BinaryExpression, Expression, ConstantExpression)
+H	-(2 * (x - y)) * 3	bound	6 * ((0 - x) + y)	6 * ((0 - x) + y)	1	fixed	DIFF -0 vs 0	FlattenAdditiveChain,Multiplication(BinaryExpression, ConstantExpression, BinaryExpression),Multiplication(BinaryExpression, Expression, ConstantExpression)
+H	-(2 * (x - y)) / z	free	(2 * ((0 - x) + y)) / z	(2 * ((0 - x) + y)) / z	1	fixed	DIFF 0 vs -0	FlattenAdditiveChain
+H	-(2 * (x - y)) / z	bound	(2 * ((0 - x) + y)) / z	(2 * ((0 - x) + y)) / z	1	fixed	DIFF 0 vs -0	FlattenAdditiveChain
+H	(-(2 * x)) ^ 2	free	(-(2 * x)) ** 2	(-(2 * x)) ** 2	1	fixed	ok	
+H	(-(2 * x)) ^ 2	bound	(-(2 * x)) ** 2	(-(2 * x)) ** 2	1	fixed	ok	
+H	z ^ (-(2 * x))	free	z ** (-(2 * x))	z ** (-(2 * x))	1	fixed	ok	
+H	z ^ (-(2 * x))	bound	z ** (-(2 * x))	z ** (-(2 * x))	1	fixed	ok	
+H	-(2 * x) / y	free	-((2 * x) / y)	-((2 * x) / y)	1	fixed	ok	DivisionWithNegate(BinaryExpression, UnaryExpression, Expression)
+H	-(2 * x) / y	bound	-((2 * x) / y)	-((2 * x) / y)	1	fixed	ok	DivisionWithNegate(BinaryExpression, UnaryExpression, Expression)
+H	y / -(2 * x)	free	-(y / (2 * x))	-(y / (2 * x))	1	fixed	ok	DivisionWithNegate(BinaryExpression, Expression, UnaryExpression)
+H	y / -(2 * x)	bound	-(y / (2 * x))	-(y / (2 * x))	1	fixed	ok	DivisionWithNegate(BinaryExpression, Expression, UnaryExpression)
+H	-(2 * x) * -(3 * y)	free	6 * (x * y)	6 * (x * y)	1	fixed	ok	Multiplication(BinaryExpression, BinaryExpression, BinaryExpression),MultiplicationWithNegate(BinaryExpression, UnaryExpression, Expression),MultiplicationWithNegate(BinaryExpression, Expression, UnaryExpression)
+H	-(2 * x) * -(3 * y)	bound	6 * (x * y)	6 * (x * y)	1	fixed	ok	Multiplication(BinaryExpression, BinaryExpression, BinaryExpression),MultiplicationWithNegate(BinaryExpression, UnaryExpression, Expression),MultiplicationWithNegate(BinaryExpression, Expression, UnaryExpression)
+H	-(2 * x) + -(2 * y)	free	-(2 * (x + y))	-(2 * (x + y))	1	fixed	DIFF 0 vs -0	FlattenAdditiveChain
+H	-(2 * x) + -(2 * y)	bound	-(2 * (x + y))	-(2 * (x + y))	1	fixed	DIFF 0 vs -0	FlattenAdditiveChain
+H	-(2 * x) - (2 * y)	free	-(2 * (x + y))	-(2 * (x + y))	1	fixed	DIFF 0 vs -0	FlattenAdditiveChain
+H	-(2 * x) - (2 * y)	bound	-(2 * (x + y))	-(2 * (x + y))	1	fixed	DIFF 0 vs -0	FlattenAdditiveChain
+H	-(2 * x) + (2 * y)	free	2 * ((0 - x) + y)	2 * ((0 - x) + y)	1	fixed	ok	FlattenAdditiveChain
+H	-(2 * x) + (2 * y)	bound	2 * ((0 - x) + y)	2 * ((0 - x) + y)	1	fixed	ok	FlattenAdditiveChain
+H	-(-2 * x) + (2 * x)	free	4 * x	4 * x	1	fixed	ok	FlattenAdditiveChain
+H	-(-2 * x) + (2 * x)	bound	4 * x	4 * x	1	fixed	ok	FlattenAdditiveChain
+H	-(2 * x) + (2 * x)	free	0	0	1	fixed	ok	FlattenAdditiveChain
+H	-(2 * x) + (2 * x)	bound	0	0	1	fixed	ok	FlattenAdditiveChain
+H	q - 2 * (x + z) - 2 * (y + z)	free	q + (0 - (2 * (x + (y + (2 * z)))))	q + (0 - (2 * (x + (y + (2 * z)))))	1	fixed	ok	FlattenAdditiveChain,SubstractionWithZero(BinaryExpression, ConstantExpression, Expression),AdditionWithNegate(BinaryExpression, Expression, UnaryExpression),AdditionOfEqualsElements,SubstractionWithNegate(BinaryExpression, UnaryExpression, Expression)
+H	q - 2 * (x + z) - 2 * (y + z)	bound	q + (0 - (2 * (x + (y + (2 * z)))))	q + (0 - (2 * (x + (y + (2 * z)))))	1	fixed	ok	FlattenAdditiveChain,SubstractionWithZero(BinaryExpression, ConstantExpression, Expression),AdditionWithNegate(BinaryExpression, Expression, UnaryExpression),AdditionOfEqualsElements,SubstractionWithNegate(BinaryExpression, UnaryExpression, Expression)
+H	-(2 * (x + z)) - 2 * (y + z)	free	-(2 * (x + (y + (2 * z))))	-(2 * (x + (y + (2 * z))))	1	fixed	ok	FlattenAdditiveChain,AdditionOfEqualsElements,SubstractionWithNegate(BinaryExpression, UnaryExpression, Expression)
+H	-(2 * (x + z)) - 2 * (y + z)	bound	-(2 * (x + (y + (2 * z))))	-(2 * (x + (y + (2 * z))))	1	fixed	ok	FlattenAdditiveChain,AdditionOfEqualsElements,SubstractionWithNegate(BinaryExpression, UnaryExpression, Expression)
+H	-((x * 2) + (y * 2))	free	-(2 * (x + y))	-(2 * (x + y))	1	fixed	ok	Multiplication(BinaryExpression, Expression, ConstantExpression),FlattenAdditiveChain
+H	-((x * 2) + (y * 2))	bound	-(2 * (x + y))	-(2 * (x + y))	1	fixed	ok	Multiplication(BinaryExpression, Expression, ConstantExpression),FlattenAdditiveChain
+H	-((2 * x) + (2 * y))	free	-(2 * (x + y))	-(2 * (x + y))	1	fixed	ok	FlattenAdditiveChain
+H	-((2 * x) + (2 * y))	bound	-(2 * (x + y))	-(2 * (x + y))	1	fixed	ok	FlattenAdditiveChain
+H	-((2 * x) - (2 * y))	free	2 * ((0 - x) + y)	2 * ((0 - x) + y)	1	fixed	DIFF -0 vs 0	FlattenAdditiveChain
+H	-((2 * x) - (2 * y))	bound	2 * ((0 - x) + y)	2 * ((0 - x) + y)	1	fixed	DIFF -0 vs 0	FlattenAdditiveChain
+H	-(-(2 * x) - (2 * y))	free	2 * (x + y)	2 * (x + y)	1	fixed	DIFF -0 vs 0	FlattenAdditiveChain
+H	-(-(2 * x) - (2 * y))	bound	2 * (x + y)	2 * (x + y)	1	fixed	DIFF -0 vs 0	FlattenAdditiveChain
+H	sin(-(2 * x))	free	Double.Sin(-(2 * x))	Double.Sin(-(2 * x))	1	fixed	ok	SinConversionMath
+H	sin(-(2 * x))	bound	Double.Sin(-(2 * x))	Double.Sin(-(2 * x))	1	fixed	ok	SinConversionMath
+H	-(2 * sin(x))	free	-(2 * Double.Sin(x))	-(2 * Double.Sin(x))	1	fixed	ok	SinConversionMath
+H	-(2 * sin(x))	bound	-(2 * Double.Sin(x))	-(2 * Double.Sin(x))	1	fixed	ok	SinConversionMath
+H	-(2 * (x / y))	free	-(2 * (x / y))	-(2 * (x / y))	1	fixed	ok	
+H	-(2 * (x / y))	bound	-(2 * (x / y))	-(2 * (x / y))	1	fixed	ok	
+H	-(2 * x) + a - -(2 * x)	free	a	a	1	fixed	DIFF 0 vs -0	FlattenAdditiveChain
+H	-(2 * x) + a - -(2 * x)	bound	a	a	1	fixed	DIFF 0 vs -0	FlattenAdditiveChain
+H	(a - (b / e) - (c * -6.5)) + d	free	a + (d + ((0 - (b / e)) + (0 - (-6.5 * c))))	a + (d + ((0 - (b / e)) + (0 - (-6.5 * c))))	1	fixed	ok	Multiplication(BinaryExpression, Expression, ConstantExpression),FlattenAdditiveChain
+H	(a - (b / e) - (c * -6.5)) + d	bound	a + (d + ((0 - (b / e)) + (0 - (-6.5 * c))))	a + (d + ((0 - (b / e)) + (0 - (-6.5 * c))))	1	fixed	ok	Multiplication(BinaryExpression, Expression, ConstantExpression),FlattenAdditiveChain
+H	((a - (b / e)) + (c * -6.5)) + d	free	a + (d + ((0 - (b / e)) + (-6.5 * c)))	a + (d + ((0 - (b / e)) + (-6.5 * c)))	1	fixed	ok	Multiplication(BinaryExpression, Expression, ConstantExpression),FlattenAdditiveChain
+H	((a - (b / e)) + (c * -6.5)) + d	bound	a + (d + ((0 - (b / e)) + (-6.5 * c)))	a + (d + ((0 - (b / e)) + (-6.5 * c)))	1	fixed	ok	Multiplication(BinaryExpression, Expression, ConstantExpression),FlattenAdditiveChain
+H	-((-2 * x) * (-3 * y))	free	-(6 * (x * y))	-(6 * (x * y))	1	fixed	ok	Multiplication(BinaryExpression, BinaryExpression, BinaryExpression)
+H	-((-2 * x) * (-3 * y))	bound	-(6 * (x * y))	-(6 * (x * y))	1	fixed	ok	Multiplication(BinaryExpression, BinaryExpression, BinaryExpression)
+H	-(2 * x * x)	free	-(2 * (x ** 2))	-(2 * (x ** 2))	1	fixed	ok	AdditionOfConstants,MultiplicationOfEqualsElements(BinaryExpression, Expression, Expression),MultiplicationOfEqualsElements(BinaryExpression, BinaryExpression, Expression)
+H	-(2 * x * x)	bound	-(2 * (x ** 2))	-(2 * (x ** 2))	1	fixed	ok	AdditionOfConstants,MultiplicationOfEqualsElements(BinaryExpression, Expression, Expression),MultiplicationOfEqualsElements(BinaryExpression, BinaryExpression, Expression)
+H	-(x * x * 2)	free	-(2 * (x ** 2))	-(2 * (x ** 2))	1	fixed	ok	AdditionOfConstants,MultiplicationOfEqualsElements(BinaryExpression, Expression, Expression),Multiplication(BinaryExpression, Expression, ConstantExpression)
+H	-(x * x * 2)	bound	-(2 * (x ** 2))	-(2 * (x ** 2))	1	fixed	ok	AdditionOfConstants,MultiplicationOfEqualsElements(BinaryExpression, Expression, Expression),Multiplication(BinaryExpression, Expression, ConstantExpression)
+H	-(2 * x) * x	free	-(2 * (x ** 2))	-(2 * (x ** 2))	1	fixed	ok	AdditionOfConstants,MultiplicationOfEqualsElements(BinaryExpression, Expression, Expression),MultiplicationOfEqualsElements(BinaryExpression, BinaryExpression, Expression),MultiplicationWithNegate(BinaryExpression, UnaryExpression, Expression)
+H	-(2 * x) * x	bound	-(2 * (x ** 2))	-(2 * (x ** 2))	1	fixed	ok	AdditionOfConstants,MultiplicationOfEqualsElements(BinaryExpression, Expression, Expression),MultiplicationOfEqualsElements(BinaryExpression, BinaryExpression, Expression),MultiplicationWithNegate(BinaryExpression, UnaryExpression, Expression)
+H	x * -(2 * x)	free	-(2 * (x ** 2))	-(2 * (x ** 2))	1	fixed	ok	AdditionOfConstants,MultiplicationOfEqualsElements(BinaryExpression, Expression, Expression),MultiplicationOfEqualsElements(BinaryExpression, Expression, BinaryExpression),MultiplicationWithNegate(BinaryExpression, Expression, UnaryExpression)
+H	x * -(2 * x)	bound	-(2 * (x ** 2))	-(2 * (x ** 2))	1	fixed	ok	AdditionOfConstants,MultiplicationOfEqualsElements(BinaryExpression, Expression, Expression),MultiplicationOfEqualsElements(BinaryExpression, Expression, BinaryExpression),MultiplicationWithNegate(BinaryExpression, Expression, UnaryExpression)

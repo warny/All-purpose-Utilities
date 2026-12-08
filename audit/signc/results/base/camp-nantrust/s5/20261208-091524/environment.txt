@@ -1,0 +1,6 @@
+﻿commit: 5556049adf774dadffadf759c0cc93e5aee493d4
+date: 2026-12-08T09:15:24.1723736+01:00
+machine: PC-OLIVIER, 12th Gen Intel(R) Core(TM) i7-12700KF, 20 logical processors
+os: Microsoft Windows NT 10.0.26300.0
+dotnet: 11.0.100
+parameters: Seeds=4000 Nested=4000 Types=double,float,int,long,decimal,int?,uint CaseTimeout=60 MemoryMB=6144 Unlimited=False SignVariant= Policy=trust,nan-mathematical,arithmetic,runtime,usercode Bind=

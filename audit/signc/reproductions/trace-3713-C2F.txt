@@ -1,0 +1,132 @@
+engine comparison contract: integrated-D1g
+source:  ((((y - x) - x) - 1E+300) * (-1 * (-2 * y))) + ((1 - (((y - x) - x) - 1E+300)) * (-1 * (-2 * y)))
+pass 1: 2 * ((y * (-1E+300 + (y + (-2 * x)))) + (y * (1E+300 + ((0 - y) + (2 * x)))))
+pass 2: 0
+pass 3: 0
+
+Session 1
+  #1 Enter Add op 1: ((((y - x) - x) - 1E+300) * (-1 * (-2 * y))) + ((1 - (((y - x) - x) - 1E+300)) * (-1 * (-2 * y)))
+    #2 Enter Multiply op 2: (((y - x) - x) - 1E+300) * (-1 * (-2 * y))
+      #3 Enter Subtract op 3: ((y - x) - x) - 1E+300
+      #16 RuleApplied FlattenAdditiveChain op 3
+         Before: ((y - x) - x) - 1E+300
+         After:  -1E+300 + (y + (-2 * x))
+      #17 Exit op 3 RuleApplied by FlattenAdditiveChain: -1E+300 + (y + (-2 * x))
+      #18 Enter Multiply op 8: -1 * (-2 * y)
+        #22 Enter Multiply op 10: -2 * y
+        #35 Finalize op 10 Rebuilt
+        #36 Exit op 10 Rebuilt: -2 * y
+      #37 RuleApplied MultiplicationWithZeroOrOne(BinaryExpression, ConstantExpression, Expression) op 8
+         Before: -1 * (-2 * y)
+         After:  2 * y
+      #38 Exit op 8 RuleApplied by MultiplicationWithZeroOrOne(BinaryExpression, ConstantExpression, Expression): 2 * y
+      #39 Enter Multiply op 15 via MultiplicationOfEqualsElements(BinaryExpression, Expression, BinaryExpression): 2 * ((-1E+300 + (y + (-2 * x))) * y)
+        #43 Enter Multiply op 17: (-1E+300 + (y + (-2 * x))) * y
+          #44 Enter Add op 18: -1E+300 + (y + (-2 * x))
+            #51 Enter Multiply op 21 via FlattenAdditiveChain: -2 * x
+            #64 Finalize op 21 Rebuilt
+            #65 Exit op 21 Rebuilt: -2 * x
+          #66 RuleApplied FlattenAdditiveChain op 18
+             Before: -1E+300 + (y + (-2 * x))
+             After:  -1E+300 + (y + (-2 * x))
+          #67 Exit op 18 RuleApplied by FlattenAdditiveChain: -1E+300 + (y + (-2 * x))
+          #71 Enter Add op 27 via MultiplicationOfEqualsElements(BinaryExpression, Expression, Expression): -1E+300 + (y + (-2 * x))
+            #78 Enter Multiply op 30 via FlattenAdditiveChain: -2 * x
+            #91 Finalize op 30 Rebuilt
+            #92 Exit op 30 Rebuilt: -2 * x
+          #93 RuleApplied FlattenAdditiveChain op 27
+             Before: -1E+300 + (y + (-2 * x))
+             After:  -1E+300 + (y + (-2 * x))
+          #94 Exit op 27 RuleApplied by FlattenAdditiveChain: -1E+300 + (y + (-2 * x))
+        #98 Finalize op 17 Finalized (canonicalization)
+           Before: (-1E+300 + (y + (-2 * x))) * y
+           After:  y * (-1E+300 + (y + (-2 * x)))
+        #99 Exit op 17 Finalized (canonicalization): y * (-1E+300 + (y + (-2 * x)))
+        #103 Enter Multiply op 37 via MultiplicationOfEqualsElements(BinaryExpression, Expression, Expression): y * (-1E+300 + (y + (-2 * x)))
+          #107 Enter Add op 39: -1E+300 + (y + (-2 * x))
+            #114 Enter Multiply op 42 via FlattenAdditiveChain: -2 * x
+            #121 Finalize op 42 Rebuilt
+            #122 Exit op 42 Rebuilt: -2 * x
+          #123 RuleApplied FlattenAdditiveChain op 39
+             Before: -1E+300 + (y + (-2 * x))
+             After:  -1E+300 + (y + (-2 * x))
+          #124 Exit op 39 RuleApplied by FlattenAdditiveChain: -1E+300 + (y + (-2 * x))
+        #125 Finalize op 37 Rebuilt
+        #126 Exit op 37 Rebuilt: y * (-1E+300 + (y + (-2 * x)))
+      #127 Finalize op 15 Finalized (canonicalization)
+         Before: 2 * (y * (-1E+300 + (y + (-2 * x))))
+         After:  2 * (y * (-1E+300 + (y + (-2 * x))))
+      #128 Exit op 15 Finalized (canonicalization): 2 * (y * (-1E+300 + (y + (-2 * x))))
+    #129 RuleApplied MultiplicationOfEqualsElements(BinaryExpression, Expression, BinaryExpression) op 2
+       Before: (-1E+300 + (y + (-2 * x))) * (2 * y)
+       After:  2 * (y * (-1E+300 + (y + (-2 * x))))
+    #130 Exit op 2 RuleApplied by MultiplicationOfEqualsElements(BinaryExpression, Expression, BinaryExpression): 2 * (y * (-1E+300 + (y + (-2 * x))))
+    #131 Enter Multiply op 45: (1 - (((y - x) - x) - 1E+300)) * (-1 * (-2 * y))
+      #132 Enter Subtract op 46: 1 - (((y - x) - x) - 1E+300)
+      #148 RuleApplied FlattenAdditiveChain op 46
+         Before: 1 - (((y - x) - x) - 1E+300)
+         After:  1E+300 + ((0 - y) + (2 * x))
+      #149 Exit op 46 RuleApplied by FlattenAdditiveChain: 1E+300 + ((0 - y) + (2 * x))
+      #150 Enter Multiply op 52: -1 * (-2 * y)
+        #154 Enter Multiply op 54: -2 * y
+        #161 Finalize op 54 Rebuilt
+        #162 Exit op 54 Rebuilt: -2 * y
+      #163 RuleApplied MultiplicationWithZeroOrOne(BinaryExpression, ConstantExpression, Expression) op 52
+         Before: -1 * (-2 * y)
+         After:  2 * y
+      #164 Exit op 52 RuleApplied by MultiplicationWithZeroOrOne(BinaryExpression, ConstantExpression, Expression): 2 * y
+      #165 Enter Multiply op 57 via MultiplicationOfEqualsElements(BinaryExpression, Expression, BinaryExpression): 2 * ((1E+300 + ((0 - y) + (2 * x))) * y)
+        #169 Enter Multiply op 59: (1E+300 + ((0 - y) + (2 * x))) * y
+          #170 Enter Add op 60: 1E+300 + ((0 - y) + (2 * x))
+            #180 Enter Multiply op 64 via FlattenAdditiveChain: 2 * x
+            #187 Finalize op 64 Rebuilt
+            #188 Exit op 64 Rebuilt: 2 * x
+          #189 RuleApplied FlattenAdditiveChain op 60
+             Before: 1E+300 + ((0 - y) + (2 * x))
+             After:  1E+300 + ((0 - y) + (2 * x))
+          #190 Exit op 60 RuleApplied by FlattenAdditiveChain: 1E+300 + ((0 - y) + (2 * x))
+          #194 Enter Add op 68 via MultiplicationOfEqualsElements(BinaryExpression, Expression, Expression): 1E+300 + ((0 - y) + (2 * x))
+            #204 Enter Multiply op 72 via FlattenAdditiveChain: 2 * x
+            #211 Finalize op 72 Rebuilt
+            #212 Exit op 72 Rebuilt: 2 * x
+          #213 RuleApplied FlattenAdditiveChain op 68
+             Before: 1E+300 + ((0 - y) + (2 * x))
+             After:  1E+300 + ((0 - y) + (2 * x))
+          #214 Exit op 68 RuleApplied by FlattenAdditiveChain: 1E+300 + ((0 - y) + (2 * x))
+        #215 Finalize op 59 Finalized (canonicalization)
+           Before: (1E+300 + ((0 - y) + (2 * x))) * y
+           After:  y * (1E+300 + ((0 - y) + (2 * x)))
+        #216 Exit op 59 Finalized (canonicalization): y * (1E+300 + ((0 - y) + (2 * x)))
+        #217 Enter Multiply op 75 via MultiplicationOfEqualsElements(BinaryExpression, Expression, Expression): y * (1E+300 + ((0 - y) + (2 * x)))
+          #221 Enter Add op 77: 1E+300 + ((0 - y) + (2 * x))
+            #231 Enter Multiply op 81 via FlattenAdditiveChain: 2 * x
+            #238 Finalize op 81 Rebuilt
+            #239 Exit op 81 Rebuilt: 2 * x
+          #240 RuleApplied FlattenAdditiveChain op 77
+             Before: 1E+300 + ((0 - y) + (2 * x))
+             After:  1E+300 + ((0 - y) + (2 * x))
+          #241 Exit op 77 RuleApplied by FlattenAdditiveChain: 1E+300 + ((0 - y) + (2 * x))
+        #242 Finalize op 75 Rebuilt
+        #243 Exit op 75 Rebuilt: y * (1E+300 + ((0 - y) + (2 * x)))
+      #244 Finalize op 57 Finalized (canonicalization)
+         Before: 2 * (y * (1E+300 + ((0 - y) + (2 * x))))
+         After:  2 * (y * (1E+300 + ((0 - y) + (2 * x))))
+      #245 Exit op 57 Finalized (canonicalization): 2 * (y * (1E+300 + ((0 - y) + (2 * x))))
+    #246 RuleApplied MultiplicationOfEqualsElements(BinaryExpression, Expression, BinaryExpression) op 45
+       Before: (1E+300 + ((0 - y) + (2 * x))) * (2 * y)
+       After:  2 * (y * (1E+300 + ((0 - y) + (2 * x))))
+    #247 Exit op 45 RuleApplied by MultiplicationOfEqualsElements(BinaryExpression, Expression, BinaryExpression): 2 * (y * (1E+300 + ((0 - y) + (2 * x))))
+  #248 RuleApplied AdditionOfEqualsElements op 1
+     Before: (2 * (y * (-1E+300 + (y + (-2 * x))))) + (2 * (y * (1E+300 + ((0 - y) + (2 * x)))))
+     After:  2 * ((y * (-1E+300 + (y + (-2 * x)))) + (y * (1E+300 + ((0 - y) + (2 * x)))))
+  #249 Exit op 1 RuleApplied by AdditionOfEqualsElements: 2 * ((y * (-1E+300 + (y + (-2 * x)))) + (y * (1E+300 + ((0 - y) + (2 * x)))))
+
+Maximum depth: 6
+Recurrences: 0
+Periods: 0
+Rule balances (applications: grew/kept/shrank, net size):
+  FlattenAdditiveChain: 8: 0/8/0, 0
+  MultiplicationOfEqualsElements(BinaryExpression, Expression, BinaryExpression): 2: 0/2/0, 0
+  AdditionOfEqualsElements: 1: 0/0/1, -2
+  MultiplicationWithZeroOrOne(BinaryExpression, ConstantExpression, Expression): 2: 0/0/2, -4
+
