@@ -5493,7 +5493,7 @@ ordered as the magnitude of their coefficient (the variant sorted new subtracted
 of user-code terms cost 3^n `Equals` calls: 59,048 instead of 3 for 12 terms), and the orientation of a negated sum reads the
 convention (`CarriesDualSign`). `signs`: same records, distinct forms 52 → 28, 0 bound association-dependent placement; multi-pass
 cases 94 → 92 free / 92 → 90 bound, none added under the four `NaN` configurations and the permissive policy. C2 is not part of
-the engine; lone products keep their competing forms (§29.12). Record: `docs/expressions/SimplifierFlatten.md` §29.
+the engine; lone products keep their competing forms (§29.12; audited by mission SIGN-C, §32). Record: `docs/expressions/SimplifierFlatten.md` §29.
 
 **Review round 1 (2026-12-03, §29.14).** The historical expectations of the nine re-pinned classes are restored on the historical
 engine next to the dual ones. The user calls the engine makes while simplifying had changed silently (96 of 171 probe scenarios:
@@ -5546,6 +5546,21 @@ The initial scope of the mission:
 - explicit policies of constant equality, if any, and their compatibility entries.
 
 L-3 (ties of free parameters) and C1/C2 (lone negated products) stay separate missions.
+
+### Lone negated products C1/C2, mission SIGN-C (audit, 2026-12-08)
+
+Branch `fix/expression-negated-product-normalization`, base `5556049a`; record `docs/expressions/SimplifierFlatten.md` §32;
+experimental variants on the local branch `exp/signc-variants` (not for merge). **No production change.** The absorption of a lone
+negation into an admitted coefficient (`-(2 * x)` giving `-2 * x`, C2; C1 for the negative coefficients only) was measured in five
+placements. C2 after the orientations N and F2 (C2-F) is the only placement that keeps F2's representation of mixed sums; it removes
+360 of the 364 negation nodes of the changed first results and keeps `signs` identical, but it adds one multi-pass case (nested#3713,
+an acquisition of mission DUAL) and one free cycle (gen#3759, L-3), loses the factoring of opposite coefficients reached through a
+negation (nested#80, gen#187, gen#442, gen#3891, gen#821) and creates double signs on quotients (gen#1499, gen#2814, gen#3458);
+10 existing Unit tests fail, three of them on invariants (one call, factoring, fixed point). C1 is partial (`-(-(-2 * x))` keeps
+`-(2 * x)`); C2 with the dual convention off adds 109 multi-pass cases. Each residue belongs to a class that already exists on
+`master` for the dual source of the same value. **Prerequisites before C2** (§32.9): P1 factoring of opposite coefficients in a
+binary sum, P2 a sign convention for quotients, P3 finishing of a factored coefficient sum by `AdditionOfEqualsElements`
+(nested#3713), P4 L-3 next to a quotient by zero (gen#3759). Characterizations: `ExpressionSimplifierNegatedProductTests`.
 
 ## Execution-optimizer stages
 

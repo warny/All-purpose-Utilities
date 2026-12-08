@@ -23,6 +23,7 @@ order); a checkout without them reports those columns as unavailable instead of 
 | `effects` | §9 | Trees with effectful leaves (counter, constant call, getter with an effect, throwing call): value, exception and ordered evaluation log must be identical; fixed scenarios of user code run by the simplification itself (throwing, unstable and logging `Equals`). |
 | `s3` | §8 | The identity matrix of the brief for each applicable type: simplified form and difference classes over every assignment of the domain values. |
 | `signs` | §25 | Sign equivariance: signed term sets (linear, quotient, call, shared product, extreme and integral coefficients) written with every placement of each sign (coefficient, additive sign, negation) and, for each placement, many associations and orders that keep the net sign of every leaf. Per set and binding: placements whose associations give more than one form (anomalies when bound), distinct forms, unstable results, value mismatches and grouped / level by level differences (`GroupedQuotientChainsDisabled`). |
+| `signc` | §32 | Mission SIGN-C: the reproductions of the negated products (the twelve of the mission, F2 shapes, quotients, powers, sums), free and bound, under the variant of `S5_SIGNC_VARIANT`: first result, fixed point, number of calls, cycle, rules applied by the first call and values compared with the source bit for bit on sample points (`signc.tsv`); `--templates <file>` adds templates. |
 | `measure <family> <n>` | §6, §13 | One complexity point in a fresh process: untraced Release timing (warm-up, median of up to 15 runs) and allocations, then separate instrumented runs for visits, rule applications, re-entries, comparer simplifications (count, depth histogram), user calls and result size. |
 | `profile <family> <n>` | | The cost of one point split by mechanism, in a fresh process: minimal transformation and structural budgets (bisection of the public limits), visits, rule candidates, rejections, applications and canonicalizations of the main transformation and of the comparer simplifications (comparison depth 0 against 1 and more), factor probe comparisons, comparer simplifications and memo hits, additive canonicalizations and canonical keys (internal `SimplificationMetadataStatistics`), Flatten admission counters, time, allocations, size and depth of the result. The `subdiv*` families are the quotient chains `1 - x1/x0 - …`. |
 | `dagprobe <family> <n>` | | One bounded probe of a multiplicative DAG family (`mdag*`, `SimplifierFlatten.md` §24) in a fresh process: one run under the default limits, one with the node limit lifted (visit budgets kept), one unlimited, with times and allocations, the distinct and logical node counts of the input and of the result (memoized, never unfolded), and the minimal visit budgets when the unlimited run is short. `run-dagprobe.ps1` runs families and sizes, each point in its own process under the watchdog and an external kill, and stops a family at its first aborted point; `Show-DagProbe.ps1` prints the records. |
@@ -93,6 +94,16 @@ The letter `3` adds the recognition of opposite sum factors of mission F3 (§27,
 then the engine of `master` `7ac4a329` (#728, F3 off), `KNF3` the default of the F3 branch, and `ref` turns all four off. The
 reference campaign of F3 runs with `S5_REFERENCE_SWITCH=OppositeFactorRecognitionDisabled`; the families `f3pair`, `f3shared`,
 `f3cancel`, `f3partial`, `f3nomatch`, `f3big`, `f3dag` and `f3ctrl` measure its cost.
+
+
+Set `S5_SIGNC_VARIANT` to run any campaign under a negated-product variant of `SimplifierFlatten.md` §32 (mission SIGN-C): `ref`
+(the engine as it is), `C1` (the negation of a product absorbed into a negative admitted coefficient only), `C2min` (both signs,
+in the historical folds of `TryFoldNegation`, every simplifier), `C2F` (both signs, after the orientations N and F2, built-in
+simplifier only) or `FC2` (before F2), each optionally suffixed `+nodual` (the dual convention off, the variant kept). The variants
+are not part of the engine: they live in the audit commit of branch `exp/signc-variants`. `ref` runs on any checkout; any other
+variant fails the run (exit code 3) on a checkout without the audit switches or when a switch does not read back its value. The
+summaries of `signs` and `reference` print the requested and the effective variant, and `reference` compares the variant with
+`ref`. The families `scneg`, `scalt`, `scmixsum`, `scfactneg`, `scnocoef`, `scshared` and `scnest` measure the negated products.
 
 Exit codes: `0` no anomaly, `1` anomalies found, `2` usage error, `3` harness failure, `5` a case exceeded `--timeout`, `6` the
 managed heap exceeded `--memory` (MB). On `5` and `6` the case is appended to `<campaign>-aborted.txt`; `run-audit.ps1` resumes

@@ -43,7 +43,7 @@ internal static partial class Campaigns
         }
 
         // The variant as the worker activated it, before the comparisons switch between it and ref.
-        string variant = SignVariant.Describe();
+        string variant = SignVariant.Describe() + "; " + NegatedProductVariantSwitch.Describe();
         var counts = new SortedDictionary<string, int>();
         foreach ((string corpus, string label, Expression tree) in ReferenceCases(options))
         {
@@ -109,6 +109,14 @@ internal static partial class Campaigns
     /// <returns>The result or the exception.</returns>
     private static (Expression? Result, Exception? Error) RunSuffix(Expression tree, bool disabled)
     {
+        // Mission SIGN-C (§32): a negated-product variant is compared with ref, the dual convention as the variant sets it.
+        if (NegatedProductVariantSwitch.Name is not null)
+        {
+            string requested = NegatedProductVariantSwitch.Name;
+            NegatedProductVariantSwitch.Apply(disabled ? (requested.EndsWith("+nodual", StringComparison.Ordinal) ? "ref+nodual" : "ref") : requested);
+            return Simplification.Run(tree);
+        }
+
         // A sign variant (§25) is compared with the reference of every normalization off, whatever the switch.
         if (SignVariant.Name is not null)
         {

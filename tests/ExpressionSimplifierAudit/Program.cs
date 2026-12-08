@@ -30,6 +30,7 @@ public static class Program
           effects                   observable-effect campaign
           s3                        S3 identity matrix
           reference                 M4: every corpus with the suffix finishing off (H) and on, compared with H's second call (F)
+          signc                     §32: negated products free and bound (first result, fixed point, calls, rules, values; --templates <file>)
           signs                     §25: sign placements, associations and orders of signed term sets (forms, stability, values, grouped vs levels)
           measure <family> <n>      complexity of one family at one size (one process per measurement)
           profile <family> <n>      cost of one family at one size split by mechanism (budgets, comparer, probes, admission)
@@ -166,6 +167,8 @@ public static class Program
                     File.AppendAllText(Path.Combine(output, "dagprobe.jsonl"), line + Environment.NewLine, new UTF8Encoding(false));
                     return 0;
                 }, timeout, memory, (reason, current) => Abort(output, "dagprobe", reason, positional[0] + " " + positional[1]));
+            case "signc":
+                return Worker.Run(() => SignCProbe.Run(output, options.TryGetValue("templates", out string? extra) ? extra : null), timeout, memory, (reason, current) => Console.Error.WriteLine(reason + ": " + current));
             case "trace":
                 if (positional.Count < 1) return Fail("trace needs a template");
                 return Worker.Run(() => Trace(positional[0]), timeout, memory, (reason, current) => Console.Error.WriteLine(reason + ": " + current));
