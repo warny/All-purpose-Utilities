@@ -2,7 +2,7 @@
 
     <!--
         Mission OCE probe (docs/expressions/OpaqueConstantEqualityArchitecture.md): not part of Utils.sln, not packable, never run
-        by CI. UtilsRoot points at the checkout to probe (a master worktree or the experimental branch exp/oce-variants).
+        by CI. UtilsRoot points at the checkout to probe (a master worktree, the experimental branch exp/oce-variants, or the integrated engine of mission OCE-I).
     -->
     <PropertyGroup>
         <OutputType>Exe</OutputType>
@@ -19,5 +19,7 @@
         <ProjectReference Include="$(UtilsRoot)Utils\Utils.csproj" />
         <Compile Include="..\Shared\VariantCheck.cs" Link="VariantCheck.cs" />
     </ItemGroup>
+
+    <Import Project="..\Shared\EngineIdentity.targets" />
 
 </Project>

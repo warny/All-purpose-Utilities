@@ -121,6 +121,44 @@ internal sealed class SimplificationMetadataStatistics
     /// catch blocks) of the inputs, each once per walk.
     /// </summary>
     public long UserCodeReachVisits;
+
+    /// <summary>
+    /// Structural comparisons of rule candidates made under the algebraic policy (mission OCE-I,
+    /// <c>ExpressionComparer.RuleCandidatesEqualAfterSimplification</c> in a simplification).
+    /// </summary>
+    public long AlgebraicComparisons;
+
+    /// <summary>
+    /// Structural comparisons of rule candidates made under the historical policy (mission OCE-I: the rules of an operation of the
+    /// public comparer, its preliminary simplification). The public final comparisons are not counted here.
+    /// </summary>
+    public long HistoricalRuleComparisons;
+
+    /// <summary>Pairs of nodes the algebraic relation refused because of a reflection or type object foreign to the runtime (OCE-I).</summary>
+    public long ForeignMetadataRefusals;
+
+    /// <summary>
+    /// Rule comparisons of two references to one candidate that the algebraic identity fast path did not decide (OCE-I: a derived
+    /// simplifier, or foreign metadata in the input), left to the structural walk.
+    /// </summary>
+    public long IdentityFastPathDeclined;
+
+    /// <summary>
+    /// Resolutions of the computed type of a node (<c>ExpressionUserCodeReach.TypeReadRisk</c>, OCE-I review P9), by the classification
+    /// walk and by the algebraic relation.
+    /// </summary>
+    public long TypeReadRiskCalls;
+
+    /// <summary>Nodes those resolutions inspected along the chains the framework computes types from (OCE-I review P9).</summary>
+    public long TypeReadRiskSteps;
+
+    /// <summary>
+    /// Decisions inspected by the two searches of <c>UserCodeDecision.Resolve</c> along a chain of linked user-code decisions (OCE-I
+    /// review P10): the search of the answers already known, then the search of the own inputs. Not counted: the recording of the answer
+    /// on the chain (<c>Record</c>) and the separate search of <c>IsKnownPossible</c>. The bound of 2d + 2 per new category set is a bound
+    /// of these instrumented steps; the whole resolution stays O(d), with at most three passes over a chain of depth d.
+    /// </summary>
+    public long DecisionChainSteps;
 }
 
 public partial class ExpressionSimplifier

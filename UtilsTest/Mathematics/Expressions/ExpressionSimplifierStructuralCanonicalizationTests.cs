@@ -1195,7 +1195,12 @@ public class ExpressionSimplifierStructuralCanonicalizationTests
         Expression term2 = SafeCarrier(Expression.Constant(probe, typeof(object)));
         var outer = Expression.Lambda<Func<double, double, double>>(Expression.Add(term1, term2), p0, p1);
 
-        simplifier.Simplify(outer);
+        // Mission OCE-I: a public simplification no longer calls the probe's Equals (opaque constants are compared by reference);
+        // the comparer's own simplification, which keeps the historical policy, still does, with the outer lambda scope open, so the
+        // scenario runs there (HistoricalComparisonPolicy). The isolation of the nested public call is what this test pins.
+        Assert.AreEqual(simplifier.Simplify(outer).ToString(), simplifier.Simplify(outer).ToString());
+        Assert.IsNull(probe.NestedResult, "a public simplification never calls the probe's Equals");
+        HistoricalComparisonPolicy.Simplify(outer);
 
         Assert.IsNotNull(probe.NestedResult, "Precondition: the reentrant Equals() call must have run.");
         // p1, p0 are free relative to the INDEPENDENT nested Simplify() call: S4 preserves free-parameter

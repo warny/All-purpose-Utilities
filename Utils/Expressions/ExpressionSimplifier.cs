@@ -45,16 +45,21 @@ namespace Utils.Mathematics.Expressions
     /// <para>
     /// <b>User code during simplification.</b> Three different things must be told apart. (1) The simplifier never
     /// evaluates the source tree: a <see cref="MethodCallExpression"/> such as <c>Function()</c> is not invoked to
-    /// compute its result, and constant folding only operates on boxed primitive values. (2) User code can
-    /// nevertheless run indirectly while simplifying: structural comparisons, notably those of the factoring rules
-    /// (<c>FactorEqualityProbe</c>) through <see cref="ExpressionComparer"/>, may call the
-    /// <see cref="object.Equals(object?)"/> or <see cref="object.GetHashCode"/> of custom constant values, and an
-    /// exception they throw propagates out of <see cref="Simplify(Expression)"/>; the S5 P3 factor cache, the S5 P9
-    /// comparison memo and the S5 P15 observed comparison memo (which only reuses a comparer simplification observed
-    /// to call no user code) are designed to keep the number and order of those calls exactly as an uncached
-    /// comparison would. Callers must therefore not assume that simplification is free of user code when the tree holds
-    /// custom constants. (3) Evaluating the simplified tree runs the same user code as the source, in the same order
-    /// (see the previous paragraph).
+    /// compute its result, and constant folding only operates on boxed primitive values. (2) Since mission OCE-I
+    /// (<c>docs/expressions/SimplifierFlatten.md</c> §31), the algebraic decisions of a simplification (the factoring and
+    /// cancellation probes, the negated addition, the power bases, the trigonometric identities) compare opaque constants by
+    /// reference: they never call the <see cref="object.Equals(object?)"/> or <see cref="object.GetHashCode"/> of a constant value,
+    /// and two objects equal by their own equality are two values (a business equality is not a proof of substitutability). Native
+    /// numbers keep the exact numeric model and <see cref="string"/>, <see cref="bool"/>, <see cref="char"/> and enumeration values
+    /// their value equality; a node whose metadata is not a runtime reflection object is never equal to another in those decisions.
+    /// A simplification is not free of user code for all that: the conversion of a numeric-like value (<c>ConstantNumeric</c>
+    /// matching), the members of extension nodes or of foreign reflection objects the framework reads, and a public
+    /// <see cref="ExpressionComparer"/> call made from a hook of a derived simplifier can still run it, and its exceptions propagate.
+    /// The public comparer keeps its historical relation, its preliminary simplification included: an operation of
+    /// <see cref="ExpressionComparer"/> calls the values' own equality, and a simplification it runs uses that historical relation for
+    /// its rules. A public simplification started from user code during a public comparison is a simplification: it uses the
+    /// algebraic relation. (3) Evaluating the simplified tree runs the same user code as the source, in the same order (see the
+    /// previous paragraph).
     /// </para>
     /// <para>
     /// The <c>NaN</c> propagation (<see cref="FoldNaNOperand"/>, S5 P11, mission NAN) replaces an ordinary floating-point
@@ -1307,14 +1312,16 @@ namespace Utils.Mathematics.Expressions
         }
 
         /// <summary>
-        /// Compares two operands exactly like <see cref="ExpressionComparer.Equals(Expression?, Expression?)"/> and, when
-        /// the forms that comparison simplified are what preparing the operands again would build, returns them (S5 P16).
+        /// Compares two operands with the sequence of <see cref="ExpressionComparer.Equals(Expression?, Expression?)"/> (fast path,
+        /// simplification of each operand, structural comparison), under the relation of the running operation
+        /// (<see cref="ExpressionComparer.RuleCandidatesEqualAfterSimplification"/>: algebraic in a simplification, mission OCE-I) and,
+        /// when the forms that comparison simplified are what preparing the operands again would build, returns them (S5 P16).
         /// </summary>
         /// <param name="x">The first operand, already prepared.</param>
         /// <param name="y">The second operand, already prepared.</param>
         /// <param name="simplifiedX">Receives the simplified form of <paramref name="x"/>, or <see langword="null"/> when none may be reused.</param>
         /// <param name="simplifiedY">Receives the simplified form of <paramref name="y"/>, or <see langword="null"/> when none may be reused.</param>
-        /// <returns><see langword="true"/> when the operands are equal under the public comparer contract.</returns>
+        /// <returns><see langword="true"/> when the operands are equal for the running operation's relation.</returns>
         /// <remarks>
         /// <para>
         /// <see cref="AdditionWithNegate(BinaryExpression, Expression, UnaryExpression)"/> compares its operands, which
@@ -1325,7 +1332,7 @@ namespace Utils.Mathematics.Expressions
         /// <c>R</c> was simplified once more at every level: the work doubled with each term (roadmap S5 P16).
         /// </para>
         /// <para>
-        /// The comparison always makes, in the same order, the calls of the public comparer: the fast path, then
+        /// The comparison always makes, in the same order, the steps of the public comparer: the fast path, then
         /// <see cref="ExpressionComparer.SimplifyForComparison"/> of <paramref name="x"/>, then of <paramref name="y"/>,
         /// then the structural comparison. The forms are then reused only when preparing the operands again would build
         /// the same trees and nothing can tell the reused forms from the prepared ones:
@@ -1359,7 +1366,7 @@ namespace Utils.Mathematics.Expressions
         {
             simplifiedX = null;
             simplifiedY = null;
-            if (ExpressionComparer.TryFastPathEquals(x, y, out bool fastResult)) return fastResult;
+            if (ExpressionComparer.TryRuleFastPath(x, y, out bool fastResult)) return fastResult;
 
             Expression formX = ExpressionComparer.SimplifyForComparison(x);
             Expression formY = ExpressionComparer.SimplifyForComparison(y);
@@ -1375,7 +1382,7 @@ namespace Utils.Mathematics.Expressions
                 simplifiedY = formY;
             }
 
-            return ExpressionComparer.StructuralEqualsAfterSimplification(formX, formY);
+            return ExpressionComparer.RuleCandidatesEqualAfterSimplification(formX, formY);
         }
 
         /// <summary>
@@ -1591,8 +1598,16 @@ namespace Utils.Mathematics.Expressions
         /// survive the comparison/rule operation whose semantics justified it").
         /// </para>
         /// <para>
-        /// <b>Why this preserves the public <see cref="ExpressionComparer"/> contract exactly.</b>
-        /// <see cref="Equals"/> below performs, in order: <see cref="ExpressionComparer.TryFastPathEquals"/>
+        /// <b>Relation (mission OCE-I).</b> The probe decides an algebraic identity: it compares with the relation of the running
+        /// operation (<see cref="ExpressionComparer.RuleCandidatesEqualAfterSimplification"/>), algebraic in a simplification (opaque
+        /// values by reference, never through their <see cref="object.Equals(object?)"/>, foreign metadata refused) and historical only
+        /// when the probe runs inside the public comparer's own preliminary simplification. Before OCE-I it used the public relation,
+        /// so two objects equal by a business equality were merged or cancelled although their reads differ
+        /// (<c>docs/expressions/OpaqueConstantEqualityArchitecture.md</c> §4). The sequence below is unchanged.
+        /// </para>
+        /// <para>
+        /// <b>Why this preserves the sequence of the public <see cref="ExpressionComparer"/> exactly.</b>
+        /// <see cref="Equals"/> below performs, in order: <see cref="ExpressionComparer.TryRuleFastPath"/>
         /// (the same top-level <see cref="object.ReferenceEquals(object?, object?)"/>/null/root-lambda-metadata
         /// checks the public <see cref="ExpressionComparer.Equals(Expression?, Expression?)"/> itself performs
         /// before ever simplifying), then - only when that does not already decide the comparison -
@@ -1600,8 +1615,8 @@ namespace Utils.Mathematics.Expressions
         /// establishing the same independent, self-contained top-level lexical-scope boundary every call to
         /// <see cref="ExpressionSimplifier.Simplify(Expression)"/> establishes) for each operand, cached by
         /// object reference so a given operand is simplified at most once per instance of this type, then
-        /// <see cref="ExpressionComparer.StructuralEqualsAfterSimplification"/> (the same non-safe-constant,
-        /// post-simplification structural comparison the public comparer itself performs). This is
+        /// <see cref="ExpressionComparer.RuleCandidatesEqualAfterSimplification"/> (the post-simplification structural comparison
+        /// of the public comparer, under the relation of the running operation). This is
         /// deliberately NOT <see cref="ExpressionComparer.StructuralEqualsRaw(Expression?, Expression?)"/>:
         /// that entry point never simplifies its operands and uses the safe-constant policy, which would
         /// silently change both which factoring decisions fire (see the roadmap's second-pass-dependency
@@ -1633,7 +1648,8 @@ namespace Utils.Mathematics.Expressions
         /// non-known-safe) <see cref="ConstantExpression"/>, it invokes that constant's own possibly
         /// user-defined <see cref="object.Equals(object?)"/>/<see cref="object.GetHashCode"/> - exactly the
         /// PUBLIC comparer's documented, deliberately-preserved non-safe policy (see
-        /// <see cref="ExpressionComparer.StructuralEqualsAfterSimplification"/>'s remarks). Before this
+        /// <see cref="ExpressionComparer.PublicStructuralEqualsAfterSimplification"/>'s remarks; since mission OCE-I only in an
+        /// operation of the public comparer, a simplification no longer calls it). Before this
         /// review round, caching a candidate's simplified form unconditionally meant such user code ran ONCE
         /// per DISTINCT candidate reference instead of once per COMPARISON that candidate participated in -
         /// an observable reduction in invocation count for arbitrary user code, confirmed experimentally
@@ -1732,7 +1748,7 @@ namespace Utils.Mathematics.Expressions
             {
                 SimplificationMetadataStatistics? statistics = t_metadataStatistics;
                 if (statistics is not null) statistics.ProbeComparisons++;
-                if (ExpressionComparer.TryFastPathEquals(x, y, out bool fastResult))
+                if (ExpressionComparer.TryRuleFastPath(x, y, out bool fastResult))
                 {
                     if (statistics is not null) statistics.ProbeFastPathDecisions++;
                     return fastResult;
@@ -1756,13 +1772,13 @@ namespace Utils.Mathematics.Expressions
                     // already ran it for the same reference and observed that it called no user code.
                     Expression observedX = GetOrSimplifyObserved(x);
                     Expression observedY = GetOrSimplifyObserved(y);
-                    return ExpressionComparer.StructuralEqualsAfterSimplification(observedX, observedY);
+                    return ExpressionComparer.RuleCandidatesEqualAfterSimplification(observedX, observedY);
                 }
 
                 Expression simplifiedX = GetOrSimplify(x);
                 Expression simplifiedY = GetOrSimplify(y);
 
-                return ExpressionComparer.StructuralEqualsAfterSimplification(simplifiedX, simplifiedY);
+                return ExpressionComparer.RuleCandidatesEqualAfterSimplification(simplifiedX, simplifiedY);
             }
 
             /// <summary>
@@ -2693,7 +2709,7 @@ namespace Utils.Mathematics.Expressions
                 ExpressionComparer.CurrentComparisonOrigin = ExpressionComparer.ComparisonOrigin.Multiplication;
                 try
                 {
-                    equalBases = ExpressionComparer.EqualsWithinOperation(leftleft, rightleft);
+                    equalBases = ExpressionComparer.RuleCandidatesEqual(leftleft, rightleft);
                 }
                 finally
                 {
@@ -2702,7 +2718,7 @@ namespace Utils.Mathematics.Expressions
             }
             else
             {
-                equalBases = ExpressionComparer.EqualsWithinOperation(leftleft, rightleft);
+                equalBases = ExpressionComparer.RuleCandidatesEqual(leftleft, rightleft);
             }
 
             if (equalBases)

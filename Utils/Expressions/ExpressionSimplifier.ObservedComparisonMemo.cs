@@ -22,7 +22,7 @@ namespace Utils.Mathematics.Expressions
     /// <b>What is memoized.</b> Exactly what P9 memoizes: the result of one complete, successful comparer
     /// simplification (<see cref="ExpressionComparer.SimplifyForComparison(Expression)"/>), inside the same session,
     /// under the same activation, and consumed only by
-    /// <see cref="ExpressionComparer.StructuralEqualsAfterSimplification"/>. The difference is the admission rule:
+    /// <see cref="ExpressionComparer.RuleCandidatesEqualAfterSimplification"/>. The difference is the admission rule:
     /// a result is stored only when <see cref="ExpressionComparer.UserCodeInvocationCount"/> did not change while
     /// it was computed, i.e. when the comparer made no call into a constant value's own
     /// <see cref="object.Equals(object?)"/> or <see cref="object.GetHashCode"/> during that simplification.

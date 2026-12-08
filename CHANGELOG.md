@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed — `omy.Utils` (`ExpressionSimplifier` algebraic decisions on opaque constants, mission OCE-I)
+- The algebraic decisions of a simplification (factor probes of the additive and subtractive merges and cancellations, the
+  negated addition, the power bases, the trigonometric identities) compare opaque constant values by reference and no longer call
+  their `Equals` or `GetHashCode`: two objects equal by a business equality are no longer merged, cancelled or factored as one value
+  (`m1.Value - m2.Value` was simplified to `0`; 42 wrong cases of 207 in the audit matrix, 0 now). Native numbers keep the exact
+  numeric model, `string`/`bool`/`char`/enumeration values their value equality; boxed primitives and `decimal` stay compared by
+  reference (a missed merge, never a wrong one). A node whose metadata is a reflection object foreign to the runtime is never equal
+  to another one in these decisions.
+- A simplification no longer calls user `Equals`/`GetHashCode` of constants (43,343 calls → 0 over the 171 scenarios of mission DUAL),
+  so their exceptions no longer propagate from it; the guard of the dual convention no longer counts such a value (it keeps
+  conversions, foreign reflection objects, extension and unknown nodes), and the opaque chains `e`, `o`, `r`, `z` become polynomial
+  (`z16`: 1,112,689 → 3,110 visits, the cost of its known-safe control).
+- `ExpressionComparer` is unchanged: its public equality and hash, and its preliminary simplification, keep the historical relation
+  and calls. The operation policy is internal (`ExpressionComparisonPolicy`), selected per public operation and restored after an
+  exception or a refusal. `docs/expressions/SimplifierFlatten.md` §31.
+
 ### Changed — `omy.Utils` (`ExpressionSimplifier` dual sign convention, mission DUAL)
 - In a sum simplified by the built-in `ExpressionSimplifier`, the sign of a subtracted product with an admitted direct coefficient
   is carried by the coefficient: `a - 2 * x` gives `a + (-2 * x)` (was `a + (0 - (2 * x))`), `a - (-2 * x)` gives `a + (2 * x)`

@@ -554,17 +554,20 @@ public class ExpressionSimplifierDualSignConventionSecurityTests
         });
         CollectionAssert.AreEqual(Enumerable.Repeat("ok", results.Length).ToArray(), results);
 
-        // Re-entrance: a constant whose Equals simplifies another tree on the same thread runs inside the operation chain of the
-        // outer simplification, which can run user code, so it observes the historical form under both switches.
+        // Re-entrance: a constant whose Equals simplifies another tree on the same thread. Mission OCE-I: only the historical policy
+        // calls that Equals, so the outer simplification runs inside an operation of the public comparer (HistoricalComparisonPolicy);
+        // the nested public simplification is algebraic, its decision is linked to the enclosing one only for the categories of its
+        // own policy (a value equality is not one), so it observes the form of its thread's switch, as an outermost call would. On
+        // master, which shared the decision, it observed the historical form under both switches.
         var reentrant = new ReentrantConstant(() => Text(new ExpressionSimplifier().Simplify(source)));
         MethodInfo truncate = typeof(Math).GetMethod(nameof(Math.Truncate), [typeof(double)])!;
         Expression Carrier(object value) => Expression.Call(truncate, Expression.Coalesce(Expression.TypeAs(Expression.Constant(value, typeof(object)), typeof(double?)), K(1)));
         Expression outer = Expression.Subtract(Expression.Subtract(Expression.Multiply(K(2), Carrier(reentrant)), Expression.Multiply(K(3), Carrier(new ReentrantConstant(null)))), Expression.Multiply(K(4), X));
-        new ExpressionSimplifier().Simplify(outer);
+        HistoricalComparisonPolicy.Simplify(outer);
         int first = reentrant.Observed.Count;
         Assert.IsTrue(first > 0, "the constant was compared");
-        Assert.IsTrue(reentrant.Observed.All(text => text == master), string.Join(" | ", reentrant.Observed));
-        WithoutDual(() => new ExpressionSimplifier().Simplify(outer));
+        Assert.IsTrue(reentrant.Observed.All(text => text == dual), string.Join(" | ", reentrant.Observed));
+        WithoutDual(() => HistoricalComparisonPolicy.Simplify(outer));
         Assert.IsTrue(reentrant.Observed.Count > first, "the constant was compared again");
         Assert.IsTrue(reentrant.Observed.Skip(first).All(text => text == master), string.Join(" | ", reentrant.Observed.Skip(first)));
         Assert.IsFalse(ExpressionSimplifier.DualSignConventionDisabled);
@@ -673,9 +676,17 @@ public class ExpressionSimplifierDualSignConventionSecurityTests
         Assert.IsFalse(ExpressionResourceBudget.UserCodeReachable);
         Assert.AreEqual(0, ExpressionResourceBudget.OperationDepth);
 
+        // Mission OCE-I: the guard of a value equality now belongs to the historical policy only; a refused historical operation
+        // (the simplification of the public comparer, HistoricalComparisonPolicy) leaves no decision and no policy behind either.
+        Assert.ThrowsExactly<ExpressionResourceLimitException>(() => HistoricalComparisonPolicy.Simplify(opaque, limits: ExpressionResourceLimits.Unlimited with { MaxTransformVisits = 200 }));
+        Assert.IsFalse(ExpressionResourceBudget.UserCodeReachable);
+        Assert.AreEqual(0, ExpressionResourceBudget.OperationDepth);
+
         Expression plain = Expression.Subtract(Expression.Divide(A, B), Expression.Multiply(K(2), X));
         StringAssert.Contains(Text(tight.Simplify(plain)), "-2 * x");
-        StringAssert.Contains(Text(new ExpressionSimplifier().Simplify(Expression.Subtract(X, Expression.Multiply(K(2), Carrier(new ReentrantConstant(null)))))), "0 - (2 * ");
+        Expression withUserEquality = Expression.Subtract(X, Expression.Multiply(K(2), Carrier(new ReentrantConstant(null))));
+        StringAssert.Contains(Text(HistoricalComparisonPolicy.Simplify(withUserEquality)), "0 - (2 * ");
+        StringAssert.Contains(Text(new ExpressionSimplifier().Simplify(withUserEquality)), "-2 * ");
     }
 
     /// <summary>
@@ -688,19 +699,29 @@ public class ExpressionSimplifierDualSignConventionSecurityTests
         MethodInfo truncate = typeof(Math).GetMethod(nameof(Math.Truncate), [typeof(double)])!;
         Expression Carrier(object value) => Expression.Call(truncate, Expression.Coalesce(Expression.TypeAs(Expression.Constant(value, typeof(object)), typeof(double?)), K(1)));
         Expression Source(object value) => Expression.Subtract(Expression.Subtract(Expression.Multiply(K(100), Carrier(value)), Expression.Multiply(K(3), Carrier(value))), Expression.Multiply(K(4), X));
-        string guarded = Text(new ExpressionSimplifier().Simplify(Source(new ReentrantConstant(null))));
+        // Mission OCE-I: the guard counts a value equality under the historical policy only (HistoricalComparisonPolicy, the
+        // simplification of the public comparer); a public simplification of the same input takes the convention.
+        string guarded = Text(HistoricalComparisonPolicy.Simplify(Source(new ReentrantConstant(null))));
+        string algebraic = Text(new ExpressionSimplifier().Simplify(Source(new ReentrantConstant(null))));
         string plain = Text(new ExpressionSimplifier().Simplify(Source(new object())));
         StringAssert.Contains(guarded, "0 - (4 * x)");
+        StringAssert.Contains(algebraic, "-4 * x");
         StringAssert.Contains(plain, "-4 * x");
 
-        var results = new string[16];
+        var results = new string[24];
         Parallel.For(0, results.Length, new ParallelOptions { MaxDegreeOfParallelism = 8 }, index =>
         {
-            bool user = index % 2 == 0;
+            int kind = index % 3;
             for (int round = 0; round < 20; round++)
             {
-                string text = Text(new ExpressionSimplifier().Simplify(Source(user ? new ReentrantConstant(null) : new object())));
-                if (text != (user ? guarded : plain)) results[index] = "mismatch: " + text;
+                string text = kind switch
+                {
+                    0 => Text(HistoricalComparisonPolicy.Simplify(Source(new ReentrantConstant(null)))),
+                    1 => Text(new ExpressionSimplifier().Simplify(Source(new ReentrantConstant(null)))),
+                    _ => Text(new ExpressionSimplifier().Simplify(Source(new object()))),
+                };
+                string expected = kind switch { 0 => guarded, 1 => algebraic, _ => plain };
+                if (text != expected) results[index] = "mismatch: " + text;
             }
 
             results[index] ??= "ok";

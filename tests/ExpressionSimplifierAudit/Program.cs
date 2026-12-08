@@ -42,6 +42,40 @@ public static class Program
                  --second-pass --events <n> (trace events printed, default 400)
         """;
 
+    /// <summary>
+    /// Identifies the comparison contract of the audited engine on the error stream (missions OCE and OCE-I): <c>master</c> (no
+    /// comparison policy), the experimental branch (its <c>OceAuditVariant</c> switch, selected by <c>OCE_EQ_VARIANT</c>) or the
+    /// integrated D1g engine of OCE-I (an internal <c>ExpressionComparisonPolicy</c> with an <c>Algebraic</c> member, no switch). A
+    /// variant requested through <c>OCE_EQ_VARIANT</c> must be the one the engine runs: on the integrated engine only
+    /// <c>integrated-D1g</c> is accepted, on <c>master</c> none.
+    /// </summary>
+    /// <returns><see langword="true"/> when the run may proceed.</returns>
+    private static bool CheckComparisonContract()
+    {
+        System.Reflection.Assembly engine = typeof(Utils.Mathematics.Expressions.ExpressionSimplifier).Assembly;
+        Type? variantType = engine.GetType("Utils.Expressions.OceAuditVariant");
+        Type? policyType = engine.GetType("Utils.Expressions.ExpressionComparisonPolicy");
+        string contract = variantType is not null
+            ? (string?)variantType.GetField("Name", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!.GetValue(null) ?? "unknown"
+            : policyType is not null && Enum.IsDefined(policyType, "Algebraic") ? "integrated-D1g" : "master";
+        string? requested = Environment.GetEnvironmentVariable("OCE_EQ_VARIANT");
+        if (requested is not null && requested != contract)
+        {
+            Console.Error.WriteLine("Requested OCE variant " + requested + " is not available (engine contract: " + contract + ").");
+            return false;
+        }
+
+        Console.Error.WriteLine("engine comparison contract: " + contract);
+        AlgebraicComparisonContract = contract == "integrated-D1g" || contract.StartsWith('D');
+        return true;
+    }
+
+    /// <summary>
+    /// Gets whether the audited engine decides the algebraic identities of a simplification by reference (missions OCE and OCE-I:
+    /// the integrated engine, or an experimental <c>D</c> variant), set by <see cref="CheckComparisonContract"/>.
+    /// </summary>
+    internal static bool AlgebraicComparisonContract { get; private set; }
+
     /// <summary>Runs a command.</summary>
     /// <param name="args">The arguments.</param>
     /// <returns>The exit code.</returns>
@@ -49,6 +83,10 @@ public static class Program
     {
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+
+        // Missions OCE and OCE-I: identify the comparison contract of the audited engine, and refuse a requested variant it does not
+        // have, so that a run of one engine is never presented as a run of another (fail-closed, exit code 2).
+        if (!CheckComparisonContract()) return 2;
         if (args.Length == 0)
         {
             Console.Error.WriteLine(Usage);

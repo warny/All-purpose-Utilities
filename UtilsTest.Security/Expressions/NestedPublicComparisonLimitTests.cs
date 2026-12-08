@@ -251,7 +251,8 @@ public class NestedPublicComparisonLimitTests
         });
 
         AssertNoState();
-        new ExpressionSimplifier(ExpressionResourceLimits.Unlimited).Simplify(OpaqueSum(spy, new object()));
+        // Mission OCE-I: the spy is a user Equals, which only the historical policy calls (HistoricalComparisonPolicy, unlimited).
+        HistoricalComparisonPolicy.Simplify(OpaqueSum(spy, new object()), limits: ExpressionResourceLimits.Unlimited);
 
         Assert.IsTrue(ran, "The spy must run between two comparer sessions.");
         AssertNoState();
@@ -289,7 +290,9 @@ public class NestedPublicComparisonLimitTests
             Assert.AreSame(callerLeft, ExpressionComparer.SimplifyForComparison(Left()), "the caller's entry is intact");
         });
 
-        new ExpressionSimplifier(ExpressionResourceLimits.Unlimited).Simplify(OpaqueSum(spy, new object()));
+        // Mission OCE-I: the spy is a user Equals, which only the historical policy calls; the scenario runs the same simplification
+        // inside an operation of the public comparer (HistoricalComparisonPolicy, unlimited as before).
+        HistoricalComparisonPolicy.Simplify(OpaqueSum(spy, new object()), limits: ExpressionResourceLimits.Unlimited);
 
         Assert.IsTrue(ran, "The spy must run between two comparer sessions.");
         Assert.IsNotNull(failure, "the nested comparison must throw");

@@ -172,62 +172,111 @@ internal static class ExpressionResourceBudget
     }
 
     /// <summary>
-    /// Gets whether the running public operation can run user code (review of mission DUAL, <see cref="ExpressionUserCodeReach"/>):
-    /// its input, or the input of an operation it is nested in, holds a value, a reflection object or a node whose code the engine
-    /// may run. Decided on first use, once per decision, and shared with the operations that inherit it; <see langword="false"/>
-    /// outside any operation.
+    /// Gets whether the running public operation can run user code that its comparison policy reaches (review of mission DUAL,
+    /// mission OCE-I, <see cref="ExpressionUserCodeReach"/>): its input, or the input of an operation it is linked to, holds a value,
+    /// a reflection object or a node whose code the engine may run under that policy. Decided on first use, once per decision and
+    /// policy, and shared with the operations that inherit it; <see langword="false"/> outside any operation.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <b>Which input decides.</b> An outermost operation decides on its own inputs. A nested operation shares the decision of the
-    /// operation it is nested in when that operation may run user code, whoever starts the nested one (a rule, a comparison, or user
-    /// code itself, such as a constant's own <c>Equals</c> calling the public simplifier): the whole chain then runs the historical
-    /// engine, so the user calls, their order, their arguments, their exceptions and the budgets the nested operations share are
-    /// those of <c>master</c>, and a public call made from such user code returns the historical form. It also shares it, whatever it
-    /// is, when the enclosing operation is owned by an instance of the exact built-in types (<c>ExpressionSimplifier</c>,
-    /// <see cref="Utils.Mathematics.Expressions.ExpressionComparer"/>): such an operation runs no user code when its decision is
-    /// negative (no overridable hook, no value, reflection object or node whose code it reaches, a tracer callback cannot open an
-    /// operation), so a nested operation can only be started by the engine itself, on parts of the enclosing trees or on trees it
-    /// built from them with runtime reflection objects and primitive constants, which reach user code only if the enclosing input
-    /// does. Any other nested operation (under a derived instance, whose own code may build any tree) has a decision of its own,
-    /// linked to the enclosing one: it may run user code when the enclosing operation may, or when its own inputs do.
+    /// <b>Categories (mission OCE-I).</b> An operation of the public comparer (<see cref="ExpressionComparisonPolicy.PublicLegacy"/>)
+    /// counts every category of <see cref="ExpressionUserCodeRisk"/>, as before: its rules call the <c>Equals</c> of opaque values. An
+    /// algebraic operation (<see cref="ExpressionComparisonPolicy.Algebraic"/>, a simplification) calls no value equality, so it counts
+    /// only the categories that remain (<see cref="ExpressionUserCodeRisk.Algebraic"/>: conversions, foreign reflection objects,
+    /// extension or unknown nodes); an opaque constant whose only user code is its equality no longer suspends the dual convention.
     /// </para>
     /// <para>
-    /// <b>Cost.</b> Nothing is walked when an operation opens: a decision is made only when a mechanism of the convention asks for
-    /// it, once, and an inherited decision is the same object, so nested operations never walk their inputs again.
+    /// <b>Which input decides.</b> An outermost operation decides on its own inputs. Every nested public operation with inputs of its
+    /// own (a public comparison started from a hook of a simplifier, a public simplification started from a user <c>Equals</c> or from a
+    /// conversion, a derived simplifier's nested call) has a decision of its own, linked to the enclosing one: it may run user code of
+    /// the categories asked when its own inputs hold some, or when the enclosing operation's do. Its own inputs are always classified:
+    /// a positive answer of the enclosing decision for some categories (a conversion) never stands for the absence of another one
+    /// (foreign metadata) in the new inputs (OCE-I review, P2). A question the enclosing decision already answered positively is
+    /// answered at once, without walking. Only a nested operation without inputs, of the same policy, shares the enclosing decision.
+    /// Before the review, an operation nested in one owned by an exact built-in instance shared that decision (mission DUAL): the
+    /// engine's own continuations join the running operation instead (<c>JoinsRunningOperation</c>, <c>RunInternal</c>), so a nested
+    /// public operation there was always started by user code, on inputs the enclosing decision had not classified.
+    /// </para>
+    /// <para>
+    /// <b>Cost.</b> Nothing is walked when an operation opens: a decision walks its inputs only when a mechanism asks for it, at most
+    /// once per category set asked (in practice the guard of the policy and, for the identity fast path of the algebraic relation, the
+    /// foreign metadata); a nested public operation walks its own inputs at most once per category set, and never the enclosing ones
+    /// again (their answers are kept by the enclosing decision).
     /// </para>
     /// </remarks>
-    internal static bool UserCodeReachable => _session is { OperationDepth: > 0, UserCode: { } decision } && decision.Resolve();
+    internal static bool UserCodeReachable => _session is { OperationDepth: > 0, UserCode: { } decision } session
+        && decision.Resolve(GuardRisks(session.ComparisonPolicy));
+
+    /// <summary>The categories of user code the guard of an operation of <paramref name="policy"/> counts.</summary>
+    /// <param name="policy">The comparison policy of the operation.</param>
+    /// <returns><see cref="ExpressionUserCodeRisk.Algebraic"/> for an algebraic operation, otherwise every category.</returns>
+    internal static ExpressionUserCodeRisk GuardRisks(ExpressionComparisonPolicy policy)
+        => policy == ExpressionComparisonPolicy.Algebraic ? ExpressionUserCodeRisk.Algebraic : ExpressionUserCodeRisk.All;
+
+    /// <summary>
+    /// Gets the comparison policy of the running operation (mission OCE-I): the relation the rules use to compare candidate operands.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">No operation runs on this thread: a rule comparison never runs outside one, and an
+    /// algebraic decision must never fall back silently to the public comparer.</exception>
+    internal static ExpressionComparisonPolicy RunningComparisonPolicy
+        => ActiveSession?.ComparisonPolicy
+            ?? throw new InvalidOperationException("A rule comparison must run inside an expression operation, which selects its comparison policy.");
+
+    /// <summary>
+    /// Gets whether the identity fast path of the algebraic relation may trust two references to the same candidate (mission OCE-I,
+    /// phase I): the running operation is owned by the exact built-in simplifier (whose rules build nodes only from parts of its input
+    /// and runtime reflection objects) and its input holds no reflection or type object foreign to the runtime. Otherwise the two
+    /// references go through the structural walk, which refuses foreign metadata node by node. Decided at most once per decision.
+    /// </summary>
+    internal static bool AlgebraicIdentityTrusted
+        => _session is { OperationDepth: > 0, UserCode: { } decision } session
+            && session.Owner is { } owner
+            && owner.GetType() == typeof(Utils.Mathematics.Expressions.ExpressionSimplifier)
+            && !decision.Resolve(ExpressionUserCodeRisk.ForeignMetadata);
 
     /// <summary>
     /// The user-code decision of an operation (see <see cref="UserCodeReachable"/>): pending on its inputs and on the decision it is
-    /// linked to, then made once and kept. Only its owner's thread reads or writes it.
+    /// linked to, then made once per category set asked and kept. Only its owner's thread reads or writes it.
     /// </summary>
+    /// <remarks>
+    /// The inputs are walked lazily (<see cref="ExpressionUserCodeReach.Scan"/>): a walk stops at the first risk of the categories
+    /// asked, and records every risk met on the way; a complete walk decides every category at once. The inputs are released once
+    /// every category is decided. A decision belongs to one public operation bringing inputs (OCE-I review P2); it is linked to the
+    /// decision of the operation it is nested in, whose answers are asked with the same categories, so a link never transmits an
+    /// answer about other categories, and a positive answer for one category never stands for the absence of another. A chain of
+    /// linked decisions is resolved iteratively (OCE-I review P10): the answers already known along it first, then the own inputs of
+    /// each decision, nearest first, each walked at most once per category set; the answer is recorded on every decision it was made
+    /// for, so a chain of depth d costs O(d) steps per new category set (<c>DecisionChainSteps</c>) and a repeated question O(1) at
+    /// the decision asked.
+    /// </remarks>
     internal sealed class UserCodeDecision
     {
         /// <summary>The decision of an operation without input: it cannot run user code.</summary>
-        internal static readonly UserCodeDecision None = new(null, null, null) { _state = StateNone };
+        internal static readonly UserCodeDecision None = new(null, null, null) { _absent = ExpressionUserCodeRisk.All };
 
-        /// <summary>The decision is pending.</summary>
-        private const int StatePending = 0;
+        /// <summary>The categories found in the own inputs.</summary>
+        private ExpressionUserCodeRisk _found;
 
-        /// <summary>The operation cannot run user code.</summary>
-        private const int StateNone = 1;
+        /// <summary>The categories proven absent from the own inputs.</summary>
+        private ExpressionUserCodeRisk _absent;
 
-        /// <summary>The operation may run user code.</summary>
-        private const int StatePossible = 2;
+        /// <summary>
+        /// The category sets whose answer, linked decision included, is known positive (at most the few sets the engine asks). A
+        /// positive answer for a set proves one for every superset; a set is never generalized to the categories it does not hold.
+        /// </summary>
+        private System.Collections.Generic.List<ExpressionUserCodeRisk>? _positiveSets;
 
-        /// <summary>The state.</summary>
-        private int _state;
+        /// <summary>The category sets whose answer, linked decision included, is known negative (proves one for every subset).</summary>
+        private System.Collections.Generic.List<ExpressionUserCodeRisk>? _negativeSets;
 
-        /// <summary>The first input, released once decided.</summary>
+        /// <summary>The first input, released once every category is decided.</summary>
         private System.Linq.Expressions.Expression? _root;
 
-        /// <summary>The second input, released once decided.</summary>
+        /// <summary>The second input, released once every category is decided.</summary>
         private System.Linq.Expressions.Expression? _secondRoot;
 
-        /// <summary>The decision of the enclosing operation this one is linked to, released once decided.</summary>
-        private UserCodeDecision? _parent;
+        /// <summary>The decision of the enclosing operation this one is linked to, or <see langword="null"/>.</summary>
+        private readonly UserCodeDecision? _parent;
 
         /// <summary>Initializes a pending decision.</summary>
         /// <param name="root">The first input, or <see langword="null"/>.</param>
@@ -238,29 +287,152 @@ internal static class ExpressionResourceBudget
             _root = root;
             _secondRoot = secondRoot;
             _parent = parent;
+            if (root is null && secondRoot is null) _absent = ExpressionUserCodeRisk.All;
         }
 
-        /// <summary>Gets whether the decision is made and positive (without making it).</summary>
-        internal bool IsPossible => _state == StatePossible;
-
-        /// <summary>Makes the decision, once, and returns it.</summary>
-        /// <returns><see langword="true"/> when the operation may run user code.</returns>
-        internal bool Resolve()
+        /// <summary>Gets whether the decision is already known positive for <paramref name="risks"/> (without making it).</summary>
+        /// <param name="risks">The categories that count.</param>
+        /// <returns><see langword="true"/> when a risk of <paramref name="risks"/> is already known to be reachable, by this decision or a
+        /// decision it is linked to.</returns>
+        /// <remarks>Iterative over the chain of linked decisions (OCE-I review P10): no recursion, whatever its depth.</remarks>
+        internal bool IsKnownPossible(ExpressionUserCodeRisk risks)
         {
-            if (_state == StatePending)
+            for (UserCodeDecision? decision = this; decision is not null; decision = decision._parent)
             {
-                bool possible = (_parent?.Resolve() ?? false)
-                    || ExpressionUserCodeReach.MayReachUserCode(_root)
-                    || ExpressionUserCodeReach.MayReachUserCode(_secondRoot);
-                _state = possible ? StatePossible : StateNone;
-                _root = null;
-                _secondRoot = null;
-                _parent = null;
+                if (decision.IsKnownPossibleHere(risks)) return true;
             }
 
-            return _state == StatePossible;
+            return false;
+        }
+
+        /// <summary>Gets whether this decision itself already knows a positive answer for <paramref name="risks"/>.</summary>
+        /// <param name="risks">The categories that count.</param>
+        /// <returns><see langword="true"/> when its own inputs hold one, or a positive answer it recorded proves one.</returns>
+        private bool IsKnownPossibleHere(ExpressionUserCodeRisk risks)
+        {
+            if ((_found & risks) != ExpressionUserCodeRisk.None) return true;
+            if (_positiveSets is { } positives)
+            {
+                foreach (ExpressionUserCodeRisk known in positives)
+                {
+                    if ((known & ~risks) == ExpressionUserCodeRisk.None) return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>Gets whether the decision is already known negative for <paramref name="risks"/>, linked decisions included.</summary>
+        /// <param name="risks">The categories that count.</param>
+        /// <returns><see langword="true"/> when no risk of <paramref name="risks"/> is reachable.</returns>
+        private bool IsKnownImpossible(ExpressionUserCodeRisk risks)
+        {
+            if (_parent is null && (_absent & risks) == risks) return true;
+            if (_negativeSets is { } negatives)
+            {
+                foreach (ExpressionUserCodeRisk known in negatives)
+                {
+                    if ((risks & ~known) == ExpressionUserCodeRisk.None) return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>Makes the decision for <paramref name="risks"/>, once, and returns it.</summary>
+        /// <param name="risks">The categories that count.</param>
+        /// <returns><see langword="true"/> when the operation may run user code of one of these categories.</returns>
+        /// <remarks>
+        /// Iterative over the chain of linked decisions (OCE-I review P10): first the answers already known along the chain, without any
+        /// walk (a positive one ends the search, a negative one bounds it: that decision and the ones above it hold none); then the own
+        /// inputs of each decision below that bound, nearest first, each walked at most once per category set. The answer is recorded
+        /// on every decision of the chain it was made for, so a later question stops at the nearest decision that knows it: a chain of
+        /// depth d costs O(d) steps per new category set, never O(d²).
+        /// </remarks>
+        internal bool Resolve(ExpressionUserCodeRisk risks)
+        {
+            Utils.Mathematics.Expressions.SimplificationMetadataStatistics? statistics = Utils.Mathematics.Expressions.ExpressionSimplifier.MetadataStatistics;
+            UserCodeDecision? bound = null;
+            for (UserCodeDecision? decision = this; decision is not null; decision = decision._parent)
+            {
+                if (statistics is not null) statistics.DecisionChainSteps++;
+                if (decision.IsKnownPossibleHere(risks))
+                {
+                    Record(this, decision, risks, possible: true);
+                    return true;
+                }
+
+                if (decision.IsKnownImpossible(risks))
+                {
+                    bound = decision;
+                    break;
+                }
+            }
+
+            for (UserCodeDecision? decision = this; decision is not null && !ReferenceEquals(decision, bound); decision = decision._parent)
+            {
+                if (statistics is not null) statistics.DecisionChainSteps++;
+                if (decision.OwnInputsHold(risks))
+                {
+                    Record(this, decision, risks, possible: true);
+                    return true;
+                }
+            }
+
+            Record(this, bound, risks, possible: false);
+            return false;
+        }
+
+        /// <summary>
+        /// Records an answer on the decisions of the chain from <paramref name="from"/> up to <paramref name="to"/> (exclusive), those
+        /// linked to another decision only: the answers of an unlinked decision are its own categories, kept by <c>_found</c> and
+        /// <c>_absent</c>, so the shared <see cref="None"/> decision is never written.
+        /// </summary>
+        /// <param name="from">The decision the question was asked of.</param>
+        /// <param name="to">The decision where the answer was established (positive) or the bound of the negative one, or <see langword="null"/>.</param>
+        /// <param name="risks">The categories asked.</param>
+        /// <param name="possible">The answer.</param>
+        private static void Record(UserCodeDecision from, UserCodeDecision? to, ExpressionUserCodeRisk risks, bool possible)
+        {
+            for (UserCodeDecision? decision = from; decision is not null && !ReferenceEquals(decision, to); decision = decision._parent)
+            {
+                if (decision._parent is null) continue;
+                (possible ? decision._positiveSets ??= [] : decision._negativeSets ??= []).Add(risks);
+            }
+        }
+
+        /// <summary>Decides whether the own inputs hold a risk of <paramref name="risks"/>, walking them only when still unknown.</summary>
+        /// <param name="risks">The categories that count.</param>
+        /// <returns><see langword="true"/> when one is found.</returns>
+        private bool OwnInputsHold(ExpressionUserCodeRisk risks)
+        {
+            if ((_found & risks) != ExpressionUserCodeRisk.None) return true;
+            if ((_absent & risks) == risks) return false;
+
+            ExpressionUserCodeRisk found = ExpressionUserCodeReach.Scan(_root, risks, out bool firstComplete);
+            bool complete = firstComplete;
+            if ((found & risks) == ExpressionUserCodeRisk.None)
+            {
+                found |= ExpressionUserCodeReach.Scan(_secondRoot, risks, out bool secondComplete);
+                complete &= secondComplete;
+            }
+            else
+            {
+                complete = false;
+            }
+
+            _found |= found;
+            if (complete) _absent |= ExpressionUserCodeRisk.All & ~_found;
+            if ((_found | _absent) == ExpressionUserCodeRisk.All)
+            {
+                _root = null;
+                _secondRoot = null;
+            }
+
+            return (_found & risks) != ExpressionUserCodeRisk.None;
         }
     }
+
     /// <summary>Gets the tracing state of the running operation, or <see langword="null"/> when none runs or it is not traced.</summary>
     internal static ExpressionTraceSession? ActiveTrace => _session is { OperationDepth: > 0 } session ? session.Trace : null;
 
@@ -548,26 +720,46 @@ internal static class ExpressionResourceBudget
         /// <summary>The user-code decision of the innermost public operation (see <see cref="UserCodeReachable"/>), or <see langword="null"/>.</summary>
         public UserCodeDecision? UserCode;
 
-        /// <summary>
-        /// Whether the innermost operation is owned by an instance of the exact built-in types, so that the operations nested in it
-        /// share its decision (see <see cref="UserCodeReachable"/>).
-        /// </summary>
-        public bool UserCodeInherited;
 
         /// <summary>
-        /// Sets the user-code decision of an operation being opened (see <see cref="UserCodeReachable"/>), without making any: a
-        /// nested operation shares the enclosing decision when the enclosing owner is an engine instance or the decision is already
-        /// positive; otherwise it gets a pending decision on its own inputs, linked to the enclosing one.
+        /// The comparison policy of the innermost operation (mission OCE-I, <see cref="ExpressionComparisonPolicy"/>): the relation its
+        /// rules use to compare candidate operands. Selected by <see cref="Enter"/> from the owner (see <see cref="SelectPolicy"/>),
+        /// saved in the <see cref="Scope"/> and restored by <see cref="Exit"/>, after a success, an exception or a refusal alike.
         /// </summary>
-        /// <param name="owner">The entering instance.</param>
+        public ExpressionComparisonPolicy ComparisonPolicy;
+
+        /// <summary>
+        /// Selects the comparison policy of an operation being opened (mission OCE-I): an operation of the public comparer is
+        /// historical (<see cref="ExpressionComparisonPolicy.PublicLegacy"/>, its preliminary simplification included); an operation
+        /// of a simplifier, derived ones included, is algebraic, except the comparer's engine-internal instance
+        /// (<c>JoinsRunningOperation</c>), which never changes the policy; any other owner (an internal walk without owner, another
+        /// transformer, the optimiser, the behavior analysis) keeps the policy of the operation it joins, and an outermost one is
+        /// historical (it makes no algebraic decision: those only run in rules of a simplifier).
+        /// </summary>
+        /// <param name="owner">The entering instance, or <see langword="null"/>.</param>
+        /// <returns>The policy of the new operation.</returns>
+        private ExpressionComparisonPolicy SelectPolicy(object? owner) => owner switch
+        {
+            Utils.Mathematics.Expressions.ExpressionComparer => ExpressionComparisonPolicy.PublicLegacy,
+            Utils.Mathematics.Expressions.ExpressionSimplifier { JoinsRunningOperation: false } => ExpressionComparisonPolicy.Algebraic,
+            _ => OperationDepth > 0 ? ComparisonPolicy : ExpressionComparisonPolicy.PublicLegacy,
+        };
+
+        /// <summary>
+        /// Sets the user-code decision of an operation being opened (see <see cref="UserCodeReachable"/>), without making any: an
+        /// operation with inputs of its own gets a pending decision on them, linked to the enclosing one (OCE-I review, P2); a nested
+        /// operation without inputs of the same policy shares the enclosing decision.
+        /// </summary>
         /// <param name="root">The first input, or <see langword="null"/>.</param>
         /// <param name="secondRoot">The second input, or <see langword="null"/>.</param>
-        private void EnterUserCodeDecision(object? owner, System.Linq.Expressions.Expression? root, System.Linq.Expressions.Expression? secondRoot)
+        /// <param name="enclosingPolicy">The comparison policy of the enclosing operation.</param>
+        /// <param name="policy">The comparison policy of the operation being opened.</param>
+        private void EnterUserCodeDecision(System.Linq.Expressions.Expression? root, System.Linq.Expressions.Expression? secondRoot, ExpressionComparisonPolicy enclosingPolicy, ExpressionComparisonPolicy policy)
         {
             UserCodeDecision? enclosing = OperationDepth > 0 ? UserCode : null;
-            if (enclosing is not null && (UserCodeInherited || enclosing.IsPossible))
+            if (enclosing is not null && enclosingPolicy == policy && root is null && secondRoot is null)
             {
-                // Shared: one decision, made at most once, for the whole chain of engine operations.
+                // Shared: an operation without input of its own (an internal walk opened inside the chain) brings no new object.
             }
             else if (root is null && secondRoot is null && enclosing is null)
             {
@@ -575,12 +767,14 @@ internal static class ExpressionResourceBudget
             }
             else
             {
+                // A decision of its own, linked to the enclosing one (OCE-I review, P2): its own inputs are classified, whatever the
+                // enclosing decision already answered, so a category the enclosing inputs lack is never taken as absent from these;
+                // the link only adds the enclosing inputs' risks of the categories asked, and answers at once a question the enclosing
+                // decision already answered positively.
                 UserCode = new UserCodeDecision(root, secondRoot, enclosing);
             }
-
-            UserCodeInherited = owner is not null
-                && (owner.GetType() == typeof(Utils.Mathematics.Expressions.ExpressionSimplifier) || owner.GetType() == typeof(Utils.Mathematics.Expressions.ExpressionComparer));
         }
+
         /// <summary>Opens or joins an operation and returns the state to restore.</summary>
         /// <param name="limits">The limits of the entering instance.</param>
         /// <param name="owner">The entering instance.</param>
@@ -609,8 +803,11 @@ internal static class ExpressionResourceBudget
                 AdmittedFactorableRoot,
                 AdmittedGroupedQuotientRoot,
                 UserCode,
-                UserCodeInherited);
-            EnterUserCodeDecision(owner, root, secondRoot);
+                ComparisonPolicy);
+            ExpressionComparisonPolicy enclosingPolicy = ComparisonPolicy;
+            ExpressionComparisonPolicy policy = SelectPolicy(owner);
+            EnterUserCodeDecision(root, secondRoot, enclosingPolicy, policy);
+            ComparisonPolicy = policy;
 
             // Mission C3a: every public operation, nested ones included, starts with an empty metadata table and never reads
             // the entries of the operation it is nested in (as the comparison memo of S5 P9), so its own budget is exact.
@@ -679,7 +876,7 @@ internal static class ExpressionResourceBudget
             AdmittedFactorableRoot = scope.AdmittedFactorableRoot;
             AdmittedGroupedQuotientRoot = scope.AdmittedGroupedQuotientRoot;
             UserCode = scope.UserCode;
-            UserCodeInherited = scope.UserCodeInherited;
+            ComparisonPolicy = scope.ComparisonPolicy;
             if (scope.IsOutermost)
             {
                 Trace = null;
@@ -717,7 +914,7 @@ internal static class ExpressionResourceBudget
     /// <param name="AdmittedFactorableRoot">The factorable root admitted by the enclosing operation, detached while this one runs.</param>
     /// <param name="AdmittedGroupedQuotientRoot">The grouped quotient root admitted by the enclosing operation, detached while this one runs.</param>
     /// <param name="UserCode">The user-code decision of the enclosing operation (review of mission DUAL), restored when this one ends.</param>
-    /// <param name="UserCodeInherited">Whether the enclosing operation shares its decision with the operations nested in it.</param>
+    /// <param name="ComparisonPolicy">The comparison policy of the enclosing operation (mission OCE-I), restored when this one ends.</param>
     internal readonly record struct Scope(
         object? Owner,
         int OperationDepth,
@@ -734,7 +931,7 @@ internal static class ExpressionResourceBudget
         System.Linq.Expressions.Expression? AdmittedFactorableRoot,
         System.Linq.Expressions.Expression? AdmittedGroupedQuotientRoot,
         UserCodeDecision? UserCode,
-        bool UserCodeInherited)
+        ExpressionComparisonPolicy ComparisonPolicy)
     {
         /// <summary>Gets whether this scope is the outermost operation of the thread.</summary>
         public bool IsOutermost => OperationDepth == 0;

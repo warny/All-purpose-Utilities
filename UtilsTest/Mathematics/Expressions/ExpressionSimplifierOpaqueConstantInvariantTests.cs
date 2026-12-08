@@ -30,6 +30,13 @@ namespace UtilsTest.Mathematics.Expressions;
 /// <see cref="object"/> (whose equality is reference identity, not user code) take the convention; their historical trees are
 /// asserted with the convention switched off (<see cref="HistoricalSignConvention"/>).
 /// </para>
+/// <para>
+/// Mission OCE-I (<c>docs/expressions/SimplifierFlatten.md</c> §31): a public simplification decides its algebraic identities by
+/// reference and calls no user <see cref="object.Equals(object?)"/>. The historical call sequences are therefore pinned on the
+/// simplification the public comparer runs, which keeps the historical policy (<see cref="HistoricalComparisonPolicy"/>, the same
+/// engine inside an operation of the comparer), with every expected value unchanged; next to each of them, the public simplification
+/// is checked to make no call. A public simplification started from user code is algebraic (§12.2 of the OCE record).
+/// </para>
 /// </summary>
 [TestClass]
 public class ExpressionSimplifierOpaqueConstantInvariantTests
@@ -146,6 +153,16 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
     /// <returns>The simplified expression.</returns>
     private static Expression Simplify(Expression expression) => new ExpressionSimplifier().Simplify(expression);
 
+    /// <summary>
+    /// Simplifies under the historical comparison policy (<see cref="HistoricalComparisonPolicy"/>): the simplification the public
+    /// comparer runs before it compares. Since mission OCE-I a public simplification calls no user <see cref="object.Equals(object?)"/>
+    /// (opaque constants are compared by reference), so the historical call sequences of this class are pinned on this path, and the
+    /// public simplification is checked to make none.
+    /// </summary>
+    /// <param name="expression">The expression to simplify.</param>
+    /// <returns>The simplified expression.</returns>
+    private static Expression HistoricalSimplify(Expression expression) => HistoricalComparisonPolicy.Simplify(expression);
+
     /// <summary>Runs <paramref name="action"/> and returns the innermost exception it throws.</summary>
     /// <param name="action">The action expected to throw.</param>
     /// <returns>The innermost exception, unwrapping reflective rule invocation layers.</returns>
@@ -185,9 +202,12 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
     public void AllOpaqueSubtraction_PinsEveryUserCallInOrder()
     {
         var log = new List<string>();
-        Expression result = Simplify(OpaqueChain(4, false, i => new LoggingConstant("d" + i, log), Expression.Subtract));
+        Expression result = HistoricalSimplify(OpaqueChain(4, false, i => new LoggingConstant("d" + i, log), Expression.Subtract));
 
         Assert.AreEqual("d0~d1 d0~d1 d0~d1 d1~d2 d1~d2 d1~d2 d1~d2 d1~d2 d1~d2", string.Join(" ", log));
+        log.Clear();
+        _ = Simplify(OpaqueChain(4, false, i => new LoggingConstant("d" + i, log), Expression.Subtract));
+        Assert.AreEqual(0, log.Count, "a public simplification makes no user call (mission OCE-I)");
         Assert.AreEqual(
             "((2 * Truncate(((value(UtilsTest.Mathematics.Expressions.ExpressionSimplifierOpaqueConstantInvariantTests+LoggingConstant) As Nullable`1) ?? 1))) + ((0 - (3 * Truncate(((value(UtilsTest.Mathematics.Expressions.ExpressionSimplifierOpaqueConstantInvariantTests+LoggingConstant) As Nullable`1) ?? 1)))) + ((0 - (4 * Truncate(((value(UtilsTest.Mathematics.Expressions.ExpressionSimplifierOpaqueConstantInvariantTests+LoggingConstant) As Nullable`1) ?? 1)))) + (0 - (5 * Truncate(((value(UtilsTest.Mathematics.Expressions.ExpressionSimplifierOpaqueConstantInvariantTests+LoggingConstant) As Nullable`1) ?? 1)))))))",
             result.ToString());
@@ -210,15 +230,20 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
     public void AllOpaqueChains_KeepUserCallCountAndOrder(int n, bool firstSortsLast, bool subtraction, int expectedCalls)
     {
         var log = new List<string>();
-        Expression first = Simplify(OpaqueChain(n, firstSortsLast, i => new LoggingConstant("d" + i, log), subtraction ? Expression.Subtract : Expression.Add));
+        Expression first = HistoricalSimplify(OpaqueChain(n, firstSortsLast, i => new LoggingConstant("d" + i, log), subtraction ? Expression.Subtract : Expression.Add));
         List<string> firstLog = [.. log];
 
         log.Clear();
-        Expression second = Simplify(OpaqueChain(n, firstSortsLast, i => new LoggingConstant("d" + i, log), subtraction ? Expression.Subtract : Expression.Add));
+        Expression second = HistoricalSimplify(OpaqueChain(n, firstSortsLast, i => new LoggingConstant("d" + i, log), subtraction ? Expression.Subtract : Expression.Add));
 
         Assert.AreEqual(expectedCalls, firstLog.Count);
         CollectionAssert.AreEqual(firstLog, log, "Two independent simplifications must call user code identically.");
         Assert.AreEqual(first.ToString(), second.ToString());
+
+        log.Clear();
+        Expression algebraic = Simplify(OpaqueChain(n, firstSortsLast, i => new LoggingConstant("d" + i, log), subtraction ? Expression.Subtract : Expression.Add));
+        Assert.AreEqual(0, log.Count, "a public simplification makes no user call (mission OCE-I)");
+        Assert.AreEqual(algebraic.ToString(), Simplify(OpaqueChain(n, firstSortsLast, i => new LoggingConstant("d" + i, log), subtraction ? Expression.Subtract : Expression.Add)).ToString());
     }
 
     /// <summary>A stateful <see cref="object.Equals(object?)"/> (true on every m-th call) keeps its baseline calls and results.</summary>
@@ -235,10 +260,14 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
     {
         var log = new List<string>();
         int calls = 0;
-        Simplify(OpaqueChain(n, firstSortsLast, i => new LoggingConstant("s" + i, log, (_, _) => ++calls % modulo == 0), subtraction ? Expression.Subtract : Expression.Add));
+        HistoricalSimplify(OpaqueChain(n, firstSortsLast, i => new LoggingConstant("s" + i, log, (_, _) => ++calls % modulo == 0), subtraction ? Expression.Subtract : Expression.Add));
 
         Assert.AreEqual(expectedCalls, log.Count);
         Assert.AreEqual(expectedDigest, Digest(log));
+
+        log.Clear();
+        Simplify(OpaqueChain(n, firstSortsLast, i => new LoggingConstant("s" + i, log, (_, _) => ++calls % modulo == 0), subtraction ? Expression.Subtract : Expression.Add));
+        Assert.AreEqual(0, log.Count, "a public simplification makes no user call (mission OCE-I)");
     }
 
     /// <summary>An <see cref="object.Equals(object?)"/> throwing on its k-th call throws on exactly the same call.</summary>
@@ -257,11 +286,18 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
         Expression source = OpaqueChain(n, firstSortsLast, i => new LoggingConstant("t" + i, log, (self, other) =>
             ++calls == throwAt ? throw new LoggingConstantException($"{self.Id}~{(other as LoggingConstant)?.Id}#{calls}") : false), Expression.Subtract);
 
-        Exception exception = Innermost(() => Simplify(source));
+        Exception exception = Innermost(() => HistoricalSimplify(source));
 
         Assert.IsInstanceOfType(exception, typeof(LoggingConstantException));
         Assert.AreEqual(expectedMessage, exception.Message);
         Assert.AreEqual(throwAt, log.Count);
+
+        // Mission OCE-I: a public simplification never calls the throwing equality, so nothing is thrown (nothing is swallowed
+        // either: the call is not made), and the engine stays usable after the historical exception.
+        log.Clear();
+        calls = 0;
+        _ = Simplify(source);
+        Assert.AreEqual(0, log.Count);
     }
 
     /// <summary>
@@ -274,15 +310,18 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
         var log = new List<string>();
         int calls = 0;
         (Expression stateful, _) = MixedChain(10, new LoggingConstant("m0", log, (_, _) => ++calls % 2 == 0), new LoggingConstant("m1", log, (_, _) => ++calls % 2 == 0));
-        Simplify(stateful);
+        HistoricalSimplify(stateful);
         CollectionAssert.AreEqual(new[] { "m0~m1", "m0~m1", "m0~m1" }, log);
+        log.Clear();
+        Simplify(stateful);
+        Assert.AreEqual(0, log.Count, "a public simplification makes no user call (mission OCE-I)");
 
         log.Clear();
         calls = 0;
         (Expression throwing, _) = MixedChain(10,
             new LoggingConstant("m0", log, (self, _) => ++calls == 2 ? throw new LoggingConstantException(self.Id + "#" + calls) : false),
             new LoggingConstant("m1", log, (self, _) => ++calls == 2 ? throw new LoggingConstantException(self.Id + "#" + calls) : false));
-        Exception exception = Innermost(() => Simplify(throwing));
+        Exception exception = Innermost(() => HistoricalSimplify(throwing));
 
         Assert.AreEqual("m0#2", exception.Message);
         CollectionAssert.AreEqual(new[] { "m0~m1", "m0~m1" }, log);
@@ -303,10 +342,16 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
             return false;
         }), Expression.Subtract);
 
-        Simplify(source);
+        HistoricalSimplify(source);
 
         Assert.AreEqual(1563, log.Count);
         Assert.AreEqual(1563, innerComparisons);
+
+        log.Clear();
+        innerComparisons = 0;
+        Simplify(source);
+        Assert.AreEqual(0, log.Count, "a public simplification makes no user call, so no re-entrant comparison (mission OCE-I)");
+        Assert.AreEqual(0, innerComparisons);
     }
 
     /// <summary>A simplification started from user code, itself reaching user code, keeps its baseline calls.</summary>
@@ -315,18 +360,29 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
     {
         var log = new List<string>();
         int nested = 0;
+        bool historicalNested = true;
         Expression source = OpaqueChain(6, false, i => new LoggingConstant("rs" + i, log, (self, _) =>
         {
-            Expression inner = Simplify(OpaqueChain(3, false, j => new LoggingConstant(self.Id + "n" + j, log), Expression.Subtract));
+            Expression innerSource = OpaqueChain(3, false, j => new LoggingConstant(self.Id + "n" + j, log), Expression.Subtract);
+            Expression inner = historicalNested ? HistoricalSimplify(innerSource) : Simplify(innerSource);
             Assert.IsNotNull(inner);
             nested++;
             return false;
         }), Expression.Subtract);
 
-        Simplify(source);
+        HistoricalSimplify(source);
 
         Assert.AreEqual(111, nested);
         Assert.AreEqual(444, log.Count);
+
+        // Mission OCE-I (§12.2 of the record): a public simplification started from user code is a simplification, so it follows
+        // the algebraic policy and makes no user call of its own; the enclosing historical operation keeps its 111 calls.
+        log.Clear();
+        nested = 0;
+        historicalNested = false;
+        HistoricalSimplify(source);
+        Assert.AreEqual(111, nested);
+        Assert.AreEqual(111, log.Count);
     }
 
     /// <summary>An always-true <see cref="object.Equals(object?)"/> lets factoring merge every term, with the baseline calls.</summary>
@@ -334,13 +390,20 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
     public void AlwaysEqualConstants_MergeWithBaselineCalls()
     {
         var log = new List<string>();
-        Expression result = Simplify(OpaqueChain(6, true, i => new LoggingConstant("q" + i, log, (_, _) => true), Expression.Subtract));
+        Expression result = HistoricalSimplify(OpaqueChain(6, true, i => new LoggingConstant("q" + i, log, (_, _) => true), Expression.Subtract));
 
         CollectionAssert.AreEqual(new[] { "q0~q1", "q0~q2", "q0~q3", "q0~q4", "q0~q5" }, log);
         Assert.IsInstanceOfType(result, typeof(BinaryExpression));
         var product = (BinaryExpression)result;
         Assert.AreEqual(ExpressionType.Multiply, product.NodeType);
         Assert.AreEqual(75.0, ((ConstantExpression)product.Left).Value);
+
+        // Mission OCE-I: an always-true equality is no proof that two objects are one value; a public simplification keeps the six
+        // terms apart and calls nothing.
+        log.Clear();
+        Expression algebraic = Simplify(OpaqueChain(6, true, i => new LoggingConstant("q" + i, log, (_, _) => true), Expression.Subtract));
+        Assert.AreEqual(0, log.Count);
+        Assert.AreEqual(6, algebraic.ToString().Split("Truncate").Length - 1, algebraic.ToString());
     }
 
     /// <summary>The public comparer, called directly on two rebuilt opaque chains, keeps its baseline calls and answer.</summary>
@@ -382,11 +445,21 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
         (Expression opaqueChain, ParameterExpression[] parameters) = MixedChain(8, opaque, null);
         (Expression safeChain, ParameterExpression[] safeParameters) = MixedChain(8, "safe", null);
 
-        Expression opaqueResult = Simplify(opaqueChain);
+        Expression opaqueResult = HistoricalSimplify(opaqueChain);
         Expression safeResult = HistoricalSignConvention.Run(() => Simplify(safeChain));
-        Assert.AreEqual(opaqueResult.ToString(), HistoricalSignConvention.Run(() => Simplify(opaqueChain)).ToString());
+        Assert.AreEqual(opaqueResult.ToString(), HistoricalSignConvention.Run(() => HistoricalSimplify(opaqueChain)).ToString());
         Assert.AreNotEqual(safeResult.ToString(), Simplify(safeChain).ToString(), "the known-safe control takes the convention");
-        var lambda = (LambdaExpression)Simplify(Expression.Lambda(opaqueChain, parameters));
+        var lambda = (LambdaExpression)HistoricalSimplify(Expression.Lambda(opaqueChain, parameters));
+
+        // Mission OCE-I: in a public simplification an opaque value whose only user code is its equality no longer suspends the
+        // convention, so the uncompared opaque term takes the form of its known-safe control again (the P15 parity, lost by the
+        // guard of mission DUAL), bound and free.
+        string dualSafe = Simplify(safeChain).ToString();
+        Expression algebraicResult = Simplify(opaqueChain);
+        Assert.AreEqual(
+            dualSafe.Replace("\"safe\"", "value(UtilsTest.Mathematics.Expressions.ExpressionSimplifierOpaqueConstantInvariantTests+LoggingConstant)"),
+            algebraicResult.ToString());
+        Assert.AreEqual(algebraicResult.ToString(), ((LambdaExpression)Simplify(Expression.Lambda(opaqueChain, parameters))).Body.ToString());
 
         Assert.AreEqual(0, log.Count);
         Assert.AreEqual(
@@ -666,9 +739,9 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
                 "throwReceiver3" => (self, other) => self.Id == "u3" ? throw new LoggingConstantException(self.Id + "~" + (other as LoggingConstant)?.Id) : false,
                 "reentrantSimplify" => (self, _) =>
                 {
-                    log.Add(Simplify(OpaqueChain(3, false, j => new LoggingConstant(self.Id + "n" + j, log), Expression.Subtract)).ToString().Length.ToString());
+                    log.Add(HistoricalSimplify(OpaqueChain(3, false, j => new LoggingConstant(self.Id + "n" + j, log), Expression.Subtract)).ToString().Length.ToString());
                     ParameterExpression[] ys = Enumerable.Range(0, 3).Select(i => Expression.Parameter(typeof(double), "y" + i)).ToArray();
-                    log.Add(Simplify(LeftChain(ys.Select((y, i) => (Expression)Expression.Multiply(Expression.Constant(i + 2.0), y)).ToArray(), Expression.Subtract)).ToString());
+                    log.Add(HistoricalSimplify(LeftChain(ys.Select((y, i) => (Expression)Expression.Multiply(Expression.Constant(i + 2.0), y)).ToArray(), Expression.Subtract)).ToString());
                     return false;
                 },
                 "reentrantCompare" => (_, _) =>
@@ -683,7 +756,7 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
             string result;
             try
             {
-                result = Simplify(source).ToString();
+                result = HistoricalSimplify(source).ToString();
             }
             catch (Exception exception)
             {
@@ -700,5 +773,10 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
         Assert.IsTrue(historicalLog.Count > 0, "the scenario calls user code");
         CollectionAssert.AreEqual(historicalLog, log, string.Join(" ", log));
         Assert.AreEqual(historicalResult, result);
+
+        // Mission OCE-I: the public simplification of the same scenario makes no user call at all.
+        var publicLog = new List<string>();
+        _ = Simplify(OpaqueChain(n, firstSortsLast, i => new LoggingConstant("u" + i, publicLog, (_, _) => throw new LoggingConstantException("called")), Expression.Subtract));
+        Assert.AreEqual(0, publicLog.Count);
     }
 }

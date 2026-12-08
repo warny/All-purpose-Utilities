@@ -4,7 +4,7 @@ using Utils.Mathematics.Expressions;
 namespace OceProbes;
 
 /// <summary>
-/// Identifies the comparison variant of the engine a probe actually loaded (mission OCE), shared by the three probes. The variants
+/// Identifies the comparison variant of the engine a probe actually loaded (missions OCE and OCE-I), shared by the three probes. The variants
 /// exist only on the experimental branch <c>exp/oce-variants</c>, whose internal <c>Utils.Expressions.OceAuditVariant</c> reads the
 /// <c>OCE_EQ_VARIANT</c> environment variable once and throws on an unknown value. A probe must never present a run of one engine as
 /// a run of another: <see cref="Resolve"/> refuses a variant the loaded engine does not have, and an unknown variant.
@@ -16,6 +16,9 @@ internal static class VariantCheck
 
     /// <summary>The name of the environment variable that selects a variant.</summary>
     internal const string VariableName = "OCE_EQ_VARIANT";
+
+    /// <summary>The name a run may request to check that it measures the integrated engine of mission OCE-I.</summary>
+    internal const string IntegratedName = "integrated-D1g";
 
     /// <summary>
     /// Determines the variant of the loaded engine and checks it against the requested one.
@@ -30,8 +33,44 @@ internal static class VariantCheck
     /// </remarks>
     internal static bool Resolve(out string label)
     {
+        bool accepted = ResolveVariant(out label);
+        label += " [engine " + EngineIdentity() + "]";
+        return accepted;
+    }
+
+    /// <summary>The commit of the engine the probe was built against, recorded at build time (<c>Shared/EngineIdentity.targets</c>).</summary>
+    /// <returns>The commit, with <c>-dirty</c> for uncommitted changes, or <c>unknown</c>.</returns>
+    private static string EngineIdentity()
+        => Assembly.GetEntryAssembly()?.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(attribute => attribute.Key == "OceEngineIdentity")?.Value is { Length: > 0 } identity ? identity : "unknown";
+
+    /// <summary>The decision of <see cref="Resolve"/>, without the engine identity.</summary>
+    /// <param name="label">Receives the label.</param>
+    /// <returns><see langword="true"/> when the probe may run.</returns>
+    /// <remarks>
+    /// The integrated engine of mission OCE-I is recognized by its internal comparison policy (<c>ExpressionComparisonPolicy</c> with an
+    /// <c>Algebraic</c> member) and the absence of the experimental switch: it has a single contract, D1g, selected by no variable. A
+    /// variant requested from it is refused, except <see cref="IntegratedName"/>, so a run can never present the integrated engine as
+    /// <c>master</c> or as an experimental variant, nor the converse.
+    /// </remarks>
+    private static bool ResolveVariant(out string label)
+    {
         string? requested = Environment.GetEnvironmentVariable(VariableName);
-        Type? switchType = typeof(ExpressionComparer).Assembly.GetType("Utils.Expressions.OceAuditVariant");
+        Assembly engine = typeof(ExpressionComparer).Assembly;
+        Type? switchType = engine.GetType("Utils.Expressions.OceAuditVariant");
+        Type? policyType = engine.GetType("Utils.Expressions.ExpressionComparisonPolicy");
+        if (switchType is null && policyType is not null && Enum.IsDefined(policyType, "Algebraic"))
+        {
+            if (requested is null or IntegratedName)
+            {
+                label = "variant " + IntegratedName + " (integrated engine of mission OCE-I, no switch)";
+                return true;
+            }
+
+            label = "refused: variant " + requested + " requested, but the loaded engine is the integrated D1g engine (no switch)";
+            return false;
+        }
+
         if (switchType is null)
         {
             if (requested is null)

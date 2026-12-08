@@ -14,8 +14,14 @@ namespace UtilsTest.Mathematics.Expressions;
 /// equality, which calls the <see cref="object.Equals(object?)"/> of the constant values; the additive grouping compares them by
 /// reference. A business equality (two objects equal by an identifier, different in the state the tree reads) is therefore treated
 /// as a proof of substitutability wherever the effect analysis admits the operands (field reads), and the simplified tree evaluates
-/// differently. The defect is pinned here as it is (<c>_KnownDefect</c>): the integration of the comparison architecture is expected
-/// to change these expectations by an explicit decision, never silently.
+/// differently. The defect was pinned here as it was (<c>_KnownDefect</c>) by the audit.
+/// <para>
+/// Mission OCE-I (integration of D1g, <c>docs/expressions/SimplifierFlatten.md</c> §31): by an explicit decision, the 42 cases of the
+/// defect are now asserted corrected: a public simplification decides its algebraic identities with the algebraic relation (opaque
+/// constants by reference), so the reads of two business-equal objects keep their values under every policy. The historical trees
+/// are still produced, and pinned, on the path that keeps the historical policy, the simplification of the public comparer, which
+/// is a comparison relation and never a proof of substitutability.
+/// </para>
 /// </summary>
 [TestClass]
 public class ExpressionOpaqueConstantEqualityAuditTests
@@ -168,17 +174,20 @@ public class ExpressionOpaqueConstantEqualityAuditTests
     private static double Evaluate(Expression expression) => Expression.Lambda<Func<double, double>>(expression, X).Compile()(3.0);
 
     /// <summary>
-    /// The defect on <c>master</c>: under every policy, the reads of a field of two constants equal by their identifier are merged,
-    /// cancelled or factored as if they were one evaluation, because the rules (<c>SubstractionOfEqualsElements</c>,
-    /// <c>AdditionOfEqualsElements</c>, <c>MultiplicationOfEqualsElements</c>, the factor probes) prove the equality of the operands
-    /// with the public equality, which calls the business <c>Equals</c>, while the effect analysis admits a field read of a non-null
-    /// constant. The simplified tree evaluates differently from the source. Pinned as it is; see the class remarks.
+    /// The defect of <c>master</c>, corrected by mission OCE-I: under every policy, the reads of a field of two constants equal by
+    /// their identifier were merged, cancelled or factored as if they were one evaluation, because the rules
+    /// (<c>SubstractionOfEqualsElements</c>, <c>AdditionOfEqualsElements</c>, <c>MultiplicationOfEqualsElements</c>, the factor probes)
+    /// proved the equality of the operands with the public equality, which calls the business <c>Equals</c>, while the effect
+    /// analysis admits a field read of a non-null constant. A public simplification now compares the two objects by reference: the
+    /// simplified tree keeps the value of the source, evaluated independently of any comparer, and differs from the historical tree.
+    /// The historical tree is still the one of the historical policy (the simplification of the public comparer), pinned here: the
+    /// public relation keeps conflating the reads, as a comparison.
     /// </summary>
     /// <param name="kind">The kind of access.</param>
     /// <param name="shape">The shape.</param>
-    /// <param name="expected">The simplified tree on <c>master</c>, under every policy.</param>
+    /// <param name="expected">The simplified tree on <c>master</c>, under every policy, still the tree of the historical policy.</param>
     /// <param name="sourceValue">The value of the source.</param>
-    /// <param name="simplifiedValue">The value of the simplified tree.</param>
+    /// <param name="simplifiedValue">The value of the simplified tree on <c>master</c> (wrong), still the value of the historical policy.</param>
     [TestMethod]
     [DataRow("readonlyField", "difference", "0", -1.0, 0.0)]
     [DataRow("readonlyField", "sum", "(2 * value(UtilsTest.Mathematics.Expressions.ExpressionOpaqueConstantEqualityAuditTests+Measurement).Value)", 3.0, 2.0)]
@@ -194,18 +203,22 @@ public class ExpressionOpaqueConstantEqualityAuditTests
     [DataRow("mutableField", "sine", "0", -0.0678264420177852, 0.0)]
     [DataRow("structField", "difference", "0", -1.0, 0.0)]
     [DataRow("structField", "factoring", "(2 * (x * value(UtilsTest.Mathematics.Expressions.ExpressionOpaqueConstantEqualityAuditTests+MeasurementValue).Value))", 9.0, 6.0)]
-    public void BusinessEquality_FieldReads_AreConflated_KnownDefect(string kind, string shape, string expected, double sourceValue, double simplifiedValue)
+    public void BusinessEquality_FieldReads_KeepTheirValues(string kind, string shape, string expected, double sourceValue, double simplifiedValue)
     {
         (Expression first, Expression second) = Pair(kind);
         Expression source = Shape(shape, Access(kind, first), Access(kind, second));
         Assert.AreEqual(sourceValue, Evaluate(source), 1e-12, "source");
 
+        Assert.AreNotEqual(sourceValue, simplifiedValue, "the defect of master: the value changes");
         foreach (ExpressionSimplifierOptions policy in Policies)
         {
             Expression simplified = new ExpressionSimplifier { Options = policy }.Simplify(source);
-            Assert.AreEqual(expected, simplified.ToString(), policy.ToString());
-            Assert.AreEqual(simplifiedValue, Evaluate(simplified), 1e-12, policy.ToString());
-            Assert.AreNotEqual(sourceValue, simplifiedValue, "the defect: the value changes");
+            Assert.AreEqual(sourceValue, Evaluate(simplified), 1e-12, "corrected: " + simplified + " " + policy);
+            Assert.AreNotEqual(expected, simplified.ToString(), policy.ToString());
+
+            Expression historical = HistoricalComparisonPolicy.Simplify(source, policy);
+            Assert.AreEqual(expected, historical.ToString(), "the historical policy: " + policy);
+            Assert.AreEqual(simplifiedValue, Evaluate(historical), 1e-12, policy.ToString());
         }
     }
 
@@ -280,7 +293,7 @@ public class ExpressionOpaqueConstantEqualityAuditTests
     }
 
     /// <summary>
-    /// The comparison domains of <c>master</c>: the public comparer (and the rules, which use it) calls the business equality and
+    /// The comparison domains of <c>master</c>, kept by mission OCE-I for the public comparer: it calls the business equality and
     /// hash of the values; the raw structural equality of the additive grouping compares them by reference and hashes them by
     /// identity, so it never conflates two distinct objects, and stays reflexive on one object.
     /// </summary>

@@ -71,11 +71,14 @@ public partial class ExpressionSimplifier
     /// magnitude of their coefficient and cancels them by their value sign (<see cref="DualGroupingEqualityComparer"/>, review P2.2).
     /// </para>
     /// <para>
-    /// <b>User code (review P1.2).</b> An operation that can run user code (<see cref="ExpressionResourceBudget.UserCodeReachable"/>:
-    /// its input holds a constant whose comparison may call user code) keeps the historical canonicalization, nested operations
-    /// included: every mechanism of the convention declines in it, so the user calls the engine makes, their order, their
-    /// arguments and their exceptions are those of <c>master</c>. The decision is made at the first term the convention would
-    /// rewrite or reorder, so an operation without such a term never walks its input.
+    /// <b>User code (review P1.2, mission OCE-I).</b> An operation that can run user code its policy reaches
+    /// (<see cref="ExpressionResourceBudget.UserCodeReachable"/>) keeps the historical canonicalization, nested operations of its policy
+    /// included: every mechanism of the convention declines in it. In an operation of the public comparer (historical policy) that is
+    /// any user code, the equality of a constant included, so the user calls, their order, their arguments and their exceptions are
+    /// those of <c>master</c>. In a simplification (algebraic policy, OCE-I) the decisions compare opaque values by reference, so only
+    /// the user code that remains counts: the conversion of a numeric-like value, a foreign reflection object, an extension or unknown
+    /// node; an opaque constant whose only user code is its equality no longer suspends the convention. The decision is made at the
+    /// first term the convention would rewrite or reorder, so an operation without such a term never walks its input.
     /// </para>
     /// <para>
     /// <b>A term left alone.</b> The convention applies whatever the number of terms left: <c>0 - (2 * x)</c> gives <c>-2 * x</c>.

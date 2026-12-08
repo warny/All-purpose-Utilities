@@ -14,7 +14,9 @@ namespace Utils.Mathematics.Expressions
     /// <b>What is memoized.</b> Only the result of <see cref="ExpressionComparer.SimplifyForComparison(Expression)"/>,
     /// i.e. one complete, successful simplification of a candidate operand by the shared exact built-in
     /// comparer simplifier. The structural comparison that follows
-    /// (<see cref="ExpressionComparer.StructuralEqualsAfterSimplification"/>) is never memoized or replaced.
+    /// (<see cref="ExpressionComparer.RuleCandidatesEqualAfterSimplification"/>, <see cref="ExpressionComparer.PublicStructuralEqualsAfterSimplification"/>)
+    /// is never memoized or replaced. Every memo belongs to one public operation, hence to one comparison policy (mission OCE-I):
+    /// a public operation of another policy detaches it.
     /// </para>
     /// <para>
     /// <b>Session boundary.</b> A comparison session is one outermost comparer simplification on the current

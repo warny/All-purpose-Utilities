@@ -5507,7 +5507,7 @@ of the user calls are the contract; the loss of the gains on the opaque families
 form on such a constant are accepted for now. The classification was completed (numeric-like and convertible values, foreign
 reflection objects), the walk made linear on shared member bindings, and the decision made lazy and shared (§29.14.10).
 
-### Opaque constants — comparison architecture (audit done, integration awaiting arbitration)
+### Opaque constants — comparison architecture (audit done, D1g integrated by mission OCE-I)
 
 **Audit, mission OCE (2026-12-03).** Branch `audit/expression-opaque-constant-equality`, base `8f028180`; record
 `docs/expressions/OpaqueConstantEqualityArchitecture.md`, summary `docs/expressions/SimplifierFlatten.md` §30; experimental variants
@@ -5519,6 +5519,18 @@ constants by reference and make no user call, the public comparer keeps its hist
 operations is restricted to conversions, foreign reflection and extension or unknown nodes; the refinement `p` is conditional
 (`decimal` scale observable), A rejected, no approved-equality API. `e`, `o`, `r`, `z` become polynomial (`z` costs its safe control).
 Next: the integration pull request (plan: §12.3 of the record). L-6 and L-7 stay open until it is merged.
+
+**Integration, mission OCE-I (2026-12-04).** Branch `fix/expression-algebraic-constant-equality`, base `46490af6`; summary
+`docs/expressions/SimplifierFlatten.md` §31, record §13 of `OpaqueConstantEqualityArchitecture.md`. Internal
+`ExpressionComparisonPolicy` (public legacy, raw grouping, algebraic) on the one structural engine, selected per public operation from
+its owner and restored on exit; the four algebraic sites use the algebraic relation (opaque values by reference, foreign metadata
+refused, identity fast path trusted only for the exact simplifier and an input without foreign metadata); the guard is categorized
+(value equality, conversion, foreign metadata, opaque node) and inherited across policies by category only; `p` not integrated.
+Measured: 0 wrong of 207 (42 on `master`), 0 user call in simplifications over the 171 scenarios (43,343), public comparer
+unchanged (16,321 calls, as D1g; `Equals(m1.Value - m2.Value, 0)` still `true`), every family counter equal to D1g (`z16` 3,110 =
+`k16`, `o10` 1,395, `r32` 43,419), S5 anomaly sets equal to D1g. Once merged: **L-6 resolved** for the opaque heads `z` and `e` (`k`
+and `n` were already polynomial), **L-7 resolved** for simplifications (`o`, `r`: no user call, polynomial); the public comparer keeps
+its historical relation and its exponential user calls on such chains (a documented limit, not resolved).
 
 The initial scope of the mission:
 

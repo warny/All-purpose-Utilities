@@ -34,6 +34,14 @@ public class ExpressionSimplifierDualSignConventionReviewTests
     /// <returns>The result.</returns>
     private static Expression S(Expression expression) => new ExpressionSimplifier().Simplify(expression);
 
+    /// <summary>
+    /// Simplifies under the historical comparison policy (<see cref="HistoricalComparisonPolicy"/>, mission OCE-I): the simplification
+    /// of the public comparer, whose guard keeps every category of user code, the value equalities included.
+    /// </summary>
+    /// <param name="expression">The expression.</param>
+    /// <returns>The simplified expression.</returns>
+    private static Expression H(Expression expression) => HistoricalComparisonPolicy.Simplify(expression);
+
     /// <summary>Formats with the engine's safe formatter.</summary>
     /// <param name="expression">The expression.</param>
     /// <returns>The text.</returns>
@@ -662,8 +670,13 @@ public class ExpressionSimplifierDualSignConventionReviewTests
 
         var user = new UserEquality();
         Expression guarded = Chain(user, new UserEquality());
-        Assert.AreEqual(HistoricalSignConvention.Run(() => Text(S(Chain(user, new UserEquality())))), Text(S(guarded)));
-        StringAssert.Contains(Text(S(guarded)), "0 - (4 * x)");
+        Assert.AreEqual(HistoricalSignConvention.Run(() => Text(H(Chain(user, new UserEquality())))), Text(H(guarded)));
+        StringAssert.Contains(Text(H(guarded)), "0 - (4 * x)");
+
+        // Mission OCE-I: a public simplification calls no value equality, so its guard does not count one: the same chain takes the
+        // convention there; a value that may run user code when converted still suspends it.
+        StringAssert.Contains(Text(S(guarded)), "-4 * x");
+        StringAssert.Contains(Text(S(Chain(new System.Numerics.BigInteger(5), new UserEquality()))), "0 - (4 * x)");
 
         Expression plain = Chain(new PlainValue(), new PlainValue());
         StringAssert.Contains(Text(S(plain)), "-4 * x");
@@ -674,7 +687,7 @@ public class ExpressionSimplifierDualSignConventionReviewTests
         ExpressionSimplifier.MetadataStatistics = statistics;
         try
         {
-            S(Chain(new UserEquality(), new UserEquality()));
+            H(Chain(new UserEquality(), new UserEquality()));
         }
         finally
         {
@@ -698,22 +711,45 @@ public class ExpressionSimplifierDualSignConventionReviewTests
         string historical = HistoricalSignConvention.Run(() => Text(S(plain)));
         Assert.AreNotEqual(dual, historical);
 
+        // Mission OCE-I: only an operation of the public comparer still calls the constants' equality, so the re-entrant call is
+        // made from its simplification (historical policy). The public simplification started by that user code is algebraic: a
+        // decision of another policy is never shared, and its link to the enclosing decision only counts the categories of the
+        // algebraic policy, which a value equality is not; it takes the convention (on master it got the historical form).
         var observed = new List<string>();
         var reentrant = new ReentrantValue(() => observed.Add(Text(S(plain))));
-        S(Expression.Subtract(Expression.Subtract(M(K(100), Carrier(reentrant)), M(K(3), Carrier(new ReentrantValue(null)))), M(K(4), X)));
+        H(Expression.Subtract(Expression.Subtract(M(K(100), Carrier(reentrant)), M(K(3), Carrier(new ReentrantValue(null)))), M(K(4), X)));
+        Assert.IsTrue(observed.Count > 0, "the constant was compared");
+        CollectionAssert.AreEqual(Enumerable.Repeat(dual, observed.Count).ToArray(), observed);
+
+        // When the enclosing input also holds a value that may run user code when converted (a category of the algebraic policy),
+        // the link suspends the convention of the nested public simplification: the historical form.
+        observed.Clear();
+        H(Expression.Subtract(Expression.Subtract(M(K(100), Carrier(reentrant)), M(K(3), Carrier(new ReentrantValue(null)))), M(K(4), Carrier(new System.Numerics.BigInteger(7)))));
         Assert.IsTrue(observed.Count > 0, "the constant was compared");
         CollectionAssert.AreEqual(Enumerable.Repeat(historical, observed.Count).ToArray(), observed);
 
-        // A derived simplifier: its nested public calls decide on their own input.
-        var derived = new NestingSimplifier(plain, Expression.Subtract(M(K(2), Carrier(new UserEquality())), M(K(3), Y)));
+        // A derived simplifier: its nested public calls decide on their own input. A value equality is not user code an algebraic
+        // operation reaches (OCE-I), so the tree holding one takes the convention like the plain one; a convertible value keeps the
+        // historical form.
+        Expression userTree = Expression.Subtract(M(K(2), Carrier(new UserEquality())), M(K(3), Y));
+        var derived = new NestingSimplifier(plain, userTree);
         derived.Simplify(Expression.Add(Q, W));
         Assert.AreEqual(dual, derived.PlainResult);
-        Assert.AreEqual(HistoricalSignConvention.Run(() => Text(S(Expression.Subtract(M(K(2), Carrier(new UserEquality())), M(K(3), Y))))), derived.UserResult);
+        Assert.AreEqual(Text(S(userTree)), derived.UserResult);
+        Assert.AreNotEqual(HistoricalSignConvention.Run(() => Text(S(userTree))), derived.UserResult);
+        Expression convertibleTree = Expression.Subtract(M(K(2), Carrier(new System.Numerics.BigInteger(3))), M(K(3), Y));
+        var convertible = new NestingSimplifier(plain, convertibleTree);
+        convertible.Simplify(Expression.Add(Q, W));
+        Assert.AreEqual(HistoricalSignConvention.Run(() => Text(S(convertibleTree))), convertible.UserResult);
 
-        // A derived simplifier whose own input may run user code: its nested plain call is linked to that decision (historical form).
+        // A derived simplifier whose own input may run user code of the algebraic categories (a convertible value): its nested plain
+        // call is linked to that decision (historical form); a value equality alone no longer links it.
         var guarded = new NestingSimplifier(plain, plain);
-        guarded.Simplify(Expression.Subtract(Expression.Subtract(M(K(100), Carrier(new UserEquality())), M(K(3), Carrier(new UserEquality()))), M(K(4), X)));
+        guarded.Simplify(Expression.Subtract(Expression.Subtract(M(K(100), Carrier(new System.Numerics.BigInteger(9))), M(K(3), Carrier(new UserEquality()))), M(K(4), X)));
         Assert.AreEqual(historical, guarded.PlainResult);
+        var unguarded = new NestingSimplifier(plain, plain);
+        unguarded.Simplify(Expression.Subtract(Expression.Subtract(M(K(100), Carrier(new UserEquality())), M(K(3), Carrier(new UserEquality()))), M(K(4), X)));
+        Assert.AreEqual(dual, unguarded.PlainResult);
     }
 
     /// <summary>A value whose <see cref="Equals(object?)"/> runs a callback (re-entrant user code).</summary>

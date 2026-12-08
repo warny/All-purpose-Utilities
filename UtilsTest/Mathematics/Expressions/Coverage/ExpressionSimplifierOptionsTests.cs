@@ -739,19 +739,27 @@ public class ExpressionSimplifierOptionsTests
         Expression tree = Expression.Add(Expression.Multiply(Inert(new LoggingConstant("a", log)), X), Expression.Multiply(Inert(new LoggingConstant("a", log)), X));
         Expression twin = Expression.Subtract(Expression.Add(Inert(new LoggingConstant("c", log)), Inert(new LoggingConstant("c", log))), Inert(new LoggingConstant("d", log)));
 
+        // Mission OCE-I: only the historical policy (the simplification of the public comparer) calls the constants' equality, so
+        // the calls are compared there (HistoricalComparisonPolicy, with each policy's options); a public simplification makes none
+        // under any policy, and its results agree across policies as well.
         foreach (Expression source in new[] { tree, twin })
         {
             log.Clear();
-            Expression reference = new ExpressionSimplifier().Simplify(source);
+            Expression reference = HistoricalComparisonPolicy.Simplify(source);
             string[] expectedCalls = [.. log];
             string expected = EtcAuditSupport.Print(reference);
-            Assert.IsTrue(expectedCalls.Length > 0, "the corpus runs user code during simplification");
+            Assert.IsTrue(expectedCalls.Length > 0, "the corpus runs user code during a historical simplification");
+            string algebraic = EtcAuditSupport.Print(new ExpressionSimplifier().Simplify(source));
             foreach (ExpressionSimplifierOptions options in AllPolicies())
             {
                 log.Clear();
-                Expression result = new ExpressionSimplifier { Options = options }.Simplify(source);
+                Expression result = HistoricalComparisonPolicy.Simplify(source, options);
                 CollectionAssert.AreEqual(expectedCalls, log, options.ToString());
                 Assert.AreEqual(expected, EtcAuditSupport.Print(result), options.ToString());
+
+                log.Clear();
+                Assert.AreEqual(algebraic, EtcAuditSupport.Print(new ExpressionSimplifier { Options = options }.Simplify(source)), options.ToString());
+                Assert.AreEqual(0, log.Count, options.ToString());
             }
         }
     }
@@ -850,14 +858,16 @@ public class ExpressionSimplifierOptionsTests
         var first = new LoggingConstant("c", log);
         var second = new LoggingConstant("c", log);
         Expression outer = Expression.Add(Expression.Multiply(Inert(first), X), Expression.Multiply(Inert(second), X));
-        string outerExpected = Render(new ExpressionSimplifier().Simplify(outer));
+        string outerExpected = Render(HistoricalComparisonPolicy.Simplify(outer));
 
+        // Mission OCE-I: the re-entrant call is made from the equality of a constant, which only the historical policy calls (the
+        // simplification of the public comparer, HistoricalComparisonPolicy); the nested public simplification keeps its own policy.
         foreach (ExpressionSimplifierOptions options in AllPolicies())
         {
             var nested = new ExpressionSimplifier { Options = options with { AggressiveSimplification = !options.AggressiveSimplification } };
             first.OnEquals = second.OnEquals = () => innerResults.Add(Render(nested.Simplify(inner)));
             innerResults.Clear();
-            Assert.AreEqual(outerExpected, Render(new ExpressionSimplifier { Options = options }.Simplify(outer)), options.ToString());
+            Assert.AreEqual(outerExpected, Render(HistoricalComparisonPolicy.Simplify(outer, options)), options.ToString());
             Assert.IsTrue(innerResults.Count > 0, "the outer simplification compares the constants: " + options);
             Assert.IsTrue(innerResults.All(r => r == innerExpected), options.ToString());
         }
