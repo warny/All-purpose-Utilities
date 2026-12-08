@@ -37,6 +37,17 @@
         {' },
         @{ Id = 'M26-positive-decision-shared'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionResourceBudget.cs'; Old = 'if (enclosing is not null && enclosingPolicy == policy && root is null && secondRoot is null)'; New = 'if (enclosing is not null && enclosingPolicy == policy && ((root is null && secondRoot is null) || enclosing.IsKnownPossible(GuardRisks(policy))))' },
         @{ Id = 'M27-foreign-parameter-type-accepted'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionComparer.cs'; Old = '            if (context.Policy == ExpressionComparisonPolicy.Algebraic && (ExpressionUserCodeReach.IsForeign(xp.Type) || ExpressionUserCodeReach.IsForeign(yp.Type)))'; New = '            if (false)' },
+        @{ Id = 'M28-type-memo-not-kept'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionUserCodeReach.cs'; Old = '            memo ??= new TypeReadRiskMemo();'; New = '            memo = new TypeReadRiskMemo();' },
+        @{ Id = 'M29-element-type-rule-ignored'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionUserCodeReach.cs'; Old = '            if (chain[i] is IndexExpression && suffix.EndTypeForeign)'; New = '            if (false && chain[i] is IndexExpression && suffix.EndTypeForeign)' },
+        @{ Id = 'M30-decision-answers-not-recorded'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionResourceBudget.cs'; Old = '                if (decision._parent is null) continue;
+                (possible ?'; New = '                if (decision._parent is not null) continue;
+                (possible ?' },
+        @{ Id = 'M31-known-possible-recursive'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionResourceBudget.cs'; Old = '            for (UserCodeDecision? decision = this; decision is not null; decision = decision._parent)
+            {
+                if (decision.IsKnownPossibleHere(risks)) return true;
+            }
+
+            return false;'; New = '            return IsKnownPossibleHere(risks) || (_parent is not null && _parent.IsKnownPossible(risks));' },
         @{ Id = 'M21-algebraic-falls-back-to-public'; Variant = 'integrated-D1g'; File = 'Utils\Expressions\ExpressionResourceBudget.cs'; Old = '            ?? throw new InvalidOperationException("A rule comparison must run inside an expression operation, which selects its comparison policy.");'; New = '            ?? ExpressionComparisonPolicy.PublicLegacy;' }
     )
 }

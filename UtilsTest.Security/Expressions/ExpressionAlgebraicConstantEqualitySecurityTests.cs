@@ -679,6 +679,202 @@ public class ExpressionAlgebraicConstantEqualitySecurityTests
         }
     }
 
+    /// <summary>
+    /// OCE-I review P9: the resolution of computed types (<c>TypeReadRisk</c>) inspects each node of the chains at most once per walk and
+    /// per comparison. Before the review a chain of n nested blocks cost n(n+1)/2 steps for n visits (80,601 steps for 401 nodes at
+    /// n = 400; 161,200 in the algebraic comparison of two copies; 321,601 on a DAG of conditionals over shared blocks). Nested blocks,
+    /// conditionals, coalescings and a DAG at two sizes: the steps stay within twice the distinct nodes (walk) and four times the nodes
+    /// per side (comparison), and double when the size doubles.
+    /// </summary>
+    [TestMethod]
+    public void TypeResolution_IsLinearOnChains()
+    {
+        ParameterExpression nullable = Expression.Parameter(typeof(double?), "n");
+        Expression Blocks(int n) { Expression e = X; for (int i = 0; i < n; i++) e = Expression.Block(X, e); return e; }
+        Expression Conditionals(int n) { Expression e = X; for (int i = 0; i < n; i++) e = Expression.Condition(Expression.Constant(true), e, X); return e; }
+        // One constant node for both copies: two boxes of 1.0 declared double? are two opaque values for the algebraic relation.
+        Expression one = Expression.Constant(1.0, typeof(double?));
+        Expression Coalescings(int n) { Expression e = one; for (int i = 0; i < n; i++) e = Expression.Coalesce(nullable, e); return e; }
+        Expression Dag(int n) { Expression e = X; for (int i = 0; i < n; i++) { Expression shared = Expression.Block(e); e = Expression.Condition(Expression.Constant(true), shared, shared); } return e; }
+        var families = new (string Name, Func<int, Expression> Make, bool Compare)[] { ("blocks", Blocks, true), ("conditionals", Conditionals, true), ("coalescings", Coalescings, true), ("dag", Dag, false) };
+
+        foreach ((string name, Func<int, Expression> make, bool compare) in families)
+        {
+            long previousSteps = 0;
+            foreach (int n in new[] { 200, 400 })
+            {
+                var statistics = new SimplificationMetadataStatistics();
+                ExpressionSimplifier.MetadataStatistics = statistics;
+                long walkSteps, compareSteps = 0;
+                try
+                {
+                    Expression tree = make(n);
+                    _ = ExpressionUserCodeReach.Scan(tree, ExpressionUserCodeRisk.All, out bool complete);
+                    Assert.IsTrue(complete);
+                    walkSteps = statistics.TypeReadRiskSteps;
+                    Assert.IsTrue(walkSteps <= 2 * statistics.UserCodeReachVisits + 2, $"{name} {n}: {walkSteps} steps for {statistics.UserCodeReachVisits} visits");
+                    if (compare)
+                    {
+                        statistics.TypeReadRiskSteps = 0;
+                        Expression copy = make(n);
+                        Assert.IsTrue(ExpressionResourceBudget.Run(ExpressionResourceLimits.Unlimited, new ExpressionSimplifier(), null, null, (tree, copy), static s => ExpressionComparer.RuleCandidatesEqualAfterSimplification(s.tree, s.copy)));
+                        compareSteps = statistics.TypeReadRiskSteps;
+                        Assert.IsTrue(compareSteps <= 4L * (n + 2), $"{name} {n}: {compareSteps} comparison steps");
+                    }
+                }
+                finally
+                {
+                    ExpressionSimplifier.MetadataStatistics = null;
+                }
+
+                if (previousSteps > 0) Assert.IsTrue(walkSteps <= 2.2 * previousSteps, $"{name}: {previousSteps} -> {walkSteps}");
+                previousSteps = walkSteps;
+            }
+        }
+    }
+
+    /// <summary>A user type object for an array type whose element-type query throws once armed (a declared type of a parameter).</summary>
+    /// <param name="arrayType">The array type it delegates to.</param>
+    private sealed class HostileArrayType(Type arrayType) : TypeDelegator(arrayType)
+    {
+        /// <summary>Gets or sets whether the element-type query throws.</summary>
+        public bool Armed { get; set; }
+
+        /// <summary>Gets the number of element-type queries made while armed.</summary>
+        public int ArmedCalls { get; private set; }
+
+        /// <inheritdoc/>
+        public override int GetArrayRank() => 1;
+
+        /// <inheritdoc/>
+        public override Type? GetElementType()
+        {
+            if (Armed)
+            {
+                ArmedCalls++;
+                throw new InvalidOperationException("The element type of a hostile type object was read.");
+            }
+
+            return base.GetElementType();
+        }
+    }
+
+    /// <summary>
+    /// OCE-I review P9.4: the type of an array access is computed with <see cref="Type.GetElementType"/> on the type of its operand; when
+    /// that operand's type is a foreign type object (here a parameter of a hostile array type, also behind a block), the call is user
+    /// code. The classification reports foreign metadata for the access without making the call, keeps the conversion of a safe child,
+    /// the algebraic relation refuses the access, and the memo of a chain resolved first from its middle still applies the rule above it.
+    /// </summary>
+    [TestMethod]
+    public void ArrayAccess_OverAForeignArrayType_IsNeverAskedItsElementType()
+    {
+        var hostile = new HostileArrayType(typeof(double[]));
+        ParameterExpression array = Expression.Parameter(hostile, "a");
+        Expression direct = Expression.ArrayAccess(array, Expression.Constant(0));
+        Expression middle = Expression.Block(array);
+        Expression throughBlock = Expression.ArrayAccess(middle, Expression.Constant(0));
+        Expression tree = Expression.Block(Term(2, new System.Numerics.BigInteger(3)), Expression.Block(direct, throughBlock));
+        hostile.Armed = true;
+
+        foreach (ExpressionUserCodeRisk asked in new[] { ExpressionUserCodeRisk.All, ExpressionUserCodeRisk.Algebraic, ExpressionUserCodeRisk.ForeignMetadata })
+        {
+            Assert.AreNotEqual(ExpressionUserCodeRisk.None, ExpressionUserCodeReach.Scan(tree, asked, out _) & asked, asked.ToString());
+        }
+
+        Assert.IsTrue(ExpressionUserCodeReach.MayReachUserCode(tree, ExpressionUserCodeRisk.Conversion));
+        Assert.AreEqual(ExpressionUserCodeRisk.ForeignMetadata, ExpressionUserCodeReach.TypeReadRisk(direct));
+        ExpressionUserCodeReach.TypeReadRiskMemo? memo = null;
+        Assert.AreEqual(ExpressionUserCodeRisk.None, ExpressionUserCodeReach.TypeReadRisk(middle, ref memo), "the block's type is the foreign type object itself, read without any call");
+        Assert.AreEqual(ExpressionUserCodeRisk.ForeignMetadata, ExpressionUserCodeReach.TypeReadRisk(throughBlock, ref memo), "the access above a memoized block still asks the element type");
+        Assert.IsFalse(Within(new ExpressionSimplifier(), null, () => ExpressionComparer.RuleCandidatesEqualAfterSimplification(direct, direct)));
+        Assert.AreEqual(0, hostile.ArmedCalls);
+    }
+
+    /// <summary>
+    /// OCE-I review P10: a chain of 100,000 linked decisions resolved on a 256 KB stack, iteratively: no positive answer, a positive one
+    /// near the bottom, one at the far end, a category no decision holds, the answers recorded along the chain (a repeated question
+    /// stops at once), linear work per new category set (<c>DecisionChainSteps</c>), the own inputs of each decision walked once.
+    /// </summary>
+    [TestMethod]
+    public void DecisionChains_AreResolvedIterativelyAndLinearly()
+    {
+        const int Depth = 100_000;
+        Expression plain = Expression.Add(X, Expression.Constant(1.0));
+        Expression conversion = Expression.Add(X, Term(2, new System.Numerics.BigInteger(3)));
+        Expression value = Expression.Add(X, Term(2, new BusinessValue(1)));
+        string? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                failure = CheckChains(Depth, plain, conversion, value);
+            }
+            catch (Exception exception)
+            {
+                failure = exception.ToString();
+            }
+        }, 256 * 1024);
+        thread.Start();
+        Assert.IsTrue(thread.Join(TimeSpan.FromMinutes(2)));
+        Assert.IsNull(failure, failure);
+    }
+
+    /// <summary>The body of <see cref="DecisionChains_AreResolvedIterativelyAndLinearly"/>, run on a small stack.</summary>
+    /// <param name="depth">The depth of the chains.</param>
+    /// <param name="plain">An input without risk.</param>
+    /// <param name="conversion">An input with a conversion.</param>
+    /// <param name="value">An input with a value equality.</param>
+    /// <returns><see langword="null"/>, or the first failure.</returns>
+    private static string? CheckChains(int depth, Expression plain, Expression conversion, Expression value)
+    {
+        ExpressionResourceBudget.UserCodeDecision Chain(Expression bottomInput, Expression? farInput, int nearPosition)
+        {
+            ExpressionResourceBudget.UserCodeDecision? decision = null;
+            for (int i = 0; i < depth; i++)
+            {
+                Expression input = i == 0 && farInput is not null ? farInput : i == depth - 1 - nearPosition ? bottomInput : plain;
+                decision = new ExpressionResourceBudget.UserCodeDecision(input, null, decision);
+            }
+
+            return decision!;
+        }
+
+        var statistics = new SimplificationMetadataStatistics();
+        ExpressionSimplifier.MetadataStatistics = statistics;
+        try
+        {
+            ExpressionResourceBudget.UserCodeDecision none = Chain(plain, null, 0);
+            if (none.Resolve(ExpressionUserCodeRisk.Algebraic)) return "no risk: positive";
+            if (statistics.DecisionChainSteps > 2L * depth + 2) return "no risk: " + statistics.DecisionChainSteps + " steps";
+            if (statistics.UserCodeReachScans != depth) return "no risk: " + statistics.UserCodeReachScans + " walks";
+            long before = statistics.DecisionChainSteps;
+            if (none.Resolve(ExpressionUserCodeRisk.Algebraic) || statistics.DecisionChainSteps - before != 1) return "no risk: the negative answer is not recorded";
+            if (none.Resolve(ExpressionUserCodeRisk.ValueEquality)) return "no risk: another category positive";
+            if (none.IsKnownPossible(ExpressionUserCodeRisk.ForeignMetadata)) return "no risk: known possible over the whole chain";
+
+            statistics.DecisionChainSteps = 0;
+            ExpressionResourceBudget.UserCodeDecision near = Chain(conversion, null, 1);
+            if (!near.Resolve(ExpressionUserCodeRisk.Algebraic) || statistics.DecisionChainSteps > 2L * depth + 2) return "near: " + statistics.DecisionChainSteps + " steps";
+
+            statistics.DecisionChainSteps = 0;
+            ExpressionResourceBudget.UserCodeDecision far = Chain(plain, conversion, 0);
+            if (!far.Resolve(ExpressionUserCodeRisk.Conversion)) return "far: not found";
+            if (far.Resolve(ExpressionUserCodeRisk.ForeignMetadata)) return "far: foreign metadata invented";
+            if (!far.Resolve(ExpressionUserCodeRisk.All)) return "far: All";
+            if (statistics.DecisionChainSteps > 6L * depth) return "far: " + statistics.DecisionChainSteps + " steps for three category sets";
+            before = statistics.DecisionChainSteps;
+            if (!far.IsKnownPossible(ExpressionUserCodeRisk.Conversion) || !far.Resolve(ExpressionUserCodeRisk.Conversion) || statistics.DecisionChainSteps - before != 1) return "far: the positive answer is not recorded";
+
+            ExpressionResourceBudget.UserCodeDecision mixed = Chain(value, conversion, 2);
+            if (!mixed.Resolve(ExpressionUserCodeRisk.ValueEquality) || !mixed.Resolve(ExpressionUserCodeRisk.Conversion) || mixed.Resolve(ExpressionUserCodeRisk.ForeignMetadata)) return "mixed: wrong category";
+            return null;
+        }
+        finally
+        {
+            ExpressionSimplifier.MetadataStatistics = null;
+        }
+    }
+
     /// <summary>A derived simplifier whose finalization starts a public comparison under tight limits, then one that throws.</summary>
     private sealed class HookSimplifier : ExpressionSimplifier
     {
