@@ -70,7 +70,10 @@ public partial class ExpressionSimplifier
     /// <c>k ≥ 1</c> nodes is replaced by one node), so a nested extraction never meets the same pair again, with no history and no
     /// loop. At most <see cref="CoefficientExtractionDepth"/> extractions are nested; each makes at most the five comparisons of the
     /// rule. The admission reads node types and the provenance of the operator (<see cref="IsOrdinaryBinaryArithmetic(BinaryExpression)"/>)
-    /// before any comparison, so a pair without a product costs a few type tests and no traversal. A coefficient <c>-(u) - v</c> (the
+    /// before any comparison, so a pair without a product costs a few type tests and no traversal, and a pair with a product a walk of
+    /// at most <see cref="ExtractionNodes"/> + 1 nodes (<see cref="HasFewExtractionNodes"/>): a larger pair keeps the historical
+    /// coefficient, so the comparisons an extraction adds work on bounded operands and a coefficient growing level by level costs a
+    /// constant per factoring. Then the user-code guard, then the F3 refusal, then the rule. A coefficient <c>-(u) - v</c> (the
     /// orientation F of a negative factor) is <c>-(u + v)</c>: <c>u + v</c> is extracted and negated (<see cref="BuildNegation"/>),
     /// as the canonicalization negates a coefficient whose terms are all subtracted.
     /// </para>
