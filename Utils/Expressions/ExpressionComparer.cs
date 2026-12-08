@@ -496,7 +496,8 @@ public class ExpressionComparer : IEqualityComparer<Expression>
         // a member, an index, a creation, an initialization, a conditional, a block, an assignment, a coalescing): under the algebraic
         // relation a pair whose type would be computed from foreign metadata or an opaque node is refused before that read.
         if (context.Policy == ExpressionComparisonPolicy.Algebraic
-            && (ExpressionUserCodeReach.TypeReadRisk(x) != ExpressionUserCodeRisk.None || ExpressionUserCodeReach.TypeReadRisk(y) != ExpressionUserCodeRisk.None))
+            && (ExpressionUserCodeReach.TypeReadRisk(x, ref context.TypeMemo) != ExpressionUserCodeRisk.None
+                || ExpressionUserCodeReach.TypeReadRisk(y, ref context.TypeMemo) != ExpressionUserCodeRisk.None))
         {
             return CountForeignRefusal();
         }
@@ -1686,6 +1687,12 @@ public class ExpressionComparer : IEqualityComparer<Expression>
         /// simplification (opaque values by reference, foreign metadata refused).
         /// </summary>
         public ExpressionComparisonPolicy Policy { get; }
+
+        /// <summary>
+        /// The memo of the type chains this comparison resolved under the algebraic relation (OCE-I review P9), created at its first chain
+        /// of more than one node: each node of a chain is inspected at most once per comparison.
+        /// </summary>
+        public ExpressionUserCodeReach.TypeReadRiskMemo? TypeMemo;
 
         /// <summary>Initializes a new, empty <see cref="ParameterBindingContext"/>.</summary>
         /// <param name="policy">The value of <see cref="Policy"/>.</param>

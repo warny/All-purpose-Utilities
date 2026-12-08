@@ -241,8 +241,13 @@ internal static class ExpressionResourceBudget
     /// <remarks>
     /// The inputs are walked lazily (<see cref="ExpressionUserCodeReach.Scan"/>): a walk stops at the first risk of the categories
     /// asked, and records every risk met on the way; a complete walk decides every category at once. The inputs are released once
-    /// every category is decided. The answers of the linked decision are asked with the same categories, so a link never transmits an
-    /// answer about other categories.
+    /// every category is decided. A decision belongs to one public operation bringing inputs (OCE-I review P2); it is linked to the
+    /// decision of the operation it is nested in, whose answers are asked with the same categories, so a link never transmits an
+    /// answer about other categories, and a positive answer for one category never stands for the absence of another. A chain of
+    /// linked decisions is resolved iteratively (OCE-I review P10): the answers already known along it first, then the own inputs of
+    /// each decision, nearest first, each walked at most once per category set; the answer is recorded on every decision it was made
+    /// for, so a chain of depth d costs O(d) steps per new category set (<c>DecisionChainSteps</c>) and a repeated question O(1) at
+    /// the decision asked.
     /// </remarks>
     internal sealed class UserCodeDecision
     {
@@ -287,11 +292,25 @@ internal static class ExpressionResourceBudget
 
         /// <summary>Gets whether the decision is already known positive for <paramref name="risks"/> (without making it).</summary>
         /// <param name="risks">The categories that count.</param>
-        /// <returns><see langword="true"/> when a risk of <paramref name="risks"/> is already known to be reachable.</returns>
+        /// <returns><see langword="true"/> when a risk of <paramref name="risks"/> is already known to be reachable, by this decision or a
+        /// decision it is linked to.</returns>
+        /// <remarks>Iterative over the chain of linked decisions (OCE-I review P10): no recursion, whatever its depth.</remarks>
         internal bool IsKnownPossible(ExpressionUserCodeRisk risks)
         {
+            for (UserCodeDecision? decision = this; decision is not null; decision = decision._parent)
+            {
+                if (decision.IsKnownPossibleHere(risks)) return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>Gets whether this decision itself already knows a positive answer for <paramref name="risks"/>.</summary>
+        /// <param name="risks">The categories that count.</param>
+        /// <returns><see langword="true"/> when its own inputs hold one, or a positive answer it recorded proves one.</returns>
+        private bool IsKnownPossibleHere(ExpressionUserCodeRisk risks)
+        {
             if ((_found & risks) != ExpressionUserCodeRisk.None) return true;
-            if (_parent is not null && _parent.IsKnownPossible(risks)) return true;
             if (_positiveSets is { } positives)
             {
                 foreach (ExpressionUserCodeRisk known in positives)
@@ -303,11 +322,12 @@ internal static class ExpressionResourceBudget
             return false;
         }
 
-        /// <summary>Gets whether the decision is already known negative for <paramref name="risks"/>.</summary>
+        /// <summary>Gets whether the decision is already known negative for <paramref name="risks"/>, linked decisions included.</summary>
         /// <param name="risks">The categories that count.</param>
         /// <returns><see langword="true"/> when no risk of <paramref name="risks"/> is reachable.</returns>
         private bool IsKnownImpossible(ExpressionUserCodeRisk risks)
         {
+            if (_parent is null && (_absent & risks) == risks) return true;
             if (_negativeSets is { } negatives)
             {
                 foreach (ExpressionUserCodeRisk known in negatives)
@@ -322,21 +342,63 @@ internal static class ExpressionResourceBudget
         /// <summary>Makes the decision for <paramref name="risks"/>, once, and returns it.</summary>
         /// <param name="risks">The categories that count.</param>
         /// <returns><see langword="true"/> when the operation may run user code of one of these categories.</returns>
+        /// <remarks>
+        /// Iterative over the chain of linked decisions (OCE-I review P10): first the answers already known along the chain, without any
+        /// walk (a positive one ends the search, a negative one bounds it: that decision and the ones above it hold none); then the own
+        /// inputs of each decision below that bound, nearest first, each walked at most once per category set. The answer is recorded
+        /// on every decision of the chain it was made for, so a later question stops at the nearest decision that knows it: a chain of
+        /// depth d costs O(d) steps per new category set, never O(d²).
+        /// </remarks>
         internal bool Resolve(ExpressionUserCodeRisk risks)
         {
-            if (IsKnownPossible(risks)) return true;
-            if (IsKnownImpossible(risks)) return false;
+            Utils.Mathematics.Expressions.SimplificationMetadataStatistics? statistics = Utils.Mathematics.Expressions.ExpressionSimplifier.MetadataStatistics;
+            UserCodeDecision? bound = null;
+            for (UserCodeDecision? decision = this; decision is not null; decision = decision._parent)
+            {
+                if (statistics is not null) statistics.DecisionChainSteps++;
+                if (decision.IsKnownPossibleHere(risks))
+                {
+                    Record(this, decision, risks, possible: true);
+                    return true;
+                }
 
-            // A chain of linked decisions is as deep as the nesting of operations; guard the stack all the same.
-            EnsureStack();
-            if (OwnInputsHold(risks)) return true;
-            if (_parent is null) return false;
+                if (decision.IsKnownImpossible(risks))
+                {
+                    bound = decision;
+                    break;
+                }
+            }
 
-            // The answers of the own inputs are kept by category (_found, _absent); only a linked answer needs a set. The shared
-            // None decision has no link, so it is never written.
-            bool possible = _parent.Resolve(risks);
-            (possible ? _positiveSets ??= [] : _negativeSets ??= []).Add(risks);
-            return possible;
+            for (UserCodeDecision? decision = this; decision is not null && !ReferenceEquals(decision, bound); decision = decision._parent)
+            {
+                if (statistics is not null) statistics.DecisionChainSteps++;
+                if (decision.OwnInputsHold(risks))
+                {
+                    Record(this, decision, risks, possible: true);
+                    return true;
+                }
+            }
+
+            Record(this, bound, risks, possible: false);
+            return false;
+        }
+
+        /// <summary>
+        /// Records an answer on the decisions of the chain from <paramref name="from"/> up to <paramref name="to"/> (exclusive), those
+        /// linked to another decision only: the answers of an unlinked decision are its own categories, kept by <c>_found</c> and
+        /// <c>_absent</c>, so the shared <see cref="None"/> decision is never written.
+        /// </summary>
+        /// <param name="from">The decision the question was asked of.</param>
+        /// <param name="to">The decision where the answer was established (positive) or the bound of the negative one, or <see langword="null"/>.</param>
+        /// <param name="risks">The categories asked.</param>
+        /// <param name="possible">The answer.</param>
+        private static void Record(UserCodeDecision from, UserCodeDecision? to, ExpressionUserCodeRisk risks, bool possible)
+        {
+            for (UserCodeDecision? decision = from; decision is not null && !ReferenceEquals(decision, to); decision = decision._parent)
+            {
+                if (decision._parent is null) continue;
+                (possible ? decision._positiveSets ??= [] : decision._negativeSets ??= []).Add(risks);
+            }
         }
 
         /// <summary>Decides whether the own inputs hold a risk of <paramref name="risks"/>, walking them only when still unknown.</summary>

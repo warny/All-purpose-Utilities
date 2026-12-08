@@ -58,9 +58,21 @@ namespace Utils.Expressions;
 /// element initializer, a switch case, a catch block) is expanded once (a reference set), so the walk is linear in the distinct
 /// objects and the links between them: shared sub-trees, and shared nested member bindings (which hold no expression between two
 /// levels, and made the walk exponential before the review), are visited once. It is iterative, so a deep input cannot exhaust the
-/// stack. It consumes no budget, and is bounded by the input itself: it runs only when a mechanism of the convention needs the
-/// decision, at most once per operation chain that owns an input (the session shares the decision with the operations that inherit
-/// it), and its work is reported by <c>UserCodeReachScans</c> and <c>UserCodeReachVisits</c>.
+/// stack. It consumes no budget, and is bounded by the input itself.
+/// </para>
+/// <para>
+/// <b>Work (mission OCE-I and its reviews).</b> A walk runs only when a decision needs it: every public operation that brings inputs has
+/// a decision of its own (its own inputs are classified, the decisions of the operations it is nested in are consulted, never shared),
+/// and a decision walks its inputs at most once per category set asked, stopping at the first risk of that set; a complete walk decides
+/// every category, so a second question of another set walks again only when the first one stopped early (in practice the guard of
+/// the policy, then the foreign metadata of the identity fast path). The visits of the walk count the distinct objects
+/// (<c>UserCodeReachScans</c>, <c>UserCodeReachVisits</c>). Each node whose type is read first resolves the chain the framework
+/// computes that type from (<see cref="TypeReadRisk(Expression, ref TypeReadRiskMemo?)"/>), with a memo local to the walk, so the
+/// resolutions inspect each node of the chains at most once per walk (<c>TypeReadRiskSteps</c>): the work of a walk is linear in the
+/// distinct objects and the links between them, steps of the chains included. The type is then read from the node itself, by the
+/// framework, whose own computation of a derived type (a block, a conditional, an array access…) follows the same chain again: that
+/// cost, O(depth of the chain) per read, belongs to the framework (every consumer reading <see cref="Expression.Type"/> pays it, the
+/// public comparer included) and is bounded by the validated depth of the input; it is not counted by the engine.
 /// </para>
 /// </remarks>
 internal static class ExpressionUserCodeReach
@@ -180,45 +192,134 @@ internal static class ExpressionUserCodeReach
     /// </remarks>
     internal static ExpressionUserCodeRisk TypeReadRisk(Expression node)
     {
+        TypeReadRiskMemo? memo = null;
+        return TypeReadRisk(node, ref memo);
+    }
+
+    /// <summary>
+    /// <see cref="TypeReadRisk(Expression)"/> with a local memo of the resolutions already made by the same walk or comparison (OCE-I
+    /// review P9): a chain already resolved from one of its nodes is never followed again, so a walk or a comparison inspects each node
+    /// of the chains at most once (before, a chain of n nested blocks cost n(n+1)/2 steps for n visits).
+    /// </summary>
+    /// <param name="node">The node whose type is about to be read.</param>
+    /// <param name="memo">The memo of the walk or comparison, created at the first chain of more than one node (so ordinary nodes, whose
+    /// type is stored or read from their own reflection object, never allocate it).</param>
+    /// <returns>The risk of that read.</returns>
+    /// <remarks>
+    /// <para>
+    /// The chain is followed by type tests and field reads only. Its end is a node whose type is stored or read from its own reflection
+    /// object: the risk of that object (foreign metadata), or of an opaque node, is the risk of every node of the chain. An array access
+    /// computes its type with <see cref="Type.GetElementType"/> on the type of its operand: when the type at the end of the chain is a
+    /// type object foreign to the runtime, that call is user code, so the array access and every node above it on the chain report
+    /// foreign metadata (P9.4). The type at the end of the chain is read only when that end reads no foreign reflection object (a
+    /// stored type, or a runtime method's or member's).
+    /// </para>
+    /// <para>
+    /// The memo is keyed by node reference (<see cref="ReferenceEqualityComparer"/>: no user code, no structural key) and lives for one
+    /// walk or one comparison; every node of a resolved chain records the risk of its own suffix, so a later resolution that reaches it
+    /// stops there.
+    /// </para>
+    /// </remarks>
+    internal static ExpressionUserCodeRisk TypeReadRisk(Expression node, ref TypeReadRiskMemo? memo)
+    {
+        SimplificationMetadataStatistics? statistics = ExpressionSimplifier.MetadataStatistics;
+        if (statistics is not null) statistics.TypeReadRiskCalls++;
         Expression current = node;
+        List<Expression>? chain = null;
+        TypeReadRiskMemo.Entry end;
         while (true)
         {
-            if (ExpressionOpacity.IsOpaque(current)) return ExpressionUserCodeRisk.OpaqueNode;
-            switch (current)
+            if (statistics is not null) statistics.TypeReadRiskSteps++;
+            if (memo is not null && memo.TryGet(current, out end)) break;
+            if (ExpressionOpacity.IsOpaque(current))
             {
-                case MethodCallExpression call:
-                    return Risk(call.Method);
-                case MemberExpression member:
-                    return Risk(member.Member);
-                case IndexExpression index when index.Indexer is { } indexer:
-                    return Risk(indexer);
-                case IndexExpression { Object: { } array }:
-                    current = array;
-                    continue;
-                case NewExpression creation:
-                    return Risk(creation.Constructor);
-                case MemberInitExpression memberInit:
-                    current = memberInit.NewExpression;
-                    continue;
-                case ListInitExpression listInit:
-                    current = listInit.NewExpression;
-                    continue;
-                case ConditionalExpression conditional:
-                    current = conditional.IfTrue;
-                    continue;
-                case BlockExpression block:
-                    current = block.Result;
-                    continue;
-                case BinaryExpression { NodeType: ExpressionType.Assign } assignment:
-                    current = assignment.Left;
-                    continue;
-                case BinaryExpression { NodeType: ExpressionType.Coalesce } coalesce:
-                    current = coalesce.Right;
-                    continue;
-                default:
-                    return ExpressionUserCodeRisk.None;
+                end = new TypeReadRiskMemo.Entry(ExpressionUserCodeRisk.OpaqueNode, false);
+                break;
             }
+
+            Expression? next = current switch
+            {
+                IndexExpression { Indexer: null, Object: { } array } => array,
+                MemberInitExpression memberInit => memberInit.NewExpression,
+                ListInitExpression listInit => listInit.NewExpression,
+                ConditionalExpression conditional => conditional.IfTrue,
+                BlockExpression block => block.Result,
+                BinaryExpression { NodeType: ExpressionType.Assign } assignment => assignment.Left,
+                BinaryExpression { NodeType: ExpressionType.Coalesce } coalesce => coalesce.Right,
+                _ => null,
+            };
+            if (next is null)
+            {
+                end = EndOfChain(current, chain is not null);
+                break;
+            }
+
+            memo ??= new TypeReadRiskMemo();
+            chain = memo.Chain;
+            chain.Add(current);
+            current = next;
         }
+
+        if (chain is null || chain.Count == 0) return end.Risk;
+
+        // Every node of the chain records the risk of its suffix, from the end upwards (an array access adds the risk of the element
+        // type read on a foreign type object).
+        TypeReadRiskMemo.Entry suffix = end;
+        for (int i = chain.Count - 1; i >= 0; i--)
+        {
+            if (chain[i] is IndexExpression && suffix.EndTypeForeign) suffix = suffix with { Risk = suffix.Risk | ExpressionUserCodeRisk.ForeignMetadata };
+            memo!.Set(chain[i], suffix);
+        }
+
+        chain.Clear();
+        return suffix.Risk;
+    }
+
+    /// <summary>The risk at the end of a type chain, and whether the type there is a foreign type object (read only when safe).</summary>
+    /// <param name="end">A node whose type is stored or read from its own reflection object.</param>
+    /// <param name="ofChain">Whether the node ends a chain of more than one node (otherwise its type is not read here: the caller reads
+    /// it once, when the risk is none).</param>
+    /// <returns>The entry of the end.</returns>
+    private static TypeReadRiskMemo.Entry EndOfChain(Expression end, bool ofChain)
+    {
+        ExpressionUserCodeRisk risk = end switch
+        {
+            MethodCallExpression call => Risk(call.Method),
+            MemberExpression member => Risk(member.Member),
+            IndexExpression { Indexer: { } indexer } => Risk(indexer),
+            NewExpression creation => Risk(creation.Constructor),
+            _ => ExpressionUserCodeRisk.None,
+        };
+        return new TypeReadRiskMemo.Entry(risk, ofChain && risk == ExpressionUserCodeRisk.None && IsForeign(end.Type));
+    }
+
+    /// <summary>
+    /// The local memo of <see cref="TypeReadRisk(Expression, ref TypeReadRiskMemo?)"/>: the risks of the type chains resolved by one walk
+    /// or one comparison, by node reference, and a reusable list of the chain being followed.
+    /// </summary>
+    internal sealed class TypeReadRiskMemo
+    {
+        /// <summary>The resolved nodes.</summary>
+        private readonly Dictionary<Expression, Entry> _entries = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>Gets the nodes of the chain being followed.</summary>
+        public List<Expression> Chain { get; } = [];
+
+        /// <summary>Looks up a resolved node.</summary>
+        /// <param name="node">The node.</param>
+        /// <param name="entry">Its entry, when found.</param>
+        /// <returns><see langword="true"/> when the node was resolved.</returns>
+        public bool TryGet(Expression node, out Entry entry) => _entries.TryGetValue(node, out entry);
+
+        /// <summary>Records a resolved node.</summary>
+        /// <param name="node">The node.</param>
+        /// <param name="entry">Its entry.</param>
+        public void Set(Expression node, Entry entry) => _entries[node] = entry;
+
+        /// <summary>The resolution of a node: the risk of reading its type, and whether the type at the end of its chain is foreign.</summary>
+        /// <param name="Risk">The risk of reading the node's type.</param>
+        /// <param name="EndTypeForeign">Whether the type object at the end of its chain is foreign to the runtime.</param>
+        internal readonly record struct Entry(ExpressionUserCodeRisk Risk, bool EndTypeForeign);
     }
 
     /// <summary>
@@ -227,9 +328,10 @@ internal static class ExpressionUserCodeReach
     /// </summary>
     /// <param name="node">The node.</param>
     /// <returns>The risk.</returns>
-    private static ExpressionUserCodeRisk TypeRisk(Expression node)
+    /// <param name="memo">The memo of the walk.</param>
+    private static ExpressionUserCodeRisk TypeRisk(Expression node, ref TypeReadRiskMemo? memo)
     {
-        ExpressionUserCodeRisk read = TypeReadRisk(node);
+        ExpressionUserCodeRisk read = TypeReadRisk(node, ref memo);
         return read != ExpressionUserCodeRisk.None ? read : Risk(node.Type);
     }
 
@@ -295,6 +397,9 @@ internal static class ExpressionUserCodeReach
         /// <summary>The objects already pushed, by reference.</summary>
         private readonly HashSet<object> _visited = new(ReferenceEqualityComparer.Instance);
 
+        /// <summary>The memo of the type chains this walk resolved (OCE-I review P9), created at its first chain.</summary>
+        private TypeReadRiskMemo? _typeMemo;
+
         /// <summary>Gets the number of objects expanded.</summary>
         public long Visits { get; private set; }
 
@@ -330,11 +435,11 @@ internal static class ExpressionUserCodeReach
             switch (node)
             {
                 case ConstantExpression constant:
-                    return TypeRisk(constant) | ConstantRisks(constant);
+                    return TypeRisk(constant, ref _typeMemo) | ConstantRisks(constant);
                 case ParameterExpression parameter:
-                    return TypeRisk(parameter);
+                    return TypeRisk(parameter, ref _typeMemo);
                 case DefaultExpression @default:
-                    return TypeRisk(@default);
+                    return TypeRisk(@default, ref _typeMemo);
                 case DebugInfoExpression:
                     return ExpressionUserCodeRisk.None;
                 case RuntimeVariablesExpression variables:
@@ -344,10 +449,10 @@ internal static class ExpressionUserCodeReach
                     Push(binary.Left);
                     Push(binary.Right);
                     Push(binary.Conversion);
-                    return Risk(binary.Method) | TypeRisk(binary);
+                    return Risk(binary.Method) | TypeRisk(binary, ref _typeMemo);
                 case UnaryExpression unary:
                     Push(unary.Operand);
-                    return Risk(unary.Method) | TypeRisk(unary);
+                    return Risk(unary.Method) | TypeRisk(unary, ref _typeMemo);
                 case MethodCallExpression call:
                     Push(call.Object);
                     PushAll(call.Arguments);
@@ -358,19 +463,19 @@ internal static class ExpressionUserCodeReach
                 case LambdaExpression lambda:
                     PushAll(lambda.Parameters);
                     Push(lambda.Body);
-                    return TypeRisk(lambda);
+                    return TypeRisk(lambda, ref _typeMemo);
                 case InvocationExpression invocation:
                     Push(invocation.Expression);
                     PushAll(invocation.Arguments);
-                    return TypeRisk(invocation);
+                    return TypeRisk(invocation, ref _typeMemo);
                 case ConditionalExpression conditional:
                     Push(conditional.Test);
                     Push(conditional.IfTrue);
                     Push(conditional.IfFalse);
-                    return TypeRisk(conditional);
+                    return TypeRisk(conditional, ref _typeMemo);
                 case NewExpression creation:
                 {
-                    ExpressionUserCodeRisk risks = Risk(creation.Constructor) | TypeRisk(creation);
+                    ExpressionUserCodeRisk risks = Risk(creation.Constructor) | TypeRisk(creation, ref _typeMemo);
                     if (creation.Members is { } members)
                     {
                         foreach (MemberInfo created in members) risks |= Risk(created);
@@ -381,7 +486,7 @@ internal static class ExpressionUserCodeReach
                 }
                 case NewArrayExpression array:
                     PushAll(array.Expressions);
-                    return TypeRisk(array);
+                    return TypeRisk(array, ref _typeMemo);
                 case MemberInitExpression memberInit:
                     Push(memberInit.NewExpression);
                     foreach (MemberBinding binding in memberInit.Bindings) Push(binding);
@@ -396,31 +501,31 @@ internal static class ExpressionUserCodeReach
                 case BlockExpression block:
                     PushAll(block.Variables);
                     PushAll(block.Expressions);
-                    return TypeRisk(block);
+                    return TypeRisk(block, ref _typeMemo);
                 case IndexExpression index:
                     Push(index.Object);
                     PushAll(index.Arguments);
-                    return Risk(index.Indexer) | TypeRisk(index);
+                    return Risk(index.Indexer) | TypeRisk(index, ref _typeMemo);
                 case SwitchExpression switchExpression:
                     Push(switchExpression.SwitchValue);
                     Push(switchExpression.DefaultBody);
                     foreach (SwitchCase switchCase in switchExpression.Cases) Push(switchCase);
-                    return Risk(switchExpression.Comparison) | TypeRisk(switchExpression);
+                    return Risk(switchExpression.Comparison) | TypeRisk(switchExpression, ref _typeMemo);
                 case TryExpression tryExpression:
                     Push(tryExpression.Body);
                     Push(tryExpression.Finally);
                     Push(tryExpression.Fault);
                     foreach (CatchBlock handler in tryExpression.Handlers) Push(handler);
-                    return TypeRisk(tryExpression);
+                    return TypeRisk(tryExpression, ref _typeMemo);
                 case LoopExpression loop:
                     Push(loop.Body);
-                    return TypeRisk(loop);
+                    return TypeRisk(loop, ref _typeMemo);
                 case GotoExpression jump:
                     Push(jump.Value);
-                    return TypeRisk(jump);
+                    return TypeRisk(jump, ref _typeMemo);
                 case LabelExpression label:
                     Push(label.DefaultValue);
-                    return TypeRisk(label);
+                    return TypeRisk(label, ref _typeMemo);
                 case DynamicExpression dynamic:
                     PushAll(dynamic.Arguments);
                     return Risk(dynamic.DelegateType);

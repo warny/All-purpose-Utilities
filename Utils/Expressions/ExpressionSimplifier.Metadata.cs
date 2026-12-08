@@ -142,6 +142,18 @@ internal sealed class SimplificationMetadataStatistics
     /// simplifier, or foreign metadata in the input), left to the structural walk.
     /// </summary>
     public long IdentityFastPathDeclined;
+
+    /// <summary>
+    /// Resolutions of the computed type of a node (<c>ExpressionUserCodeReach.TypeReadRisk</c>, OCE-I review P9), by the classification
+    /// walk and by the algebraic relation.
+    /// </summary>
+    public long TypeReadRiskCalls;
+
+    /// <summary>Nodes those resolutions inspected along the chains the framework computes types from (OCE-I review P9).</summary>
+    public long TypeReadRiskSteps;
+
+    /// <summary>Decisions inspected along chains of linked user-code decisions by <c>UserCodeDecision.Resolve</c> (OCE-I review P10).</summary>
+    public long DecisionChainSteps;
 }
 
 public partial class ExpressionSimplifier
