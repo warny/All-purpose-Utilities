@@ -791,6 +791,45 @@ public class ExpressionAlgebraicConstantEqualitySecurityTests
     }
 
     /// <summary>
+    /// Final review V1: a block or a conditional typed explicitly with a hostile array type object over an operand of the runtime type
+    /// <c>double[]</c> is constructible; an array access over it asks the element type of the typed node's own (hostile) type, not of
+    /// the child the chain follows. The classification and the algebraic relation report foreign metadata without that call, with the
+    /// resolution made from the access directly and after the typed operand's chain was already memoized.
+    /// </summary>
+    [TestMethod]
+    public void ArrayAccess_OverAnExplicitlyTypedOperand_IsNeverAskedItsElementType()
+    {
+        var hostile = new HostileArrayType(typeof(double[]));
+        ParameterExpression array = Expression.Parameter(typeof(double[]), "a");
+        Expression[] operands = [Expression.Block(hostile, array), Expression.Condition(Expression.Constant(true), array, array, hostile)];
+        foreach (Expression operand in operands)
+        {
+            Expression access = Expression.ArrayAccess(operand, Expression.Constant(0));
+            Expression tree = Expression.Block(Term(2, new System.Numerics.BigInteger(3)), access);
+            hostile.Armed = true;
+            try
+            {
+                Assert.AreEqual(ExpressionUserCodeRisk.ForeignMetadata, ExpressionUserCodeReach.TypeReadRisk(access), operand.NodeType + ": direct");
+                ExpressionUserCodeReach.TypeReadRiskMemo? memo = null;
+                Assert.AreEqual(ExpressionUserCodeRisk.None, ExpressionUserCodeReach.TypeReadRisk(operand, ref memo), operand.NodeType + ": the typed operand's type is stored");
+                Assert.AreEqual(ExpressionUserCodeRisk.ForeignMetadata, ExpressionUserCodeReach.TypeReadRisk(access, ref memo), operand.NodeType + ": over a memoized suffix");
+                foreach (ExpressionUserCodeRisk asked in new[] { ExpressionUserCodeRisk.All, ExpressionUserCodeRisk.Algebraic, ExpressionUserCodeRisk.ForeignMetadata })
+                {
+                    Assert.AreNotEqual(ExpressionUserCodeRisk.None, ExpressionUserCodeReach.Scan(tree, asked, out _) & asked, operand.NodeType + " " + asked);
+                }
+
+                Assert.IsTrue(ExpressionUserCodeReach.MayReachUserCode(tree, ExpressionUserCodeRisk.Conversion));
+                Assert.IsFalse(Within(new ExpressionSimplifier(), null, () => ExpressionComparer.RuleCandidatesEqualAfterSimplification(access, access)));
+                Assert.AreEqual(0, hostile.ArmedCalls, operand.NodeType.ToString());
+            }
+            finally
+            {
+                hostile.Armed = false;
+            }
+        }
+    }
+
+    /// <summary>
     /// OCE-I review P10: a chain of 100,000 linked decisions resolved on a 256 KB stack, iteratively: no positive answer, a positive one
     /// near the bottom, one at the far end, a category no decision holds, the answers recorded along the chain (a repeated question
     /// stops at once), linear work per new category set (<c>DecisionChainSteps</c>), the own inputs of each decision walked once.

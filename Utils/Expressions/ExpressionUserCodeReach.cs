@@ -209,10 +209,12 @@ internal static class ExpressionUserCodeReach
     /// <para>
     /// The chain is followed by type tests and field reads only. Its end is a node whose type is stored or read from its own reflection
     /// object: the risk of that object (foreign metadata), or of an opaque node, is the risk of every node of the chain. An array access
-    /// computes its type with <see cref="Type.GetElementType"/> on the type of its operand: when the type at the end of the chain is a
-    /// type object foreign to the runtime, that call is user code, so the array access and every node above it on the chain report
-    /// foreign metadata (P9.4). The type at the end of the chain is read only when that end reads no foreign reflection object (a
-    /// stored type, or a runtime method's or member's).
+    /// computes its type with <see cref="Type.GetElementType"/> on the effective type of its operand, which may be a type stored by a
+    /// block, a conditional or a coalescing, different from the type of the child the chain follows: once the operand's own chain is
+    /// known to read no foreign object, the operand's effective type is read (from the operand itself, never substituted by a child's)
+    /// and, when it is a type object foreign to the runtime, the array access and every node above it on the chain report foreign
+    /// metadata, without the element type ever being asked (review P9.4 and V1). That read is the framework's own computation of the
+    /// operand's type, O(depth) once per array access of the chain.
     /// </para>
     /// <para>
     /// The memo is keyed by node reference (<see cref="ReferenceEqualityComparer"/>: no user code, no structural key) and lives for one
@@ -233,7 +235,7 @@ internal static class ExpressionUserCodeReach
             if (memo is not null && memo.TryGet(current, out end)) break;
             if (ExpressionOpacity.IsOpaque(current))
             {
-                end = new TypeReadRiskMemo.Entry(ExpressionUserCodeRisk.OpaqueNode, false);
+                end = new TypeReadRiskMemo.Entry(ExpressionUserCodeRisk.OpaqueNode);
                 break;
             }
 
@@ -250,7 +252,7 @@ internal static class ExpressionUserCodeReach
             };
             if (next is null)
             {
-                end = EndOfChain(current, chain is not null);
+                end = EndOfChain(current);
                 break;
             }
 
@@ -262,12 +264,16 @@ internal static class ExpressionUserCodeReach
 
         if (chain is null || chain.Count == 0) return end.Risk;
 
-        // Every node of the chain records the risk of its suffix, from the end upwards (an array access adds the risk of the element
-        // type read on a foreign type object).
+        // Every node of the chain records the risk of its suffix, from the end upwards. An array access adds the risk of the element
+        // type asked of its operand's effective type, read only when the operand's chain reads no foreign object.
         TypeReadRiskMemo.Entry suffix = end;
         for (int i = chain.Count - 1; i >= 0; i--)
         {
-            if (chain[i] is IndexExpression && suffix.EndTypeForeign) suffix = suffix with { Risk = suffix.Risk | ExpressionUserCodeRisk.ForeignMetadata };
+            if (chain[i] is IndexExpression { Object: { } operand } && suffix.Risk == ExpressionUserCodeRisk.None && IsForeign(operand.Type))
+            {
+                suffix = new TypeReadRiskMemo.Entry(ExpressionUserCodeRisk.ForeignMetadata);
+            }
+
             memo!.Set(chain[i], suffix);
         }
 
@@ -275,12 +281,10 @@ internal static class ExpressionUserCodeReach
         return suffix.Risk;
     }
 
-    /// <summary>The risk at the end of a type chain, and whether the type there is a foreign type object (read only when safe).</summary>
+    /// <summary>The risk at the end of a type chain: its own reflection object's.</summary>
     /// <param name="end">A node whose type is stored or read from its own reflection object.</param>
-    /// <param name="ofChain">Whether the node ends a chain of more than one node (otherwise its type is not read here: the caller reads
-    /// it once, when the risk is none).</param>
     /// <returns>The entry of the end.</returns>
-    private static TypeReadRiskMemo.Entry EndOfChain(Expression end, bool ofChain)
+    private static TypeReadRiskMemo.Entry EndOfChain(Expression end)
     {
         ExpressionUserCodeRisk risk = end switch
         {
@@ -290,7 +294,7 @@ internal static class ExpressionUserCodeReach
             NewExpression creation => Risk(creation.Constructor),
             _ => ExpressionUserCodeRisk.None,
         };
-        return new TypeReadRiskMemo.Entry(risk, ofChain && risk == ExpressionUserCodeRisk.None && IsForeign(end.Type));
+        return new TypeReadRiskMemo.Entry(risk);
     }
 
     /// <summary>
@@ -316,10 +320,9 @@ internal static class ExpressionUserCodeReach
         /// <param name="entry">Its entry.</param>
         public void Set(Expression node, Entry entry) => _entries[node] = entry;
 
-        /// <summary>The resolution of a node: the risk of reading its type, and whether the type at the end of its chain is foreign.</summary>
+        /// <summary>The resolution of a node: the risk of reading its type.</summary>
         /// <param name="Risk">The risk of reading the node's type.</param>
-        /// <param name="EndTypeForeign">Whether the type object at the end of its chain is foreign to the runtime.</param>
-        internal readonly record struct Entry(ExpressionUserCodeRisk Risk, bool EndTypeForeign);
+        internal readonly record struct Entry(ExpressionUserCodeRisk Risk);
     }
 
     /// <summary>

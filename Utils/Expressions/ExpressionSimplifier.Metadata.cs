@@ -152,7 +152,12 @@ internal sealed class SimplificationMetadataStatistics
     /// <summary>Nodes those resolutions inspected along the chains the framework computes types from (OCE-I review P9).</summary>
     public long TypeReadRiskSteps;
 
-    /// <summary>Decisions inspected along chains of linked user-code decisions by <c>UserCodeDecision.Resolve</c> (OCE-I review P10).</summary>
+    /// <summary>
+    /// Decisions inspected by the two searches of <c>UserCodeDecision.Resolve</c> along a chain of linked user-code decisions (OCE-I
+    /// review P10): the search of the answers already known, then the search of the own inputs. Not counted: the recording of the answer
+    /// on the chain (<c>Record</c>) and the separate search of <c>IsKnownPossible</c>. The bound of 2d + 2 per new category set is a bound
+    /// of these instrumented steps; the whole resolution stays O(d), with at most three passes over a chain of depth d.
+    /// </summary>
     public long DecisionChainSteps;
 }
 
