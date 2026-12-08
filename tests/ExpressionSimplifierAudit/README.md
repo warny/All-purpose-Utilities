@@ -1,4 +1,4 @@
-# ExpressionSimplifierAudit — S5 deep-audit campaigns
+﻿# ExpressionSimplifierAudit — S5 deep-audit campaigns
 
 Reproducible campaigns behind the S5 deep audit of `ExpressionSimplifier`
 (`Utils/TODO-2026-11-04-s5-simplifier-deep-audit.md`). The project is not part of `Utils.sln`, is not packable and is not run by
