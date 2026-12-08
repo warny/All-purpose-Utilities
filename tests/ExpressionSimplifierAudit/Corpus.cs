@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -449,6 +449,14 @@ internal static class Families
         ("scnocoef", "x0/q + -(x1*y1) + -(x2*y2) + ... (mission SIGN-C: negated products without an admitted coefficient, control)"),
         ("scshared", "x0/q + -t + t + -t + ... with t = 2*(x1*x2) shared (mission SIGN-C: one shared negated product)"),
         ("scnest", "-(2 * -(3 * -(4 * ... x0))) (mission SIGN-C: nested lone negated products)"),
+        ("p1pair", "x0/q + ((-2*x1) + 2*(1 + y1)) + ((-2*x2) + 2*(1 + y2)) + ... (mission SIGN-P1: pairs of opposite coefficients)"),
+        ("p1flat", "(-2*x1) + 2*(1 + y1) + (-2*x2) + 2*(1 + y2) + ... (mission SIGN-P1: the same pairs in an admitted flat chain)"),
+        ("p1alt", "x0/q + (-2*(1 + x1)) + 2*(1 + x2) + (-2*(1 + x3)) + ... (mission SIGN-P1: alternating coefficient signs)"),
+        ("p1extra", "x0/q + ((-2*(z*x1)) + 2*(z*(1 + x1))) + ... (mission SIGN-P1: products with a further common factor)"),
+        ("p1mixsum", "x0/q + ((-2*(x1 - y1)) + 2*(z - y1)) + ... (mission SIGN-P1: products of mixed sums)"),
+        ("p1shared", "x0/q + ((-2*t) + 2*(t + y1)) + ((-2*t) + 2*(t + y2)) + ... with t = 1 + z shared (mission SIGN-P1: shared factors)"),
+        ("p1diffmag", "x0/q + ((-2*x1) + 3*(1 + y1)) + ... (mission SIGN-P1: magnitudes that differ, control)"),
+        ("p1nocoef", "x0/q + ((-z*x1) + z*(1 + y1)) + ... (mission SIGN-P1: no admitted direct coefficient, control)"),
         ("m4suffix", "((2*x1 + x0/q) + 2*x2) + 2*x3 + ... (M4-1: refused by the quotient at every level, the products form the canonical suffix)"),
         ("m4middle", "2*x1 + ... + 2*xk + x0/q + 2*x(k+1) + ... (M4-2: factorable terms before and after the quotient)"),
         ("m4segments", "2*x1 + x0/q1 + 2*x2 + x0/q2 + ... (M4-3: one quotient every second term)"),
@@ -564,6 +572,14 @@ internal static class Families
             "scfactneg" => LeftChain(xs.Skip(1).DefaultIfEmpty(x).Zip(Ys(n), (v, y) => (Expression)Expression.Negate(Expression.Add(Expression.Multiply(Expression.Constant(2.0), v), Expression.Multiply(Expression.Constant(2.0), y)))).Prepend(Quotient(x, "q")), Expression.Add),
             "scnocoef" => LeftChain(xs.Skip(1).DefaultIfEmpty(x).Zip(Ys(n), (v, y) => (Expression)Expression.Negate(Expression.Multiply(v, y))).Prepend(Quotient(x, "q")), Expression.Add),
             "scshared" => Expression.Multiply(Expression.Constant(2.0), Expression.Multiply(xs[Math.Min(1, n - 1)], xs[Math.Min(2, n - 1)])) is var scShared ? Enumerable.Range(1, Math.Max(1, n - 1)).Aggregate(Quotient(x, "q"), (acc, i) => i % 2 == 1 ? Expression.Add(acc, Expression.Negate(scShared)) : Expression.Add(acc, scShared)) : x,
+            "p1pair" => LeftChain(xs.Skip(1).DefaultIfEmpty(x).Zip(Ys(n), (v, y) => (Expression)Expression.Add(Expression.Multiply(Expression.Constant(-2.0), v), Expression.Multiply(Expression.Constant(2.0), Expression.Add(Expression.Constant(1.0), y)))).Prepend(Quotient(x, "q")), Expression.Add),
+            "p1flat" => LeftChain(xs.Skip(1).DefaultIfEmpty(x).Zip(Ys(n), (v, y) => new Expression[] { Expression.Multiply(Expression.Constant(-2.0), v), Expression.Multiply(Expression.Constant(2.0), Expression.Add(Expression.Constant(1.0), y)) }).SelectMany(p => p), Expression.Add),
+            "p1alt" => LeftChain(xs.Skip(1).DefaultIfEmpty(x).Select((v, i) => (Expression)Expression.Multiply(Expression.Constant(i % 2 == 0 ? -2.0 : 2.0), Expression.Add(Expression.Constant(1.0), v))).Prepend(Quotient(x, "q")), Expression.Add),
+            "p1extra" => Expression.Parameter(typeof(double), "z") is var p1z ? LeftChain(xs.Skip(1).DefaultIfEmpty(x).Select(v => (Expression)Expression.Add(Expression.Multiply(Expression.Constant(-2.0), Expression.Multiply(p1z, v)), Expression.Multiply(Expression.Constant(2.0), Expression.Multiply(p1z, Expression.Add(Expression.Constant(1.0), v))))).Prepend(Quotient(x, "q")), Expression.Add) : x,
+            "p1mixsum" => Expression.Parameter(typeof(double), "z") is var p1mz ? LeftChain(xs.Skip(1).DefaultIfEmpty(x).Zip(Ys(n), (v, y) => (Expression)Expression.Add(Expression.Multiply(Expression.Constant(-2.0), Expression.Subtract(v, y)), Expression.Multiply(Expression.Constant(2.0), Expression.Subtract(p1mz, y)))).Prepend(Quotient(x, "q")), Expression.Add) : x,
+            "p1shared" => Expression.Add(Expression.Constant(1.0), Expression.Parameter(typeof(double), "z")) is var p1t ? LeftChain(Ys(n).Select(y => (Expression)Expression.Add(Expression.Multiply(Expression.Constant(-2.0), p1t), Expression.Multiply(Expression.Constant(2.0), Expression.Add(p1t, y)))).Prepend(Quotient(x, "q")), Expression.Add) : x,
+            "p1diffmag" => LeftChain(xs.Skip(1).DefaultIfEmpty(x).Zip(Ys(n), (v, y) => (Expression)Expression.Add(Expression.Multiply(Expression.Constant(-2.0), v), Expression.Multiply(Expression.Constant(3.0), Expression.Add(Expression.Constant(1.0), y)))).Prepend(Quotient(x, "q")), Expression.Add),
+            "p1nocoef" => Expression.Parameter(typeof(double), "z") is var p1nz ? LeftChain(xs.Skip(1).DefaultIfEmpty(x).Zip(Ys(n), (v, y) => (Expression)Expression.Add(Expression.Multiply(Expression.Negate(p1nz), v), Expression.Multiply(p1nz, Expression.Add(Expression.Constant(1.0), y)))).Prepend(Quotient(x, "q")), Expression.Add) : x,
             "scnest" => Enumerable.Range(0, Math.Max(1, n)).Aggregate((Expression)x, (acc, i) => Expression.Negate(Expression.Multiply(Expression.Constant(i + 2.0), acc))),
             "m4suffix" => LeftChain(Products(xs, 2.0).Take(1).Append(Quotient(x, "q")).Concat(Products(xs, 2.0).Skip(1)), Expression.Add),
             "m4middle" => LeftChain(Products(xs, 2.0).Take(Math.Max(1, (n - 1) / 2)).Append(Quotient(x, "q")).Concat(Products(xs, 2.0).Skip(Math.Max(1, (n - 1) / 2))), Expression.Add),

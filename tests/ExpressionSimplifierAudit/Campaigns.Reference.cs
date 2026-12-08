@@ -43,7 +43,7 @@ internal static partial class Campaigns
         }
 
         // The variant as the worker activated it, before the comparisons switch between it and ref.
-        string variant = SignVariant.Describe() + "; " + NegatedProductVariantSwitch.Describe();
+        string variant = SignVariant.Describe() + "; " + NegatedProductVariantSwitch.Describe() + "; " + OppositeCoefficientVariantSwitch.Describe();
         var counts = new SortedDictionary<string, int>();
         foreach ((string corpus, string label, Expression tree) in ReferenceCases(options))
         {
@@ -109,6 +109,8 @@ internal static partial class Campaigns
         PropertyInfo? dual = typeof(ExpressionSimplifier).GetProperty("DualSignConventionDisabled", BindingFlags.NonPublic | BindingFlags.Static);
         string reference = Environment.GetEnvironmentVariable("S5_REFERENCE_SWITCH") is { Length: > 0 } name ? name : "(none)";
         string others = "S5_KNF_VARIANT=" + (KnfVariant.Name ?? "(none)") + ", S5_REFERENCE_SWITCH=" + reference;
+        if (OppositeCoefficientVariantSwitch.Name is { } p1Name) return "Comparison: active variant S5_P1_VARIANT=" + p1Name + " against the reference variant ref; other selectors: " + others + ".";
+
         if (NegatedProductVariantSwitch.Name is { } signc)
         {
             string dualState = signc.EndsWith("+nodual", StringComparison.Ordinal) ? "off" : "on";
@@ -137,6 +139,13 @@ internal static partial class Campaigns
     /// <returns>The result or the exception.</returns>
     private static (Expression? Result, Exception? Error) RunSuffix(Expression tree, bool disabled)
     {
+        // Mission SIGN-P1 (§33): an opposite-coefficient variant is compared with ref.
+        if (OppositeCoefficientVariantSwitch.Name is { } p1)
+        {
+            OppositeCoefficientVariantSwitch.Apply(disabled ? "ref" : p1);
+            return Simplification.Run(tree);
+        }
+
         // Mission SIGN-C (§32): a negated-product variant is compared with ref, the dual convention as the variant sets it.
         if (NegatedProductVariantSwitch.Name is not null)
         {

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
@@ -2027,6 +2027,9 @@ namespace Utils.Mathematics.Expressions
             // for every comparison below (S5): each of the up to four candidate operands is simplified via
             // the public ExpressionComparer contract at most once per call, rather than once per comparison
             // it participates in - see FactorEqualityProbe's remarks for why this is semantics-preserving.
+            // Mission SIGN-P1 (audit variant A): opposite admitted coefficients before the historical comparisons.
+            if (t_oppositeCoefficientVariant == "A" && !leftAugmented && !rightAugmented && TryFactorOppositeCoefficients(left, right, out Expression? oppositeFirst)) return oppositeFirst;
+
             var equalityProbe = new FactorEqualityProbe();
             bool leadingEqual = !leftAugmented && !rightAugmented && equalityProbe.Equals(leftleft, rightleft);
             bool trailingEqual = leadingEqual && equalityProbe.Equals(leftright, rightright);
@@ -2059,7 +2062,8 @@ namespace Utils.Mathematics.Expressions
             }
             else
             {
-                return null;
+                // Mission SIGN-P1 (audit variants B and C): opposite admitted coefficients once no common factor is found.
+                return t_oppositeCoefficientVariant is "B" or "C" && !leftAugmented && !rightAugmented && TryFactorOppositeCoefficients(left, right, out Expression? opposite) ? opposite : null;
             }
 
             // Factor out without recursively re-entering this rule on the same shape.

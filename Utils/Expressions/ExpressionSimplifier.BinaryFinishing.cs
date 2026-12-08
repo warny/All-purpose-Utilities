@@ -236,7 +236,8 @@ public partial class ExpressionSimplifier
         return a is not null && c is not null && BoundedRawEquals(a, c, pending)
             || a is not null && BoundedRawEquals(a, d, pending)
             || c is not null && BoundedRawEquals(b, c, pending)
-            || BoundedRawEquals(b, d, pending);
+            || BoundedRawEquals(b, d, pending)
+            || HasOppositeCoefficients(left, right);
     }
 
     /// <summary>

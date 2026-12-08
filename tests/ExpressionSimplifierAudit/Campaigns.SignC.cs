@@ -122,7 +122,7 @@ internal static class SignCProbe
         }
 
         File.WriteAllText(Path.Combine(outDirectory, "signc.tsv"), rows.ToString(), new UTF8Encoding(false));
-        Console.WriteLine(NegatedProductVariantSwitch.Describe());
+        Console.WriteLine(NegatedProductVariantSwitch.Describe() + "; " + OppositeCoefficientVariantSwitch.Describe());
         Console.Write(rows.ToString());
         return 0;
     }

@@ -1,0 +1,20 @@
+{"invariant":"Equals(a,b) == Equals(S(a),S(b))","details":{"typeName":"int","seed":704,"a":"(0 / (1 / 0)) * (z - z)","b":"(1 \u002B -1) - (1 \u002B -1)"}}
+{"invariant":"Equals(a,b) == Equals(S(a),S(b))","details":{"typeName":"int","seed":1091,"a":"(x / 1) - (x / 1)","b":"((-1 * 0) \u002B ((1 - -1) * 0)) * (-2 / ((1 - 0) / (1 / 0)))"}}
+{"invariant":"Equals(a,b) == Equals(S(a),S(b))","details":{"typeName":"int","seed":2785,"a":"(z \u002B y) - (z \u002B y)","b":"((-2) / (2 * x)) * ((3 - 3) \u002B 0)"}}
+{"invariant":"Equals(a,b) == Equals(S(a),S(b))","details":{"typeName":"int","seed":3715,"a":"(3 - 10) - (3 - 10)","b":"((x * -1) \u002B (0 / z)) * ((z - (z - (10 - y))) * (-1 / 2))"}}
+{"invariant":"Equals(a,b) == Equals(S(a),S(b))","details":{"typeName":"int","seed":3751,"a":"((x / y) - x) * ((1 / 1) / 2)","b":"(y - 2) - (y - 2)"}}
+{"invariant":"Equals(a,b) == Equals(S(a),S(b))","details":{"typeName":"long","seed":704,"a":"(0 / (1 / 0)) * (z - z)","b":"(1 \u002B -1) - (1 \u002B -1)"}}
+{"invariant":"Equals(a,b) == Equals(S(a),S(b))","details":{"typeName":"long","seed":1091,"a":"(x / 1) - (x / 1)","b":"((-1 * 0) \u002B ((1 - -1) * 0)) * (-2 / ((1 - 0) / (1 / 0)))"}}
+{"invariant":"Equals(a,b) == Equals(S(a),S(b))","details":{"typeName":"long","seed":2785,"a":"(z \u002B y) - (z \u002B y)","b":"((-2) / (2 * x)) * ((3 - 3) \u002B 0)"}}
+{"invariant":"Equals(a,b) == Equals(S(a),S(b))","details":{"typeName":"long","seed":3715,"a":"(3 - 10) - (3 - 10)","b":"((x * -1) \u002B (0 / z)) * ((z - (z - (10 - y))) * (-1 / 2))"}}
+{"invariant":"Equals(a,b) == Equals(S(a),S(b))","details":{"typeName":"long","seed":3751,"a":"((x / y) - x) * ((1 / 1) / 2)","b":"(y - 2) - (y - 2)"}}
+{"invariant":"Equals(a,b) == Equals(S(a),S(b))","details":{"typeName":"decimal","seed":295,"a":"((y - x) * ((z * -2m) \u002B (x * -2m))) * ((y * 0m) - (y * 0m))","b":"y - y"}}
+{"invariant":"Equals(a,b) == Equals(S(a),S(b))","details":{"typeName":"decimal","seed":390,"a":"(-(0m * x)) - (0m * x)","b":"-((-0m) * (z - 1m))"}}
+{"invariant":"Equals(a,b) == Equals(S(a),S(b))","details":{"typeName":"decimal","seed":704,"a":"(0m / (1m / 0m)) * (z - z)","b":"(1m \u002B -1m) - (1m \u002B -1m)"}}
+{"invariant":"Equals(a,b) == Equals(S(a),S(b))","details":{"typeName":"decimal","seed":1091,"a":"(x / -1m) - (x / -1m)","b":"((2m * 0m) \u002B ((1m - 2m) * 0m)) * (0.5m / ((1m - 0m) / (1m / 0m)))"}}
+{"invariant":"Equals(a,b) == Equals(S(a),S(b))","details":{"typeName":"decimal","seed":1747,"a":"((10m - y) * (2m * 0m)) * (((-2m * 1m) - (y * 1m)) \u002B y)","b":"((z \u002B 10m) * (-1m - -1m)) - (0m * (-1m - -1m))"}}
+{"invariant":"Equals(a,b) == Equals(S(a),S(b))","details":{"typeName":"decimal","seed":2207,"a":"((0.5m - x) / (3m / 2m)) * (((x * x) - (0m * x)) * 0m)","b":"(-2m \u002B 1.0m) - (-2m \u002B 1.0m)"}}
+{"invariant":"Equals(a,b) == Equals(S(a),S(b))","details":{"typeName":"decimal","seed":3332,"a":"(-(0m * z)) * 1m","b":"(-0m) * ((10m - 1.0m) - (0.5m \u002B z))"}}
+{"invariant":"Equals(a,b) == Equals(S(a),S(b))","details":{"typeName":"decimal","seed":3555,"a":"z - z","b":"((1m - 10m) / (1m / 10m)) * ((y / 0m) * (1m - 1.0m))"}}
+{"invariant":"Equals(a,b) == Equals(S(a),S(b))","details":{"typeName":"uint","seed":1091,"a":"(x * 1) - (x * 1)","b":"((2 * 0) \u002B ((1 - 2) * 0)) * (3 / ((1 - 0) / (1 / 0)))"}}
+{"invariant":"Equals(a,b) == Equals(S(a),S(b))","details":{"typeName":"uint","seed":1529,"a":"((z * 0) \u002B ((1 - z) * 0)) * ((0 / z) - (y * 2))","b":"((0 * y) * (0 * z)) \u002B ((z - 3) * (0 * z))"}}

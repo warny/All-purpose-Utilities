@@ -298,7 +298,8 @@ public partial class ExpressionSimplifier
         Expression other = simplifiedTerm ?? term;
         if (!TryFindDualCoefficient(other, out _, out _, out ConstantExpression? otherCoefficient)) return false;
         if (!TryFindDualCoefficient(simplifiedNegated ?? negated, out BinaryExpression? product, out bool onLeft, out ConstantExpression? coefficient)) return false;
-        if (!TryNegateConstant(coefficient, out ConstantExpression? oppositeCoefficient) || !Equals(oppositeCoefficient.Value, otherCoefficient.Value)) return false;
+        if (!TryNegateConstant(coefficient, out ConstantExpression? oppositeCoefficient)) return false;
+        if (!Equals(oppositeCoefficient.Value, otherCoefficient.Value) && !(t_oppositeProductWidened && otherCoefficient.Type == coefficient.Type && Equals(coefficient.Value, otherCoefficient.Value))) return false;
         if (ExpressionResourceBudget.UserCodeReachable) return false;
 
         BinaryExpression opposite = onLeft ? Expression.Multiply(oppositeCoefficient, product.Right) : Expression.Multiply(product.Left, oppositeCoefficient);
