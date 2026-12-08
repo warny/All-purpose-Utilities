@@ -96,7 +96,7 @@
 
   <h1 id="Utils_Mathematics_Expressions_ExpressionComparer" data-uid="Utils.Mathematics.Expressions.ExpressionComparer" class="text-break">
     <span dir="auto">Class ExpressionComparer</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionComparer.cs/#L31"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionComparer.cs/#L44"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -254,13 +254,26 @@ before checking for structural and semantic equivalence.</p>
 
 
   <h2 id="Utils_Mathematics_Expressions_ExpressionComparer_remarks">Remarks</h2>
-  <div class="markdown level0 remarks"><p>This comparer is a correctness primitive: <a class="xref" href="Utils.Mathematics.Expressions.ExpressionSimplifier.html">ExpressionSimplifier</a> uses it to decide whether
+  <div class="markdown level0 remarks"><p>Its structural engine is a correctness primitive: <a class="xref" href="Utils.Mathematics.Expressions.ExpressionSimplifier.html">ExpressionSimplifier</a> uses it to decide whether
 algebraic rewrites (common-term cancellation, power combination, trigonometric identities, ...) are
-legal. A false positive here can silently change the mathematical result of a simplified expression, so
+legal. A false positive there can silently change the mathematical result of a simplified expression, so
 equality and hashing are implemented structurally, with explicit, scope-aware parameter binding for
 lambda alpha-equivalence and an exact (not floating-point-approximate) numeric model for cross-type
 numeric constants. See <code>Utils/TODO-2026-09-12-expression-simplifier-roadmap.md</code>, stage S1, for the
 audit this hardening addresses and for remaining known limitations.</p>
+<p>
+<b>Relations (mission OCE-I, <code>docs/expressions/SimplifierFlatten.md</code> §31).</b> The one structural engine implements three
+relations (<code>ExpressionComparisonPolicy</code>). The public <a class="xref" href="Utils.Mathematics.Expressions.ExpressionComparer.html#Utils_Mathematics_Expressions_ExpressionComparer_Equals_System_Linq_Expressions_Expression_System_Linq_Expressions_Expression_">Equals(Expression?, Expression?)</a> and
+<a class="xref" href="Utils.Mathematics.Expressions.ExpressionComparer.html#Utils_Mathematics_Expressions_ExpressionComparer_GetHashCode_System_Linq_Expressions_Expression_">GetHashCode(Expression)</a> keep their historical relation, their preliminary simplification included: an opaque
+constant value (not a native number, not <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>, not a <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a>, <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a>,
+<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.char">char</a> or enumeration value) is compared and hashed with its own <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object)">Equals(object)</a> and
+<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gethashcode">GetHashCode()</a>, which may run user code and throw. That relation is a comparison, not a proof of semantic
+equivalence or of substitutability: two objects equal by a business equality are equal for it even when the state a tree reads
+from them differs (<code>Equals(m1.Value - m2.Value, 0)</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a> for two such objects), and its properties
+(reflexivity on copies, symmetry, transitivity, stability, coherence of equality and hash) are those of the user equality. The
+algebraic decisions of a simplification use another relation, which compares opaque values by reference and refuses foreign
+reflection metadata; the additive grouping uses a third (raw, unsimplified operands, opaque values by reference).
+</p>
 <p>Structural equality covers lambdas, constants, parameters, unary, binary, method-call and member nodes (S1), the
 scalar families of ETC R1c (conditionals, invocations, type tests, defaults, creations, array creations) and the binding
 and control-flow families of ETC R2 (blocks, try expressions with their handlers, switches with their cases, loops,
@@ -278,7 +291,7 @@ and list initializers, index, dynamic and extension nodes) are conservatively tr
 
   <h3 id="Utils_Mathematics_Expressions_ExpressionComparer_Default" data-uid="Utils.Mathematics.Expressions.ExpressionComparer.Default">
     <span dir="auto">Default</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionComparer.cs/#L150"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionComparer.cs/#L163"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the default <a class="xref" href="Utils.Mathematics.Expressions.ExpressionComparer.html">ExpressionComparer</a> instance for global usage, with
@@ -311,7 +324,7 @@ and list initializers, index, dynamic and extension nodes) are conservatively tr
 
   <h3 id="Utils_Mathematics_Expressions_ExpressionComparer_ResourceLimits" data-uid="Utils.Mathematics.Expressions.ExpressionComparer.ResourceLimits">
     <span dir="auto">ResourceLimits</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionComparer.cs/#L171"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionComparer.cs/#L184"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the resource limits of this instance. <a class="xref" href="Utils.Mathematics.Expressions.ExpressionComparer.html#Utils_Mathematics_Expressions_ExpressionComparer_Equals_System_Linq_Expressions_Expression_System_Linq_Expressions_Expression_">Equals(Expression?, Expression?)</a> and
@@ -350,7 +363,7 @@ made while another expression operation runs on the thread can only tighten the 
 
   <h3 id="Utils_Mathematics_Expressions_ExpressionComparer_Create_Utils_Expressions_ExpressionResourceLimits_" data-uid="Utils.Mathematics.Expressions.ExpressionComparer.Create(Utils.Expressions.ExpressionResourceLimits)">
     <span dir="auto">Create(ExpressionResourceLimits)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionComparer.cs/#L159"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionComparer.cs/#L172"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a comparer with explicit resource limits (ETC R1a-Security). Equality and hashing behave exactly like
@@ -396,7 +409,7 @@ made while another expression operation runs on the thread can only tighten the 
 
   <h3 id="Utils_Mathematics_Expressions_ExpressionComparer_Equals_System_Linq_Expressions_Expression_System_Linq_Expressions_Expression_" data-uid="Utils.Mathematics.Expressions.ExpressionComparer.Equals(System.Linq.Expressions.Expression,System.Linq.Expressions.Expression)">
     <span dir="auto">Equals(Expression?, Expression?)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionComparer.cs/#L207"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionComparer.cs/#L220"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Determines whether two <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.linq.expressions.expression">Expression</a> objects are equal by simplifying
@@ -469,7 +482,7 @@ evidence that <code class="paramref">x</code> satisfies the limits. <a class="xr
 
   <h3 id="Utils_Mathematics_Expressions_ExpressionComparer_GetHashCode_System_Linq_Expressions_Expression_" data-uid="Utils.Mathematics.Expressions.ExpressionComparer.GetHashCode(System.Linq.Expressions.Expression)">
     <span dir="auto">GetHashCode(Expression)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionComparer.cs/#L1048"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionComparer.cs/#L1155"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a hash code for the specified <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.linq.expressions.expression">Expression</a> by simplifying it and computing a
@@ -522,7 +535,7 @@ fast path), and the simplification and hashing are bounded by the visit budgets;
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionComparer.cs/#L31" class="edit-link">Edit this page</a>
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionComparer.cs/#L44" class="edit-link">Edit this page</a>
         </div>
 
 

@@ -12771,6 +12771,463 @@ policy, one mutable object around a side effect, the comparison domains, the non
 <code>ExpressionOpaqueConstantEqualitySecurityTests</code> (a simplification never calls a constant's <code>GetHashCode</code>; a hostile hash and a
 hostile <code>Equals</code> propagate and leave no operation open). Release and Debug: Unit 15,390 passed (1 pre-existing ignore), Security
 528 passed (3 pre-existing platform ignores), Functional 383 passed; both harnesses build.</p>
+<h2 id="31-opaque-constants-the-algebraic-comparison-policy-mission-oce-i">31. Opaque constants: the algebraic comparison policy (mission OCE-I)</h2>
+<p>Integration of the architecture D1g arbitrated in §30.3 (record: <code>docs/expressions/OpaqueConstantEqualityArchitecture.md</code> §13).
+Base <code>master</code> <code>46490af6</code>; branch <code>fix/expression-algebraic-constant-equality</code>. No public API changed.</p>
+<h3 id="311-contract">31.1 Contract</h3>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Rules compare candidates with</th>
+<th>Final comparison and hash</th>
+<th>Guard of the dual convention</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Public simplification (<code>Simplify</code>, <code>Transform</code>, any <code>ExpressionSimplifier</code>, derived included)</td>
+<td>the algebraic relation: opaque values by reference, never their <code>Equals</code>/<code>GetHashCode</code>; foreign reflection and type objects refused</td>
+<td>—</td>
+<td>conversions, foreign reflection objects, extension and unknown nodes</td>
+</tr>
+<tr>
+<td>Public comparer (<code>Equals</code>, <code>GetHashCode</code>, <code>ExpressionUtils.Equals</code>) and its own preliminary simplification</td>
+<td>the historical relation (the values' own <code>Equals</code>)</td>
+<td>historical</td>
+<td>every category, value equalities included (unchanged)</td>
+</tr>
+<tr>
+<td>Internal comparison of a rule</td>
+<td>the relation of the operation it joins</td>
+<td>—</td>
+<td>that of the operation</td>
+</tr>
+</tbody>
+</table>
+<p>A public call made from user code selects its own policy: a public comparison from a hook of a simplifier is historical, a public
+simplification from a constant's <code>Equals</code> during a public comparison is algebraic (§12.2 of the record). An internal comparison never
+opens an operation to choose a policy, and a rule comparison outside any operation throws instead of falling back to
+<code>ExpressionComparer.Default</code>.</p>
+<h3 id="312-mechanism">31.2 Mechanism</h3>
+<ul>
+<li><strong>One engine, three relations.</strong> <code>ExpressionComparisonPolicy</code> (<code>PublicLegacy</code>, <code>RawGrouping</code>, <code>Algebraic</code>) is carried by the binding
+context of the one structural walk; the hash keeps its two historical modes (no algebraic decision hashes). Under <code>Algebraic</code>,
+<code>ConstantsEqual</code> compares opaque values by reference (native numbers by the exact model, <code>null</code>, <code>string</code>/<code>bool</code>/<code>char</code>/enumeration
+values by value), and every metadata comparison (<code>TypesEqual</code>, <code>MembersEqual</code>: node types, methods, members, constructors, indexers,
+<code>Add</code> methods, switch comparisons, catch tests, declarations, label and delegate types) refuses an object that is not the
+runtime's, even against itself, before any of its members is read; a pair is also refused before its result type is read when
+the framework would compute that type from foreign metadata or from an opaque node (<code>ExpressionUserCodeReach.TypeReadRisk</code>, review
+round §31.7), and a parameter of a foreign type is refused. The raw grouping and the public relation are unchanged.</li>
+<li><strong>Entries.</strong> <code>PublicStructuralEqualsAfterSimplification</code> (the public final comparison), <code>RuleCandidatesEqual</code> and
+<code>RuleCandidatesEqualAfterSimplification</code> (the rules, under the running policy, formerly <code>EqualsWithinOperation</code> and
+<code>StructuralEqualsAfterSimplification</code>), <code>StructuralEqualsRaw</code> (grouping). The four algebraic sites (<code>FactorEqualityProbe</code>,
+<code>EqualsKeepingSimplifiedForms</code>, <code>MultiplicationOfEqualsElements</code>, the INumber trigonometric rules) call the rule entries; they keep
+their simplification of the candidates, their order (fast path, <code>x</code>, <code>y</code>, structure) and the P3/P15/P16 reuse of forms.</li>
+<li><strong>Policy of an operation.</strong> <code>ExpressionResourceBudget.Session.ComparisonPolicy</code>, selected by <code>Enter</code> from the owner (comparer →
+historical; simplifier other than the comparer-internal instance → algebraic; the comparer-internal instance, an ownerless walk,
+another transformer, the optimiser, the behavior analysis → the running policy, historical when outermost), saved in <code>Scope</code>,
+restored by <code>Exit</code> after a success, an exception or a refusal. No global or environment switch; <code>OceAuditVariant</code> is not part of the
+engine.</li>
+<li><strong>Identity fast path.</strong> Under <code>Algebraic</code>, two references to one candidate are equal without a walk only in an operation of the
+exact simplifier whose input holds no foreign metadata (a categorized decision, made once); otherwise the structural walk decides,
+and refuses foreign metadata. The historical fast path is unchanged.</li>
+<li><strong>Guard by category.</strong> <code>ExpressionUserCodeReach</code> classifies what a tree may run (<code>ExpressionUserCodeRisk</code>: value equality,
+conversion, foreign metadata, opaque node), per runtime type in its <code>ConditionalWeakTable</code> (values do not reference their keys). A
+walk records every category met and stops at the first one asked; a complete walk decides all of them. <code>UserCodeDecision</code> answers
+per category set and releases its inputs once every category is decided. Every nested public operation with inputs has a decision
+of its own, linked to the enclosing one (review round §31.7: it was shared within one policy before): its own inputs are always
+classified, the link adds the enclosing inputs' risks of the categories asked, and a question the enclosing decision already
+answered positively is answered at once. A positive historical decision caused by a value equality never suspends a nested
+algebraic operation, a negative algebraic decision is never taken for a historical one, and a positive answer for one category
+never stands for the absence of another.</li>
+<li><strong>Memos.</strong> Unchanged keys; every memo lives in one public operation, hence one policy; a public comparison detaches the caller's
+memo, a public simplification opens its own (<code>DetachComparisonMemo</code>). The P15 observed reuse now keeps more forms in simplifications
+(the user-call counter no longer moves for constants); eligibility is unchanged (<code>MightInvokeUserCodeWhenSimplified</code> and the
+observed-key node policy, which excludes numeric-like values). Variant <code>w</code> is not integrated.</li>
+<li><strong><code>p</code> not integrated.</strong> Boxed integral primitives and <code>decimal</code> stay compared by reference: the identity of a box is observable
+(<code>RuntimeHelpers.GetHashCode</code>, reference equality reachable through a call), and the scale of a <code>decimal</code> is observable
+(<code>decimal.GetBits</code>, formatting); no domain where every admitted transformation is blind to both was shown. The engine's current
+effect gate keeps such calls from the rules, but that gate is a permission, not a proof of substitutability. A missed merge
+(<code>2 * T((object)5) + 3 * T((object)5)</code> keeps two terms), never a wrong one.</li>
+</ul>
+<h3 id="313-results">31.3 Results</h3>
+<table>
+<thead>
+<tr>
+<th>Measure</th>
+<th><code>master</code></th>
+<th>experimental D1g (<code>7845ff8a</code>)</th>
+<th>integrated</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Substitutability matrix, wrong of 207</td>
+<td>42</td>
+<td>0</td>
+<td><strong>0</strong> (output identical to D1g)</td>
+</tr>
+<tr>
+<td>171 user-call scenarios: user <code>Equals</code> in simplifications / in the public comparer</td>
+<td>43,343 / 25,702</td>
+<td>0 / 16,321</td>
+<td><strong>0 / 16,321</strong></td>
+</tr>
+<tr>
+<td>171 scenarios against D1g</td>
+<td></td>
+<td></td>
+<td>169 identical; 2 re-entrant results differ (below)</td>
+</tr>
+<tr>
+<td>Adversarial probe against D1g</td>
+<td></td>
+<td></td>
+<td>identical</td>
+</tr>
+<tr>
+<td><code>z16</code> / <code>z20</code> / <code>z32</code> visits</td>
+<td>1,112,689 / not finished / —</td>
+<td>3,110 / 5,920 / 23,342</td>
+<td><strong>3,110 / 5,920 / 23,342</strong> (= <code>k</code> at every size)</td>
+</tr>
+<tr>
+<td><code>e16</code> / <code>o10</code> / <code>o32</code> / <code>r32</code> visits</td>
+<td>1,112,975 / 9,082,143 / — / —</td>
+<td>3,184 / 1,395 / 43,448 / 43,419</td>
+<td><strong>3,184 / 1,395 / 43,448 / 43,419</strong></td>
+</tr>
+<tr>
+<td>User calls of <code>e</code>, <code>o</code>, <code>r</code> (every size)</td>
+<td>3 / 195,313 at 10 / 3^(n−2)</td>
+<td>0</td>
+<td><strong>0</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The two scenarios that differ from the experimental branch are the public simplifications started from a user <code>Equals</code> during a
+public comparison (<code>publicComparer n=7 reentrantSimplify*</code>): the experimental code shared the comparer's positive decision (a value
+equality) with the nested algebraic operation, which kept the historical form; the integrated guard does not inherit a decision of
+another category, so the nested simplification returns the form an outermost public simplification returns (the dual form). Its calls
+(3,127) are those of D1g.</p>
+<p>S5 campaigns on the integrated engine (<code>E:\projets\oce-i\camp-integrated</code>), against <code>master</code> and the recorded D1g: every anomaly set
+identical to D1g (<code>terminate</code> 0, <code>converge</code> 54, <code>canon</code> 7, <code>comparer</code> 0, <code>diff</code> 1, <code>s3</code> 1, stability free 145 and bound 91, <code>signs</code>
+0, summary identical to <code>master</code>); against <code>master</code> only <code>effects</code> (the expectation &quot;throwing <code>Equals</code> propagates&quot;, now asserted from
+the public comparer, the harness adapted: 1 anomaly, the pre-existing one) and the 15 first results of <code>e</code>, <code>o</code>, <code>z</code> at sizes 2–8
+(the dual form, the same 15 as D1g; <code>reference</code> counts the same 15 against the historical engine). 70,785 cases: 0 category, 0
+multi-pass case, 0 cycle changed.</p>
+<p>Complexity campaign (<code>run-audit.ps1 -Campaigns complexity -Unlimited</code>, 35 families × 9 sizes, one watched process per point): 315
+points, every work counter identical to D1g; against <code>master</code> 305 common points, 279 identical, 26 lower (<code>e</code>, <code>o</code>, <code>r</code>, <code>z</code>), 0 higher,
+no outcome changed. Families (<code>measure</code>, 16 families, 4 to 32 terms): the 126 points common with the D1g record have identical
+visits, comparer simplifications, user calls, rule applications and output size (median allocation ratio 1.0001); the new
+protections (categorized decision, identity trust, metadata refusal) add no counted work on them (their walk is the guard's, counted
+by <code>UserCodeReachScans</code>). The four <code>NaN</code> configurations and the permissive policy give the anomaly sets of the D2g record, the 15
+first results of <code>e</code>, <code>o</code>, <code>z</code> and no category change; with the adapted harness, <code>effects</code> gives exactly the anomalies of <code>master</code>
+(1, 1, 1, 1, permissive 3). DAG probes: every point completed on both sides identical to D1g; the other points were stopped by the
+60 s watchdog on one side only. Times were not used (several campaigns ran at once on the workstation): inconclusive by design.</p>
+<h3 id="314-mutations">31.4 Mutations</h3>
+<p><code>mutations.ps1 -MutationFile mutations-oce-i.psd1</code> on a worktree of the branch (every mutation restored from the saved bytes; Unit
+filter of the comparer, memo, dual, opaque, effect, batching and chain classes; Security <code>Expression*</code>): <strong>18 of 18 detected</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Mutation</th>
+<th>Detected by (examples)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M01 an algebraic decision calls the user <code>Equals</code></td>
+<td>the 0-call assertions next to every historical call sequence</td>
+</tr>
+<tr>
+<td>M03 a business equality is a proof</td>
+<td><code>BusinessEquality_*</code>, <code>Simplification_CallsNoUserEquality</code></td>
+</tr>
+<tr>
+<td>M04 homonymous free parameters are one</td>
+<td><code>HomonymousFreeParameters_StayDistinct</code></td>
+</tr>
+<tr>
+<td>M05 a public comparison does not detach the caller's memo</td>
+<td><code>PublicComparison_InsideAnAlgebraicOperation_IsNotServedByItsMemo</code>, <code>NestedPublicEquals_*</code></td>
+</tr>
+<tr>
+<td>M07 the observed memo ignores user calls</td>
+<td>the historical call sequences</td>
+</tr>
+<tr>
+<td>M08 the guard removed in algebraic operations</td>
+<td><code>Guard_StillCoversTheRemainingUserCode</code>, <code>GuardDecision_IsInheritedByCategoryAcrossPolicies</code></td>
+</tr>
+<tr>
+<td>M09 the walk ignores extension nodes</td>
+<td><code>UserCodeReach_*</code>, <code>Guard_StillCoversTheRemainingUserCode</code></td>
+</tr>
+<tr>
+<td>M10 getters assumed inert</td>
+<td>the A-10 and effect tests</td>
+</tr>
+<tr>
+<td>M12 a re-entrant public comparison inherits the algebraic policy</td>
+<td><code>OperationPolicy_IsSelectedByTheOwner_AndRestored</code>, <code>ReentrantPublicComparison_KeepsTheHistoricalPolicy</code></td>
+</tr>
+<tr>
+<td>M13 public hash by reference</td>
+<td><code>PublicEqualityAndHash_AreConsistent</code>, <code>PublicComparer_KeepsTheHistoricalRelation</code></td>
+</tr>
+<tr>
+<td>M14 conversions ignored by the guard</td>
+<td><code>Guard_StillCoversTheRemainingUserCode</code></td>
+</tr>
+<tr>
+<td>M15 a decision shared between incompatible policies</td>
+<td><code>GuardDecision_IsInheritedByCategoryAcrossPolicies</code></td>
+</tr>
+<tr>
+<td>M16 the historical decision used by an algebraic operation</td>
+<td><code>GuardDecision_*</code>, <code>NonInertChains_KeepTheirComparerWork</code></td>
+</tr>
+<tr>
+<td>M17 the policy not restored</td>
+<td><code>OperationPolicy_IsRestoredAfterExceptionAndRefusal</code></td>
+</tr>
+<tr>
+<td>M18 a foreign metadata compared by its own <code>Equals</code></td>
+<td><code>AlgebraicRelation_RefusesForeignOperatorMethods_WithoutCallingTheirEquality</code> (added after a first run where it survived: the early refusal of calls and members masked it)</td>
+</tr>
+<tr>
+<td>M19 the identity fast path bypasses provenance</td>
+<td><code>IdentityFastPath_NeverBypassesTheProvenanceRefusal</code></td>
+</tr>
+<tr>
+<td>M20 the raw grouping changed</td>
+<td><code>AlgebraicRelation_RefusesForeignMethods_WithoutRunningThem</code>, two DUAL Security tests</td>
+</tr>
+<tr>
+<td>M21 an algebraic decision falls back to the public comparer</td>
+<td><code>OperationPolicy_IsSelectedByTheOwner_AndRestored</code></td>
+</tr>
+</tbody>
+</table>
+<p>M02 concerned D3 and was not repeated.</p>
+<h3 id="315-suites">31.5 Suites</h3>
+<p>Release and Debug: Unit 15,409 (15,408 passed, 1 pre-existing ignore), Security 545 after the review round (542 passed, 3
+pre-existing platform ignores), Functional 383 passed; <code>ExpressionSimplifierAudit</code>, <code>ExpressionTracingBench</code> and the three OCE probes
+build.</p>
+<h3 id="316-limits-that-remain">31.6 Limits that remain</h3>
+<ul>
+<li>The public comparer keeps its historical relation: a business equality is still equal for it, <code>Equals(m1.Value - m2.Value, 0)</code> is
+still <code>true</code>, its answers on ill-behaved equalities are those of the user equality, and its own simplification keeps the
+exponential user calls of <code>o</code> and <code>r</code>. A change of that contract (D2, D3, an explicit public policy) is a separate decision.</li>
+<li>A simplification is not free of user code: the conversions of numeric-like values (<code>ConstantNumeric</code> matching), the members of
+extension nodes the framework reads when it rebuilds a node, the members of foreign reflection objects the framework reads (A-10's
+residual limitation), a public comparison started from a hook of a derived simplifier.</li>
+<li><code>p</code> not integrated (§31.2): two boxes of one integer, two equal <code>decimal</code> values, two equal <code>DateTime</code>, <code>Guid</code>, <code>BigInteger</code> values
+are not merged by an algebraic rule.</li>
+<li>Under a derived simplifier the identity fast path of the algebraic relation is not trusted: two references to one candidate are
+compared by the structural walk (a cost, not a difference of result).</li>
+<li>L-6 is resolved for <code>z</code> and <code>e</code>, L-7 for simplifications only; L-3 and the sign conventions C1/C2 are unchanged.</li>
+</ul>
+<h3 id="317-review-round-2026-12-07">31.7 Review round (2026-12-07)</h3>
+<p>Review of <code>4fbdae3f</code> (CI 47330588476 green). The principle and the results of D1g are kept; the corrections concern the safety of
+the classification of metadata and the sharing of guard decisions.</p>
+<p><strong>Regressions reproduced and corrected.</strong></p>
+<ul>
+<li><strong>P1. Computed types read before the provenance check.</strong> Turning the boolean walk of <code>ExpressionUserCodeReach</code> into a collection of
+categories had removed two short-circuits of <code>master</code>: <code>Risk(creation.Type)</code> read <code>Constructor.DeclaringType</code> and <code>Risk(index.Type)</code>
+read <code>Indexer.PropertyType</code> of a foreign object. One helper, <code>ExpressionUserCodeReach.TypeReadRisk</code>, now follows the chain the
+framework computes a node's type from, by type tests and field reads only, and reports foreign metadata or an opaque node before
+that read; the walk keeps collecting every category of the safe children.</li>
+<li><strong>P2. A positive decision shared with a new public operation.</strong> A nested operation shared the enclosing decision when its owner was
+exact or the enclosing decision was known positive for the guard. With questions per category, that positive answer (a conversion)
+stood for the foreign-metadata question of the nested inputs, which were never classified: a nested algebraic operation could trust
+its identity fast path on a foreign node (reproduced at the session; the public paths that open such an operation are a hook of a
+derived simplifier and a conversion calling the public simplifier). Every nested operation with inputs now has a decision of its
+own, linked to the enclosing one, which still answers at once a question the enclosing decision answered positively; only an
+operation without inputs shares. The sharing by exact owner (<code>UserCodeInherited</code>, from mission DUAL) is removed: the engine's own
+continuations join the running operation (<code>JoinsRunningOperation</code>, <code>RunInternal</code>), so a nested public operation is always started by
+user code, on inputs nobody classified. Its cost was measured: the DUAL walk-count tests (one walk of the input, nested comparer
+operations included) and every family counter are unchanged.</li>
+</ul>
+<p><strong>Audit of the computed types (P3.1).</strong> Types computed from a reflection object: call (<code>ReturnType</code>), field and property (<code>FieldType</code>,
+<code>PropertyType</code>), indexer (<code>PropertyType</code>), creation (<code>DeclaringType</code>). Types computed from another node: array access (the element type
+of its operand), member and list initialization (their creation), conditional (its first branch, unless its type is stored), block
+(its last expression, unless stored), assignment (its target), coalescing with a conversion (its right operand). Stored or constant:
+unary, ordinary binary, logical binary, lambda, invocation, new array, type test, default, switch, try, loop, goto and label (the
+type of a label target is a field), dynamic, runtime variables, debug information, parameter, constant. The helper follows the
+second kind, conservatively when the type may be stored, and reports an opaque node (whose <code>Type</code> is user code) on the chain. The walk
+of <code>master</code> read the type of a conditional and of a block over a foreign call too (pre-existing in the classification, corrected
+here); the public relation and the raw grouping still read node types without this check (historical, unchanged, out of the scope of
+the algebraic relation).</p>
+<p><strong>P3.2, P3.3.</strong> A constant declared with a foreign type object is no longer looked up in the set of native numeric types (its hash and
+equality are user code): the value is classified by its runtime type, the declared type counted as foreign metadata, and the algebraic
+relation refuses it. A parameter of a foreign type is refused by the algebraic relation, even against itself (it compared parameters
+by identity before the general type check). <strong>P3.4.</strong> The identity fast path is trusted only for the exact simplifier and a decision
+of its own inputs (P2), which now classifies the computed types (P1). <strong>P3.5.</strong> These guarantees hold for the algebraic relation and the
+classification walk; the framework itself still reads members of foreign objects when the engine rebuilds a node (A-10's residual
+limitation), and the public relation keeps its historical reads.</p>
+<p><strong>Tests.</strong> Security: hostile constructors, methods, fields, properties and indexers armed after construction, directly and through
+conditionals, blocks, array accesses and member initializations, under the three category sets the engine asks (no member read, the
+foreign metadata and the conversion of a safe child found, convention suspended, fast path not trusted, relation refusing, session
+reusable); the nested operation under a positive decision (with its walk count: the enclosing input walked twice, the nested input
+once); the answers per category of nested decisions over the transitions of policies and owners, enclosing decision pending or made,
+negative or positive for each category, and their restoration after an exception and a refusal; hostile declared types of constants
+and parameters. The assignment chain is covered by the helper but not constructible with an impersonated field (the framework refuses
+to assign it). The historical tests stay in their domain with their assertions; the algebraic counterparts of their security
+invariants (policy and decision restoration, memo detachment in both directions, budget refusal, thread isolation, cross-policy
+re-entrance) are covered by <code>ExpressionAlgebraicConstantEqualitySecurityTests</code> and <code>ExpressionAlgebraicConstantEqualityTests</code>.</p>
+<p><strong>Mutations.</strong> 24 entries: 23 applicable, <strong>23 detected</strong> (M22 creation type read unguarded, M23 index type read unguarded, M24 indirect
+chain ignored, M25 foreign declared type looked up, M26 positive decision shared, M27 foreign parameter type accepted; M25 survived a
+first run with a <code>TypeDelegator</code>, whose hash is not hostile, and is detected with a hostile declared type). M15 (decision shared across
+policies) no longer applies: the code it mutated is gone, its case is the sharing M26 restores.</p>
+<p><strong>Results on <code>c481c588</code></strong> (the later commits change tests, documentation, encoding and line endings only). Probes identical to
+<code>86afa90c</code> (0 wrong of 207, 171 of 171 scenarios identical, 0 / 16,321 user calls, adversarial identical). Families: the 144 points
+identical (<code>z16</code> 3,110 = <code>k16</code>, <code>o10</code> 1,395; median allocation ratio 1.0). Complexity campaign: 315 points identical; against <code>master</code>
+279 identical, 26 lower, 0 higher. S5, the four <code>NaN</code> configurations and the permissive policy: anomaly sets identical to <code>86afa90c</code>
+but <code>effects</code>, now run with the adapted harness, which equals <code>master</code> under every configuration; 0 category, multi-pass case or cycle
+changed, the 15 first results of <code>e</code>, <code>o</code>, <code>z</code> as before; <code>signs</code> and <code>reference</code> identical. DAG probes: every point completed on both
+sides identical. Suites green in Debug and Release.</p>
+<p><strong>Encoding.</strong> The edits of the integration had added a byte-order mark to files that had none and normalized the line endings of the
+roadmap (an 11,201-line diff); both are restored, only the lines the mission changed differ from <code>master</code>.</p>
+<h3 id="318-resource-review-2026-12-08">31.8 Resource review (2026-12-08)</h3>
+<p>Review of <code>fe673d1f</code> (CI 47947197209 green): the work of the new type resolution and of the decision chains.</p>
+<p><strong>P9. Type resolution reproduced quadratic, now linear.</strong> <code>TypeReadRisk</code> followed the chain of a node's computed type from scratch at
+every node: the walk's reference set does not see the steps of a chain. Measured with the new counters <code>TypeReadRiskCalls</code> and
+<code>TypeReadRiskSteps</code> (walk with every category, then the algebraic comparison of two copies):</p>
+<table>
+<thead>
+<tr>
+<th>Family (n)</th>
+<th style="text-align: right;">Chain depth</th>
+<th style="text-align: right;">Walk visits</th>
+<th>Walk steps before → after</th>
+<th>Comparison steps before → after</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>nested blocks (200 / 400)</td>
+<td style="text-align: right;">200 / 400</td>
+<td style="text-align: right;">201 / 401</td>
+<td>20,301 / 80,601 → 401 / 801</td>
+<td>40,600 / 161,200 → 800 / 1,600</td>
+</tr>
+<tr>
+<td>nested conditionals (200 / 400)</td>
+<td style="text-align: right;">200 / 400</td>
+<td style="text-align: right;">401 / 801</td>
+<td>20,501 / 81,001 → 601 / 1,201</td>
+<td>40,600 / 161,200 → 800 / 1,600</td>
+</tr>
+<tr>
+<td>coalescing chains (200 / 400)</td>
+<td style="text-align: right;">200 / 400</td>
+<td style="text-align: right;">202 / 402</td>
+<td>20,302 / 80,602 → 402 / 802</td>
+<td>40,600 / 161,200 → 800 / 1,600</td>
+</tr>
+<tr>
+<td>DAG of conditionals over shared blocks (200 / 400)</td>
+<td style="text-align: right;">400 / 800</td>
+<td style="text-align: right;">601 / 1,201</td>
+<td>80,801 / 321,601 → 1,001 / 2,001</td>
+<td>(structural comparison of a DAG: exponential in paths, historical)</td>
+</tr>
+<tr>
+<td>mixed blocks, conditionals, array accesses (200 / 400)</td>
+<td style="text-align: right;">short chains</td>
+<td style="text-align: right;">400 / 800</td>
+<td>601 / 1,200 → 600 / 1,200</td>
+<td>932 / 1,866 → 932 / 1,866</td>
+</tr>
+</tbody>
+</table>
+<p>The correction is a memo local to the walk (<code>ExpressionUserCodeReach.Walk</code>) or to the comparison (<code>ParameterBindingContext.TypeMemo</code>),
+by node reference (<code>ReferenceEqualityComparer</code>: no user code, no structural key, no global state), created at the first chain of more
+than one node, so ordinary nodes never allocate it. Every node of a resolved chain records the risk of its own suffix (foreign
+metadata, opaque node), so a later resolution stops at the first resolved node: each node of the chains is inspected at most once per
+walk and per comparison. Allocations follow the distinct chain nodes (the memo's entries).</p>
+<p><strong>P9.3. The effective read of <code>Expression.Type</code>.</strong> Once the resolution reports no risk, the type is read from the node, and the
+framework computes the type of a block, a conditional, an array access, an initialization, an assignment or a coalescing by asking the
+same chain again (a recursion of the framework, not of the engine): O(depth of the chain) virtual calls per read, so O(Σ depths) for a
+walk, quadratic on a single nested chain (400 nested blocks: about 80,000 framework calls, a fraction of a millisecond). The engine
+cannot avoid it with the public API: a block, a conditional or a coalescing may store an explicit type different from the child's,
+which only the framework's own (internal) classes know, and substituting the child's type would change the effective type of a valid
+tree. That cost is the framework's, paid by every consumer reading node types (the public comparer and its hash included, before and
+after this mission); it is bounded by the validated depth of the input (<code>MaxDepth</code>, 512 by default) per read, and is not counted by
+the engine's counters. Documented as a residual limit, not corrected.</p>
+<p><strong>P9.4. Indirect types.</strong> An array access computes its type with <code>Type.GetElementType()</code> on the type of its operand: when that type is a
+foreign type object (a parameter of a user <code>Type</code>), the call is user code. Reproduced with a hostile array type; the resolution now
+reports foreign metadata for the access (and every node above it on the chain) without the call, the classification keeps the other
+categories, and the algebraic relation refuses the access. Checked without finding a read of user code: the types of label targets,
+loops, gotos and labels are fields of the <code>LabelTarget</code> (the type object itself is only tested by <code>GetType</code>); a foreign declared type
+at the end of a chain is returned as an object and classified by <code>GetType</code>, never queried; an opaque node on a chain is reported
+before its <code>Type</code> is read.</p>
+<p><strong>P10. Decision chains.</strong> <code>UserCodeDecision.IsKnownPossible</code> recursed over the linked decisions before any stack check, and <code>Resolve</code>
+re-scanned the chain at every level (O(d²) for a chain of depth d). Both are iterative: the answers already known along the chain
+first (a positive one ends the search, a negative one bounds it), then the own inputs of each decision below the bound, nearest first,
+each walked at most once per category set; the answer is recorded on every decision of the chain it was made for. Measured with
+<code>DecisionChainSteps</code> on chains of 100,000 linked decisions on a 256 KB stack: at most 2d + 2 steps per new category set, one step for a
+repeated question, d walks of the own inputs in all, no stack overflow. A chain of linked decisions is in practice as deep as the
+nesting of public operations, which the call stack itself bounds; the iterative form removes the dependence on it.</p>
+<p><strong>Tests (Security).</strong> <code>TypeResolution_IsLinearOnChains</code> (four families at two sizes: steps within 2 × the visits of the walk and
+4 × the nodes per side of a comparison, doubling with the size), <code>ArrayAccess_OverAForeignArrayType_IsNeverAskedItsElementType</code>,
+<code>DecisionChains_AreResolvedIterativelyAndLinearly</code> (no risk, near and far positives, another category, recorded answers, linear steps,
+small stack). Mutations M28 (memo not kept), M29 (element-type rule ignored), M30 (answers not recorded), M31 (recursive
+<code>IsKnownPossible</code>).</p>
+<p><strong>Mutations after the resource review</strong> (worktree at <code>7f4cac4d</code>, the same Unit and Security filters): 28 entries, 27 applicable, all
+detected. 26 by failed tests (M01–M14, M16–M30 but M15; M22–M24 with their patterns updated to the memoized resolution), and M31
+(a recursive <code>IsKnownPossible</code>) by the abortion of the Security run: the 100,000-decision chain overflows the stack of its 256 KB
+thread, which ends the test host (<code>mutres.py</code> counts only the failures recorded in a <code>.trx</code>, so it lists M31 as surviving; the run
+log shows the stack overflow inside <code>IsKnownPossible</code>). M15 still does not apply (its code is gone, M26 covers it).</p>
+<p><strong>Results on <code>7f4cac4d</code>.</strong> Probes identical (0 wrong of 207, 171 of 171 scenarios identical, 0 / 16,321 user calls, adversarial
+identical). Families: the 144 points identical (<code>z16</code> = <code>k16</code> = 3,110, <code>o10</code> 1,395; median allocation ratio 1.002); the profiles carry
+the new counters (<code>e32</code>: 145 resolutions, 151 steps; <code>o10</code>: 291 resolutions, 375 steps; <code>DecisionChainSteps</code> there counts the
+questions asked of a one-decision chain). Complexity campaign: 315 points identical; against <code>master</code> 279 identical, 26 lower, 0
+higher. S5, the four <code>NaN</code> configurations and the permissive policy: anomaly sets and first results identical to <code>c481c588</code>; <code>signs</code>
+and <code>reference</code> identical; DAG probes identical on every point completed on both sides (<code>mdagnone 16</code> stopped by the watchdog on one
+side). Suites green in Debug and Release (Unit 15,409, Security 548, Functional 383); both harnesses and the three probes build.</p>
+<h3 id="319-final-review-2026-12-08">31.9 Final review (2026-12-08)</h3>
+<p><strong>V1 — intermediate types of an array access: a defect, fixed.</strong> <code>Expression.Block(Type, …)</code>, <code>Expression.Condition(…, Type)</code> (and a
+coalescing with a conversion) store an explicit type that may differ from the type of the child the chain follows; the framework
+accepts a hostile <code>Type</code> object there as long as it is assignable from the child's type (a <code>TypeDelegator</code> over <code>double[]</code> is). An
+array access over such a block computes its type with <code>GetElementType()</code> on the block's own (hostile) type. The memo of round 2
+decided the element-type risk from the type at the <em>end</em> of the chain (<code>double[]</code>, runtime), so the classification answered none and
+the walk then asked the hostile <code>GetElementType</code> (reproduced: the armed type threw from <code>Scan</code>, and from <code>TypeReadRisk</code> itself for the
+conditional). Fix (conservative, linear): an array access of a chain whose suffix reads no foreign object reads its operand's
+effective type, from the operand itself, never substituted by a child's, and reports foreign metadata when that object is foreign
+(<code>IsForeign</code> asks only <code>GetType()</code>); the flag <code>EndTypeForeign</code> is gone. The read is the framework's computation of the operand's type,
+O(depth) once per array access, the residual cost already documented (P9.3). Security test
+<code>ArrayAccess_OverAnExplicitlyTypedOperand_IsNeverAskedItsElementType</code>: block and conditional, resolution from the access directly and
+over an already memoized suffix, the classification under the three category sets, the algebraic relation; no armed call. Mutations
+M23, M28 and M29 now fail it as well.</p>
+<p><strong>V2 — <code>DecisionChainSteps</code>.</strong> It counts the decisions inspected by the two searches of <code>Resolve</code> (answers already known, then own
+inputs); the recording of the answer (<code>Record</code>) and the separate search of <code>IsKnownPossible</code> are not counted. The bound 2d + 2 is a
+bound of these instrumented steps; a whole resolution stays O(d), with at most three passes over a chain of depth d (XML docs of the
+counter).</p>
+<p><strong>V3 — mutations.</strong> 26 detected by assertions recorded in the test results; 1 (M31, recursive <code>IsKnownPossible</code>) detected by a stack
+overflow of the test host, identified in the mutated method by the run log; 0 surviving; M15 not applicable. A general handling of
+aborted runs in <code>mutres.py</code> is deferred (an aborted run is not counted as detected automatically).</p>
+<p><strong>V4 — validation after the fix (<code>01042ecf</code>).</strong> Probes identical (0 wrong of 207, 171 / 171 call scenarios identical, 0 user <code>Equals</code>
+in algebraic decisions over opaque constants, adversarial identical). Families: 144 points identical to round 2 (<code>e32</code> 23,480, <code>o10</code>
+1,395, <code>r16</code> 5,475, <code>z16</code> 3,110 visits; median allocation ratio 1.000). Complexity: 315 points identical to round 2; against <code>master</code>
+279 identical, 26 lower, 0 higher. S5 and the four <code>NaN</code> / permissive configurations: anomaly sets and first results identical
+(70,785 cases); <code>signs</code> and <code>reference</code> identical. DAG probes: identical on every point completed on both sides; <code>mdagnone 16</code> is
+complete on both sides this time (1,703,946 / 1,441,957 visits, identical); <code>mdaglong 8</code> was stopped by the watchdog in the loaded
+run and, rerun alone, is identical (66,588 / 17,216,183). Targeted mutations M22–M24, M28, M29 detected. Suites Debug and Release:
+Unit 15,409, Security 549, Functional 383, 0 failure; release-warnings gate and both harnesses build.</p>
+<p><strong>Residual limits (accepted at merge).</strong></p>
+<ul>
+<li>The framework computes the derived <code>Expression.Type</code> of a block, a conditional, a coalescing or an array access by recursing over
+the same chain: O(depth) per read, bounded by the validated depth, paid by every consumer (the public comparer too).</li>
+<li>The structural comparison of DAGs follows occurrences, not distinct nodes (exponential in sharing, bounded by the structural
+budget; historical).</li>
+<li>The historical public comparer keeps its exponential behaviors (its preliminary simplification and its occurrence walk).</li>
+<li>Reads of foreign metadata outside the algebraic relation and the classification (the historical public comparer, the rules'
+own reflection reads, the framework's validation at construction) are unchanged.</li>
+</ul>
 
 </article>
 

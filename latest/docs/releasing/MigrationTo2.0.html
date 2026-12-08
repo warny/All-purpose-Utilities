@@ -501,6 +501,34 @@ code while simplifying and keeps its resource limits.</li>
 <code>AggressiveSimplification</code> keeps its contract. A power is never folded (<code>NaN ^ 0</code> is <code>1</code>).</li>
 </ul>
 <p><a id="omy-utils-fonts-2"></a></p>
+<h2 id="expression-engine-algebraic-decisions-without-user-equality-mission-oce-i">Expression engine: algebraic decisions without user equality (mission OCE-I)</h2>
+<p>Behavior change of <code>ExpressionSimplifier</code>; <code>ExpressionComparer</code> keeps its public behavior. No public signature and no option
+changed.</p>
+<ul>
+<li>The algebraic decisions of a simplification (merging, cancelling and factoring equal terms, <code>t + (-t)</code>, the bases of a power,
+<code>sin²(x) + cos²(x)</code> and <code>sin(x) / cos(x)</code>) no longer call the <code>Equals</code> or <code>GetHashCode</code> of constant values. Two opaque constants
+(a value that is not a native number, <code>null</code>, a <code>string</code>, a <code>bool</code>, a <code>char</code> or an enumeration value) are the same value for these
+decisions only when they are the same object. Two objects equal by their own <code>Equals</code> (a business equality comparing an
+identifier, a record, a boxed integer or <code>decimal</code> in two distinct boxes) are two values: <code>m1.Value - m2.Value</code> with <code>m1.Equals(m2)</code>
+but different values was simplified to <code>0</code> in 1.x, it now keeps the difference; <code>x * m1.Value + x * m2.Value</code>,
+<code>m1.Value * m2.Value</code>, <code>sin²(m1.Value) + cos²(m2.Value)</code> likewise keep their value. Reads of one object still merge.</li>
+<li>Consequently a simplification no longer runs that code: a throwing, stateful, logging or re-entrant <code>Equals</code> of a constant is not
+called while simplifying, and its exception no longer comes out of <code>Simplify</code> (nothing is swallowed: the call is not made). The
+1.x number and order of those calls are not kept.</li>
+<li>The trees of a sum holding such a constant now take the forms of the dual sign convention like any other sum (<code>x - 3*y</code> gives
+<code>x + (-3 * y)</code>); the 1.x additive forms are kept only when the tree holds code a simplification may still run: a numeric-like or
+convertible value (<code>IConvertible</code>, <code>INumber&lt;T&gt;</code>), a reflection object that is not the runtime's, an extension node.</li>
+<li>A node whose metadata (method, member, constructor, indexer, <code>Type</code>) is a user reflection object is never treated as equal to
+another one in those decisions, even when it is the same object.</li>
+<li><code>ExpressionComparer.Default.Equals</code> and <code>GetHashCode</code>, <code>ExpressionComparer.Create(...)</code> and <code>ExpressionUtils.Equals</code> are unchanged:
+they still simplify their operands with the 1.x relation and compare and hash constants with their own <code>Equals</code> and
+<code>GetHashCode</code> (so <code>Equals(m1.Value - m2.Value, 0)</code> is still <code>true</code>). That relation is a comparison, not a proof that two trees can
+replace each other. A public <code>Simplify</code> called from a constant's <code>Equals</code> during a public comparison is a simplification and
+follows the new behavior.</li>
+</ul>
+<p>Values, types, exceptions of the evaluation and evaluation order are unchanged or corrected (the 42 wrong cases of the audit matrix
+are fixed). The record is in <code>docs/expressions/SimplifierFlatten.md</code> §31 and <code>docs/expressions/OpaqueConstantEqualityArchitecture.md</code>
+§13.</p>
 <h2 id="expression-engine-expressionoptimiser-safety-audit-a10-c">Expression engine: <code>ExpressionOptimiser</code> safety audit (A10-C)</h2>
 <p>Behavior changes of <code>ExpressionOptimiser</code>; one additive constructor <code>ExpressionOptimiser(ExpressionResourceLimits)</code> and the
 property <code>ResourceLimits</code>. The full record (rule matrix, reproducers, limits) is in <code>docs/expressions/ExpressionOptimiser.md</code>.</p>

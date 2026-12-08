@@ -83,8 +83,8 @@
 constants), and of the architectures that would separate the public equality of <code>ExpressionComparer</code> from the equality the
 simplifier needs for its algebraic decisions. This document is the record of the mission; <code>SimplifierFlatten.md</code> §30 summarizes
 it. <strong>No production code changes with this record</strong>: the architectures were measured on an experimental branch. The owner
-arbitrated the architecture of the future integration on 2026-12-03 (§12): D1g. The integration itself is a separate pull request;
-until it is merged, the engine and its contracts are those of <code>master</code>, and L-6 and L-7 stay open.</p>
+arbitrated the architecture of the future integration on 2026-12-03 (§12): D1g. The integration (mission OCE-I) is recorded in §13;
+L-6 and L-7 are resolved by it, for the domain stated there, once it is merged.</p>
 <h2 id="1-baseline-and-method">1. Baseline and method</h2>
 <ul>
 <li><code>master</code> <code>8f028180d175f26c8681113b3f62ea2906de7795</code> (PR #732 merged), verified against <code>origin/master</code>; reference worktree
@@ -1457,6 +1457,153 @@ simplifier's hook, since a simplification no longer calls a user <code>Equals</c
 but the re-entrant simplification of §12.2), <code>SubstitutabilityProbe</code> (0 wrong), <code>AdversarialProbe</code>, all three with the variant
 check of <code>tests/OpaqueConstantEqualityProbes</code>, and the harness runs under the external watchdog.</li>
 </ol>
+<h2 id="13-integration-mission-oce-i">13. Integration (mission OCE-I)</h2>
+<p>Branch <code>fix/expression-algebraic-constant-equality</code>, base <code>master</code> <code>46490af602012721707365494274d119eb455bda</code> (verified against
+<code>origin/master</code>); reference worktree <code>E:\wt\oce-i-base</code>; the experimental branch <code>exp/oce-variants</code> (<code>7845ff8a</code>) kept as reference.
+Summary and mechanism: <code>SimplifierFlatten.md</code> §31. Outputs: <code>E:\projets\oce-i</code> (<code>probes</code>, <code>fam-integrated</code>, <code>fam-master</code>,
+<code>camp-integrated*</code>, <code>mut</code>).</p>
+<h3 id="131-against-the-experimental-d1g">13.1 Against the experimental D1g</h3>
+<p>Only D1g was taken from the experimental commit, rewritten rather than cherry-picked (A, D2, D3, <code>g0</code>, <code>w</code>, <code>p</code> and the switch are
+not integrated). Corrections of the experimental implementation:</p>
+<table>
+<thead>
+<tr>
+<th>Experimental</th>
+<th>Integrated</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Policy chosen by <code>owner is not ExpressionComparer</code> (an ownerless walk, another transformer and the comparer-internal instance were algebraic)</td>
+<td>explicit selection: comparer → historical, simplifier (not the comparer-internal instance) → algebraic, everything else keeps the running policy, historical when outermost</td>
+</tr>
+<tr>
+<td>A boolean on the binding context, the public entry flagged by a parameter</td>
+<td><code>ExpressionComparisonPolicy</code> (<code>PublicLegacy</code>, <code>RawGrouping</code>, <code>Algebraic</code>); separate entries for the public final comparison, the rules and the raw grouping; a rule outside an operation throws instead of falling back to <code>ExpressionComparer.Default</code></td>
+</tr>
+<tr>
+<td>Opaque values by reference, metadata compared with their own equality</td>
+<td>metadata foreign to the runtime refused (types, methods, members, constructors, indexers, <code>Add</code> methods, switch comparisons, catch tests, declarations, labels, delegate types), before the node's result type is read</td>
+</tr>
+<tr>
+<td>Identity fast path unconditional</td>
+<td>trusted only for the exact simplifier and an input without foreign metadata</td>
+</tr>
+<tr>
+<td><code>MayRunConversionCode</code> next to <code>MayRunUserCode</code>; a decision fixed to &quot;conversion only&quot; or &quot;historical&quot; at creation and shared with any nested operation</td>
+<td>one categorized classification (<code>ExpressionUserCodeRisk</code>) per type; decisions answer per category set, are shared only within one policy and linked across policies by category</td>
+</tr>
+<tr>
+<td>M05 not covered</td>
+<td><code>PublicComparison_InsideAnAlgebraicOperation_IsNotServedByItsMemo</code> and its reverse (§13.5)</td>
+</tr>
+</tbody>
+</table>
+<p>Measured against D1g (§13.3): the substitutability matrix and the adversarial probe are identical, 169 of the 171 call scenarios
+identical; the two others are the re-entrant public simplifications of <code>publicComparer n=7 reentrantSimplify*</code>, which the experimental
+guard kept historical by sharing the comparer's positive decision (a value equality) and which now return the form of an outermost
+public simplification. Every family counter is identical.</p>
+<h3 id="132-policies-and-guard-invariants">13.2 Policies and guard (invariants)</h3>
+<ul>
+<li>An operation's policy is fixed when it opens, from its owner, and restored when it ends, after a success, an exception or a refusal
+(<code>OperationPolicy_IsSelectedByTheOwner_AndRestored</code>, <code>OperationPolicy_IsRestoredAfterExceptionAndRefusal</code>); per thread
+(<code>OperationPolicy_IsIsolatedPerThread</code>, <code>Policies_AreIsolatedBetweenConcurrentThreads</code>).</li>
+<li>Re-entrance: a public comparison started inside a simplification is historical (<code>ReentrantPublicComparison_KeepsTheHistoricalPolicy</code>,
+mutation M12); a public simplification started inside a comparison is algebraic; nested budgets only tighten
+(<code>CrossPolicyReentrance_RefusedByItsBudget_RestoresTheOperation</code>).</li>
+<li>Guard inheritance over the four transitions (<code>GuardDecision_IsInheritedByCategoryAcrossPolicies</code>, decisions pending or made
+first): H(value)→A(plain) not suspended, H(conversion)→A(plain) suspended, A(value)→H(plain) suspended (a negative algebraic
+decision proves nothing for the historical categories), H→H and A→A shared with exact owners.</li>
+<li>The categorized walk stays linear on DAGs of expressions and of member bindings (<code>CategorizedWalk_IsLinearOnDags</code>: one walk per
+operation decides the guard and the identity trust).</li>
+</ul>
+<h3 id="133-measurements">13.3 Measurements</h3>
+<p>See <code>SimplifierFlatten.md</code> §31.3: 0 wrong of 207 (42 on <code>master</code>), 0 user call in simplifications over the 171 scenarios (43,343 on
+<code>master</code>), public comparer 16,321 calls (D1g), families <code>z</code>/<code>e</code>/<code>o</code>/<code>r</code> polynomial with the counters of D1g (<code>z16</code> 3,110 = <code>k16</code>,
+<code>o10</code> 1,395, <code>r32</code> 43,419), <code>master</code> re-measured on the same scale (<code>z16</code> 1,112,689, <code>e16</code> 1,112,975, <code>o10</code> 9,082,143 visits and 195,313
+user calls), S5 anomaly sets identical to D1g.</p>
+<h3 id="134-historical-tests">13.4 Historical tests</h3>
+<p>Unit and Security under the integrated engine before adaptation: 51 Unit failures (14 rows of the known defect aside) and 6 Security,
+all characterizations of the user calls of a simplification or scenarios triggered by such a call (§7.4 counted 55 + 5 under D1gp, with the
+experimental test set; the two lists were not compared row by row). The extra Security failure is <code>HostileEquals_PropagatesAndLeavesNoOperationOpen</code>, the case §10 expected to change. Classification and treatment:</p>
+<table>
+<thead>
+<tr>
+<th>Class</th>
+<th>Tests</th>
+<th>Treatment</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Call counts and order</td>
+<td><code>AllOpaqueChains_*</code>, <code>AllOpaqueSubtraction_*</code>, <code>StatefulEquals_*</code>, <code>MixedChain_*</code>, <code>AlwaysEqualConstants_*</code>, <code>UserCalls_AreThoseOfTheHistoricalEngine</code>, <code>OpaqueNegatedAddition_UserCallsAndForm</code>, <code>EveryPolicy_MakesTheSameUserCallsDuringSimplification</code>, <code>NaturalActivation_UserCodeInvocationCount_MatchesBaseline</code></td>
+<td>expectations unchanged, run on the simplification of the public comparer (<code>HistoricalComparisonPolicy</code>: the same engine inside an operation of the comparer; <code>PublicComparerHash_MakesTheHistoricalSimplificationCalls</code> shows it makes the calls of <code>GetHashCode</code>'s simplification); next to them, 0 call for the public simplification</td>
+</tr>
+<tr>
+<td>2. User <code>Equals</code> as a trigger</td>
+<td><code>Reentrant*FromUserEquals_*</code>, <code>OpaqueNegatedAddition_ReentrantEquals</code>, <code>ReentrantSimplification_WithAnotherPolicy_GivesDefaultResults</code>, <code>Reentrancy_IndependentNestedSimplify…</code>, <code>IndependentPublicCall_*</code>, <code>PublicEquals_FromUserCode_*</code></td>
+<td>trigger moved to the historical path; the nested public simplification is now algebraic, so where its result was compared it is asserted against an outermost public simplification, and the master expectation kept on a historical nested call</td>
+</tr>
+<tr>
+<td>3. Session restoration</td>
+<td><code>RetainedMemo_*</code>, <code>NaturalActivation_UserCodeException_ReleasesSession</code>, <code>NestedPublicEquals_ThatThrows_RestoresTheOperation</code></td>
+<td>historical path, invariants unchanged</td>
+</tr>
+<tr>
+<td>4. Budgets</td>
+<td><code>NestedPublicEquals_AppliesItsOwnStructuralBudget_WithoutTheRetainedMemo</code>, <code>UserCodeDecision_IsRestoredAfterRefusal</code></td>
+<td>historical path (with the same limits); the refusal also asserted to leave no policy</td>
+</tr>
+<tr>
+<td>5. Threads</td>
+<td><code>UserCodeGuard_IsIsolatedPerThread</code>, <code>DualConvention_IsIsolatedPerThreadAndReentrant</code></td>
+<td>three kinds of threads (historical, algebraic, plain); the re-entrant simplification observes its own thread's switch</td>
+</tr>
+<tr>
+<td>6. Dual guard</td>
+<td><code>UserCodeGuard_KeepsTheHistoricalFormOnlyWhereUserCodeIsReachable</code>, <code>UserCodeGuard_IsInheritedByNestedOperations</code>, <code>UncomparedOpaqueTerm_*</code>, <code>NonInertChains_KeepTheirComparerWork</code></td>
+<td>historical forms and costs kept on the historical path; the algebraic forms asserted (an opaque value with a business equality takes the convention, a convertible one keeps the guard, the P15 parity is restored: 414 = its control)</td>
+</tr>
+<tr>
+<td>7. Public comparison</td>
+<td><code>HostileEquals_PropagatesAndLeavesNoOperationOpen</code></td>
+<td>the propagation checked on the historical simplification (one <code>TargetInvocationException</code> over the user's exception, unchanged) and from the public comparer (<code>HostileEquals_PropagatesFromThePublicComparer</code>: bare user exception from the final comparison, one invocation layer from a rule of its simplification); the public simplification throws nothing</td>
+</tr>
+<tr>
+<td>Known defect</td>
+<td><code>BusinessEquality_FieldReads_AreConflated_KnownDefect</code> → <code>BusinessEquality_FieldReads_KeepTheirValues</code></td>
+<td>the 14 shapes × 3 policies now keep the value of the source (evaluated independently, no comparer); the master trees still pinned on the historical path</td>
+</tr>
+<tr>
+<td>Rule invocations outside an operation</td>
+<td>the reflected rules of <code>ExpressionSimplifierComparerBatchingTests</code></td>
+<td>run inside an operation of the comparer (historical, as their former fallback was)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="135-mutation-m05">13.5 Mutation M05</h3>
+<p><code>PublicComparison_InsideAnAlgebraicOperation_IsNotServedByItsMemo</code>: inside an algebraic operation with an activated memo, the
+algebraic form of <code>m1.Value - m2.Value</code> (kept: two objects) is recorded in the observed memo under its strict key and served to a copy;
+a public comparison of a copy with <code>0</code> must answer historically (<code>true</code>) and hash historically, which the recorded form cannot give;
+the memo is intact afterwards. The reverse (<code>PublicSimplification_InsideAHistoricalOperation_IsNotServedByItsMemo</code>): a historical memo
+holding the historical form of a chain whose only opaque value is never compared; a public simplification started inside it (a hook)
+starts without memo and computes the algebraic (dual) form of a copy. Mutation results: §13.6.</p>
+<h3 id="136-mutations-campaigns-limits">13.6 Mutations, campaigns, limits</h3>
+<p>18 of 18 mutations detected (<code>SimplifierFlatten.md</code> §31.4; M18 survived a first run and is now covered by an operator-node test). S5,
+<code>NaN</code> and permissive campaigns, complexity and DAG probes: §31.3. Remaining limits: §31.6. <code>p</code>: not integrated (§31.2), the
+conditions of §12.2 not met.</p>
+<h3 id="137-review-round">13.7 Review round</h3>
+<p>Two regressions of the integration were reproduced and corrected (<code>SimplifierFlatten.md</code> §31.7): the categorized classification read
+the computed type of a creation or an index access whose reflection object is foreign (and, as on <code>master</code>, the type of a conditional
+or a block over a foreign call); a nested public operation shared an enclosing decision whose positive answer for one category stood
+for the absence of another in inputs it had never classified. The audit of the computed types, the contract of the decisions per
+category (a decision of its own for every nested operation with inputs, linked to the enclosing one), the new reproductions, the
+23 of 23 detected mutations and the unchanged measurements are recorded there.</p>
+<p>The final review (SimplifierFlatten §31.9) found that an array access over a block or a conditional typed explicitly with a hostile
+type object asked that object its element type: the risk is now decided from the operand's effective type, read once its own chain is
+known safe. It also records the domain of <code>DecisionChainSteps</code>, the classification of the mutations (26 by assertions, 1 by a stack
+overflow, none surviving) and the residual limits accepted at merge.</p>
 
 </article>
 
