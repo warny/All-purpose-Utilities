@@ -21,6 +21,7 @@ internal static partial class Campaigns
     private static readonly PropertyInfo? SuffixFinishingSwitch =
         (Environment.GetEnvironmentVariable("S5_REFERENCE_SWITCH") is { Length: > 0 } name
             ? typeof(ExpressionSimplifier).GetProperty(name, BindingFlags.NonPublic | BindingFlags.Static) : null)
+        ?? typeof(ExpressionSimplifier).GetProperty("FactoredCoefficientExtractionDisabled", BindingFlags.NonPublic | BindingFlags.Static)
         ?? typeof(ExpressionSimplifier).GetProperty("OppositeCoefficientFactoringDisabled", BindingFlags.NonPublic | BindingFlags.Static)
         ?? typeof(ExpressionSimplifier).GetProperty("DualSignConventionDisabled", BindingFlags.NonPublic | BindingFlags.Static)
         ?? typeof(ExpressionSimplifier).GetProperty("MultiplicativeDagGuardDisabled", BindingFlags.NonPublic | BindingFlags.Static)
@@ -111,6 +112,7 @@ internal static partial class Campaigns
         PropertyInfo? dual = typeof(ExpressionSimplifier).GetProperty("DualSignConventionDisabled", BindingFlags.NonPublic | BindingFlags.Static);
         string reference = Environment.GetEnvironmentVariable("S5_REFERENCE_SWITCH") is { Length: > 0 } name ? name : "(none)";
         string others = "S5_KNF_VARIANT=" + (KnfVariant.Name ?? "(none)") + ", S5_REFERENCE_SWITCH=" + reference;
+        if (FactoredCoefficientVariantSwitch.Name is { } p3Name) return "Comparison: active variant S5_P3_VARIANT=" + p3Name + " against the reference variant ref; other selectors: " + others + ".";
         if (OppositeCoefficientVariantSwitch.Name is { } p1Name) return "Comparison: active variant S5_P1_VARIANT=" + p1Name + " against the reference variant ref; other selectors: " + others + ".";
 
         if (NegatedProductVariantSwitch.Name is { } signc)
@@ -141,6 +143,13 @@ internal static partial class Campaigns
     /// <returns>The result or the exception.</returns>
     private static (Expression? Result, Exception? Error) RunSuffix(Expression tree, bool disabled)
     {
+        // Mission SIGN-P3 (§34): a factored-coefficient variant is compared with ref.
+        if (FactoredCoefficientVariantSwitch.Name is { } p3)
+        {
+            FactoredCoefficientVariantSwitch.Apply(disabled ? "ref" : p3);
+            return Simplification.Run(tree);
+        }
+
         // Mission SIGN-P1 (§33): an opposite-coefficient variant is compared with ref.
         if (OppositeCoefficientVariantSwitch.Name is { } p1)
         {

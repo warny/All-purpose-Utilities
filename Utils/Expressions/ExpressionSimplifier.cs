@@ -2213,7 +2213,12 @@ namespace Utils.Mathematics.Expressions
         /// </remarks>
         private Expression BuildFactoredProduct(ExpressionType nodeType, Expression leftCoefficient, Expression rightCoefficient, Expression factor)
         {
-            Expression coefficient = TryFoldFactoredCoefficient(nodeType, leftCoefficient, rightCoefficient)
+            Expression? foldedCoefficient = TryFoldFactoredCoefficient(nodeType, leftCoefficient, rightCoefficient);
+
+            // Mission SIGN-P3: two product coefficients sharing a further factor are factored by their rule in the same call.
+            Expression? extracted = foldedCoefficient is null ? TryExtractCoefficientFactor(nodeType, leftCoefficient, rightCoefficient) : null;
+            Expression coefficient = foldedCoefficient
+                ?? extracted
                 ?? (StabilizesRebuiltForms ? CanonicalizeFactoredCoefficient(nodeType, leftCoefficient, rightCoefficient) : null)
                 ?? AggregateFactoredCoefficient(nodeType, leftCoefficient, rightCoefficient)
                 ?? (nodeType == ExpressionType.Add ? Expression.Add(leftCoefficient, rightCoefficient) : Expression.Subtract(leftCoefficient, rightCoefficient));
@@ -2221,10 +2226,14 @@ namespace Utils.Mathematics.Expressions
             if (coefficient is not ConstantExpression && MergesMonomials)
             {
                 // Mission C3c: a symbolic coefficient gives the canonical product a second call would build ((a + b) * x became
-                // x * (a + b) at the next call), the shape the global factoring builds too.
+                // x * (a + b) at the next call), the shape the global factoring builds too. Mission SIGN-P3: an extracted coefficient
+                // is a canonical product of its own, which the next call met as the right operand of factor * (u op v) and collected
+                // after the factor; the same order is kept, so factors the canonical order ties (free parameters, L-3) keep the
+                // order the second call gave.
                 var factors = new List<Expression>(4);
+                if (extracted is not null) CollectMultiplicativeFactors(factors, factor);
                 CollectMultiplicativeFactors(factors, coefficient);
-                CollectMultiplicativeFactors(factors, factor);
+                if (extracted is null) CollectMultiplicativeFactors(factors, factor);
                 return BuildCanonicalProduct(factors, record: null);
             }
 
@@ -2335,8 +2344,13 @@ namespace Utils.Mathematics.Expressions
             bool hasProducts = false;
             if (added && (t_factoredCoefficientFinishingDisabled || !HasFewCoefficientTerms(leftCoefficient, rightCoefficient, out _, out hasProducts))) return null;
 
+            // Mission SIGN-P3, variant A (audits only): a small coefficient of atomic terms that holds a subtraction or a negation
+            // is factored too.
+            bool widened = !added && t_factoredCoefficientExtractionVariant is 3 or 5 && !t_factoredCoefficientExtractionDisabled && !t_factoredCoefficientFinishingDisabled
+                && HasFewSignedCoefficientTerms(leftCoefficient, rightCoefficient, out hasProducts);
+
             // A coefficient of parameters and constants only has no common factor to find: only its monomials are merged.
-            AdditiveFactoring factoring = added && hasProducts ? AdditiveFactoring.CommonFactors : AdditiveFactoring.Monomials;
+            AdditiveFactoring factoring = (added || widened) && hasProducts ? AdditiveFactoring.CommonFactors : AdditiveFactoring.Monomials;
 
             var terms = new List<(Expression Term, bool IsNegative)>(4);
             CollectAdditiveTerms(terms, leftCoefficient, false);
@@ -2364,7 +2378,7 @@ namespace Utils.Mathematics.Expressions
                     terms[index] = (negated, false);
                 }
 
-                return BuildNegation(CanonicalizeAdditiveTerms(terms, type, recordMetadata: false));
+                return BuildNegation(CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, widened && hasProducts ? AdditiveFactoring.CommonFactors : AdditiveFactoring.Monomials));
             }
 
             return CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, factoring);

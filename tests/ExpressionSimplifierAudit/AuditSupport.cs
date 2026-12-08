@@ -524,6 +524,7 @@ internal static class Worker
                 KnfVariant.Apply();
                 NegatedProductVariantSwitch.Apply();
                 OppositeCoefficientVariantSwitch.Apply();
+                FactoredCoefficientVariantSwitch.Apply();
                 code = body();
             }
             catch (Exception exception)
@@ -992,9 +993,69 @@ internal static class OppositeCoefficientVariantSwitch
     public static string Describe()
     {
         Type type = typeof(Utils.Mathematics.Expressions.ExpressionSimplifier);
+        if (FactoredCoefficientVariantSwitch.Name is not null) return FactoredCoefficientVariantSwitch.Describe();
         PropertyInfo? property = type.GetProperty("OppositeCoefficientVariant", BindingFlags.NonPublic | BindingFlags.Static);
         PropertyInfo? wide = type.GetProperty("OppositeProductWidened", BindingFlags.NonPublic | BindingFlags.Static);
         return "SIGN-P1 requested " + (Name ?? "(none)") + ", effective OppositeCoefficientVariant=" + (property is null ? "absent" : property.GetValue(null) ?? "ref")
             + " OppositeProductWidened=" + (wide?.GetValue(null) ?? "absent");
+    }
+}
+/// <summary>
+/// The factored-coefficient variant of the campaigns (mission SIGN-P3, <c>docs/expressions/SimplifierFlatten.md</c> §34), read from
+/// <c>S5_P3_VARIANT</c>: <c>ref</c> (the extraction off, the engine of <c>master</c> <c>03234a6b</c>), <c>C</c> (the factoring rule
+/// re-run on the coefficient pair, nested at most <c>CoefficientExtractionDepth</c> times: the integrated finishing), <c>C1</c>
+/// (one extraction), <c>Caug</c> (a parameter admitted on one side), <c>A</c> (the bounded CommonFactors mode only), <c>B</c> (the
+/// comparison sequence only) and <c>AC</c>. <c>ref</c> and <c>C</c> need the internal switch <c>FactoredCoefficientExtractionDisabled</c>;
+/// the other variants need the audit selector <c>FactoredCoefficientExtractionVariant</c> of branch <c>exp/p3-variants</c>. A missing
+/// switch or one that does not read back fails the run (exit code 3).
+/// </summary>
+internal static class FactoredCoefficientVariantSwitch
+{
+    /// <summary>The requested variant, or <see langword="null"/>.</summary>
+    public static readonly string? Name = Environment.GetEnvironmentVariable("S5_P3_VARIANT") is { Length: > 0 } text ? text.Trim() : null;
+
+    /// <summary>The selector value of each variant other than <c>ref</c>.</summary>
+    private static readonly Dictionary<string, int> Variants = new(StringComparer.Ordinal) { ["C"] = 0, ["C1"] = 1, ["Caug"] = 2, ["A"] = 3, ["B"] = 4, ["AC"] = 5 };
+
+    /// <summary>Applies <see cref="Name"/> to the current thread.</summary>
+    public static void Apply()
+    {
+        if (Name is null) return;
+        if (OppositeCoefficientVariantSwitch.Name is not null || NegatedProductVariantSwitch.Name is not null || SignVariant.Name is not null || Environment.GetEnvironmentVariable("S5_REFERENCE_SWITCH") is { Length: > 0 })
+        {
+            throw new InvalidOperationException("S5_P3_VARIANT=" + Name + " compares the variant with ref; S5_P1_VARIANT, S5_SIGNC_VARIANT, S5_SIGN_VARIANT and S5_REFERENCE_SWITCH name other comparisons; set only one.");
+        }
+
+        Apply(Name);
+    }
+
+    /// <summary>Applies a variant to the current thread and verifies it.</summary>
+    /// <param name="name">The variant.</param>
+    public static void Apply(string name)
+    {
+        if (name != "ref" && !Variants.ContainsKey(name)) throw new ArgumentException("Unknown S5_P3_VARIANT: " + name);
+        Type type = typeof(Utils.Mathematics.Expressions.ExpressionSimplifier);
+        PropertyInfo? disabled = type.GetProperty("FactoredCoefficientExtractionDisabled", BindingFlags.NonPublic | BindingFlags.Static)
+            ?? throw new InvalidOperationException("S5_P3_VARIANT=" + name + " needs the SIGN-P3 switch FactoredCoefficientExtractionDisabled, which this checkout does not have.");
+        PropertyInfo? selector = type.GetProperty("FactoredCoefficientExtractionVariant", BindingFlags.NonPublic | BindingFlags.Static);
+        int value = name == "ref" ? 0 : Variants[name];
+        if (value != 0 && selector is null) throw new InvalidOperationException("S5_P3_VARIANT=" + name + " needs the SIGN-P3 audit selector of branch exp/p3-variants, which this checkout does not have.");
+        disabled.SetValue(null, name == "ref");
+        selector?.SetValue(null, value);
+        if (!Equals(disabled.GetValue(null), name == "ref") || (selector is not null && !Equals(selector.GetValue(null), value)))
+        {
+            throw new InvalidOperationException("S5_P3_VARIANT=" + name + ": the switches do not read back.");
+        }
+    }
+
+    /// <summary>Describes the effective variant of the current thread.</summary>
+    /// <returns>The description.</returns>
+    public static string Describe()
+    {
+        Type type = typeof(Utils.Mathematics.Expressions.ExpressionSimplifier);
+        PropertyInfo? disabled = type.GetProperty("FactoredCoefficientExtractionDisabled", BindingFlags.NonPublic | BindingFlags.Static);
+        PropertyInfo? selector = type.GetProperty("FactoredCoefficientExtractionVariant", BindingFlags.NonPublic | BindingFlags.Static);
+        return "SIGN-P3 requested " + (Name ?? "(none)") + ", effective FactoredCoefficientExtractionDisabled=" + (disabled?.GetValue(null) ?? "absent")
+            + " FactoredCoefficientExtractionVariant=" + (selector?.GetValue(null) ?? "absent");
     }
 }
