@@ -519,6 +519,7 @@ internal static class Worker
             try
             {
                 // A variant that cannot be activated fails the run here (harness failure, exit code 3).
+                NegatedProductVariantSwitch.CheckSelectors();
                 SignVariant.Apply();
                 KnfVariant.Apply();
                 NegatedProductVariantSwitch.Apply();
@@ -865,6 +866,31 @@ internal static class NegatedProductVariantSwitch
     {
         if (Name is not null) Apply(Name);
     }
+
+    /// <summary>
+    /// Refuses the selectors that control the same mechanisms as <c>S5_SIGNC_VARIANT</c>: <c>S5_SIGN_VARIANT</c> sets the dual
+    /// convention, which every SIGN-C variant sets too (<c>+nodual</c>), and <c>S5_REFERENCE_SWITCH</c> names the switch the
+    /// <c>reference</c> campaign toggles, which a SIGN-C variant replaces by its own comparison with <c>ref</c>. <c>S5_KNF_VARIANT</c>
+    /// controls N, F and F3, which no SIGN-C variant writes: it is allowed and printed.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">An incompatible selector is set together with <c>S5_SIGNC_VARIANT</c>.</exception>
+    public static void CheckSelectors()
+    {
+        if (Name is null) return;
+        if (SignVariant.Name is not null)
+        {
+            throw new InvalidOperationException("S5_SIGNC_VARIANT=" + Name + " and S5_SIGN_VARIANT=" + SignVariant.Name + " both control the dual convention (DualSignConventionDisabled); set only one.");
+        }
+
+        if (Environment.GetEnvironmentVariable("S5_REFERENCE_SWITCH") is { Length: > 0 } reference)
+        {
+            throw new InvalidOperationException("S5_SIGNC_VARIANT=" + Name + " compares the variant with ref; S5_REFERENCE_SWITCH=" + reference + " names another comparison; set only one.");
+        }
+    }
+
+    /// <summary>The variant the <c>reference</c> campaign compares <see cref="Name"/> with: <c>ref</c>, with the dual convention as the variant sets it.</summary>
+    /// <returns>The reference variant, or <see langword="null"/> when no variant is requested.</returns>
+    public static string? ReferenceName => Name is null ? null : Name.EndsWith("+nodual", StringComparison.Ordinal) ? "ref+nodual" : "ref";
 
     /// <summary>Applies a variant to the current thread and verifies it.</summary>
     /// <param name="name">The variant.</param>

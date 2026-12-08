@@ -20,9 +20,16 @@ namespace UtilsTest.Mathematics.Expressions;
 /// that the audit relies on; each prerequisite test documents a limit a later mission must lift before C2 (§32.9).
 /// </para>
 /// <para>
-/// Every case is checked free and bound (a lambda over its parameters, which removes the free-parameter ties L-3), and every
-/// result is compared with its source on sample points chosen away from the signed zeros and the absorptions the canonical sums
-/// are allowed (S3), bit for bit.
+/// Every case is checked free and bound (a lambda over its parameters, which removes the free-parameter ties L-3). Fixed points
+/// and cycles are decided by a strict structural comparison (<see cref="ExpressionComparer.StructuralEqualsRaw"/>, which never
+/// simplifies and compares free parameters by reference, together with the formatted text, which tells signed zeros apart), never
+/// by <see cref="ExpressionComparer.Default"/>. Values are classified (<see cref="ValueClass"/>): exact bits, two <c>NaN</c>, and,
+/// only where a test allows it, the S3 latitude of the canonical sums (a finite rounding difference or a zero of the other sign);
+/// an infinity only matches the same infinity.
+/// </para>
+/// <para>
+/// <b>Limits, not contracts.</b> The prerequisite tests (P1 to P4) pin limitations of <c>master</c>, not expected production
+/// behavior: each must be revised explicitly by the mission that lifts its prerequisite.
 /// </para>
 /// </remarks>
 [TestClass]
@@ -41,7 +48,24 @@ public class ExpressionSimplifierNegatedProductTests
         [0.75, 1.5, -2.25, 3.75],
         [-5.5, -7.0, 11.0, 0.125],
         [3.0, 2.5, 4.5, -1.75],
+        [-0.5, -1.5, 0.5, 2.25],
     ];
+
+    /// <summary>The classes of a value compared with the value of its source.</summary>
+    private enum ValueClass
+    {
+        /// <summary>The same bits.</summary>
+        Exact,
+
+        /// <summary>Two <c>NaN</c> (sign and payload not compared, as IEEE-754 leaves them unspecified).</summary>
+        BothNaN,
+
+        /// <summary>Two finite values within a relative 1e-12, or two zeros of opposite signs: the S3 latitude of the canonical sums.</summary>
+        S3Latitude,
+
+        /// <summary>Any other pair (an infinity against another value, a <c>NaN</c> against a number, a finite difference).</summary>
+        Mismatch,
+    }
 
     /// <summary>Simplifies with a new built-in simplifier.</summary>
     /// <param name="expression">The expression.</param>
@@ -97,20 +121,50 @@ public class ExpressionSimplifierNegatedProductTests
     /// <returns>The body.</returns>
     private static Expression Body(Expression expression) => expression is LambdaExpression lambda ? lambda.Body : expression;
 
-    /// <summary>Asserts that a result computes the values of its source on every sample, bit for bit.</summary>
+    /// <summary>Classifies a value against the value of its source.</summary>
+    /// <param name="expected">The value of the source.</param>
+    /// <param name="actual">The value of the result.</param>
+    /// <returns>The class.</returns>
+    private static ValueClass Classify(double expected, double actual)
+    {
+        if (BitConverter.DoubleToInt64Bits(expected) == BitConverter.DoubleToInt64Bits(actual)) return ValueClass.Exact;
+        if (double.IsNaN(expected) && double.IsNaN(actual)) return ValueClass.BothNaN;
+        if (!double.IsFinite(expected) || !double.IsFinite(actual)) return ValueClass.Mismatch;
+        if (expected == actual) return ValueClass.S3Latitude;
+        return Math.Abs(expected - actual) <= 1e-12 * Math.Max(Math.Abs(expected), Math.Abs(actual)) ? ValueClass.S3Latitude : ValueClass.Mismatch;
+    }
+
+    /// <summary>Asserts that a result computes the values of its source on every sample.</summary>
     /// <param name="source">The source tree.</param>
-    /// <param name="result">The simplified tree.</param>
-    private static void AssertSameValues(Expression source, Expression result)
+    /// <param name="result">The simplified tree (a lambda over <see cref="Parameters"/> or a free tree).</param>
+    /// <param name="allowS3">Whether the S3 latitude is accepted besides exact bits and two <c>NaN</c>.</param>
+    /// <returns>The classes met, in sample order.</returns>
+    private static ValueClass[] AssertSameValues(Expression source, Expression result, bool allowS3 = false)
     {
         var expected = (Func<double, double, double, double, double>)Expression.Lambda(source, Parameters).Compile();
         var actual = (Func<double, double, double, double, double>)Expression.Lambda(Body(result), Parameters).Compile();
-        foreach (double[] sample in Samples)
+        var classes = new ValueClass[Samples.Length];
+        for (int index = 0; index < Samples.Length; index++)
         {
+            double[] sample = Samples[index];
             double e = expected(sample[0], sample[1], sample[2], sample[3]);
             double a = actual(sample[0], sample[1], sample[2], sample[3]);
-            Assert.AreEqual(BitConverter.DoubleToInt64Bits(e), BitConverter.DoubleToInt64Bits(a), Text(result) + " at " + string.Join(", ", sample));
+            classes[index] = Classify(e, a);
+            bool accepted = classes[index] is ValueClass.Exact or ValueClass.BothNaN || allowS3 && classes[index] == ValueClass.S3Latitude;
+            Assert.IsTrue(accepted, Text(result) + " at " + string.Join(", ", sample) + ": " + e + " against " + a + " (" + classes[index] + ")");
         }
+
+        return classes;
     }
+
+    /// <summary>
+    /// Strict structural identity: <see cref="ExpressionComparer.StructuralEqualsRaw"/> (no simplification, free parameters by
+    /// reference, bound parameters by position) and the same formatted text (signed zeros and constant types).
+    /// </summary>
+    /// <param name="x">The first tree.</param>
+    /// <param name="y">The second tree.</param>
+    /// <returns><see langword="true"/> when both are the same structure.</returns>
+    private static bool StrictlyEqual(Expression x, Expression y) => ExpressionComparer.StructuralEqualsRaw(x, y) && Text(x) == Text(y);
 
     /// <summary>
     /// Asserts the result of one call, free and bound, that it is a fixed point and that it computes the source's values.
@@ -123,7 +177,7 @@ public class ExpressionSimplifierNegatedProductTests
         {
             Expression once = S(input);
             Assert.AreEqual(expected, Text(Body(once)), Text(source));
-            Assert.AreEqual(Text(once), Text(S(once)), "not a fixed point: " + Text(source));
+            Assert.IsTrue(StrictlyEqual(once, S(once)), "not a fixed point: " + Text(source));
             AssertSameValues(source, once);
         }
     }
@@ -227,8 +281,13 @@ public class ExpressionSimplifierNegatedProductTests
                 Expression once = S(input);
                 Expression twice = S(once);
                 Assert.AreNotEqual(Text(once), Text(twice), Text(source));
+                Assert.IsFalse(StrictlyEqual(once, twice), Text(source));
                 Assert.AreEqual("2 * y", Text(Body(twice)), Text(source));
-                Assert.AreEqual(Text(twice), Text(S(twice)), Text(source));
+                Assert.IsTrue(StrictlyEqual(twice, S(twice)), Text(source));
+
+                // Both forms compute the source; a * 2y + (1 - a) * 2y and 2y differ by the rounding of the reassociation only (S3).
+                AssertSameValues(source, once, allowS3: true);
+                AssertSameValues(source, twice, allowS3: true);
             }
         }
 
@@ -253,13 +312,27 @@ public class ExpressionSimplifierNegatedProductTests
         Expression once = S(dual);
         Expression twice = S(once);
         Assert.AreNotEqual(Text(once), Text(twice));
-        Assert.AreEqual(Text(once), Text(S(twice)), "a cycle of period 2");
+        Assert.IsFalse(StrictlyEqual(once, twice), "the two members of the cycle differ");
+        Assert.AreEqual(Text(once), Text(S(twice)));
+        Assert.IsTrue(StrictlyEqual(once, S(twice)), "a cycle of period 2");
+
+        // Both members compute the source: the samples exercise an infinity (a positive power divided by zero) and NaN (a negative
+        // base with a fractional exponent), classified exactly (same bits, or two NaN).
+        var source = (Func<double, double, double, double, double>)Expression.Lambda(dual, Parameters).Compile();
+        Assert.IsTrue(double.IsNegativeInfinity(source(Samples[0][0], Samples[0][1], Samples[0][2], Samples[0][3])));
+        Assert.IsTrue(double.IsNaN(source(Samples[3][0], Samples[3][1], Samples[3][2], Samples[3][3])));
+        foreach (Expression member in new[] { once, twice })
+        {
+            AssertSameValues(dual, member);
+        }
 
         Expression bound = S(Bind(dual));
-        Assert.AreEqual(Text(bound), Text(S(bound)));
+        Assert.IsTrue(StrictlyEqual(bound, S(bound)));
+        AssertSameValues(dual, bound);
 
         Expression negatedOnce = S(negated);
         Assert.AreEqual("-(-0.03125 + (z + (y + (((x ** y) / 0) / (1000 * x)))))", Text(negatedOnce));
-        Assert.AreEqual(Text(negatedOnce), Text(S(negatedOnce)));
+        Assert.IsTrue(StrictlyEqual(negatedOnce, S(negatedOnce)));
+        AssertSameValues(negated, negatedOnce);
     }
 }

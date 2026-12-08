@@ -6230,8 +6230,10 @@ sign of a product with an admitted coefficient in the coefficient whenever a sum
 (§29.12). The mission studied the absorption of that negation into the coefficient: **C1** `-(-2 * x)` gives `2 * x`, **C2**
 `-(c * x)` gives `(-c) * x` for both signs. Not to be confused with the C1/C2 admission missions of the Flatten chains. **The
 production change is rejected** (§28 of the brief: no new cycle, no new multi-pass case, no lost acquisition); the engine of
-this branch is `master`. The variants live in the audit commit `43846700` of the local branch `exp/signc-variants` (not pushed,
-not for merge); the production candidate C2-F is kept as a patch beside the raw results.
+this branch is `master`. The variants live in the audit commit `43846700` of the branch `exp/signc-variants`, pushed as an
+independent branch that is never to be merged; its directory `audit/signc` keeps the production candidate C2-F as a patch, the
+campaign drivers and their parameters, the comparison tools, the minimal reproductions, the compact results, and the way to rebuild
+C2-F on a future `master` (`audit/signc/README.md`). The full raw outputs (628 MB) stay on the audit workstation.
 
 ### 32.1 Baseline
 
@@ -6296,7 +6298,8 @@ checkout does not have fails the run (exit code 3).
 **Placement against F2.** F2 orients `-(2 * (x - y))` as `2 * ((0 - x) + y)`, the form a sum gives `a - 2 * (x - y)`. C2min and F-C2
 absorb first and give `-2 * ((0 - y) + x)`, so `a + -(2 * (x - y))` and `a - 2 * (x - y)` give two forms (and `-(2 * (x - y))` free and
 bound differ by L-3), and `-(2 * (x - y)) + 2 * (z - y)`, factored as `2 * ((0 - x) + z)` on `master`, is left as two products. C2-F
-keeps F2's priority and agrees with it on every shape of phase H; it is the only admissible placement. C1 is partial (§25.5): `-(-(-2 * x))` keeps `-(2 * x)` where the
+keeps F2's priority and agrees with it on every shape of phase H; it is the only placement that satisfies the measured
+interactions with F2. It remains a **candidate architecture, not validated for production**: §32.5 lists what it breaks today. C1 is partial (§25.5): `-(-(-2 * x))` keeps `-(2 * x)` where the
 other placements of the class give `-2 * x`.
 
 ### 32.5 Convergence and canonicity (phases J, K, U)
@@ -6399,6 +6402,8 @@ or allocation is claimed: the workstation ran the variants in parallel.
 
 ### 32.9 Prerequisites and recommendation
 
+These four prerequisites are kept as they were arbitrated; none is started by this pull request.
+
 C2-F is the placement to integrate, after four separate changes (and a new measure of `scfactneg`), each measured on its own:
 
 1. **P1** relate opposite admitted coefficients in a binary sum, so `(-c * u) + (c * v)` meets the factoring the difference meets
@@ -6409,18 +6414,39 @@ C2-F is the placement to integrate, after four separate changes (and a new measu
 
 Then measure C2-F against that base with the campaigns of this section; the acceptance criteria are those of the mission plus
 `ExpressionSimplifierNegatedProductTests`, whose prerequisite tests then change from pinned limits to the corrected behavior. C1 is
-not an alternative (partial), and neither is C2 without the dual convention.
+not an alternative (partial), and neither is C2 without the dual convention. At that future integration:
+
+- the user calls of OCE must be measured on C2-F (the 171 scenarios and the substitutability matrix): they were **not measured** in
+  this mission, because the probes' thread does not apply the audit switch;
+- every obligation of a production change applies in full (exactness on every admitted type, the effects and evaluation order,
+  provenance and opacity, the user-code guard, derived simplifiers, mutations), the arguments of §32.8 being arguments, not proofs;
+- `scfactneg` is a complexity regression to examine again once P1 and P3 are corrected, before anything else;
+- the historical campaigns do not show the absence of regression on the new families: the 315 complexity points hold no lone
+  negated product and were identical by construction; only the `sc*` families and the reproductions of `signc` exercise C2.
 
 ### 32.10 Tests and harness
 
 - `ExpressionSimplifierNegatedProductTests` (Unit, `S5-Audit`, 7 cases, pin `master`): the lone negations kept, the subtracted
   products carrying their sign, F2 on mixed sums, and one test per prerequisite (P1 opposite coefficients factored only through a
   negation, P2 quotient signs, P3 the second call of factored coefficient sums with nested#3713's one-call escape, P4 the free cycle
-  next to a quotient by zero, a fixed point when bound); each case free and bound, values compared bit for bit on samples away from
-  the signed zeros and the S3 absorptions.
+  next to a quotient by zero, a fixed point when bound); each case free and bound, fixed points by strict structural comparison,
+  values classified against the source (exact bits by default, the S3 latitude only where a test states it).
 - Harness: the command `signc` (`Campaigns.SignC.cs`, `--templates <file>`), the switch `S5_SIGNC_VARIANT` (`ref` on any checkout;
   the other variants need `exp/signc-variants`, read back, exit code 3 otherwise; printed by `signs` and `reference`, and `reference`
   compares the variant with `ref`), the families `scneg`, `scalt`, `scmixsum`, `scfactneg`, `scnocoef`, `scshared`, `scnest`.
+- Review (R2): the `reference` summary prints what it compares (the active variant, the reference variant, the state of the dual
+  convention in each, the other selectors); `S5_SIGNC_VARIANT` together with `S5_SIGN_VARIANT` (both control the dual convention) or
+  `S5_REFERENCE_SWITCH` (another comparison) is refused with exit code 3, as an absent or unknown variant is. Checked: `ref`, an
+  available variant (on `exp/signc-variants`), an absent variant, an unknown one and both incompatible combinations.
+- Review (R3): fixed points and cycles are decided by a strict structural comparison (`ExpressionComparer.StructuralEqualsRaw` and
+  the formatted text), never `ExpressionComparer.Default`; the intermediate and final forms of P3 and both members of the P4 cycle
+  are compared with their source (exact bits, two `NaN`, an infinity only against the same infinity; the S3 rounding latitude only
+  for the reassociation of P3), on samples that reach an infinity and a `NaN`.
+- Security count (R1): #734 reported 549, the tests discovered; this section reports 546, the tests passed. The suite is the same
+  (this branch adds no Security test): 549 discovered in Release and in Debug, no filter, 546 passed, 3 not executed — the
+  Authenticode tests reserved to other platforms (`HasValidAuthenticodeSignature_OnNonWindows_ThrowsPlatformNotSupportedException`,
+  `TryCreate_ReturnsNull_OnNonWindowsPlatform`, `VerifyAuthenticodeSignature_OnNonWindows_ThrowsPlatformNotSupportedException`).
+  Likewise Unit: 15,416 discovered (the 15,409 of #734 and the 7 cases of this branch), 15,415 passed, 1 not executed.
 - Suites on this branch (no production code changed): Unit 15,415 passed in Release and in Debug (1 pre-existing not
   executed), Security 546 passed in Release and in Debug (3 pre-existing platform ignores), Functional 383 passed in Release and in
   Debug; release-warnings gate passed; the harness builds. The candidate C2-F (not kept) failed 10 Unit tests (32.5).

@@ -103,7 +103,8 @@ simplifier only) or `FC2` (before F2), each optionally suffixed `+nodual` (the d
 are not part of the engine: they live in the audit commit of branch `exp/signc-variants`. `ref` runs on any checkout; any other
 variant fails the run (exit code 3) on a checkout without the audit switches or when a switch does not read back its value. The
 summaries of `signs` and `reference` print the requested and the effective variant, and `reference` compares the variant with
-`ref`. The families `scneg`, `scalt`, `scmixsum`, `scfactneg`, `scnocoef`, `scshared` and `scnest` measure the negated products.
+`ref` and prints the active variant, the reference variant, the state of the dual convention and the other selectors. `S5_SIGNC_VARIANT`
+is refused (exit code 3) together with `S5_SIGN_VARIANT` (both set the dual convention) or `S5_REFERENCE_SWITCH` (another comparison). The families `scneg`, `scalt`, `scmixsum`, `scfactneg`, `scnocoef`, `scshared` and `scnest` measure the negated products.
 
 Exit codes: `0` no anomaly, `1` anomalies found, `2` usage error, `3` harness failure, `5` a case exceeded `--timeout`, `6` the
 managed heap exceeded `--memory` (MB). On `5` and `6` the case is appended to `<campaign>-aborted.txt`; `run-audit.ps1` resumes
