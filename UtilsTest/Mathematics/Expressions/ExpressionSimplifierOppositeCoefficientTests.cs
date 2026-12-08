@@ -274,6 +274,12 @@ public class ExpressionSimplifierOppositeCoefficientTests
         // Residual: a pair a historical comparison factors (a common factor) is never counted.
         Assert.AreEqual(0, Count(() => S(Add(M(K(-2), X), M(K(2), X)))).Factorings);
         Assert.AreEqual(0, Count(() => S(Add(M(K(-2), Add(X, Y)), M(K(2), Add(X, Y))))).Factorings);
+
+        // Identical quotient factors reach the rule (a quotient is opaque to the canonicalization): the historical comparison finds the
+        // common factor first, so the residual case is never asked (a priority recognition would count it, with the same result).
+        Expression quotient = Add(M(K(-2), Expression.Divide(X, Y)), M(K(2), Expression.Divide(X, Y)));
+        Assert.AreEqual("0", Text(S(quotient)));
+        Assert.AreEqual(0, Count(() => S(quotient)).Factorings);
     }
 
     // ---------------------------------------------------------------- The domain
