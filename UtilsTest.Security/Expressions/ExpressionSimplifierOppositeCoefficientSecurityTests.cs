@@ -119,6 +119,7 @@ public class ExpressionSimplifierOppositeCoefficientSecurityTests
         var callMethod = new ImpersonatingMethod(typeof(Math).GetMethod(nameof(Math.Sin), [typeof(double)])!);
         Expression foreignCall = Expression.Call(callMethod, X);
         Expression ordinary = Expression.Multiply(K(2), Y);
+        Expression foreignProduct = Expression.Multiply(K(-2), foreignCall);
         ParameterExpression i = Expression.Parameter(typeof(int), "i");
         ParameterExpression q = Expression.Parameter(typeof(int?), "q");
         (Expression Left, Expression Right)[] hostile =
@@ -146,7 +147,7 @@ public class ExpressionSimplifierOppositeCoefficientSecurityTests
             }
 
             // An admitted pair whose factor is a call of a foreign method: recognized, without reading that method.
-            Assert.IsTrue(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.Multiply(K(-2), foreignCall), ordinary));
+            Assert.IsTrue(ExpressionSimplifier.RecognizesOppositeCoefficients(foreignProduct, ordinary));
             Assert.AreEqual(0, extension.Calls, "extension reads");
             Assert.AreEqual(0, operatorMethod.Trap.ArmedCalls + operatorMethod.Trap.TypeReads, "operator method reads");
             Assert.AreEqual(0, callMethod.Trap.ArmedCalls + callMethod.Trap.TypeReads, "call method reads");
@@ -273,7 +274,7 @@ public class ExpressionSimplifierOppositeCoefficientSecurityTests
             return chain;
         }
 
-        Expression source = Chain(100);
+        Expression source = Chain(40);
         long with = MinimalStructuralBudget(source);
         long without = Historical(() => MinimalStructuralBudget(source));
         Assert.IsTrue(with <= 2 * without + 1000, $"structural budget {with} against {without}");

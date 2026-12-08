@@ -208,7 +208,13 @@ public class ExpressionSimplifierDualSignConventionReviewTests
         // Another magnitude (the binary factoring sums the coefficients), the other side (the product is prepared with its coefficient first), another factor (kept).
         Assert.AreEqual("q + (0 - (x / y))", Text(S(Expression.Add(Expression.Add(Q, M(K(2), f)), M(K(-3), f)))));
         Assert.AreEqual("q", Text(S(Expression.Add(Expression.Add(Q, M(K(2), f)), M(f, K(-2))))), "the preparation of the product puts its coefficient first");
-        Assert.AreEqual("q + ((-2 * (y / x)) + (2 * (x / y)))", Text(S(Expression.Add(Expression.Add(Q, M(K(2), f)), M(K(-2), Expression.Divide(Y, X))))));
+        // Another factor: no cancellation. Mission SIGN-P1 (§33) factors the opposite coefficients of the pair as its negated
+        // placement is factored; the historical result (kept unfactored) is pinned with that factoring switched off.
+        Expression otherFactor = Expression.Add(Expression.Add(Q, M(K(2), f)), M(K(-2), Expression.Divide(Y, X)));
+        Expression otherNegated = Expression.Add(Expression.Add(Q, M(K(2), f)), Expression.Negate(M(K(2), Expression.Divide(Y, X))));
+        Assert.AreEqual("q + (2 * ((0 - (y / x)) + (x / y)))", Text(S(otherFactor)));
+        Assert.AreEqual(Text(S(otherNegated)), Text(S(otherFactor)));
+        Assert.AreEqual("q + ((-2 * (y / x)) + (2 * (x / y)))", ExpressionSimplifierOppositeCoefficientTests.Historical(() => Text(S(otherFactor))));
 
         // The historical engine reaches the same result through the binary factoring of the level.
         Assert.AreEqual("q", HistoricalSignConvention.Run(() => Text(S(Expression.Add(Expression.Add(Q, M(K(2), f)), M(K(-2), f))))));

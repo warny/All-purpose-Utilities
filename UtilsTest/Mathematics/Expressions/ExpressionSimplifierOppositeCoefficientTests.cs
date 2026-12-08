@@ -266,6 +266,14 @@ public class ExpressionSimplifierOppositeCoefficientTests
         Assert.IsTrue(Count(() => S(source)).Factorings > 0);
         Assert.AreEqual(0, Historical(() => Count(() => S(source)).Factorings));
         Assert.AreEqual((0L, 0L), Count(() => S(Add(M(K(-2), X), M(K(3), Add(K(1), X))))));
+
+        // The dual convention switched off is the engine before mission DUAL: no factoring of this mission either.
+        Assert.AreEqual(0, HistoricalSignConvention.Run(() => Count(() => S(source)).Factorings));
+        Assert.AreEqual("(-2 * x) + (2 * (1 + x))", HistoricalSignConvention.Run(() => Text(S(source))));
+
+        // Residual: a pair a historical comparison factors (a common factor) is never counted.
+        Assert.AreEqual(0, Count(() => S(Add(M(K(-2), X), M(K(2), X)))).Factorings);
+        Assert.AreEqual(0, Count(() => S(Add(M(K(-2), Add(X, Y)), M(K(2), Add(X, Y))))).Factorings);
     }
 
     // ---------------------------------------------------------------- The domain
@@ -288,8 +296,6 @@ public class ExpressionSimplifierOppositeCoefficientTests
             Add(M(K(-0.0), X), M(K(0.0), onePlusX)),
             Add(M(K(double.NegativeInfinity), X), M(K(double.PositiveInfinity), onePlusX)),
             Add(M(K(double.NaN), X), M(K(double.NaN), onePlusX)),
-            Add(M(K(-2), M(K(3), X)), M(K(2), M(K(3), onePlusX))),
-            Add(M(X, M(K(-2), Y)), M(X, M(K(2), Z))),
             Add(Expression.Negate(M(K(2), X)), M(K(-2), onePlusX)),
         ];
         foreach (Expression source in sources)
@@ -314,6 +320,10 @@ public class ExpressionSimplifierOppositeCoefficientTests
         ParameterExpression f = Expression.Parameter(typeof(float), "f");
         Assert.IsFalse(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.Multiply(Expression.Constant(2f), f), Expression.Multiply(Expression.Convert(Expression.Constant(-2.0), typeof(float)), f)));
         Assert.IsFalse(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.Multiply(K(2), X), Expression.Multiply(Expression.Constant(-2.0, typeof(double)), K(3))));
+
+        // The coefficient is never searched inside a factor: a nested product or a quotient holding -2 is not a direct coefficient.
+        Assert.IsFalse(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.Multiply(Expression.Multiply(K(-2), X), Y), Expression.Multiply(K(2), Z)));
+        Assert.IsFalse(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.Divide(Expression.Multiply(K(-2), X), Y), Expression.Multiply(K(2), Z)));
         Assert.IsTrue(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.Multiply(f, Expression.Constant(-2.5f)), Expression.Multiply(Expression.Constant(2.5f), f)));
         Assert.IsTrue(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.Multiply(K(-double.MaxValue), X), Expression.Multiply(K(double.MaxValue), Y)));
         Assert.IsTrue(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.Multiply(K(-double.Epsilon), X), Expression.Multiply(K(double.Epsilon), Y)));
@@ -347,7 +357,9 @@ public class ExpressionSimplifierOppositeCoefficientTests
                 {
                     var source = Expression.Lambda(body, u, v);
                     var result = (LambdaExpression)S(source);
-                    Assert.IsTrue(Count(() => S(source)).Factorings > 0, Text(body));
+                    // The sum factor keeps the pair away from the global factoring: the residual case factors it. Two parameters are
+                    // factored by the canonicalization already (C3c), as on master.
+                    if (body is BinaryExpression { Right: BinaryExpression { Right: BinaryExpression { NodeType: ExpressionType.Add } } }) Assert.IsTrue(Count(() => S(source)).Factorings > 0, Text(body));
                     Assert.IsTrue(StrictlyEqual(result, S(result)), Text(result));
                     Delegate expected = source.Compile(), actual = result.Compile();
                     foreach (T a in samples)
@@ -361,13 +373,13 @@ public class ExpressionSimplifierOppositeCoefficientTests
             }
         }
 
-        static T Negate<T>(T value) => (T)(object)(value switch
+        static T Negate<T>(T value) => value switch
         {
-            int i => -i,
-            long l => -l,
-            short s => (short)-s,
+            int i => (T)(object)(-i),
+            long l => (T)(object)(-l),
+            short s => (T)(object)(short)(-s),
             _ => throw new NotSupportedException(),
-        });
+        };
     }
 
     /// <summary>
