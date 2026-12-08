@@ -71,7 +71,8 @@ public partial class ExpressionSimplifier
     /// <para>
     /// <b>Scope.</b> Built-in type only (<see cref="StabilizesRebuiltForms"/>, the gate of every DUAL mechanism), with the dual
     /// convention on, and declined in an operation that can run user code (<see cref="ExpressionResourceBudget.UserCodeReachable"/>,
-    /// decided at the first candidate only), so an operation of the public comparer keeps the historical forms and user calls.
+    /// decided at the first candidate only, before any test that walks a factor), so an operation of the public comparer keeps the
+    /// historical forms and user calls and pays no collection of this mission.
     /// </para>
     /// </remarks>
     private bool TryFactorOppositeCoefficients(Expression left, Expression right, [NotNullWhen(true)] out Expression? factored)
@@ -80,16 +81,18 @@ public partial class ExpressionSimplifier
         if (t_oppositeCoefficientFactoringDisabled || t_dualSignConventionDisabled || !StabilizesRebuiltForms) return false;
         if (!TryFindOppositeCoefficients(left, right, out Expression? positiveFactor, out Expression? negativeFactor, out ConstantExpression? positiveCoefficient)) return false;
 
-        // Two products of one logical sum factor in both orientations are F3's (MergeOppositeFactorProducts), which the
-        // canonicalization merges once the rule declines: (-2 * (x - y)) + (2 * (y - x)) gives 4 * ((0 - x) + y) there.
-        if (IsRelatedSumFactorPair(left, right)) return false;
-
+        // The guard first (review R3): an operation that keeps the historical forms pays nothing more than the recognition, in
+        // particular no collection of sum factors against its structural budget.
         SimplificationMetadataStatistics? statistics = t_metadataStatistics;
         if (ExpressionResourceBudget.UserCodeReachable)
         {
             if (statistics is not null) statistics.OppositeCoefficientSuspensions++;
             return false;
         }
+
+        // Two products of one logical sum factor in both orientations are related by F3, which the canonicalization may merge once
+        // the rule declines: (-2 * (x - y)) + (2 * (y - x)) gives 4 * ((0 - x) + y) there (review R2: the refusal is conservative).
+        if (IsRelatedSumFactorPair(left, right)) return false;
 
         if (statistics is not null) statistics.OppositeCoefficientFactorings++;
         factored = BuildOrientedFactoredProduct(ExpressionType.Subtract, positiveFactor, negativeFactor, positiveCoefficient);
@@ -162,19 +165,32 @@ public partial class ExpressionSimplifier
         };
 
     /// <summary>
-    /// Whether two terms are products of one sum factor that F3 relates (<see cref="SumRelation.Same"/> or
-    /// <see cref="SumRelation.Opposite"/>, <see cref="MergeOppositeFactorProducts"/>): the same recognition, the same other factors,
-    /// the same relation of the sums.
+    /// Whether two terms are products of one sum factor whose sums F3's relation equates up to the sign (<see cref="SumRelation.Same"/>
+    /// or <see cref="SumRelation.Opposite"/>, <see cref="RelateSums"/>): F3's recognition of each term, the same other factors, the
+    /// same relation of the sums.
     /// </summary>
     /// <param name="left">The left term.</param>
     /// <param name="right">The right term.</param>
-    /// <returns><see langword="true"/> when F3 would merge the two terms.</returns>
+    /// <returns><see langword="true"/> when F3's relation holds between the two terms.</returns>
     /// <remarks>
+    /// <para>
     /// Without this test the factoring took the pair before the canonicalization reached F3: <c>(-2 * (x - y)) + 2 * (y - x)</c>
     /// gave <c>2 * ((-2 * x) + (2 * y))</c>, which the next call factors again (the P3 limit of the historical difference), instead
-    /// of F3's <c>4 * ((0 - x) + y)</c> in one call (measured). The work is bounded: the pre-test reads the right spines
-    /// (<see cref="HoldsSumFactor"/>), and the sums are collected only for two products with a sum factor, at most
-    /// <see cref="OppositeSumNodes"/> nodes each, against the structural budget.
+    /// of F3's <c>4 * ((0 - x) + y)</c> in one call (measured).
+    /// </para>
+    /// <para>
+    /// <b>Conservative (review R2).</b> The relation is not F3's whole admission: F3 also needs the type of the sum among
+    /// <see cref="int"/>, <see cref="long"/>, <see cref="float"/>, <see cref="double"/>, no comparison memo depth, and a mergeable
+    /// group (<see cref="TryMergeOppositeGroup"/> refuses one orientation only, a refused, non-finite or non-representable sum, or
+    /// a merged product that would be its sum alone). A pair this test relates and F3 does not merge keeps the result of
+    /// <c>master</c> (where no rule related it either): the refusal never removes a factoring <c>master</c> had, it only leaves some
+    /// pairs unfactored. The sums are compared with F3's raw keys (hash, then raw structure; free parameters by reference), so
+    /// homonymous free parameters are never related.
+    /// </para>
+    /// <para>
+    /// The work is bounded: the pre-test reads the right spines (<see cref="HoldsSumFactor"/>), and the sums are collected only for
+    /// two products with a sum factor, at most <see cref="OppositeSumNodes"/> nodes each, against the structural budget.
+    /// </para>
     /// </remarks>
     private static bool IsRelatedSumFactorPair(Expression left, Expression right)
     {
@@ -185,20 +201,35 @@ public partial class ExpressionSimplifier
     }
 
     /// <summary>
-    /// The pre-test of the binary finishing (mission B, <see cref="SharesBinaryFactor"/>) for this factoring: whether two additive
-    /// operands are products with opposite admitted direct coefficients, a pair <see cref="AdditionOfEqualsElements"/> factors.
+    /// The pre-test of the binary finishing (mission B, <see cref="SharesBinaryFactor"/>) for this factoring: whether two added
+    /// operands are products with opposite admitted direct coefficients that the residual case of
+    /// <see cref="AdditionOfEqualsElements"/> admits, its user-code guard and its F3 refusal included.
     /// </summary>
-    /// <param name="left">The left operand.</param>
-    /// <param name="right">The right operand.</param>
+    /// <param name="left">The left operand, logically added.</param>
+    /// <param name="right">The right operand, logically added.</param>
     /// <returns><see langword="true"/> when the pair may be factored by the residual case.</returns>
     /// <remarks>
-    /// A necessary condition only, like the other comparisons of the pre-test: the finishing runs the node again through the
-    /// rules, which decide. Without it, a refused chain whose last canonicalization put such a pair at the bottom of its spine
+    /// <para>
+    /// Without it, a refused chain whose last canonicalization put such a pair at the bottom of its spine
     /// (<c>a + (-2 * x) + 2 * (1 + x)</c> rebuilt as <c>a + ((-2 * x) + (2 * (1 + x)))</c>) was factored only by the next call
-    /// (measured). Type tests and constant reads only (<see cref="TryFindDualCoefficient"/>).
+    /// (measured).
+    /// </para>
+    /// <para>
+    /// <b>Review R1.</b> The finishing selects the deepest candidate only and keeps the historical result when its re-run changes
+    /// nothing, so a candidate the rule cannot rewrite would hide a historical candidate above it. The pre-test therefore makes the
+    /// decision of the rule, not a weaker one: the caller passes only an added pair (the last node of an addition, or the first two
+    /// terms of a group when both are logically added), and this method applies the switches, the recognition, the guard and the F3
+    /// refusal of <see cref="TryFactorOppositeCoefficients"/>. What remains between the pre-test and the rule is what separates the
+    /// boundary result from the node the next call prepares (a re-preparation that rewrites a factor), the necessary-condition
+    /// latitude every comparison of the pre-test has.
+    /// </para>
     /// </remarks>
     private static bool HasOppositeCoefficients(Expression left, Expression right)
-        => !t_oppositeCoefficientFactoringDisabled && !t_dualSignConventionDisabled && TryFindOppositeCoefficients(left, right, out _, out _, out _);
+        => !t_oppositeCoefficientFactoringDisabled
+            && !t_dualSignConventionDisabled
+            && TryFindOppositeCoefficients(left, right, out _, out _, out _)
+            && !ExpressionResourceBudget.UserCodeReachable
+            && !IsRelatedSumFactorPair(left, right);
 
     /// <summary>
     /// Tests only: whether the recognition of this factoring admits the pair (<see cref="TryFindOppositeCoefficients"/>), whatever the

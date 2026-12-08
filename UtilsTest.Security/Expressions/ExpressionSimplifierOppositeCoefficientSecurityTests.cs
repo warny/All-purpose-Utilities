@@ -380,4 +380,74 @@ public class ExpressionSimplifierOppositeCoefficientSecurityTests
         Assert.IsTrue(reentrant.Observed.Skip(first).All(text => text == master), string.Join(" | ", reentrant.Observed.Skip(first)));
         Assert.IsFalse(ExpressionSimplifier.OppositeCoefficientFactoringDisabled);
     }
+
+    /// <summary>A value whose equality is user code.</summary>
+    private sealed class UserEquality
+    {
+        /// <inheritdoc/>
+        public override bool Equals(object? obj) => ReferenceEquals(this, obj);
+
+        /// <inheritdoc/>
+        public override int GetHashCode() => 1;
+    }
+
+    /// <summary>Finds the smallest structural budget under which an operation of the public comparer simplifies <paramref name="source"/>.</summary>
+    /// <param name="source">The source.</param>
+    /// <returns>The minimal budget.</returns>
+    private static long MinimalHistoricalPolicyBudget(Expression source)
+    {
+        long low = 1, high = 1L << 22;
+        while (low + 1 < high)
+        {
+            long middle = (low + high) / 2;
+            try
+            {
+                var simplifier = new ExpressionSimplifier { JoinsRunningOperation = true };
+                ExpressionResourceBudget.Run(
+                    ExpressionResourceLimits.Unlimited with { MaxStructuralVisits = middle },
+                    ExpressionComparer.Default,
+                    source,
+                    null,
+                    (Simplifier: simplifier, Expression: source),
+                    static state => state.Simplifier.TransformDetached(state.Expression));
+                high = middle;
+            }
+            catch (ExpressionResourceLimitException)
+            {
+                low = middle;
+            }
+        }
+
+        return high;
+    }
+
+    /// <summary>
+    /// Review R3: an operation that keeps the historical forms (the public comparer's, holding a value with a user equality) pays
+    /// nothing for this factoring beyond the recognition: the guard is consulted before the F3 test collects sum factors, so the
+    /// minimal structural budget is the one of the switched-off engine, for related and unrelated 16-term sum factors and shared
+    /// factors alike.
+    /// </summary>
+    [TestMethod]
+    public void UserCodeGuard_PrecedesEveryCollection()
+    {
+        MethodInfo truncate = typeof(Math).GetMethod(nameof(Math.Truncate), [typeof(double)])!;
+        Expression carrier = Expression.Call(truncate, Expression.Coalesce(Expression.TypeAs(Expression.Constant(new UserEquality(), typeof(object)), typeof(double?)), K(1)));
+        ParameterExpression[] p = Enumerable.Range(0, 17).Select(index => Expression.Parameter(typeof(double), "p" + index)).ToArray();
+        Expression Sum(int from, int count, bool negated) => p.Skip(from).Take(count).Aggregate((Expression)K(1), (sum, t) => negated ? Expression.Subtract(sum, t) : Expression.Add(sum, t));
+        Expression shared = Sum(0, 15, false);
+        Expression[] pairs =
+        [
+            Pair(Sum(0, 15, false), Sum(0, 15, true)),
+            Pair(Sum(0, 15, false), Sum(1, 15, false)),
+            Pair(shared, Expression.Add(shared, Y)),
+            Pair(Expression.Subtract(X, Y), Expression.Subtract(Y, X)),
+        ];
+        foreach (Expression pair in pairs)
+        {
+            Expression source = Expression.Add(Expression.Call(truncate, pair), carrier);
+            long with = MinimalHistoricalPolicyBudget(source);
+            long without = Historical(() => MinimalHistoricalPolicyBudget(source));
+            Assert.AreEqual(without, with, Text(pair));
+        }
+    }
 }

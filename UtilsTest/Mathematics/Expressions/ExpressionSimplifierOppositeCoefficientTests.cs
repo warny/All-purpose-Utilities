@@ -694,4 +694,173 @@ public class ExpressionSimplifierOppositeCoefficientTests
             }
         }
     }
+
+    // ---------------------------------------------------------------- Review of PR #736 (R1 to R3)
+
+    /// <summary>
+    /// Review R1: the pre-test of the binary finishing selects an opposite pair only where the residual case can rewrite it: an added
+    /// pair the rule admits; never a difference, never a group whose two terms have different signs, never a pair F3 relates, never a
+    /// pair outside the domain. The historical comparisons of the pre-test are unchanged.
+    /// </summary>
+    [TestMethod]
+    public void BinaryFinishingPretest_SelectsOnlyPairsTheRuleRewrites()
+    {
+        Expression negative = M(K(-2), X), positive = M(K(2), Add(K(1), X));
+        Assert.IsTrue(ExpressionSimplifier.BinaryFinishingPretestForTesting(negative, positive, added: true));
+        Assert.IsTrue(ExpressionSimplifier.BinaryFinishingPretestForTesting(positive, negative, added: true));
+        Assert.IsFalse(ExpressionSimplifier.BinaryFinishingPretestForTesting(negative, positive, added: false), "a difference");
+        Assert.IsFalse(ExpressionSimplifier.BinaryFinishingPretestForTesting(M(K(-2), Sub(X, Y)), M(K(2), Sub(Y, X)), added: true), "an F3 pair");
+        Assert.IsFalse(ExpressionSimplifier.BinaryFinishingPretestForTesting(M(K(-2), X), M(K(3), Y), added: true), "different magnitudes");
+        Assert.IsFalse(Historical(() => ExpressionSimplifier.BinaryFinishingPretestForTesting(negative, positive, added: true)), "switched off");
+
+        // The historical comparisons (a shared factor) do not depend on the context.
+        Assert.IsTrue(ExpressionSimplifier.BinaryFinishingPretestForTesting(M(K(2), X), M(K(2), Y), added: false));
+        Assert.IsTrue(ExpressionSimplifier.BinaryFinishingPretestForTesting(M(K(2), X), M(K(3), X), added: true));
+    }
+
+    /// <summary>The refused chains of review R1: a quotient head and pieces placed in both orders and both associations.</summary>
+    /// <returns>A name and the chain.</returns>
+    private static IEnumerable<(string Name, Expression Chain)> RefusedChains()
+    {
+        Expression q = Expression.Divide(A, Y);
+        Expression quotient = Expression.Divide(X, Z);
+        Expression negative = M(K(-2), X), positive = M(K(2), Add(K(1), X));
+        Expression f3a = M(K(-2), Sub(X, Y)), f3b = M(K(2), Sub(Y, X));
+        Expression guard = Expression.Call(Truncate, Expression.Coalesce(Expression.TypeAs(Expression.Constant(new System.Numerics.BigInteger(5), typeof(object)), typeof(double?)), K(1)));
+        Expression sumA = M(Y, Add(K(1), Z)), sumB = M(A, Add(K(1), Z));
+        (string, Expression[])[] pieces =
+        [
+            ("terminal addition", [negative, positive]),
+            ("terminal subtraction", [negative, Expression.Negate(positive)]),
+            ("refused pair", [negative, M(K(3), Add(K(1), X))]),
+            ("F3 pair", [f3a, f3b]),
+            ("guarded pair", [negative, positive, guard]),
+            ("historical group above", [quotient, quotient, negative, positive]),
+            ("historical sum factor above", [sumA, sumB, negative, positive]),
+            ("historical sum factor and F3 pair", [sumA, sumB, f3a, f3b]),
+            ("historical sum factor and guard", [sumA, sumB, negative, positive, guard]),
+            ("mixed signs", [quotient, Expression.Negate(negative), positive]),
+            ("subtracted opposite pair", [M(K(2), X), Expression.Negate(M(K(-2), Add(K(1), X)))]),
+        ];
+        foreach ((string name, Expression[] terms) in pieces)
+        {
+            foreach (Expression[] order in new[] { terms, Enumerable.Reverse(terms).ToArray() })
+            {
+                Expression left = q;
+                foreach (Expression term in order) left = term is UnaryExpression { NodeType: ExpressionType.Negate } negation ? Sub(left, negation.Operand) : Add(left, term);
+                yield return (name + " left", left);
+                Expression right = order[^1];
+                for (int index = order.Length - 2; index >= 0; index--) right = Add(order[index], right);
+                yield return (name + " right", Add(q, right));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Review R1: on the refused chains, the engine with the factoring gives fixed points in one call, and every chain the binary
+    /// finishing of <c>master</c> finished is still finished or replaced by a factored fixed point: no historical finishing is lost.
+    /// Chains whose pieces the factoring cannot rewrite (a difference, a refused or F3 pair, a guarded operation, mixed signs) give the
+    /// result of <c>master</c>, with the same candidates and finishings.
+    /// </summary>
+    [TestMethod]
+    public void RefusedChains_LoseNoHistoricalFinishing()
+    {
+        var failures = new List<string>();
+        foreach ((string name, Expression chain) in RefusedChains())
+        {
+            (Expression on, long onCandidates, long onFinishings) = Finish(chain);
+            (Expression off, long offCandidates, long offFinishings) = Historical(() => Finish(chain));
+            if (!StrictlyEqual(on, S(on))) failures.Add($"{name}: not a fixed point {Text(on)}");
+            bool same = StrictlyEqual(on, off);
+            bool rewritable = name.StartsWith("terminal addition", StringComparison.Ordinal) || name.StartsWith("historical group", StringComparison.Ordinal)
+                || name.StartsWith("historical sum factor above", StringComparison.Ordinal);
+            if (!rewritable && !same) failures.Add($"{name}: {Text(on)} against {Text(off)}");
+            if (!rewritable && (onCandidates != offCandidates || onFinishings != offFinishings)) failures.Add($"{name}: candidates {onCandidates}/{offCandidates}, finishings {onFinishings}/{offFinishings}");
+            if (offFinishings > 0 && onFinishings == 0 && same) failures.Add($"{name}: historical finishing lost");
+        }
+
+        Assert.AreEqual(0, failures.Count, string.Join(Environment.NewLine, failures));
+
+        // Simplifies once and reads the counters of the binary finishing.
+        static (Expression Result, long Candidates, long Finishings) Finish(Expression chain)
+        {
+            var statistics = new FlattenAdmissionStatistics();
+            ExpressionSimplifier.AdmissionStatistics = statistics;
+            try
+            {
+                return (S(chain), statistics.BinaryCandidates, statistics.BinaryFinishings);
+            }
+            finally
+            {
+                ExpressionSimplifier.AdmissionStatistics = null;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Review R2: the F3 refusal of the factoring is conservative. Where F3 relates the sums but does not merge them (a <c>short</c>
+    /// sum, which F3 never analyzes; homonymous free parameters, which tie in the canonical order), the result is the one of
+    /// <c>master</c>, which had no rule for the pair: no factoring is lost. 15-, 16- and 17-term sums (the bound of F3's collection)
+    /// meet the negated placement (<see cref="LongSumFactors_StayFixedPoints"/>).
+    /// </summary>
+    [TestMethod]
+    public void F3Refusal_IsConservative()
+    {
+        ParameterExpression s = Expression.Parameter(typeof(short), "s"), t = Expression.Parameter(typeof(short), "t");
+        Expression shortPair = Expression.Lambda(Expression.Add(
+            Expression.Multiply(Expression.Constant((short)-2), Expression.Subtract(s, t)),
+            Expression.Multiply(Expression.Constant((short)2), Expression.Subtract(t, s))), s, t);
+        ParameterExpression x1 = Expression.Parameter(typeof(double), "x"), x2 = Expression.Parameter(typeof(double), "x");
+        Expression homonyms = Add(M(K(-2), Sub(x1, x2)), M(K(2), Sub(x2, x1)));
+        foreach (Expression source in new[] { shortPair, homonyms, Add(M(K(-2), Sub(X, Y)), M(K(2), Sub(Y, X))) })
+        {
+            Expression branch = S(source);
+            Expression reference = Historical(() => S(source));
+            Assert.IsTrue(StrictlyEqual(reference, branch), $"{Text(source)}: {Text(branch)} against {Text(reference)}");
+            Assert.AreEqual(0, Count(() => S(source)).Factorings, Text(source));
+        }
+    }
+
+    /// <summary>
+    /// Review R3: the user-code guard comes before the F3 test. In an operation of the public comparer holding a value with a user
+    /// equality, a pair of related sum factors is suspended without any collection: the user calls, the result and the counters are
+    /// those of the switched-off engine.
+    /// </summary>
+    [TestMethod]
+    public void UserCodeGuard_ComesBeforeTheF3Test()
+    {
+        var user = new CountingEquality();
+        Expression pair = Add(M(K(-2), Sub(X, Y)), M(K(2), Sub(Z, Y)));
+        Expression source = Add(Expression.Call(Truncate, pair), Carrier(user));
+        user.Calls = 0;
+        Expression historical = Historical(() => HistoricalComparisonPolicy.Simplify(source));
+        int historicalCalls = user.Calls;
+        user.Calls = 0;
+        (long factorings, long suspensions) = Count(() => HistoricalComparisonPolicy.Simplify(source));
+        Assert.AreEqual(historicalCalls, user.Calls, "user calls");
+        Assert.IsTrue(StrictlyEqual(historical, HistoricalComparisonPolicy.Simplify(source)));
+        Assert.AreEqual(0, factorings);
+        Assert.IsTrue(suspensions > 0);
+    }
+
+    /// <summary>A value whose equality is user code, counting its calls.</summary>
+    private sealed class CountingEquality
+    {
+        /// <summary>The number of calls of <see cref="Equals(object?)"/> and <see cref="GetHashCode"/>.</summary>
+        public int Calls;
+
+        /// <inheritdoc/>
+        public override bool Equals(object? obj)
+        {
+            Calls++;
+            return ReferenceEquals(this, obj);
+        }
+
+        /// <inheritdoc/>
+        public override int GetHashCode()
+        {
+            Calls++;
+            return 1;
+        }
+    }
 }

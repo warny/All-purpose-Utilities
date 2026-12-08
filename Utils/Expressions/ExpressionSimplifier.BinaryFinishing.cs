@@ -92,7 +92,7 @@ public partial class ExpressionSimplifier
             // Type tests first (ETC R4): a node holding an opaque operand is never read, and no node is searched above it.
             if (ExpressionOpacity.IsOpaque(node.Left) || ExpressionOpacity.IsOpaque(node.Right) || !IsOrdinaryBinaryArithmetic(node)) return null;
             if (HasFactorableGroup(node.Left, pending)
-                || last && (HasFactorableGroup(node.Right, pending) || SharesBinaryFactor(node.Left, node.Right, pending)))
+                || last && (HasFactorableGroup(node.Right, pending) || SharesBinaryFactor(node.Left, node.Right, pending, node.NodeType == ExpressionType.Add)))
             {
                 start = index;
             }
@@ -176,18 +176,25 @@ public partial class ExpressionSimplifier
     {
         if (AsCrossedAdditiveNode(operand) is not BinaryExpression group) return false;
 
-        // The terms in source order: left operands first. A group of identical terms repeats its first term.
+        // The terms in source order: left operands first, each with its logical additive sign (mission SIGN-P1: the right operand
+        // of a crossed subtraction is subtracted). A group of identical terms repeats its first term.
         pending.Clear();
         pending.Push(group);
+        var signs = new Stack<bool>();
+        signs.Push(false);
         Expression? first = null;
+        bool firstIsNegative = false;
         for (int visits = 0; pending.Count > 0 && visits < MaximumComparedNodes; visits++)
         {
             ExpressionResourceBudget.ConsumeStructuralVisit();
             Expression node = pending.Pop();
+            bool isNegative = signs.Pop();
             if (AsCrossedAdditiveNode(node) is BinaryExpression crossed)
             {
                 pending.Push(crossed.Right);
+                signs.Push(isNegative ^ (crossed.NodeType == ExpressionType.Subtract));
                 pending.Push(crossed.Left);
+                signs.Push(isNegative);
                 continue;
             }
 
@@ -195,16 +202,26 @@ public partial class ExpressionSimplifier
             if (first is null)
             {
                 first = node;
+                firstIsNegative = isNegative;
                 continue;
             }
 
-            // The walk ends here, so its stack is reused by the comparisons.
-            return SharesBinaryFactor(first, node, pending);
+            // The walk ends here, so its stack is reused by the comparisons. Two terms meet as the operands of an addition only when
+            // both are added.
+            return SharesBinaryFactor(first, node, pending, !firstIsNegative && !isNegative);
         }
 
         return false;
     }
 
+    /// <summary>
+    /// Tests only: the pre-test of the binary finishing on two operands (<see cref="SharesBinaryFactor"/>), outside any finishing.
+    /// </summary>
+    /// <param name="left">The left operand.</param>
+    /// <param name="right">The right operand.</param>
+    /// <param name="added">Whether the operands meet as the operands of an addition.</param>
+    /// <returns>The answer of the pre-test.</returns>
+    internal static bool BinaryFinishingPretestForTesting(Expression left, Expression right, bool added) => SharesBinaryFactor(left, right, new Stack<Expression>(), added);
     /// <summary>
     /// Whether two additive operands share a factor as <see cref="AdditionOfEqualsElements"/> and
     /// <see cref="SubstractionOfEqualsElements"/> decompose them: each operand, once an ordinary <c>0 - t</c> or <c>-t</c> is
@@ -216,18 +233,24 @@ public partial class ExpressionSimplifier
     /// <param name="left">The left operand.</param>
     /// <param name="right">The right operand.</param>
     /// <param name="pending">A reusable stack for the bounded walks.</param>
+    /// <param name="added">
+    /// Whether the two operands meet as the operands of an addition (both logically added): only then may the residual case of
+    /// <see cref="AdditionOfEqualsElements"/> factor opposite coefficients (mission SIGN-P1).
+    /// </param>
     /// <returns>
     /// <see langword="true"/> when a factor is structurally shared and no factor is a <c>NaN</c>, infinite or negative zero
-    /// floating-point constant.
+    /// floating-point constant, or when the operands are an added pair the factoring of opposite coefficients admits.
     /// </returns>
     /// <remarks>
     /// A necessary condition only for the pairs it compares: the rules compare with the public comparer, which equals every pair
     /// that is raw equal, and decide themselves; a pair it does not compare (a large factor) is left to the next call, as before.
-    /// Type tests first, then the operator (ETC R4); every visit consumes the structural budget. Mission SIGN-P1: the operands
-    /// themselves are also tested as a pair of products with opposite admitted direct coefficients (<see cref="HasOppositeCoefficients"/>),
-    /// the pair the residual case of <see cref="AdditionOfEqualsElements"/> factors, by type tests and constant reads only.
+    /// Type tests first, then the operator (ETC R4); every visit consumes the structural budget. Mission SIGN-P1: an added pair is
+    /// also tested as two products with opposite admitted direct coefficients that the residual case of
+    /// <see cref="AdditionOfEqualsElements"/> would factor (<see cref="HasOppositeCoefficients"/>: the same decision, user-code guard
+    /// and F3 refusal included), so a candidate the rule cannot rewrite (a difference, a group whose terms have different signs, a
+    /// suspended or F3 pair) is never selected in place of a candidate above it.
     /// </remarks>
-    private static bool SharesBinaryFactor(Expression left, Expression right, Stack<Expression> pending)
+    private static bool SharesBinaryFactor(Expression left, Expression right, Stack<Expression> pending, bool added)
     {
         DecomposeBinaryFactors(left, out Expression? a, out Expression b);
         DecomposeBinaryFactors(right, out Expression? c, out Expression d);
@@ -239,7 +262,7 @@ public partial class ExpressionSimplifier
             || a is not null && BoundedRawEquals(a, d, pending)
             || c is not null && BoundedRawEquals(b, c, pending)
             || BoundedRawEquals(b, d, pending)
-            || HasOppositeCoefficients(left, right);
+            || added && HasOppositeCoefficients(left, right);
     }
 
     /// <summary>
