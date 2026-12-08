@@ -3000,6 +3000,15 @@ namespace Utils.Mathematics.Expressions
                 return orientedProduct;
             }
 
+            // Mission SIGN-C (C2-F): the negation F2 leaves on a product with an admitted coefficient is carried by the coefficient,
+            // the representation the dual convention gives the same product in a sum.
+            if (e is UnaryExpression negatedCoefficientProduct
+                && IsOrdinaryUnaryNegate(negatedCoefficientProduct)
+                && TryAbsorbNegatedProduct(parameters[0], out Expression? absorbed))
+            {
+                return absorbed;
+            }
+
             if (e is BinaryExpression binaryExpression)
             {
                 if ((binaryExpression.NodeType == ExpressionType.Add || binaryExpression.NodeType == ExpressionType.Subtract)
@@ -4265,16 +4274,24 @@ namespace Utils.Mathematics.Expressions
         /// (<see cref="FinalizeExpression"/>) covers the negations of the source and the ones a rule transforms itself.
         /// Custom, lifted and checked negations are never removed (<see cref="IsOrdinaryUnaryNegate(UnaryExpression)"/>).
         /// </para>
+        /// <para>
+        /// <b>Products with a coefficient (mission SIGN-C).</b> The negation of a product with an admitted direct coefficient is
+        /// absorbed into the coefficient (<see cref="TryAbsorbNegatedProduct"/>), as at the two other negation sites; the builder
+        /// does not orient factored products (F2), which its callers never hand it.
+        /// </para>
         /// </remarks>
-        private static Expression BuildNegation(Expression operand)
-            => TryFoldNegation(operand, out Expression? folded) ? folded : Expression.Negate(operand);
+        private Expression BuildNegation(Expression operand)
+            => TryFoldNegation(operand, out Expression? folded) ? folded
+                : TryAbsorbNegatedProduct(operand, out Expression? absorbed) ? absorbed
+                : Expression.Negate(operand);
 
         /// <summary>
-        /// The sign model shared by the finalization of an ordinary <c>Negate</c> node and <see cref="BuildNegation"/>: the
-        /// negation of <paramref name="operand"/> without a <c>Negate</c> node, when it is exact (S5A-10, S5A-05 PR B). The negation
-        /// of a product keeps its node: absorbing it into a negative coefficient (<c>-(-2 * x)</c> to <c>2 * x</c>) was measured and
-        /// deferred, because the canonical sums carry the sign of a term outside its coefficient (<c>docs/expressions/SimplifierFlatten.md</c>
-        /// §19.4).
+        /// The historical sign model shared by the finalization of an ordinary <c>Negate</c> node, <see cref="BuildNegation"/> and
+        /// <see cref="BuildOrientedNegation"/>: the negation of <paramref name="operand"/> without a <c>Negate</c> node, when it is
+        /// exact (S5A-10, S5A-05 PR B). The negation of a product is not part of it: its absorption into an admitted coefficient
+        /// (mission SIGN-C, <see cref="TryAbsorbNegatedProduct"/>) runs at the same three sites after the orientations N and F2, and
+        /// only in the built-in simplifier, while these two folds apply to every simplifier (§19.4 measured the absorption before
+        /// the dual convention and deferred it; §32 integrates it).
         /// </summary>
         /// <param name="operand">The operand of an ordinary negation, already prepared.</param>
         /// <param name="folded">Receives the negation without a <c>Negate</c> node, or <see langword="null"/>.</param>

@@ -28,6 +28,91 @@ public partial class ExpressionSimplifier
         set => t_dualSignConventionDisabled = value;
     }
 
+    /// <summary>Backing field of <see cref="NegatedProductAbsorptionDisabled"/>.</summary>
+    [ThreadStatic]
+    private static bool t_negatedProductAbsorptionDisabled;
+
+    /// <summary>
+    /// Gets or sets, for this thread, whether the ordinary negation of a lone product with an admitted direct coefficient keeps its
+    /// node (the engine of <c>master</c> <c>5556049a</c>, before mission SIGN-C). Audits and tests only, so that the reference stays
+    /// measurable; it is not an option of the engine. <see langword="false"/> by default. Switching the dual convention off
+    /// (<see cref="DualSignConventionDisabled"/>) switches the absorption off too.
+    /// </summary>
+    internal static bool NegatedProductAbsorptionDisabled
+    {
+        get => t_negatedProductAbsorptionDisabled;
+        set => t_negatedProductAbsorptionDisabled = value;
+    }
+
+    /// <summary>
+    /// Absorbs the ordinary negation of a product with an admitted direct coefficient into the coefficient (mission SIGN-C, C2):
+    /// <c>-(2 * x)</c> gives <c>-2 * x</c> and <c>-(-2 * x)</c> gives <c>2 * x</c>, the representation the dual convention gives
+    /// the same product subtracted in a sum.
+    /// </summary>
+    /// <param name="operand">The operand of an ordinary <c>Negate</c> node, already prepared or finished.</param>
+    /// <param name="absorbed">Receives the product <c>(-c) * t</c>, or <see langword="null"/>.</param>
+    /// <returns><see langword="true"/> when the negation is replaced by <paramref name="absorbed"/>.</returns>
+    /// <remarks>
+    /// <para>
+    /// <b>Why.</b> The dual convention carries the sign of a product with an admitted coefficient in the coefficient whenever an
+    /// additive canonicalization collects it (<see cref="NormalizeSubtractedCoefficients"/>), while a lone negation kept its node:
+    /// <c>0 - (2 * x)</c> gave <c>-2 * x</c> and <c>-(2 * x)</c> stayed, <c>-(-2 * x)</c> stayed where <c>0 - (-2 * x)</c> gave
+    /// <c>2 * x</c>, and a factoring rule wrote <c>-(2 * S)</c> where a canonicalization wrote <c>-2 * S</c> (§29.12). The
+    /// absorption makes the representation of the value <c>σ · c · t</c> a function of the value class, wherever the product
+    /// comes from: a source negation, a rule (<c>x * -1</c>, <c>(-a) * b</c>), a canonical product whose factors carried a sign
+    /// (<see cref="BuildCanonicalProduct"/>), a negated sum reduced to one product, a factoring. C1 (only the negative
+    /// coefficients) is a partial normalization in the sense of §25.5 and is not part of the engine.
+    /// </para>
+    /// <para>
+    /// <b>Placement (C2-F).</b> At the three negation sites: the finalization of an ordinary <c>Negate</c> node
+    /// (<see cref="FinalizeExpression"/>), <see cref="BuildOrientedNegation"/> and <see cref="BuildNegation"/>, each after the
+    /// historical folds (<see cref="TryFoldNegation"/>: double negation, constant) and after the orientation of a negated sum (N) and
+    /// of a negated factored product of a mixed sum (F2, <see cref="TryOrientNegatedProduct"/>). F2 keeps its priority: the
+    /// representation it chooses for <c>-(2 * (x - y))</c>, <c>2 * ((0 - x) + y)</c>, is the one a sum gives the same product
+    /// subtracted (<c>a - 2 * (x - y)</c> gives <c>a + (2 * ((0 - x) + y))</c>), while absorbing first would give
+    /// <c>-2 * ((0 - y) + x)</c> and two representatives for one value class (measured, SIGN-C §32.4). The absorption therefore
+    /// only normalizes the negations F2 leaves.
+    /// </para>
+    /// <para>
+    /// <b>Idempotence and equivariance.</b> The result is a product with an admitted coefficient, never a negation, so no
+    /// absorption applies to it again; <c>ν(-(c t)) = (-c) t</c> and <c>ν(-((-c) t)) = c t</c> is the dual convention
+    /// <c>(σ, c, f) → (+, σc, f)</c> on a lone term, a function of the value class closed under negation
+    /// (<see cref="IsDualCoefficient"/>), so <c>ν ∘ N ∘ ν = ν ∘ N</c> holds for lone products as for collected ones.
+    /// </para>
+    /// <para>
+    /// <b>Exactness and effects.</b> <c>-(c * t)</c> and <c>(-c) * t</c> are the same ring element on <see cref="short"/>,
+    /// <see cref="int"/> and <see cref="long"/> (unchecked) and the same bits on <see cref="float"/> and <see cref="double"/> (the
+    /// sign of a product is the exclusive or of the signs, the rounding of the magnitude is symmetric), a <c>NaN</c> product keeping
+    /// the sign and payload IEEE-754 leaves unspecified. Neither form can throw. Only the constant is replaced: the factor keeps
+    /// its instance, its side and its single evaluation, after the constant as before; the negation and the product by a constant
+    /// evaluate nothing else, so the rewrite needs no effect analysis, as the fold of a double negation (S5A-10).
+    /// </para>
+    /// <para>
+    /// <b>Scope.</b> The built-in simplifier only (<see cref="StabilizesRebuiltForms"/>): a derived simplifier keeps the historical
+    /// negation, as it keeps the historical additive canonicalization. The recognition is <see cref="TryFindDualCoefficient"/>
+    /// (opacity and provenance first, a constant number of reads, no walk, no budget). An operation that can run user code
+    /// (<see cref="ExpressionResourceBudget.UserCodeReachable"/>) keeps the negation, as it keeps every mechanism of the dual
+    /// convention (review P1.2 of mission DUAL, OCE-I).
+    /// </para>
+    /// </remarks>
+    private bool TryAbsorbNegatedProduct(Expression operand, [NotNullWhen(true)] out Expression? absorbed)
+    {
+        absorbed = null;
+        if (t_dualSignConventionDisabled || t_negatedProductAbsorptionDisabled || !StabilizesRebuiltForms) return false;
+        if (!TryNegateDirectCoefficient(operand, out BinaryExpression? negated)) return false;
+
+        SimplificationMetadataStatistics? statistics = t_metadataStatistics;
+        if (ExpressionResourceBudget.UserCodeReachable)
+        {
+            if (statistics is not null) statistics.NegatedProductSuspensions++;
+            return false;
+        }
+
+        if (statistics is not null) statistics.NegatedProductsAbsorbed++;
+        absorbed = negated;
+        return true;
+    }
+
     /// <summary>
     /// Applies the dual convention to the inert terms of an additive canonicalization: every subtracted product with an admitted
     /// direct coefficient <c>c</c> becomes the added product of the coefficient <c>-c</c>, <c>(-, c, f)</c> giving
