@@ -323,7 +323,7 @@ internal static class ExpressionUserCodeReach
     }
 
     /// <summary>
-    /// The risk of the result type of <paramref name="node"/>: the risk of reading it (<see cref="TypeReadRisk"/>) when that read would
+    /// The risk of the result type of <paramref name="node"/>: the risk of reading it (<see cref="TypeReadRisk(Expression, ref TypeReadRiskMemo?)"/>) when that read would
     /// reach user code, which is then never made; otherwise whether the type object read is foreign.
     /// </summary>
     /// <param name="node">The node.</param>
