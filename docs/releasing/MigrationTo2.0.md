@@ -469,6 +469,18 @@ changed. One behavior of the default changes on purpose:
   `AggressiveSimplification` keeps its contract. A power is never folded (`NaN ^ 0` is `1`).
 
 <a id="omy-utils-fonts-2"></a>
+## Expression engine: opposite coefficients factored (mission SIGN-P1)
+
+Behavior change of the built-in `ExpressionSimplifier`; no public signature and no option changed.
+
+- A sum of two products whose direct coefficients are exact opposites is factored like the equivalent difference:
+  `(-2 * x) + 2 * (1 + x)` gives `2`, `(-2 * (x + y)) + 2 * (x + z)` gives `2 * ((0 - y) + z)`, `a + (-2 * x) + 2 * (y / z)` gives
+  `a + (2 * ((0 - x) + (y / z)))`. These sources kept their unfactored sum before; `-(2 * x) + 2 * (1 + x)` and `2 * (1 + x) - 2 * x`
+  already gave `2`. Code that compares simplified trees structurally may see the factored form.
+- Same domain as the dual sign convention (`short`, `int`, `long`, `float`, `double`; ordinary unchecked products; no `decimal`,
+  unsigned, nullable, checked or custom operator), inert operands only; derived simplifiers and operations that can run user code keep
+  the previous result. Floating-point values are those of the equivalent difference (the reassociation latitude of the
+  symbolic-equivalence contract, as before for that difference).
 ## Expression engine: algebraic decisions without user equality (mission OCE-I)
 
 Behavior change of `ExpressionSimplifier`; `ExpressionComparer` keeps its public behavior. No public signature and no option

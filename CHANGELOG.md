@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed — `omy.Utils` (`ExpressionSimplifier` factoring of opposite coefficients, mission SIGN-P1)
+- A sum of two products whose direct coefficients are exact opposites is factored whatever the placement of the sign:
+  `(-2 * x) + 2 * (1 + x)` gives `2` (was left unfactored), as `-(2 * x) + 2 * (1 + x)` and `2 * (1 + x) - 2 * x` already did;
+  `(-2 * (x + y)) + 2 * (x + z)` gives `2 * ((0 - y) + z)`. The construction is the one of the historical difference, with its
+  finishing (and its limits: a factored difference whose coefficient keeps a common factor still needs a second call, as before).
+- Same admitted domain as the dual convention (`short`, `int`, `long` with `|c| > 1` and not minimal, finite `float`/`double` other
+  than `±0` and `±1`, ordinary unchecked products), built-in simplifier only, inert operands only; a common factor, a cancellation and
+  the merge of opposite sum factors keep their priority. Operations that can reach user code keep the previous result. Values are
+  those of the historical difference (exact on the integers, the reassociation latitude of the symbolic-equivalence contract on
+  floating-point types). `docs/expressions/SimplifierFlatten.md` §33.
 ### Fixed — `omy.Utils` (`ExpressionSimplifier` algebraic decisions on opaque constants, mission OCE-I)
 - The algebraic decisions of a simplification (factor probes of the additive and subtractive merges and cancellations, the
   negated addition, the power bases, the trigonometric identities) compare opaque constant values by reference and no longer call

@@ -5562,6 +5562,18 @@ negation (nested#80, gen#187, gen#442, gen#3891, gen#821) and creates double sig
 binary sum, P2 a sign convention for quotients, P3 finishing of a factored coefficient sum by `AdditionOfEqualsElements`
 (nested#3713), P4 L-3 next to a quotient by zero (gen#3759). Characterizations: `ExpressionSimplifierNegatedProductTests`.
 
+### Opposite coefficients in a binary sum, mission SIGN-P1 (2026-12-08)
+
+Branch `fix/expression-opposite-coefficient-factoring`, base `98f6ec48`; record `docs/expressions/SimplifierFlatten.md` §33; variants
+on `exp/p1-variants`, C2-F replayed on `exp/p1-c2f` (neither to be merged). **P1 of §32.9 lifted**: the residual case of
+`AdditionOfEqualsElements` factors two products with opposite admitted direct coefficients as the historical difference is factored
+(`BuildOrientedFactoredProduct`), declines the pairs F3 relates, and the pre-test of the binary finishing knows the pair. Variants A
+(priority), B (residual), C (through the difference) and B+W (widened `TryAddOppositeProduct`) give identical anomaly sets and results;
+B retained. 31 first results changed (all fixed points), one new multi-pass point in a family of the mission (`p1extra` n = 2, P3 already
+present on `master` for both historical placements), `signs`, the `NaN` configurations, the OCE probes and the 315 complexity points
+unchanged; mutations 15/16 detected, 1 equivalent. C2-F on P1 loses none of the six P1 cases any more; P2 (gen#1499, gen#2814,
+gen#3458, gen#3666), P3 (nested#3713, `scfactneg`) and P4 (gen#3759) remain its prerequisites.
+
 ## Execution-optimizer stages
 
 These remain separate from the simplifier stages above.

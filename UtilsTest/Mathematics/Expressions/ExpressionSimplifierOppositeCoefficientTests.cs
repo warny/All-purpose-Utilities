@@ -528,6 +528,40 @@ public class ExpressionSimplifierOppositeCoefficientTests
         Assert.AreEqual("a + ((-2 * x) + (2 * (1 + x)))", Historical(() => Text(S(Add(Add(A, M(K(-2), X)), M(K(2), Add(K(1), X)))))));
     }
 
+    /// <summary>
+    /// The P3 dependency (§33.9): a factored difference whose coefficient keeps a common factor (<c>(z * (1 + x)) - (z * x)</c>) is
+    /// finished by the next call, for the negated and the subtracted placements on <c>master</c> already; the dual placement now
+    /// meets the same factoring and the same limit (the first result, then <c>2 * z</c>). P3 is a separate change: when it is lifted
+    /// this test changes for the three placements at once.
+    /// </summary>
+    [TestMethod]
+    public void FactoredDifference_KeepsTheP3LimitOfItsNegatedPlacement()
+    {
+        Expression zx = M(Z, X), zOnePlusX = M(Z, Add(K(1), X));
+        Expression[] placements =
+        [
+            Add(M(K(-2), zx), M(K(2), zOnePlusX)),
+            Add(Expression.Negate(M(K(2), zx)), M(K(2), zOnePlusX)),
+            Sub(M(K(2), zOnePlusX), M(K(2), zx)),
+        ];
+        foreach (bool bound in new[] { false, true })
+        {
+            Expression first = S(bound ? Bind(placements[1]) : placements[1]);
+            foreach (Expression source in placements)
+            {
+                Expression once = S(bound ? Bind(source) : source);
+                Expression twice = S(once);
+                Assert.IsTrue(StrictlyEqual(first, once), $"{Text(source)}: {Text(Body(once))} against {Text(Body(first))}");
+                Assert.IsFalse(StrictlyEqual(once, twice), "P3 lifted? " + Text(source));
+                Assert.AreEqual("2 * z", Text(Body(twice)), Text(source));
+                Assert.IsTrue(StrictlyEqual(twice, S(twice)), Text(source));
+            }
+        }
+
+        // The historical engine kept the dual placement unfactored, a fixed point.
+        Assert.AreEqual("(-2 * (z * x)) + (2 * (z * (1 + x)))", Historical(() => Text(S(placements[0]))));
+    }
+
     // ---------------------------------------------------------------- Policies, user code and derived simplifiers
 
     /// <summary>
