@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
@@ -418,6 +418,13 @@ public class ExpressionSimplifierFactoredCoefficientTests
         Assert.IsTrue(Count(() => S(narrow)).CoefficientExtractions > 0, "a pair within the size bound");
 
         Assert.AreEqual(0, Count(() => S(decimalPair)).CoefficientExtractionAttempts, "decimal is never admitted");
+
+        // Under the permissive policy the decimal products are admitted by the effect gate, so the rule runs: the extraction still
+        // refuses the pair (its operators throw on overflow) and keeps the switched-off result.
+        var permissive = new ExpressionSimplifierOptions { TrustPolicy = ExpressionTrustPolicy.TrustDeclarations, AggressiveSimplification = true, ExceptionPreservation = ExpressionExceptionPreservation.None };
+        Expression permissiveResult = new ExpressionSimplifier { Options = permissive }.Simplify(decimalPair);
+        Assert.IsTrue(StrictlyEqual(Historical(() => new ExpressionSimplifier { Options = permissive }.Simplify(decimalPair)), permissiveResult), Text(permissiveResult));
+        Assert.AreEqual(0, Count(() => new ExpressionSimplifier { Options = permissive }.Simplify(decimalPair)).CoefficientExtractionAttempts, "decimal under the permissive policy");
         Assert.AreEqual(0, Count(() => S(sums)).CoefficientExtractionAttempts, "no product coefficient");
         SimplificationMetadataStatistics unrelated = Count(() => S(Add(M(K(2), M(A, Add(K(1), X))), M(K(2), M(B, Add(K(1), Y))))));
         Assert.IsTrue(unrelated.CoefficientExtractionAttempts > 0 && unrelated.CoefficientExtractionRefusals == unrelated.CoefficientExtractionAttempts);
