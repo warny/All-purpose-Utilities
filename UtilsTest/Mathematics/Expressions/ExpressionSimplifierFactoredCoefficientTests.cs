@@ -406,6 +406,17 @@ public class ExpressionSimplifierFactoredCoefficientTests
             Assert.AreEqual(0, Count(() => S(source)).CoefficientExtractions, Text(source));
         }
 
+        // A pair past ExtractionNodes keeps the historical coefficient: no attempt, the result of the switched-off engine.
+        Expression wideU = Enumerable.Range(0, 9).Aggregate((Expression)A, (sum, i) => Add(sum, Expression.Parameter(typeof(double), "u" + i)));
+        Expression wideV = Enumerable.Range(0, 9).Aggregate((Expression)B, (sum, i) => Add(sum, Expression.Parameter(typeof(double), "v" + i)));
+        Expression wide = Add(M(K(2), M(Y, wideU)), M(K(2), M(Y, wideV)));
+        Assert.IsFalse(ExpressionSimplifier.HasFewExtractionNodes(M(Y, wideU), M(Y, wideV), out _));
+        Assert.IsTrue(StrictlyEqual(Historical(() => S(wide)), S(wide)), Text(S(wide)));
+        Assert.AreEqual(0, Count(() => S(wide)).CoefficientExtractionAttempts, "a pair past the size bound");
+        Expression narrow = Add(M(K(2), M(Y, Add(A, X))), M(K(2), M(Y, Add(B, X))));
+        Assert.IsTrue(ExpressionSimplifier.HasFewExtractionNodes(M(Y, Add(A, X)), M(Y, Add(B, X)), out int visited) && visited == 10);
+        Assert.IsTrue(Count(() => S(narrow)).CoefficientExtractions > 0, "a pair within the size bound");
+
         Assert.AreEqual(0, Count(() => S(decimalPair)).CoefficientExtractionAttempts, "decimal is never admitted");
         Assert.AreEqual(0, Count(() => S(sums)).CoefficientExtractionAttempts, "no product coefficient");
         SimplificationMetadataStatistics unrelated = Count(() => S(Add(M(K(2), M(A, Add(K(1), X))), M(K(2), M(B, Add(K(1), Y))))));

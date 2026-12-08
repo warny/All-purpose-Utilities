@@ -469,6 +469,19 @@ changed. One behavior of the default changes on purpose:
   `AggressiveSimplification` keeps its contract. A power is never folded (`NaN ^ 0` is `1`).
 
 <a id="omy-utils-fonts-2"></a>
+## Expression engine: factored coefficients finished in one call (mission SIGN-P3)
+
+Behavior change of the built-in `ExpressionSimplifier`; no public signature and no option changed.
+
+- When a binary factoring builds a coefficient whose two terms are products sharing a further factor, that factor is extracted in the
+  same call: `2 * (z * (1 + x)) - 2 * (z * x)` gives `2 * z` and `(2 * (y * (a + b))) + (2 * (y * (c + d)))` gives
+  `2 * (y * (a + (b + (c + d))))`. A first call used to return the partially factored form (`2 * ((0 - (z * x)) + (z * (1 + x)))`) and
+  only a second call reached the result. Code that compares the result of one call structurally may see the finished form, which is the
+  form the second call already gave.
+- Built-in simplifier only, inert operands only, `short`, `int`, `long`, `float`, `double` (never `decimal`), coefficient pairs of at
+  most 32 nodes and at most four nested factors; pairs of opposite sum factors are left to the F3 merge, and operations that can run user
+  code keep the previous result. Values are those of the previous second call (the same factoring).
+
 ## Expression engine: opposite coefficients factored (mission SIGN-P1)
 
 Behavior change of the built-in `ExpressionSimplifier`; no public signature and no option changed.

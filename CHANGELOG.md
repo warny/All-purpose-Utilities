@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed — `omy.Utils` (`ExpressionSimplifier` finishing of factored coefficients, mission SIGN-P3)
+- A binary factoring whose two coefficients are products sharing a further factor extracts that factor in the same call instead of
+  leaving it to the next one: `2 * (z * (1 + x)) - 2 * (z * x)` gives `2 * z` (was `2 * ((0 - (z * x)) + (z * (1 + x)))`, then `2 * z`
+  at the next call), `(2 * (y * (a + b))) + (2 * (y * (c + d)))` gives `2 * (y * (a + (b + (c + d))))`. The extraction runs the
+  factoring rule the next call ran, on the prepared coefficients (same comparisons and priority, same construction), at most four
+  nested levels, for coefficient pairs of at most 32 nodes; larger pairs keep the previous two-call behaviour.
+- Built-in simplifier only, inert operands only, `short`/`int`/`long`/`float`/`double` (never `decimal`); pairs of opposite sum
+  factors stay with the F3 merge; operations that can reach user code keep the previous result. The results are the fixed points the
+  previous engine reached at its second (or later) call, with the same values. `docs/expressions/SimplifierFlatten.md` §34.
+
 ### Fixed — `omy.Utils` (`ExpressionSimplifier` factoring of opposite coefficients, mission SIGN-P1)
 - A sum of two products whose direct coefficients are exact opposites is factored whatever the placement of the sign:
   `(-2 * x) + 2 * (1 + x)` gives `2` (was left unfactored), as `-(2 * x) + 2 * (1 + x)` and `2 * (1 + x) - 2 * x` already did;
