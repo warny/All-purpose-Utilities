@@ -234,17 +234,24 @@ public class ExpressionSimplifierNegatedProductTests
     // ---------------------------------------------------------------- The prerequisites of C2 (§32.9)
 
     /// <summary>
-    /// Prerequisite P1 (§32.7): a sum of two products whose coefficients are opposite is factored only when one of them is a
-    /// negation (<c>AdditionWithNegate</c> makes it a difference of equal coefficients, which <c>SubstractionOfEqualsElements</c>
-    /// factors); the dual placement of the same value is not. C2 removes the negation, so its result joins the unfactored form
-    /// (nested#80, gen#187, gen#442, gen#3891).
+    /// Prerequisite P1 (§32.7), lifted by mission SIGN-P1 (§33): a sum of two products whose coefficients are opposite was factored
+    /// only when one of them was a negation (<c>AdditionWithNegate</c> makes it a difference of equal coefficients, which
+    /// <c>SubstractionOfEqualsElements</c> factors); the dual placement of the same value is now factored too, by the residual case
+    /// of <c>AdditionOfEqualsElements</c>. The limit of <c>98f6ec48</c> stays pinned with the factoring switched off.
     /// </summary>
     [TestMethod]
-    public void OppositeCoefficients_AreFactoredOnlyThroughANegation()
+    public void OppositeCoefficients_AreFactoredInEveryPlacement()
     {
         AssertOneCall(Add(Neg(Mul(K(2), X)), Mul(K(2), Add(K(1), X))), "2");
         AssertOneCall(Sub(Mul(K(2), Add(K(1), X)), Mul(K(2), X)), "2");
-        AssertOneCall(Add(Mul(K(-2), X), Mul(K(2), Add(K(1), X))), "(-2 * x) + (2 * (1 + x))");
+        AssertOneCall(Add(Mul(K(-2), X), Mul(K(2), Add(K(1), X))), "2");
+
+        // The historical engine (P1 not lifted), kept next to the corrected one.
+        ExpressionSimplifierOppositeCoefficientTests.Historical(() =>
+        {
+            AssertOneCall(Add(Mul(K(-2), X), Mul(K(2), Add(K(1), X))), "(-2 * x) + (2 * (1 + x))");
+            return 0;
+        });
     }
 
     /// <summary>

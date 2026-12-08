@@ -223,7 +223,9 @@ public partial class ExpressionSimplifier
     /// <remarks>
     /// A necessary condition only for the pairs it compares: the rules compare with the public comparer, which equals every pair
     /// that is raw equal, and decide themselves; a pair it does not compare (a large factor) is left to the next call, as before.
-    /// Type tests first, then the operator (ETC R4); every visit consumes the structural budget.
+    /// Type tests first, then the operator (ETC R4); every visit consumes the structural budget. Mission SIGN-P1: the operands
+    /// themselves are also tested as a pair of products with opposite admitted direct coefficients (<see cref="HasOppositeCoefficients"/>),
+    /// the pair the residual case of <see cref="AdditionOfEqualsElements"/> factors, by type tests and constant reads only.
     /// </remarks>
     private static bool SharesBinaryFactor(Expression left, Expression right, Stack<Expression> pending)
     {
@@ -236,7 +238,8 @@ public partial class ExpressionSimplifier
         return a is not null && c is not null && BoundedRawEquals(a, c, pending)
             || a is not null && BoundedRawEquals(a, d, pending)
             || c is not null && BoundedRawEquals(b, c, pending)
-            || BoundedRawEquals(b, d, pending);
+            || BoundedRawEquals(b, d, pending)
+            || HasOppositeCoefficients(left, right);
     }
 
     /// <summary>

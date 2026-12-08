@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -523,6 +523,7 @@ internal static class Worker
                 SignVariant.Apply();
                 KnfVariant.Apply();
                 NegatedProductVariantSwitch.Apply();
+                OppositeCoefficientVariantSwitch.Apply();
                 code = body();
             }
             catch (Exception exception)
@@ -937,5 +938,63 @@ internal static class NegatedProductVariantSwitch
         PropertyInfo? dual = type.GetProperty("DualSignConventionDisabled", BindingFlags.NonPublic | BindingFlags.Static);
         return "SIGN-C requested " + (Name ?? "(none)") + ", effective NegatedProductVariant=" + (property is null ? "absent" : property.GetValue(null) ?? "ref")
             + " WithoutDual=" + (withoutDual?.GetValue(null) ?? "absent") + " DualSignConventionDisabled=" + (dual?.GetValue(null) ?? "absent");
+    }
+}
+
+/// <summary>
+/// The opposite-coefficient variant of the campaigns (mission SIGN-P1, <c>docs/expressions/SimplifierFlatten.md</c> §33), read from
+/// <c>S5_P1_VARIANT</c>: <c>ref</c> (the engine as it is), <c>A</c>, <c>B</c>, <c>C</c>, each optionally suffixed <c>+W</c> (the widened
+/// <c>TryAddOppositeProduct</c>). The variants live in branch <c>exp/p1-variants</c> (thread-static <c>OppositeCoefficientVariant</c> and
+/// <c>OppositeProductWidened</c>); <c>ref</c> runs on any checkout, any other variant fails the run (exit code 3) on a checkout without
+/// the switches, and every switch is read back.
+/// </summary>
+internal static class OppositeCoefficientVariantSwitch
+{
+    /// <summary>The requested variant, or <see langword="null"/>.</summary>
+    public static readonly string? Name = Environment.GetEnvironmentVariable("S5_P1_VARIANT") is { Length: > 0 } text ? text.Trim() : null;
+
+    /// <summary>Applies <see cref="Name"/> to the current thread.</summary>
+    public static void Apply()
+    {
+        if (Name is null) return;
+        if (NegatedProductVariantSwitch.Name is not null || SignVariant.Name is not null || Environment.GetEnvironmentVariable("S5_REFERENCE_SWITCH") is { Length: > 0 })
+        {
+            throw new InvalidOperationException("S5_P1_VARIANT=" + Name + " compares the variant with ref; S5_SIGNC_VARIANT, S5_SIGN_VARIANT and S5_REFERENCE_SWITCH name other comparisons; set only one.");
+        }
+
+        Apply(Name);
+    }
+
+    /// <summary>Applies a variant to the current thread and verifies it.</summary>
+    /// <param name="name">The variant.</param>
+    public static void Apply(string name)
+    {
+        bool widened = name.EndsWith("+W", StringComparison.Ordinal);
+        string variant = widened ? name[..^2] : name;
+        if (variant is not ("ref" or "A" or "B" or "C")) throw new ArgumentException("Unknown S5_P1_VARIANT: " + name);
+        Type type = typeof(Utils.Mathematics.Expressions.ExpressionSimplifier);
+        PropertyInfo? property = type.GetProperty("OppositeCoefficientVariant", BindingFlags.NonPublic | BindingFlags.Static);
+        PropertyInfo? wide = type.GetProperty("OppositeProductWidened", BindingFlags.NonPublic | BindingFlags.Static);
+        if (property is null || wide is null)
+        {
+            if (variant != "ref" || widened) throw new InvalidOperationException("S5_P1_VARIANT=" + name + " needs the SIGN-P1 audit switches of branch exp/p1-variants, which this checkout does not have.");
+            return;
+        }
+
+        object? value = variant == "ref" ? null : variant;
+        property.SetValue(null, value);
+        wide.SetValue(null, widened);
+        if (!Equals(property.GetValue(null), value) || !Equals(wide.GetValue(null), widened)) throw new InvalidOperationException("S5_P1_VARIANT=" + name + ": the switches do not read back.");
+    }
+
+    /// <summary>Describes the effective variant of the current thread.</summary>
+    /// <returns>The description.</returns>
+    public static string Describe()
+    {
+        Type type = typeof(Utils.Mathematics.Expressions.ExpressionSimplifier);
+        PropertyInfo? property = type.GetProperty("OppositeCoefficientVariant", BindingFlags.NonPublic | BindingFlags.Static);
+        PropertyInfo? wide = type.GetProperty("OppositeProductWidened", BindingFlags.NonPublic | BindingFlags.Static);
+        return "SIGN-P1 requested " + (Name ?? "(none)") + ", effective OppositeCoefficientVariant=" + (property is null ? "absent" : property.GetValue(null) ?? "ref")
+            + " OppositeProductWidened=" + (wide?.GetValue(null) ?? "absent");
     }
 }

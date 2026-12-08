@@ -159,6 +159,18 @@ internal sealed class SimplificationMetadataStatistics
     /// of these instrumented steps; the whole resolution stays O(d), with at most three passes over a chain of depth d.
     /// </summary>
     public long DecisionChainSteps;
+
+    /// <summary>
+    /// Binary sums of two products with opposite admitted direct coefficients factored by <c>AdditionOfEqualsElements</c> (mission
+    /// SIGN-P1): <c>(-c * u) + (c * v)</c> giving <c>c * (v - u)</c>.
+    /// </summary>
+    public long OppositeCoefficientFactorings;
+
+    /// <summary>
+    /// Pairs of opposite admitted coefficients recognized and left to the historical rules because the operation can run user code
+    /// (mission SIGN-P1, <c>ExpressionResourceBudget.UserCodeReachable</c>).
+    /// </summary>
+    public long OppositeCoefficientSuspensions;
 }
 
 public partial class ExpressionSimplifier

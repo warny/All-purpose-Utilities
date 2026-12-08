@@ -1,0 +1,639 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Linq.Expressions;
+using System.Reflection;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Utils.Expressions;
+using Utils.Mathematics.Expressions;
+
+namespace UtilsTest.Mathematics.Expressions;
+
+/// <summary>
+/// The binary factoring of two products whose admitted direct coefficients are opposite (mission SIGN-P1,
+/// <c>docs/expressions/SimplifierFlatten.md</c> §33): <c>(-c * u) + (c * v)</c> meets the factoring of the historical difference
+/// <c>(c * v) - (c * u)</c>, whatever the placement of the sign.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The oracle of every positive case is the engine itself on the historical placement of the same value: the negation
+/// <c>-(c * u) + (c * v)</c>, which <c>AdditionWithNegate</c> turns into the difference factored by <c>SubstractionOfEqualsElements</c>.
+/// Both placements must give the same structure, a fixed point, and the values of that historical result bit for bit. The negative
+/// cases (a pair outside the admitted domain, a pair a historical rule or F3 owns) must give the result of the engine with the
+/// factoring switched off (<see cref="ExpressionSimplifier.OppositeCoefficientFactoringDisabled"/>).
+/// </para>
+/// <para>
+/// Fixed points and equalities are decided by a strict structural comparison (<see cref="ExpressionComparer.StructuralEqualsRaw"/> and
+/// the formatted text), never by <see cref="ExpressionComparer.Default"/>.
+/// </para>
+/// </remarks>
+[TestClass]
+public class ExpressionSimplifierOppositeCoefficientTests
+{
+    private static readonly ParameterExpression A = Expression.Parameter(typeof(double), "a");
+    private static readonly ParameterExpression X = Expression.Parameter(typeof(double), "x");
+    private static readonly ParameterExpression Y = Expression.Parameter(typeof(double), "y");
+    private static readonly ParameterExpression Z = Expression.Parameter(typeof(double), "z");
+    private static readonly ParameterExpression[] Parameters = [A, X, Y, Z];
+    private static readonly MethodInfo Truncate = typeof(Math).GetMethod(nameof(Math.Truncate), [typeof(double)])!;
+
+    /// <summary>The sample points (a, x, y, z), extreme and special values included.</summary>
+    private static readonly double[][] Samples =
+    [
+        [0.75, 1.5, -2.25, 3.75],
+        [-5.5, -7.0, 11.0, 0.125],
+        [0.0, -0.0, 1e308, -1e308],
+        [double.Epsilon, -double.Epsilon, 1e-300, double.MaxValue],
+        [2.0, 2.0, -2.0, 0.1],
+        [1e16, 1.0, -1e16, 3.0],
+        [double.PositiveInfinity, 1.0, double.NaN, -0.5],
+    ];
+
+    /// <summary>Simplifies with a new built-in simplifier.</summary>
+    /// <param name="expression">The expression.</param>
+    /// <returns>The result.</returns>
+    private static Expression S(Expression expression) => new ExpressionSimplifier().Simplify(expression);
+
+    /// <summary>Formats with the engine's safe formatter.</summary>
+    /// <param name="expression">The expression.</param>
+    /// <returns>The text.</returns>
+    private static string Text(Expression expression) => ExpressionTraceFormatter.Format(expression);
+
+    /// <summary>A <see cref="double"/> constant.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The constant.</returns>
+    private static ConstantExpression K(double value) => Expression.Constant(value);
+
+    /// <summary>A product.</summary>
+    /// <param name="left">The left operand.</param>
+    /// <param name="right">The right operand.</param>
+    /// <returns>The product.</returns>
+    private static Expression M(Expression left, Expression right) => Expression.Multiply(left, right);
+
+    /// <summary>A sum.</summary>
+    /// <param name="left">The left operand.</param>
+    /// <param name="right">The right operand.</param>
+    /// <returns>The sum.</returns>
+    private static Expression Add(Expression left, Expression right) => Expression.Add(left, right);
+
+    /// <summary>A difference.</summary>
+    /// <param name="left">The left operand.</param>
+    /// <param name="right">The right operand.</param>
+    /// <returns>The difference.</returns>
+    private static Expression Sub(Expression left, Expression right) => Expression.Subtract(left, right);
+
+    /// <summary>Wraps a tree in a lambda over the four parameters.</summary>
+    /// <param name="body">The tree.</param>
+    /// <returns>The lambda.</returns>
+    private static LambdaExpression Bind(Expression body) => Expression.Lambda(body, Parameters);
+
+    /// <summary>The body of a bound result, or the result itself.</summary>
+    /// <param name="expression">The result.</param>
+    /// <returns>The body.</returns>
+    private static Expression Body(Expression expression) => expression is LambdaExpression lambda ? lambda.Body : expression;
+
+    /// <summary>Strict structural identity: <see cref="ExpressionComparer.StructuralEqualsRaw"/> and the same formatted text.</summary>
+    /// <param name="x">The first tree.</param>
+    /// <param name="y">The second tree.</param>
+    /// <returns><see langword="true"/> when both are the same structure.</returns>
+    private static bool StrictlyEqual(Expression x, Expression y) => ExpressionComparer.StructuralEqualsRaw(x, y) && Text(x) == Text(y);
+
+    /// <summary>Runs <paramref name="action"/> with the factoring of opposite coefficients switched off on this thread.</summary>
+    /// <typeparam name="T">The result type.</typeparam>
+    /// <param name="action">The action.</param>
+    /// <returns>Its result.</returns>
+    internal static T Historical<T>(Func<T> action)
+    {
+        bool previous = ExpressionSimplifier.OppositeCoefficientFactoringDisabled;
+        ExpressionSimplifier.OppositeCoefficientFactoringDisabled = true;
+        try
+        {
+            return action();
+        }
+        finally
+        {
+            ExpressionSimplifier.OppositeCoefficientFactoringDisabled = previous;
+        }
+    }
+
+    /// <summary>Counts the factorings and suspensions of one action on this thread.</summary>
+    /// <param name="action">The action.</param>
+    /// <returns>The counters.</returns>
+    private static (long Factorings, long Suspensions) Count(Action action)
+    {
+        var statistics = new SimplificationMetadataStatistics();
+        ExpressionSimplifier.MetadataStatistics = statistics;
+        try
+        {
+            action();
+        }
+        finally
+        {
+            ExpressionSimplifier.MetadataStatistics = null;
+        }
+
+        return (statistics.OppositeCoefficientFactorings, statistics.OppositeCoefficientSuspensions);
+    }
+
+    /// <summary>Asserts that two <see cref="double"/> trees over <see cref="Parameters"/> compute the same bits (or two <c>NaN</c>).</summary>
+    /// <param name="expected">The reference tree.</param>
+    /// <param name="actual">The tested tree.</param>
+    /// <param name="label">The label of the case.</param>
+    private static void AssertSameBits(Expression expected, Expression actual, string label)
+    {
+        var e = (Func<double, double, double, double, double>)Expression.Lambda(Body(expected), Parameters).Compile();
+        var a = (Func<double, double, double, double, double>)Expression.Lambda(Body(actual), Parameters).Compile();
+        foreach (double[] sample in Samples)
+        {
+            double x = e(sample[0], sample[1], sample[2], sample[3]), y = a(sample[0], sample[1], sample[2], sample[3]);
+            if (double.IsNaN(x) && double.IsNaN(y)) continue;
+            Assert.AreEqual(BitConverter.DoubleToInt64Bits(x), BitConverter.DoubleToInt64Bits(y), $"{label} at {string.Join(", ", sample)}: {x} against {y}");
+        }
+    }
+
+    /// <summary>
+    /// Asserts that the dual placement gives, in one call, free and bound, the result of the historical negated placement: the
+    /// same structure, a fixed point, the same bits.
+    /// </summary>
+    /// <param name="dual">The sum with the sign carried by a coefficient.</param>
+    /// <param name="negated">The same value with the sign carried by a negation node.</param>
+    /// <param name="expected">The expected text, or <see langword="null"/> to check only the agreement.</param>
+    private static void AssertMeetsTheHistoricalFactoring(Expression dual, Expression negated, string? expected = null)
+    {
+        foreach (bool bound in new[] { false, true })
+        {
+            Expression result = S(bound ? Bind(dual) : dual);
+            Expression reference = S(bound ? Bind(negated) : negated);
+            string label = (bound ? "bound " : "free ") + Text(dual);
+            Assert.IsTrue(StrictlyEqual(Body(reference), Body(result)), $"{label}: {Text(Body(result))} against {Text(Body(reference))}");
+            Assert.IsTrue(StrictlyEqual(result, S(result)), "not a fixed point: " + label);
+            if (expected is not null) Assert.AreEqual(expected, Text(Body(result)), label);
+            AssertSameBits(reference, result, label);
+        }
+    }
+
+    // ---------------------------------------------------------------- The corrected behavior
+
+    /// <summary>
+    /// The three historical sources of §32.7 and the placements of the coefficient: every one gives <c>2</c> in one call; with the
+    /// factoring switched off the dual source keeps the unfactored form of <c>master</c> <c>98f6ec48</c>.
+    /// </summary>
+    [TestMethod]
+    public void OppositeCoefficients_AreFactoredInEveryPlacement()
+    {
+        Expression onePlusX = Add(K(1), X);
+        Expression negated = Add(Expression.Negate(M(K(2), X)), M(K(2), onePlusX));
+        AssertMeetsTheHistoricalFactoring(Add(M(K(-2), X), M(K(2), onePlusX)), negated, "2");
+        AssertMeetsTheHistoricalFactoring(Add(M(X, K(-2)), M(K(2), onePlusX)), negated, "2");
+        AssertMeetsTheHistoricalFactoring(Add(M(K(-2), X), M(onePlusX, K(2))), negated, "2");
+        AssertMeetsTheHistoricalFactoring(Add(M(X, K(-2)), M(onePlusX, K(2))), negated, "2");
+        AssertMeetsTheHistoricalFactoring(Add(M(K(2), onePlusX), M(K(-2), X)), negated, "2");
+        AssertMeetsTheHistoricalFactoring(Add(M(onePlusX, K(2)), M(X, K(-2))), negated, "2");
+        Assert.AreEqual("2", Text(S(Sub(M(K(2), onePlusX), M(K(2), X)))));
+
+        // The historical engine, kept next to the corrected one.
+        Assert.AreEqual("(-2 * x) + (2 * (1 + x))", Historical(() => Text(S(Add(M(K(-2), X), M(K(2), onePlusX))))));
+        Assert.AreEqual("2", Historical(() => Text(S(negated))));
+    }
+
+    /// <summary>The factor kinds of the permanent matrix: a name and the factories of the negative and the positive factor.</summary>
+    /// <returns>The kinds.</returns>
+    private static IEnumerable<(string Name, Func<Expression> U, Func<Expression> V)> FactorKinds()
+    {
+        yield return ("parameters", () => X, () => Y);
+        yield return ("parameter and sum", () => X, () => Add(K(1), X));
+        yield return ("sums", () => Add(X, Y), () => Add(X, Z));
+        yield return ("mixed sums", () => Sub(X, Y), () => Sub(Z, Y));
+        yield return ("products", () => M(X, Y), () => M(X, Z));
+        yield return ("parameter and product", () => X, () => M(X, Y));
+        yield return ("quotients", () => Expression.Divide(X, Y), () => Expression.Divide(Z, Y));
+        yield return ("quotient and sum", () => Expression.Divide(X, Y), () => Add(K(1), Expression.Divide(X, Y)));
+        yield return ("power and parameter", () => Expression.Power(X, K(2)), () => Z);
+        yield return ("call and sum", () => Expression.Call(Truncate, X), () => Add(Y, Expression.Call(Truncate, X)));
+    }
+
+    /// <summary>
+    /// The permanent matrix: every factor kind, every side of each coefficient, both orders of the terms, copied and shared factors,
+    /// free and bound, three admitted magnitudes. The dual placement meets the historical factoring of the negated placement.
+    /// </summary>
+    [TestMethod]
+    public void Matrix_DualPlacementsMeetTheHistoricalFactoring()
+    {
+        var failures = new List<string>();
+        foreach ((string name, Func<Expression> u, Func<Expression> v) in FactorKinds())
+        {
+            foreach (double c in new[] { 2.0, 0.5, 1e300 })
+            {
+                foreach (bool shared in new[] { false, true })
+                {
+                    Expression su = u(), sv = v();
+                    Expression U() => shared ? su : u();
+                    Expression V() => shared ? sv : v();
+                    for (int sides = 0; sides < 4; sides++)
+                    {
+                        Expression negative = (sides & 1) == 0 ? M(K(-c), U()) : M(U(), K(-c));
+                        Expression positive = (sides & 2) == 0 ? M(K(c), V()) : M(V(), K(c));
+                        Expression historicalNegative = Expression.Negate((sides & 1) == 0 ? M(K(c), U()) : M(U(), K(c)));
+                        foreach (bool positiveFirst in new[] { false, true })
+                        {
+                            Expression dual = positiveFirst ? Add(positive, negative) : Add(negative, positive);
+                            Expression negated = positiveFirst ? Add(positive, historicalNegative) : Add(historicalNegative, positive);
+                            try
+                            {
+                                AssertMeetsTheHistoricalFactoring(dual, negated);
+                            }
+                            catch (AssertFailedException exception)
+                            {
+                                failures.Add($"{name} c={c} {(shared ? "shared" : "copies")} sides={sides} {(positiveFirst ? "positive first" : "negative first")}: {exception.Message}");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Assert.AreEqual(0, failures.Count, string.Join(Environment.NewLine, failures.Take(20)));
+    }
+
+    /// <summary>
+    /// The factoring is counted once per pair it factors and never when it is switched off; the results of the switched-off engine
+    /// are the historical ones.
+    /// </summary>
+    [TestMethod]
+    public void Factoring_IsCountedAndSwitchable()
+    {
+        Expression source = Add(M(K(-2), X), M(K(2), Add(K(1), X)));
+        Assert.IsTrue(Count(() => S(source)).Factorings > 0);
+        Assert.AreEqual(0, Historical(() => Count(() => S(source)).Factorings));
+        Assert.AreEqual((0L, 0L), Count(() => S(Add(M(K(-2), X), M(K(3), Add(K(1), X))))));
+    }
+
+    // ---------------------------------------------------------------- The domain
+
+    /// <summary>
+    /// Pairs outside the admitted domain keep the result of the engine without the factoring: equal coefficients, different
+    /// magnitudes, nearly opposite values, <c>±1</c>, zeros, infinities, <c>NaN</c>, two types, a deep coefficient, a constant factor.
+    /// </summary>
+    [TestMethod]
+    public void PairsOutsideTheDomain_KeepTheHistoricalResult()
+    {
+        Expression onePlusX = Add(K(1), X);
+        Expression[] sources =
+        [
+            Add(M(K(2), X), M(K(2), onePlusX)),
+            Add(M(K(-2), X), M(K(-2), onePlusX)),
+            Add(M(K(-2), X), M(K(3), onePlusX)),
+            Add(M(K(-2), X), M(K(2.0000000000000004), onePlusX)),
+            Add(M(K(-1), X), M(K(1), onePlusX)),
+            Add(M(K(-0.0), X), M(K(0.0), onePlusX)),
+            Add(M(K(double.NegativeInfinity), X), M(K(double.PositiveInfinity), onePlusX)),
+            Add(M(K(double.NaN), X), M(K(double.NaN), onePlusX)),
+            Add(M(K(-2), M(K(3), X)), M(K(2), M(K(3), onePlusX))),
+            Add(M(X, M(K(-2), Y)), M(X, M(K(2), Z))),
+            Add(Expression.Negate(M(K(2), X)), M(K(-2), onePlusX)),
+        ];
+        foreach (Expression source in sources)
+        {
+            foreach (Expression input in new Expression[] { source, Bind(source) })
+            {
+                Expression branch = S(input);
+                Expression reference = Historical(() => S(input));
+                Assert.IsTrue(StrictlyEqual(reference, branch), $"{Text(source)}: {Text(Body(branch))} against {Text(Body(reference))}");
+            }
+        }
+
+        // Two coefficient types never pair, nor a minimal integer, nor the refused types (the recognition alone).
+        ParameterExpression i = Expression.Parameter(typeof(int), "i"), j = Expression.Parameter(typeof(int), "j");
+        Assert.IsFalse(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.Multiply(Expression.Constant(int.MinValue), i), Expression.Multiply(Expression.Constant(int.MinValue), j)));
+        Assert.IsTrue(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.Multiply(Expression.Constant(int.MaxValue), i), Expression.Multiply(Expression.Constant(-int.MaxValue), j)));
+        Assert.IsFalse(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.MultiplyChecked(Expression.Constant(2), i), Expression.Multiply(Expression.Constant(-2), j)));
+        ParameterExpression m = Expression.Parameter(typeof(decimal), "m"), n = Expression.Parameter(typeof(decimal), "n");
+        Assert.IsFalse(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.Multiply(Expression.Constant(2m), m), Expression.Multiply(Expression.Constant(-2m), n)));
+        ParameterExpression p = Expression.Parameter(typeof(int?), "p"), q = Expression.Parameter(typeof(int?), "q");
+        Assert.IsFalse(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.Multiply(Expression.Constant(2, typeof(int?)), p), Expression.Multiply(Expression.Constant(-2, typeof(int?)), q)));
+        ParameterExpression f = Expression.Parameter(typeof(float), "f");
+        Assert.IsFalse(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.Multiply(Expression.Constant(2f), f), Expression.Multiply(Expression.Convert(Expression.Constant(-2.0), typeof(float)), f)));
+        Assert.IsFalse(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.Multiply(K(2), X), Expression.Multiply(Expression.Constant(-2.0, typeof(double)), K(3))));
+        Assert.IsTrue(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.Multiply(f, Expression.Constant(-2.5f)), Expression.Multiply(Expression.Constant(2.5f), f)));
+        Assert.IsTrue(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.Multiply(K(-double.MaxValue), X), Expression.Multiply(K(double.MaxValue), Y)));
+        Assert.IsTrue(ExpressionSimplifier.RecognizesOppositeCoefficients(Expression.Multiply(K(-double.Epsilon), X), Expression.Multiply(K(double.Epsilon), Y)));
+    }
+
+    /// <summary>
+    /// The integer types compute the same ring element: <c>(-c * u) + (c * v)</c> and the factored result agree on every sample,
+    /// the minimal and maximal values of the factors and wrapping products included, for coefficients near the limits.
+    /// </summary>
+    [TestMethod]
+    public void IntegerTypes_ComputeTheSameRingElement()
+    {
+        Check<int>(2, int.MaxValue, [0, 1, -1, 12345, int.MaxValue, int.MinValue, int.MaxValue / 2 + 1]);
+        Check<long>(3L, long.MaxValue, [0L, 1L, -1L, 98765L, long.MaxValue, long.MinValue, long.MaxValue / 3 + 1]);
+        Check<short>((short)2, short.MaxValue, [0, 1, -1, 123, short.MaxValue, short.MinValue, 16384]);
+
+        static void Check<T>(T small, T large, T[] samples)
+            where T : struct
+        {
+            ParameterExpression u = Expression.Parameter(typeof(T), "u"), v = Expression.Parameter(typeof(T), "v");
+            foreach (T c in new[] { small, large })
+            {
+                Expression negative = Expression.Constant(Negate(c), typeof(T));
+                Expression positive = Expression.Constant(c, typeof(T));
+                Expression one = Expression.Constant(Convert.ChangeType(1, typeof(T)), typeof(T));
+                foreach (Expression body in new[]
+                {
+                    Expression.Add(Expression.Multiply(negative, u), Expression.Multiply(positive, Expression.Add(one, v))),
+                    Expression.Add(Expression.Multiply(positive, v), Expression.Multiply(u, negative)),
+                })
+                {
+                    var source = Expression.Lambda(body, u, v);
+                    var result = (LambdaExpression)S(source);
+                    Assert.IsTrue(Count(() => S(source)).Factorings > 0, Text(body));
+                    Assert.IsTrue(StrictlyEqual(result, S(result)), Text(result));
+                    Delegate expected = source.Compile(), actual = result.Compile();
+                    foreach (T a in samples)
+                    {
+                        foreach (T b in samples)
+                        {
+                            Assert.AreEqual(expected.DynamicInvoke(a, b), actual.DynamicInvoke(a, b), $"{Text(body)} -> {Text(result)} at {a}, {b}");
+                        }
+                    }
+                }
+            }
+        }
+
+        static T Negate<T>(T value) => (T)(object)(value switch
+        {
+            int i => -i,
+            long l => -l,
+            short s => (short)-s,
+            _ => throw new NotSupportedException(),
+        });
+    }
+
+    /// <summary>
+    /// The floating-point types: the factored result computes the bits of the historical difference on every special sample
+    /// (subnormals, signed zeros, epsilon, extreme values, adjacent magnitudes, overflow, absorption, <c>NaN</c>, infinities); the
+    /// factoring is the reassociation latitude S3 of the historical difference, not a new IEEE-754 identity.
+    /// </summary>
+    [TestMethod]
+    public void FloatingTypes_ComputeTheBitsOfTheHistoricalDifference()
+    {
+        foreach (double c in new[] { 2.0, 1e300, double.Epsilon, 1.0000000000000002, 0.1, double.MaxValue })
+        {
+            Expression dual = Add(M(K(-c), X), M(K(c), Add(K(1), Y)));
+            Expression negated = Add(Expression.Negate(M(K(c), X)), M(K(c), Add(K(1), Y)));
+            AssertMeetsTheHistoricalFactoring(dual, negated);
+        }
+
+        ParameterExpression f = Expression.Parameter(typeof(float), "f"), g = Expression.Parameter(typeof(float), "g");
+        foreach (float c in new[] { 2f, 3e38f, float.Epsilon, 0.1f })
+        {
+            Expression one = Expression.Constant(1f);
+            var dual = Expression.Lambda(Expression.Add(Expression.Multiply(Expression.Constant(-c), f), Expression.Multiply(Expression.Constant(c), Expression.Add(one, g))), f, g);
+            var negated = Expression.Lambda(Expression.Add(Expression.Negate(Expression.Multiply(Expression.Constant(c), f)), Expression.Multiply(Expression.Constant(c), Expression.Add(one, g))), f, g);
+            var result = (LambdaExpression)S(dual);
+            var reference = (LambdaExpression)S(negated);
+            Assert.IsTrue(StrictlyEqual(reference.Body, result.Body), $"{Text(result)} against {Text(reference)}");
+            var e = (Func<float, float, float>)reference.Compile();
+            var a = (Func<float, float, float>)result.Compile();
+            foreach (float x in new[] { 0f, -0f, 1f, float.Epsilon, float.MaxValue, -float.MaxValue, 1e-38f, float.NaN, float.PositiveInfinity, 16777216f })
+            {
+                foreach (float y in new[] { 0f, -0f, 1f, -1f, float.MaxValue, float.NegativeInfinity, 1e7f })
+                {
+                    float expected = e(x, y), actual = a(x, y);
+                    if (float.IsNaN(expected) && float.IsNaN(actual)) continue;
+                    Assert.AreEqual(BitConverter.SingleToInt32Bits(expected), BitConverter.SingleToInt32Bits(actual), $"{x}, {y}");
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- The priority of the historical factorings
+
+    /// <summary>
+    /// The historical factorings keep their priority: a common factor cancels (<c>(-2 * x) + 2 * x</c>), a common factor of two
+    /// products is still factored by it, and the pairs F3 relates are left to the canonicalization (one call, F3's form).
+    /// </summary>
+    [TestMethod]
+    public void HistoricalFactorings_KeepTheirPriority()
+    {
+        foreach ((Expression source, string expected) in new (Expression, string)[]
+        {
+            (Add(M(K(-2), X), M(K(2), X)), "0"),
+            (Add(M(K(2), X), M(K(-2), X)), "0"),
+            (Add(M(K(-2), Add(X, Y)), M(K(2), Add(X, Y))), "0"),
+            (Add(M(K(-2), Sub(X, Y)), M(K(2), Sub(X, Y))), "0"),
+            (Add(M(K(-2), Sub(X, Y)), M(K(2), Sub(Y, X))), "4 * ((0 - x) + y)"),
+            (Add(M(K(-2), M(X, Y)), M(K(2), M(X, Z))), "2 * (x * ((0 - y) + z))"),
+            (Add(M(K(-2), X), M(K(2), M(X, Y))), "x * (-2 + (2 * y))"),
+            (Add(M(K(-2), X), M(K(2), Y)), "2 * ((0 - x) + y)"),
+        })
+        {
+            foreach (Expression input in new Expression[] { source, Bind(source) })
+            {
+                Expression once = S(input);
+                Assert.AreEqual(expected, Text(Body(once)), Text(source));
+                Assert.IsTrue(StrictlyEqual(once, S(once)), "not a fixed point: " + Text(source));
+                Assert.AreEqual(expected, Historical(() => Text(Body(S(input)))), "historical " + Text(source));
+            }
+        }
+
+        // F3 owns the pair: the recognition declines, nothing is counted.
+        Assert.AreEqual(0, Count(() => S(Add(M(K(-2), Sub(X, Y)), M(K(2), Sub(Y, X))))).Factorings);
+    }
+
+    /// <summary>
+    /// Mixed sums and F2: the dual placements of §14 give the factoring of their negated placements, in one call; the orientation F2
+    /// gives the negated product of a mixed sum is unchanged.
+    /// </summary>
+    [TestMethod]
+    public void MixedSumFactors_MeetTheirNegatedPlacement()
+    {
+        AssertMeetsTheHistoricalFactoring(Add(M(K(-2), Sub(X, Y)), M(K(2), Sub(Z, Y))), Add(Expression.Negate(M(K(2), Sub(X, Y))), M(K(2), Sub(Z, Y))), "2 * ((0 - x) + z)");
+        AssertMeetsTheHistoricalFactoring(Add(M(K(-2), Add(X, Y)), M(K(2), Add(X, Z))), Add(Expression.Negate(M(K(2), Add(X, Y))), M(K(2), Add(X, Z))), "2 * ((0 - y) + z)");
+        Assert.AreEqual("2 * ((0 - x) + y)", Text(S(Expression.Negate(M(K(2), Sub(X, Y))))));
+        Assert.AreEqual("a + (2 * ((0 - x) + y))", Text(S(Sub(A, M(K(2), Sub(X, Y))))));
+    }
+
+    /// <summary>
+    /// Sums of 15, 16 and 17 terms as factors (the bounds of K and F3 are not widened): every result is a fixed point that computes
+    /// the bits of the negated placement's result, and the agreement with that placement holds.
+    /// </summary>
+    [TestMethod]
+    public void LongSumFactors_StayFixedPoints()
+    {
+        ParameterExpression[] terms = Enumerable.Range(0, 18).Select(index => Expression.Parameter(typeof(double), "t" + index)).ToArray();
+        foreach (int count in new[] { 15, 16, 17 })
+        {
+            Expression u = terms.Take(count).Aggregate((Expression)K(1), (sum, t) => Add(sum, t));
+            Expression v = terms.Skip(1).Take(count).Aggregate((Expression)K(2), (sum, t) => Add(sum, t));
+            foreach (Expression source in new[] { Add(M(K(-2), u), M(K(2), v)), Add(M(K(2), v), M(K(-2), u)) })
+            {
+                Expression result = S(source);
+                Expression reference = S(Add(Expression.Negate(M(K(2), u)), M(K(2), v)));
+                Assert.IsTrue(StrictlyEqual(reference, result), $"{count}: {Text(result)} against {Text(reference)}");
+                Assert.IsTrue(StrictlyEqual(result, S(result)), $"{count}: not a fixed point");
+            }
+        }
+    }
+
+    /// <summary>
+    /// A refused chain whose canonicalization rebuilds the pair at the bottom of its spine is finished in the same call (the
+    /// pre-test of the binary finishing knows the pair): no new multi-pass case.
+    /// </summary>
+    [TestMethod]
+    public void RefusedChains_AreFinishedInTheSameCall()
+    {
+        foreach ((Expression source, string expected) in new (Expression, string)[]
+        {
+            (Add(Add(A, M(K(-2), X)), M(K(2), Add(K(1), X))), "2 + a"),
+            (Add(Sub(A, M(K(2), X)), M(K(2), Add(K(1), X))), "2 + a"),
+            (Add(Add(A, M(K(-2), X)), M(K(2), Add(Y, Z))), "a + (2 * ((0 - x) + (y + z)))"),
+            (Add(Add(A, M(K(-2), X)), M(K(2), Expression.Divide(Y, Z))), "a + (2 * ((0 - x) + (y / z)))"),
+        })
+        {
+            foreach (Expression input in new Expression[] { source, Bind(source) })
+            {
+                Expression once = S(input);
+                Assert.AreEqual(expected, Text(Body(once)), Text(source));
+                Assert.IsTrue(StrictlyEqual(once, S(once)), "not a fixed point: " + Text(source));
+            }
+        }
+
+        // The historical engine kept the pair unfactored, a fixed point too.
+        Assert.AreEqual("a + ((-2 * x) + (2 * (1 + x)))", Historical(() => Text(S(Add(Add(A, M(K(-2), X)), M(K(2), Add(K(1), X)))))));
+    }
+
+    // ---------------------------------------------------------------- Policies, user code and derived simplifiers
+
+    /// <summary>
+    /// Under every <c>NaN</c> policy and the permissive one, the dual placement gives the result of the negated placement: a common
+    /// factor or a factor holding <c>NaN</c>, a product evaluating to <c>NaN</c>; the decision of the <c>NaN</c> fold is not bypassed.
+    /// </summary>
+    [TestMethod]
+    public void NaNPolicies_GiveTheResultOfTheNegatedPlacement()
+    {
+        ExpressionSimplifierOptions[] policies =
+        [
+            ExpressionSimplifierOptions.Default,
+            new() { NaNFoldingMode = ExpressionNaNFoldingMode.Mathematical },
+            new() { NaNFoldingMode = ExpressionNaNFoldingMode.Mathematical, TrustPolicy = ExpressionTrustPolicy.TrustDeclarations },
+            new() { NaNFoldingMode = ExpressionNaNFoldingMode.Aggressive },
+            new() { TrustPolicy = ExpressionTrustPolicy.TrustDeclarations, AggressiveSimplification = true, ExceptionPreservation = ExpressionExceptionPreservation.None },
+        ];
+        (Expression U, Expression V)[] factors =
+        [
+            (Add(K(double.NaN), X), Add(K(double.NaN), Y)),
+            (X, Add(K(double.NaN), X)),
+            (Add(K(double.NaN), X), Y),
+            (Expression.Divide(X, Y), Add(K(1), Expression.Divide(X, Y))),
+            (Expression.Call(Truncate, X), Add(K(1), Expression.Call(Truncate, X))),
+        ];
+        foreach (ExpressionSimplifierOptions policy in policies)
+        {
+            foreach ((Expression u, Expression v) in factors)
+            {
+                foreach (bool bound in new[] { false, true })
+                {
+                    Expression dual = Add(M(K(-2), u), M(K(2), v));
+                    Expression negated = Add(Expression.Negate(M(K(2), u)), M(K(2), v));
+                    Expression result = new ExpressionSimplifier { Options = policy }.Simplify(bound ? Bind(dual) : dual);
+                    Expression reference = new ExpressionSimplifier { Options = policy }.Simplify(bound ? Bind(negated) : negated);
+                    string label = $"{policy.NaNFoldingMode}/{policy.TrustPolicy}/{policy.AggressiveSimplification} {(bound ? "bound" : "free")} {Text(dual)}";
+                    Assert.IsTrue(StrictlyEqual(Body(reference), Body(result)), $"{label}: {Text(Body(result))} against {Text(Body(reference))}");
+                    AssertSameBits(reference, result, label);
+                }
+            }
+        }
+    }
+
+    /// <summary>A value whose equality is user code.</summary>
+    private sealed class UserEquality
+    {
+        /// <inheritdoc/>
+        public override bool Equals(object? obj) => ReferenceEquals(this, obj);
+
+        /// <inheritdoc/>
+        public override int GetHashCode() => 1;
+    }
+
+    /// <summary>The carrier of an opaque value: <c>Math.Truncate((value as double?) ?? 1)</c>, inert, evaluating to 1.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The carrier.</returns>
+    private static Expression Carrier(object value)
+        => Expression.Call(Truncate, Expression.Coalesce(Expression.TypeAs(Expression.Constant(value, typeof(object)), typeof(double?)), K(1)));
+
+    /// <summary>
+    /// The user-code guard of DUAL and OCE-I: an operation of the public comparer (historical policy) whose input holds a value with
+    /// a user equality keeps the historical result and counts a suspension; a simplification (algebraic policy) is not suspended by
+    /// that equality, only by a value whose conversion may run user code.
+    /// </summary>
+    [TestMethod]
+    public void UserCodeGuard_KeepsTheHistoricalResultWhereUserCodeIsReachable()
+    {
+        Expression Pair(object value) => Add(Add(M(K(-2), X), M(K(2), Add(K(1), X))), Carrier(value));
+
+        Expression guarded = Pair(new UserEquality());
+        string historical = Historical(() => Text(HistoricalComparisonPolicy.Simplify(guarded)));
+        Assert.AreEqual(historical, Text(HistoricalComparisonPolicy.Simplify(guarded)));
+        (long factorings, long suspensions) = Count(() => HistoricalComparisonPolicy.Simplify(Pair(new UserEquality())));
+        Assert.AreEqual(0, factorings);
+        Assert.IsTrue(suspensions > 0);
+
+        // Algebraic policy: the user equality is never called, the factoring applies; a numeric-like value suspends it.
+        StringAssert.StartsWith(Text(S(guarded)), "2 + ");
+        Assert.AreEqual(Historical(() => Text(S(Pair(new System.Numerics.BigInteger(5))))), Text(S(Pair(new System.Numerics.BigInteger(5)))));
+        Assert.IsTrue(Count(() => S(Pair(new System.Numerics.BigInteger(5)))).Suspensions > 0);
+    }
+
+    /// <summary>A derived simplifier without override.</summary>
+    private sealed class DerivedSimplifier : ExpressionSimplifier
+    {
+    }
+
+    /// <summary>A derived simplifier observing <see cref="ExpressionSimplifier.PrepareExpression"/> and its finalization.</summary>
+    private sealed class ObservingSimplifier : ExpressionSimplifier
+    {
+        /// <summary>The number of preparations and finalizations observed.</summary>
+        public int Calls;
+
+        /// <inheritdoc/>
+        protected override Expression PrepareExpression(Expression e)
+        {
+            Calls++;
+            return base.PrepareExpression(e);
+        }
+
+        /// <inheritdoc/>
+        protected override Expression FinalizeExpression(Expression e, Expression[] parameters)
+        {
+            Calls++;
+            return base.FinalizeExpression(e, parameters);
+        }
+    }
+
+    /// <summary>
+    /// Derived simplifiers keep the historical rules (<c>StabilizesRebuiltForms</c>), whether or not they observe the preparation and
+    /// the finalization: their results are those of the engine with the factoring switched off, and nothing is counted.
+    /// </summary>
+    [TestMethod]
+    public void DerivedSimplifiers_KeepTheHistoricalRules()
+    {
+        Expression[] sources =
+        [
+            Add(M(K(-2), X), M(K(2), Add(K(1), X))),
+            Add(Add(A, M(K(-2), X)), M(K(2), Add(K(1), X))),
+            Add(M(K(-2), Sub(X, Y)), M(K(2), Sub(Z, Y))),
+        ];
+        foreach (Func<ExpressionSimplifier> factory in new Func<ExpressionSimplifier>[] { () => new DerivedSimplifier(), () => new ObservingSimplifier() })
+        {
+            foreach (Expression source in sources)
+            {
+                Expression branch = factory().Simplify(source);
+                Expression reference = Historical(() => factory().Simplify(source));
+                Assert.IsTrue(StrictlyEqual(reference, branch), $"{factory().GetType().Name} {Text(source)}: {Text(branch)} against {Text(reference)}");
+                Assert.AreEqual(0, Count(() => factory().Simplify(source)).Factorings);
+            }
+        }
+    }
+}
