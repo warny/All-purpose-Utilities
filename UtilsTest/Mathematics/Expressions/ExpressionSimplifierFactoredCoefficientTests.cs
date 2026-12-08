@@ -712,6 +712,79 @@ public class ExpressionSimplifierFactoredCoefficientTests
         Assert.IsTrue(Count(() => S(Pair(new System.Numerics.BigInteger(5)))).CoefficientExtractionSuspensions > 0);
     }
 
+    /// <summary>A value whose equality is user code and counts its calls.</summary>
+    private sealed class CountingEquality
+    {
+        /// <summary>The number of calls of <see cref="Equals(object?)"/> on this thread.</summary>
+        [ThreadStatic]
+        public static int Calls;
+
+        /// <inheritdoc/>
+        public override bool Equals(object? obj)
+        {
+            Calls++;
+            return ReferenceEquals(this, obj);
+        }
+
+        /// <inheritdoc/>
+        public override int GetHashCode() => 1;
+    }
+
+    /// <summary>
+    /// The comparisons of the extraction are the rule's, under the relation of the running operation (D1g): an algebraic
+    /// simplification of a pair whose coefficients hold values with a user equality calls none of them, extraction on; an operation of
+    /// the public comparer (historical policy) is suspended by the guard before any comparison of the rule, so it calls user code exactly
+    /// as the switched-off engine does.
+    /// </summary>
+    [TestMethod]
+    public void UserEquality_IsNeverCalledByTheExtraction()
+    {
+        Expression Source() => Sub(M(K(2), M(Z, Add(K(1), Carrier(new CountingEquality())))), M(K(2), M(Z, Carrier(new CountingEquality()))));
+
+        CountingEquality.Calls = 0;
+        SimplificationMetadataStatistics algebraic = Count(() => S(Source()));
+        Assert.AreEqual(0, CountingEquality.Calls, "algebraic simplification");
+        Assert.IsTrue(algebraic.CoefficientExtractions > 0, "the pair is extracted");
+
+        Expression guarded = Source();
+        CountingEquality.Calls = 0;
+        Expression reference = Historical(() => HistoricalComparisonPolicy.Simplify(guarded));
+        int referenceCalls = CountingEquality.Calls;
+        CountingEquality.Calls = 0;
+        Expression branch = HistoricalComparisonPolicy.Simplify(guarded);
+        Assert.AreEqual(referenceCalls, CountingEquality.Calls, "historical policy");
+        Assert.IsTrue(StrictlyEqual(reference, branch), $"{Text(branch)} against {Text(reference)}");
+    }
+
+    /// <summary>
+    /// Nothing is prepared again (§34.4): the extraction calls the rule on the prepared coefficients, so a call that finishes the pair
+    /// in one call traces no more transformation visits than the switched-off engine's first call, which leaves it unfinished.
+    /// </summary>
+    [TestMethod]
+    public void Extraction_PreparesNothingAgain()
+    {
+        foreach (Expression source in new[]
+        {
+            Sub(M(K(2), M(Z, Add(K(1), X))), M(K(2), M(Z, X))),
+            Add(M(K(2), M(Y, Add(A, B))), M(K(2), M(Y, Add(X, Z)))),
+            Add(M(K(2), M(Y, M(Z, Add(K(1), A)))), M(K(2), M(Y, M(Z, Add(K(1), B))))),
+        })
+        {
+            Assert.IsTrue(Enters(source) <= Historical(() => Enters(source)), $"{Text(source)}: {Enters(source)} against {Historical(() => Enters(source))}");
+        }
+
+        static long Enters(Expression source)
+        {
+            var collector = new ExpressionTraceCollector();
+            using (ExpressionTransformTracing.Begin(collector))
+            {
+                S(source);
+            }
+
+            return collector.GetEvents().LongCount(e => e.Kind == ExpressionTransformEventKind.TransformEnter);
+        }
+    }
+
     /// <summary>A derived simplifier without override.</summary>
     private sealed class DerivedSimplifier : ExpressionSimplifier
     {
