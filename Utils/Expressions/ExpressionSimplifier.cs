@@ -2211,7 +2211,7 @@ namespace Utils.Mathematics.Expressions
         /// traversing <paramref name="factor"/> again.
         /// </para>
         /// <para>
-        /// <b>Mission SIGN-P3.</b> For the built-in type, two coefficients that are ordinary products are first handed to the factoring
+        /// <b>Mission SIGN-P3.</b> For the built-in type, two coefficients of which one at least is an ordinary product (a small pair) are first handed to the factoring
         /// rule of the coefficient (<see cref="TryExtractCoefficientFactor"/>): a further common factor is extracted in the same call,
         /// <c>2 * (z * (1 + x)) - 2 * (z * x)</c> giving <c>2 * z</c> instead of <c>2 * ((0 - (z * x)) + (z * (1 + x)))</c>. The rule's result
         /// is the coefficient, and the canonical product collects the outer factor first, as the next call collected

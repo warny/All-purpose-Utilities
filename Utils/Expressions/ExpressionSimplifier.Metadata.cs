@@ -174,7 +174,7 @@ internal sealed class SimplificationMetadataStatistics
 
     /// <summary>
     /// Coefficient pairs of a binary factoring admitted by the type tests of the extraction of a further common factor (mission
-    /// SIGN-P3, <c>TryExtractCoefficientFactor</c>): two ordinary products of one inert arithmetic type.
+    /// SIGN-P3, <c>TryExtractCoefficientFactor</c>): one inert arithmetic type, at least one ordinary product, at most 32 nodes.
     /// </summary>
     public long CoefficientExtractionAttempts;
 

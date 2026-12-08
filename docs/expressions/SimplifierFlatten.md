@@ -6803,3 +6803,335 @@ construction, DUAL domain, existing permissions, DUAL/OCE guard, `TryAddOpposite
   AdversarialProbe identical but for its allocation counters. Mutations M01–M20: 19 detected, M07 equivalent. Suites in Release and
   Debug: Unit 15,434 discovered / 15,433 passed / 1 not executed (pre-existing), Security 554 / 551 / 3 (Authenticode on other
   platforms), Functional 383 / 383 / 0; release-warnings gate passed.
+
+## 34. Finishing of factored coefficients (mission SIGN-P3)
+
+Mission of 2026-12-08, base `master` `03234a6b` (#736 merged, checked against `origin/master`), branch
+`fix/expression-factored-coefficient-finalization`. §32.9 lists four prerequisites of C2-F; SIGN-P1 lifted P1 and accepted one
+temporary multi-pass point, `p1extra` n = 2, which is **P3**. This mission lifts P3 for bounded coefficients: a binary factoring
+whose two coefficients are products sharing a further factor extracts that factor in the same call. P2, P4/L-3 and L-11 stay open;
+C1 and C2-F are not integrated. The variants live in branch `exp/p3-variants`, the C2-F replay in branch `exp/p3-c2f` (neither to be
+merged).
+
+### 34.1 Baseline (phase A)
+
+Measured in a detached worktree of `03234a6b` with its own harness (no SIGN-P3 family): anomalies `terminate` 0, `inventory` 0,
+`converge` 54, `canon` 1, `comparer` 0, `diff` 1, `effects` 1, `s3` 1 (70,860 `converge` cases); stability free `fixed@2` 93,
+`fixed@3` 1, 52 L-3 cycles (46 of period 2, 6 of period 3); bound `fixed@2` 91, `fixed@3` 1; `signs` 102 records, 0 anomaly, 0 bound
+association-dependent placement, 28 forms; OCE 171 call scenarios, 207/207 substitutability cases `ok`; `z16` = `k16` = 3,110 and
+`o10` = 1,395 visits. These are the references of §33.16. The baseline multi-pass set holds `p1extra` n = 2 (P3, accepted by SIGN-P1),
+gen#821 and nested#2545 (P3), eleven other corpus cases, and the 52 free cycles.
+
+For a record-by-record comparison with the new families (§34.10), REF is the production branch with the extraction switched off
+(`S5_P3_VARIANT=ref`, internal switch `FactoredCoefficientExtractionDisabled`), on the same harness: 70,905 `converge` cases (the
+70,860 plus 45 points of the nine `p3*` families), `converge` 55 anomalies (54 + `p3nested` n = 8, no fixed point in eight calls),
+stability free `fixed@2` 123, `fixed@3` 7, `fixed@4` 1, `fixed@5` 1, `fixed@7` 1, one point without fixed point, the same 52 cycles.
+
+### 34.2 The two classes and their root cause (phases B and C)
+
+`AdditionOfEqualsElements` and `SubstractionOfEqualsElements` extract **one** common factor and hand the two coefficients to
+`BuildFactoredProduct`, which folds them (`TryFoldFactoredCoefficient`), canonicalizes them for the built-in type
+(`CanonicalizeFactoredCoefficient`), aggregates their constants (`AggregateFactoredCoefficient`) or builds the ordinary node. Nothing
+there factors the coefficient by a further common factor of its terms:
+
+- **P3-A, differences of products.** `(a / q) + ((-2 * (z * x)) + 2 * (z * (1 + x)))` (the dual placement factored by P1), the negated
+  placement `-(2 * (z * x)) + 2 * (z * (1 + x))` and the difference `2 * (z * (1 + x)) - 2 * (z * x)` all reach the difference of the
+  coefficients `z * (1 + x)` and `z * x`. `CanonicalizeFactoredCoefficient` selects the `CommonFactors` mode only for an added
+  coefficient (`added && hasProducts`, the K domain of §26.2); a difference is canonicalized with its monomials only and gives
+  `(0 - (z * x)) + (z * (1 + x))`. The next call meets `z * (1 + x) - z * x` again, through `AdditionWithNegate`, and
+  `SubstractionOfEqualsElements` factors `z`: `2 * z`.
+- **P3-B, sums of products.** `(2 * (y * A)) + (2 * (y * B))` with sum factors `A`, `B` gives the coefficient `(y * A) + (y * B)`. It
+  is added, but K's bound refuses it: `IsAtomicCoefficientTerm` refuses a term holding a sum (diff#3627, §26.13), so the historical
+  node is kept, and the next call's `AdditionOfEqualsElements` factors `y`. nested#3713 under C2-F (`a * 2y + (1 - a) * 2y`) is this
+  class: its coefficient terms hold subtractions, so the monomial canonicalization of the residual `A + B` then gives `1`.
+- Other mechanisms met on the way, measured: (i) a quotient factor (`(2 * (y * (a / b))) + (2 * (y * (c / d)))`): the coefficient is
+  added but neither term is an additive node, so `added` is false and K's `CommonFactors` is never asked; (ii) an outer negative
+  factor: F orients `(-3 * (z * x)) + (-3 * (z * (1 + x)))` into the coefficient `-(z * x) - (z * (1 + x))`, negated as a whole by
+  `IsSubtractedCoefficient` (Monomials mode), and the next call factors the inner sum; (iii) an augmented operand
+  (`(2 * y) + (2 * (y * (b + c)))`, coefficient `y + (y * (b + c))`): the next call's rule augments `y` as `1 * y` and factors `y`;
+  (iv) nested common factors (`2 * (y * (z * A)) + 2 * (y * (z * B))`): one factor per call, three calls.
+
+Reproductions, free and bound (first call, then second call on `master`):
+
+| Case | Class | `master` | this branch |
+|---|---|---|---|
+| `p1extra` n = 2 and its two historical placements | P3-A | 2 calls → `(x0 / q) + (2 * z)` | 1 call |
+| gen#821 (`2 * ((0 - (y * x)) + (x * (1 + y)))`) | P3-A | 2 calls → `2 * x` | 1 call |
+| nested#2545 | P3-A | 2 calls | 1 call |
+| gen#3367 | P3-A (then K) | 3 calls | 1 call |
+| `a * 2y + (1 - a) * 2y` (nested#3713 under C2-F) | P3-B | 2 calls → `2 * y` | 1 call |
+| `(2 * (y * (a + b))) + (2 * (y * (c + d)))` | P3-B | 2 calls | 1 call |
+| `(2 * (y * (a / b))) + (2 * (y * (c / d)))` | (i) | 2 calls | 1 call |
+| `(-3 * (z * x)) + (-3 * (z * (1 + x)))` | (ii) | 2 calls | 1 call |
+| `(2 * y) + (2 * (y * (b + c)))` | (iii) | 2 calls | 1 call |
+| `2 * (y * (z * A)) + 2 * (y * (z * B))` | (iv) | 3 calls | 1 call |
+| diff#3627 | K | 1 call (fixed point) | unchanged |
+| gen#643, gen#1594, gen#402 | — | fixed points | unchanged |
+| `2 * sin(x) + 2 * (1 + sin(x))` | K (non-atomic) | 2 calls | unchanged: K's own limit (§34.9) |
+
+gen#643, gen#1594 and gen#402 are fixed points on `master` and on this branch (no P3 mechanism). Not every multi-pass case is P3:
+the `/ ±1`, `-(product)` and trigonometric residues of the stability campaign (`DivideWithZeroOrOne`, `FlattenAdditiveChain`,
+`SubstractionWithZero`, the `*ConversionMath` rules) are untouched.
+
+### 34.3 Variants (phases E and Y)
+
+In branch `exp/p3-variants`, selected per thread by `S5_P3_VARIANT` (read back; a variant the checkout does not have fails the run
+with exit code 3; refused together with `S5_P1_VARIANT`, `S5_SIGNC_VARIANT`, `S5_SIGN_VARIANT` or `S5_REFERENCE_SWITCH`):
+
+| Variant | What | Reproductions of §34.2 |
+|---|---|---|
+| REF | `master` | none fixed |
+| A | the `CommonFactors` mode of K widened to subtracted and signed coefficients, same K bound (16 atomic terms) | **none**: every reproduction holds a sum or a quotient factor, refused by `IsAtomicCoefficientTerm` |
+| B | the comparison sequence of the rules on the two product coefficients, then `BuildOrientedFactoredProduct` on the residual pair | P3-A, P3-B, (i), (iv) |
+| C1 | the factoring rule re-run once on the prepared coefficients | P3-A, P3-B, (i); (iv) one level only |
+| C | the same, nested at most four levels | P3-A, P3-B, (i), (iv) |
+| AC | A + C | as C |
+| CN, Caug | C with the negated coefficient of F; Caug also admits a non-product side (augmented by the rule) | + (ii); Caug + (iii) |
+
+A solves nothing measured: K's atomic-term refusal is exactly what P3 meets, and lifting it is what diff#3627 forbids. B and C solve
+the same pairs; C is B plus what the rule does besides the comparisons (opposite coefficients of SIGN-P1, the doubled product of
+S5A-05, the cancellation of a difference), which the next call also did, with one implementation and no second definition of the
+priority. C on the `converge` corpus (first run, before the bound of §34.6): 11 multi-pass cases gone, none added, the anomaly sets
+identical; on the families, every historical family identical point by point, but `p3grow` (a coefficient growing level by level)
+went from 168,037 to 711,690 visits and from 45,596 to 863,410 comparer simplifications at n = 32. **Retained: C with the negated
+coefficient (CN) and the augmented side (Caug), plus the F3 refusal and the size bound of §34.6**: the most local change that solves
+P3-A and P3-B and the four mechanisms, without a second implementation of the rules.
+
+### 34.4 The integrated extraction (phases G, H, I)
+
+`TryExtractCoefficientFactor` (`ExpressionSimplifier.FactoredCoefficients.cs`), called by `BuildFactoredProduct` after the fold of a
+pair of constants and before the canonicalization of the coefficient:
+
+1. Switches and scope: `FactoredCoefficientExtractionDisabled` (tests and audits), built-in type only (`StabilizesRebuiltForms`,
+   `MergesMonomials`), at most `CoefficientExtractionDepth` = 4 nested extractions (thread-static depth).
+2. The negated coefficient of F: `-(u) - v` is `-(u + v)`; the extraction of `u + v` is negated with `BuildNegation`, as the
+   canonicalization negates a coefficient whose terms are all subtracted.
+3. Admission, by type tests first: one inert arithmetic type (`short`, `int`, `long`, `float`, `double`; never `decimal`), at least
+   one ordinary product (provenance first, `IsOrdinaryBinaryArithmetic`), and at most `ExtractionNodes` = 32 nodes for the pair
+   (`HasFewExtractionNodes`, §34.6).
+4. The user-code guard of DUAL, OCE-I and SIGN-P1 (`ExpressionResourceBudget.UserCodeReachable`), counted as a suspension.
+5. The F3 refusal of SIGN-P1 (`IsRelatedSumFactorPair`): two products of one sum factor in both orientations are left to F3
+   (`(y * (1 + x)) - (y * (-1 - x))` gave `4 * (y * (1 + x))` through F3 at the next call; the extraction would have given
+   `y * (2 + (2 * x))`, another fixed point). Conservative, as in §33.16 R2.
+6. The rule of the coefficient's operator, called directly on the node `left op right` built from the prepared coefficients:
+   `AdditionOfEqualsElements` or `SubstractionOfEqualsElements`, their comparisons in their order through one `FactorEqualityProbe`
+   (the relation of the running operation), their construction through `BuildOrientedFactoredProduct` and `BuildFactoredProduct`.
+   Nothing is prepared again, no rule is dispatched, no other rule is reached, and the operands keep their instances.
+
+The rule's result replaces the coefficient. `BuildFactoredProduct` then rebuilds the canonical product of the outer factor and the
+coefficient's factors (`BuildCanonicalProduct`, so `NormalizeProductFactors` folds the constants and moves a negation outside), or,
+for a constant coefficient (a cancellation `0`, a folded `2`), the fold of C3d and the identities of `MultiplicationWithZeroOrOne`.
+The outer factor is collected **first**: the next call met the coefficient as the right operand of `factor * (u op v)` and collected it
+after the factor, so factors the canonical order ties (free parameters, L-3) keep the order the second call gave them
+(`(x * (y * (a + b))) + (x * (y * (c + d)))` gives `x * (y * (a + (b + (c + d))))`, the second call's form; collected last it gave
+`y * (x * …)`, another tie order). No coefficient is built twice: the extracted coefficient is a result of the rule, and the residual
+pair is finished once by the existing chain (fold, K canonicalization, aggregation) inside the nested `BuildFactoredProduct`.
+
+**Signed coefficients (phase I).** Addition of two positive products: the rule. Opposite admitted coefficients: the rule's residual
+case of SIGN-P1. Difference: the subtraction rule, its cancellation included. All terms subtracted: the negated coefficient of step 2;
+the path of `IsSubtractedCoefficient` (negation of the canonical sum) is only reached when the extraction declines. N, F2, F3, DUAL,
+P1 and the convention of lone negated products are untouched: the extraction builds nothing but what the rule builds.
+
+### 34.5 Progression (phase F)
+
+At least one coefficient is an ordinary product, so the inner pair is made of a direct operand of that product and either a direct
+operand of the other product or, for a term the rule augments, the constant `1`. The node count of the pair strictly decreases at every
+nested level (a product loses its node and one operand; an augmented term of `k ≥ 1` nodes becomes one node), so a nested extraction
+never meets its own pair again; and the rule refuses an augmented constant `1` (AUD-03), so `y - 1` never gives `(y - 1) * 1`. No
+history set, no loop to a fixed point: the depth bound (4) is a resource bound, not the argument of termination. Tested: factors `1`,
+`-1`, `0`, identical factors, products of products, factors present several times, `y - 1` and its products
+(`Progression_NeverMeetsTheSamePairAgain`), and the mutation that admits an augmented `1` inside the extraction (M18, §34.11).
+
+### 34.6 Resources (phases L and M)
+
+`HasFewExtractionNodes` walks both coefficients over the fixed inline stack of K (no allocation, no recursion), counting every node
+and every occurrence of a shared subtree, crossing only ordinary arithmetic binaries and negations (any other node is one leaf, never
+read), and stops at the first node past 32: a 100,000-level product, either spine, and additive or multiplicative DAGs of 2^40
+occurrences cost at most 33 visits, on a 64 KB stack (`AdmissionWalk_IsBoundedOnEveryShape`). The bound is what keeps a coefficient
+that grows level by level at a constant cost per factoring: without it `p3grow` multiplied its comparer simplifications by 19 at
+n = 32 (§34.3); with it, a pair past the bound keeps the historical coefficient and the next call factors it as before. The work added
+per factoring is then the walk (≤ 33 nodes) and at most five comparisons of the rule per level, on operands of at most 32 nodes, at
+most four levels. `CoefficientWalkNodes`, `FinishedCoefficientTerms`, `IsAtomicCoefficientTerm`, the DAG guards of §24 and every budget
+are unchanged. Counters (`SimplificationMetadataStatistics`, opt-in, no allocation when inactive): `CoefficientExtractionAttempts`,
+`CoefficientExtractions`, `CoefficientExtractionRefusals`, `CoefficientExtractionSuspensions`; the comparisons the rule makes are
+counted by the existing `ProbeComparisons` and `AlgebraicComparisons`. Security tests: hostile coefficients (armed extension, impersonated
+operator, impersonating call) read and give what the switched-off engine reads and gives; a `p3grow` chain of 24 levels needs at most
+twice the structural budget of the switched-off engine; a 2,000-deep product on a 256 KB stack; a 2^24-occurrence DAG as the common factor
+refused cleanly by the budget, the refused instance reusable; per-thread isolation of the switch and of the depth.
+
+### 34.7 Policies, comparer and effects (phases N to Q)
+
+- **Comparisons (D1g).** The only comparisons are the rule's, through `FactorEqualityProbe`, under the relation of the running
+  operation (algebraic in a simplification, historical in an operation of the public comparer); `ExpressionComparer.Default` is never
+  called from the decision, and no public operation is created. The guard of DUAL/OCE-I/SIGN-P1 is reused without widening: an
+  operation that can reach user code keeps the historical coefficient and calls (`UserCodeGuard_KeepsTheHistoricalResultWhereUserCodeIsReachable`:
+  a user equality suspends the historical-policy operation, not the algebraic simplification; a numeric-like value suspends both).
+- **Comparer consistency.** The extraction runs in the comparer's own simplifications too (it is not disabled by the memo depth), so
+  `Equals`, `GetHashCode` and `SimplifyForComparison` see the same finished forms (`Comparer_EqualsAndHashesTheFinishedForms`: the
+  three placements of P3-A and `2 * z` are equal, with equal hashes). The `comparer` campaign has 0 anomaly on both engines, diff#3627
+  and `DerivedKeys_NeverAlterTheKeysOfTheirNode` pass unchanged, no key is computed, reused or stored for a rebuilt coefficient, and the
+  memos (P3, P9, P15, P16, P19d), the strict keys, the magnitude keys, the scopes and the detachment are untouched.
+- **Effects.** The factoring rules run only inside the effect gate (`AllowsRules`, they are not audited rules), so both coefficients
+  are parts of inert operands; calls, observable getters, assignments, throwing integer divisions and pinned factors never reach the
+  extraction (`EffectfulFactors_AreNeverExtracted`: results and evaluation log of the switched-off engine). `CanDiscard`, `CanRepeat`,
+  `CanReorder` and `HasInertOperands` are unchanged. `effects` campaign identical (1 anomaly, the same).
+- **Provenance and derived simplifiers.** The admission reads node types and the operator's provenance before anything else; a
+  foreign operator is refused, an extension is never read. Derived simplifiers (without override, observing `PrepareExpression` and
+  `FinalizeExpression`) keep the switched-off results and hook sequences (`DerivedSimplifiers_KeepTheHistoricalRules`).
+
+### 34.8 Exactness and NaN (phases R and S)
+
+The extraction applies no new identity: it is the factoring the next call applied, to the same prepared operands. On `short`, `int`,
+`long` the result of one call is the historical second call and computes the same ring element as the source (minimal and maximal
+values, wrapping products, coefficients `2`, `-3`, `MaxValue`). On `double` and `float` it computes the bits of the historical fixed
+point on every special sample (signed zeros, subnormals, epsilon, `1E+300`, overflow to infinity, `NaN`, infinities); against the
+source it takes the S3 latitude the historical factoring took (reassociation, `t - t`). `s3` and `diff` campaigns: the same anomaly
+records. `decimal` is never admitted (its operators throw on overflow), checked, lifted and custom operators are refused by
+`IsOrdinaryBinaryArithmetic`. Under Conservative, Mathematical, Mathematical with `TrustDeclarations`, Aggressive and the permissive
+policy, one call gives the fixed point of the switched-off engine under the same policy (NaN common factor, NaN in a factor, opposite
+infinities, zero coefficient), and gen#983 and gen#3391 stay fixed points (`NaN`): the extraction never sees a coefficient the NaN fold
+decides first, since the fold runs on the prepared operands before any rule.
+
+### 34.9 Remaining limits
+
+- **K's limit is kept.** A residual coefficient whose terms are not atomic (a call) is not canonicalized by K, exactly as on `master`
+  (`2 * sin(x) + 2 * (1 + sin(x))` needs two calls there): `2 * (y * sin(x)) + 2 * (y * (1 + sin(x)))` goes from three calls to two,
+  reaching the same fixed point (`NonAtomicResidues_KeepTheLimitOfK`). Lifting it is K's arbitration (diff#3627), not this mission's.
+- **F3 pairs.** A pair of opposite sum factors keeps F3's path: `(2 * (y * (1 + x))) - (2 * (y * (-1 - x)))` still needs two calls
+  (`4 * (y * (1 + x))`), as on `master`.
+- **Bounds.** A coefficient pair of more than 32 nodes, or a fifth nested common factor, keeps the historical behaviour (more calls,
+  never a new multi-pass case): `p3sum`, `p3multi`, `p3grow`, `p3quot`, `p3shared` from n = 6 or 8, `p3nested` n = 6 and 8 (fewer
+  calls than REF).
+- P2 (quotient signs), P4/L-3 and L-11 stay open; C1 and C2-F are not integrated.
+
+### 34.10 Campaigns (phases V and X)
+
+REF (`S5_P3_VARIANT=ref`) and production (`C`) on the same harness and checkout, record by record:
+
+| Campaign | REF | SIGN-P3 |
+|---|---|---|
+| `terminate`, `inventory`, `comparer` | 0, 0, 0 | 0, 0, 0 |
+| `converge` (70,905 cases) anomalies | 55 | 54: the same records less `p3nested` n = 8 (no fixed point in eight calls on REF, four calls now) |
+| `canon`, `diff`, `effects`, `s3` | 1, 1, 1, 1 | the same records |
+| `converge` first results changed | — | 47; **0 new multi-pass case**; **39 multi-pass cases gone**: 12 of the historical corpus (nested#2180, nested#2545, gen#181, gen#235, gen#821, gen#1091, gen#1094, gen#1097, gen#1186, gen#3367, gen#3750, gen#3793), `p1extra` n = 2 and 26 points of the `p3*` families |
+| stability free | `fixed@2` 123, `fixed@3` 7, `fixed@4`, `fixed@5`, `fixed@7` 1 each, 1 without fixed point, 46 + 6 cycles | `fixed@2` 93, `fixed@3` 1, `fixed@4` 1 (`p3nested` n = 8), the same 52 cycles |
+| stability bound | `fixed@2` 121, `fixed@3` 7, `fixed@4`, `fixed@5`, `fixed@7` 1 each, 1 without fixed point | `fixed@2` 91, `fixed@3` 1, `fixed@4` 1; no bound cycle |
+| `signs` (grouped/levels included) | 102 records, 0 anomaly, 0 bound association-dependent placement, 28 forms | identical |
+| `signc` (`signc.tsv`) | — | identical byte for byte |
+| `reference` (switch `FactoredCoefficientExtractionDisabled`) | — | `converge` 31 F fixed, 8 not-F fixed (REF needs three calls or more), 8 not-F NOT-FIXED (family points past the bounds of §34.6, two calls as on REF, `p3nested` n = 6 four calls fewer); `diff` 8 F + 3 not-F fixed; `effects` 1 F fixed; `terminate` 3 F fixed; `dag` 151 unchanged |
+| four `NaN` configurations, permissive | — | the same picture under each: 0 new multi-pass case, the same 39 gone, the same cycles |
+| OCE: 171 call scenarios, AdversarialProbe, 207 substitutability cases | — | identical, identical (but for its allocation counter), 207 `ok` |
+
+The ten placements of §25.12, the three F2 residues fixed by F3, the 468 cancellation reproductions and the 792 permanent cases of the
+DUAL review, and the 480 cases of the SIGN-P1 matrix pass unchanged (Unit suite). **`p1extra` n = 2 is closed**: the arbitration of
+§33.16 is no longer needed.
+
+### 34.11 Mutations (phase U)
+
+`tests/OpaqueConstantEqualityProbes/mutations.ps1 -MutationFile` on a worktree of the branch, Unit filtered on the expression tests of
+SIGN-P3, SIGN-P1, SIGN-C, DUAL, K/N/F, F3, sign equivariance, the comparer and the deep audit, Security on the SIGN-P3, SIGN-P1 and DUAL
+security tests. First round on `37622c91`, second round of the survivors on `025376a4` (after the tests it called for):
+
+| Mutation | Result |
+|---|---|
+| M01 differences not extracted (P3-A off) | detected |
+| M02 sums not extracted (P3-B off) | detected |
+| M03 a factor that is not common extracted | detected |
+| M04 outer factor lost (one multiplicative occurrence less) | detected |
+| M05 outer factor duplicated | detected |
+| M06 sign of the negated coefficient lost | detected |
+| M07 size bound bypassed | survived the first round; **detected** after `PairsOutsideTheAdmission_KeepTheHistoricalResult` asserted a 42-node pair |
+| M08 no product required (progression invariant removed) | detected |
+| M09 depth bound removed | detected |
+| M10 coefficients prepared again | survived; **detected** after `Extraction_PreparesNothingAgain` (traced transformation visits) |
+| M11 `decimal` admitted | **equivalent**: `AdditionOfEqualsElements` is not an audited rule and a `decimal` product (which may throw) is never inert, so the effect gate keeps every `decimal` pair away from the rule under every policy, the permissive one included (asserted) |
+| M12 derived simplifiers admitted | detected |
+| M13 user-code guard bypassed | detected |
+| M14 public equality in the algebraic decision | survived; **detected** after `Extraction_PreparesNothingAgain` and `UserEquality_IsNeverCalledByTheExtraction` |
+| M15 guard after the rule | **detected** (`UserCodeGuard_KeepsTheHistoricalResultWhereUserCodeIsReachable`); its first version kept the original guard and was equivalent by construction, rebuilt |
+| M16 F3 priority removed | detected |
+| M17 tie order of the rebuilt product | detected |
+| M18 augmentation by `1` admitted inside the extraction | **equivalent**: the guard matters only for a coefficient that is the constant `1` or a product holding a factor `1`, and no prepared operand holds one (`MultiplicationWithZeroOrOne` folds it); the progression rests on the product admission (M08) |
+
+Not mutated: effect permissions (`CanDiscard`, `CanRepeat`, `CanReorder`, `HasInertOperands`), the memos and the keys, which the retained
+architecture does not touch (no branch of this change exists there). The 19 non-equivalent protections of SIGN-P1 are in the filtered
+suites, which pass on the baseline of both rounds. Every mutation was restored (the mutated file rewritten from its saved content).
+
+### 34.12 Complexity (phase W)
+
+The 315 points of the complexity campaign are identical between REF and SIGN-P3 (visits, comparer simplifications, rule
+applications, user calls, sizes; `z16` = `k16` = 3,110 and `o10` = 1,395 visits, as in #734 and #736); the DAG probes are identical on
+the 43 points both runs completed (`mdag2` 16, `mdagmix` 16, `mdagopaque` 16 and `mdaglong` 12 stopped by the watchdog on both sides:
+not counted as validated). Families (`measure`, sizes 8, 16, 32): every historical family identical point by point (`dagfactor`,
+`bfsumcoef`, `B`, `knfpos`, `knfneg`, `knfopp`, `knfsharedsum`, `f3pair`, `f3shared`, `f3cancel`, `f3big`, `dualfactored`, `dualsubpos`,
+`dualquot`, the `sc*` and `p1*` families but `p1extra`, `e`, `o`, `r`, `z`, `k`, `p`). The P3 families, visits / comparer
+simplifications:
+
+| Family | n = 8 | n = 16 | n = 32 |
+|---|---:|---:|---:|
+| `p1extra` | 736 / 569 → 252 / 168 | 2,452 / 1,997 → 524 / 360 | 8,295 / 6,945 → 1,068 / 744 (output 437 → 7 nodes) |
+| `p3diff` | 727 / 567 → 243 / 166 | 2,443 / 1,995 → 515 / 358 | 8,286 / 6,943 → 1,059 / 742 |
+| `p3sum` | 1,446 / 798 → 1,004 / 478 | 8,358 / 4,310 → 5,668 / 2,310 | 52,066 / 25,296 → 39,985 / 16,004 |
+| `p3multi` | 2,628 / 1,710 → 1,498 / 798 | 17,516 / 11,142 → 9,126 / 4,550 | 119,441 / 74,524 → 71,279 / 36,352 |
+| `p3quot` | 1,904 / 798 → 1,659 / 536 | 12,536 / 4,310 → 11,379 / 3,040 | 84,494 / 25,296 → 79,907 / 20,064 |
+| `p3shared` | 1,814 / 980 → 1,185 / 544 | 10,382 / 5,700 → 6,973 / 3,080 | 64,222 / 35,278 → 49,560 / 23,386 |
+| `p3grow` | 2,743 / 1,272 → **3,527 / 2,398** | 16,373 / 6,156 → 12,613 / 5,640 | 168,037 / 45,596 → 99,134 / 29,928 |
+| `p3nested`, `p3wide` | visits identical, +8 / +2 comparer simplifications | identical visits | identical visits |
+| `p3nomatch` (control) | visits identical, comparer +28 (+1.2 %) | +60 (+0.3 %) | +124 (+0.07 %) |
+
+`p3grow` n = 8 is the one point above REF (+29 % visits): its first levels are within the bound, extracted and compared; from n = 16
+the extractions save more than they cost. Without the bound (variant C) the same family reached 711,690 visits and 863,410 comparer
+simplifications at n = 32. The control pays the refused comparisons of the rule on its pairs (no common factor), a constant per pair.
+Allocations follow the visits (`p3grow` n = 32: 430 MB → 241 MB per operation). Times are **not claimed**: the workstation ran the
+campaigns, the families, the mutations and the suites concurrently.
+
+### 34.13 C2-F replayed on P3 (phase X)
+
+Branch `exp/p3-c2f` (never to be merged): this branch plus the C2-F candidate of `exp/signc-variants` (the patch of `exp/p1-c2f`,
+applied cleanly), compared with SIGN-P3 by its own switch (`S5_REFERENCE_SWITCH=NegatedProductAbsorptionDisabled`) and with the P1
+replay of §33.13:
+
+| Case | C2-F on P1 (§33.13) | C2-F on P3 |
+|---|---|---|
+| nested#80, gen#187, gen#442, gen#821, gen#3891, nested#3002 (P1) | unchanged | unchanged |
+| nested#3713, nested#1485, nested#1670 (P3: `a * x + (1 - a) * x` of products) | not fixed (multi-pass) | **fixed points in one call** (nested#3713 gives `0`) |
+| gen#1499, gen#2814, gen#3458, gen#3666 (P2) | double quotient signs | the same: `-((-2 * …) / z)` |
+| gen#3759 (P4, L-3) | free cycle | free cycle (the only new `converge` anomaly, as on P1) |
+| nested#1888 (`(Infinity * (2 * y)) / y`), effects#3102 (`0 - (-2 * z)`) | not fixed | not fixed: C2-F's own residues (a constant fold and a negated product it leaves), not P3 |
+| `reference` NOT-FIXED | 7 | 4 (gen#3759, diff#3759, nested#1888, effects#3102) |
+
+`scfactneg` (visits / comparer simplifications): REF 496 / 216, 1,560 / 488, 5,224 / 1,032 at n = 8, 16, 32; C2-F on P1 487 / 224,
+2,435 / 840, 14,843 / 3,224; **C2-F on P3 identical to C2-F on P1**. P3 does not touch it: its coefficients are sums (`x_i + y_i`), never
+products, so no extraction is admitted. The cost is the sign convention's: C2-F absorbs the negations (`NegatedProductsAbsorbed` 120 at
+n = 16), so the chain `-2 * (x_i + y_i)` is factored level by level by `AdditionOfEqualsElements` (105 applications against 14, the rest
+going through `AdditionWithNegate` and the global factoring without C2-F), each level comparing a growing coefficient (comparer
+simplifications 488 → 840, additive canonicalizations 187 → 407 at n = 16). `dualfactored` and `scneg` are cheaper under C2-F, on P1
+and on P3 alike. Still open before C2-F: **P2** (quotient signs: gen#1499, gen#2814, gen#3458, gen#3666), **P4/L-3** (gen#3759), C2-F's
+own residues (nested#1888, effects#3102) and the growth of `scfactneg`, which needs a decision on the convention of the factored chain
+(the binary factoring of a coefficient growing as a sum), not P3.
+
+### 34.14 Tests
+
+- `ExpressionSimplifierFactoredCoefficientTests` (Unit, 20 tests): the reproductions of P3-A (three placements, free and bound) and P3-B
+  (nested#3713's shape, sum and quotient factors); the permanent matrix (660 cases: addition and difference, signs on the coefficient
+  and on the term, the common factor on either side, numeric and symbolic outer factors, eleven factor kinds among which simple, sum,
+  mixed sum, quotient, product, sum and quotient common factors, shared and copied common factors, cancelling and constant residues,
+  and F3's opposite sums, free and bound), each giving in one call the fixed point of the switched-off engine, bit for bit; nested common
+  factors up to the depth bound and beyond; admission refusals (`decimal`, no product, no common factor, a pair past the size bound,
+  `decimal` under the permissive policy); progression (`y - 1`, factors `1`, `-1`, `0`, identical factors, products of products,
+  augmented and negated coefficients); the priority of the rule's comparisons; F3 and P1 kept; K's limit kept; integer ring
+  exactness; floating-point bits of the historical fixed point; the five `NaN`/trust policies; effectful factors; the user-code guard;
+  no user equality and nothing prepared again; derived simplifiers; comparer equality and hash; counters and switch.
+- `ExpressionSimplifierFactoredCoefficientSecurityTests` (Security, 4 tests): hostile coefficients read and give what the switched-off
+  engine reads and gives; the admission walk bounded on every shape on a 64 KB stack; resource bounds (growing chain, 2,000-deep product
+  on 256 KB, 2^24-occurrence DAG refused, instance reusable); per-thread isolation.
+- Revised, sources kept and historical behaviour pinned under the switch: `ExpressionSimplifierNegatedProductTests.FactoredCoefficientSums_NeedASecondCall`
+  becomes `FactoredCoefficientSums_AreFinishedInOneCall`, and `ExpressionSimplifierOppositeCoefficientTests.FactoredDifference_KeepsTheP3LimitOfItsNegatedPlacement`
+  becomes `FactoredDifference_IsFinishedInOneCallInEveryPlacement`. P2, L-3 and C2-F tests are unchanged.
+
+### 34.15 Validation
+
+Suites on `025376a4` (the engine of the pull request), Release and Debug: Unit 15,454 discovered / 15,453 passed / 1 not executed
+(pre-existing), Security 558 / 555 / 3 (Authenticode on other platforms), Functional 383 / 383 / 0; the test-only commits after it
+were run on the filtered SIGN-P3 tests. Release-warnings gate (`eng/validate-release-warnings.ps1`) passed. The audit harness and the
+three OCE probes build. Raw results are kept under the mission's output directory until the review.

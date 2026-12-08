@@ -6,7 +6,7 @@ namespace Utils.Mathematics.Expressions;
 
 /// <summary>
 /// The finishing of the coefficient a binary factoring builds (mission SIGN-P3, <c>docs/expressions/SimplifierFlatten.md</c> §34):
-/// when the two coefficients of <c>(c * u) op (c * v)</c> are themselves products sharing a factor, the factoring rule that the next
+/// when the two coefficients of <c>(c * u) op (c * v)</c> share a factor (one of them at least a product), the factoring rule that the next
 /// call applied to <c>u op v</c> is applied in the same call, on the prepared coefficients.
 /// </summary>
 public partial class ExpressionSimplifier
@@ -38,7 +38,7 @@ public partial class ExpressionSimplifier
 
     /// <summary>
     /// Factors the coefficient <c>left op right</c> of a binary factoring by the rule the next call applied to it, when both
-    /// coefficients are ordinary products, or returns <see langword="null"/>.
+    /// coefficients is an ordinary product and the pair is small, or returns <see langword="null"/>.
     /// </summary>
     /// <param name="nodeType"><see cref="ExpressionType.Add"/> or <see cref="ExpressionType.Subtract"/>.</param>
     /// <param name="left">The left coefficient, a part of a prepared operand of the rule.</param>
