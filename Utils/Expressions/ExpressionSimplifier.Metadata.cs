@@ -111,6 +111,18 @@ internal sealed class SimplificationMetadataStatistics
     public long DualSuspensions;
 
     /// <summary>
+    /// Negations of a lone product with an admitted direct coefficient absorbed into the coefficient (mission SIGN-C,
+    /// <c>-(2 * x)</c> giving <c>-2 * x</c>).
+    /// </summary>
+    public long NegatedProductsAbsorbed;
+
+    /// <summary>
+    /// Negations of a lone product with an admitted direct coefficient kept because the operation can run user code (mission
+    /// SIGN-C, <c>ExpressionResourceBudget.UserCodeReachable</c>).
+    /// </summary>
+    public long NegatedProductSuspensions;
+
+    /// <summary>
     /// Walks of an input made to decide whether an operation can run user code (<c>ExpressionUserCodeReach</c>, review of mission
     /// DUAL): at most one per input of an operation chain that owns a decision.
     /// </summary>

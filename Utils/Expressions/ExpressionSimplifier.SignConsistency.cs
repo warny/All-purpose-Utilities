@@ -528,13 +528,16 @@ public partial class ExpressionSimplifier
     /// The rules that negate a prepared operand (<c>x * -1</c>, <c>-1 * x</c>, <c>x / -1</c>, <c>x * (-y)</c>, <c>(-x) / y</c>, a
     /// negated canonical product, a negated refused chain) return the negation they build without transforming it, so the
     /// finalization of the <c>Negate</c> node only saw it at the next call (§17.2): <c>-1 * (x - y)</c> gave
-    /// <c>-(x + (0 - y))</c>, then <c>(0 - x) + y</c>. These construction sites take the same decision as the finalization.
+    /// <c>-(x + (0 - y))</c>, then <c>(0 - x) + y</c>. These construction sites take the same decision as the finalization, in
+    /// the same order: the historical folds, N, F2, then the absorption of the negation into an admitted coefficient (mission
+    /// SIGN-C, <see cref="TryAbsorbNegatedProduct"/>), so <c>-2 * (-x)</c> gives <c>2 * x</c> in one call.
     /// </remarks>
     private Expression BuildOrientedNegation(Expression operand)
     {
         if (TryFoldNegation(operand, out Expression? folded)) return folded;
         if (TryOrientNegatedSum(operand, out Expression? sum)) return sum;
         if (TryOrientNegatedProduct(operand, out Expression? product)) return product;
+        if (TryAbsorbNegatedProduct(operand, out Expression? absorbed)) return absorbed;
         return Expression.Negate(operand);
     }
 
