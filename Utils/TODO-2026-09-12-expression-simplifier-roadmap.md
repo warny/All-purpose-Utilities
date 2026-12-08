@@ -5572,7 +5572,7 @@ on `exp/p1-variants`, C2-F replayed on `exp/p1-c2f` (neither to be merged). **P1
 B retained. 31 first results changed (all fixed points), one new multi-pass point in a family of the mission (`p1extra` n = 2, P3 already
 present on `master` for both historical placements), `signs`, the `NaN` configurations, the OCE probes and the 315 complexity points
 unchanged; mutations 15/16 detected, 1 equivalent. C2-F on P1 loses none of the six P1 cases any more; P2 (gen#1499, gen#2814,
-gen#3458, gen#3666), P3 (nested#3713, `scfactneg`) and P4 (gen#3759) remain its prerequisites.
+gen#3458, gen#3666), P3 (nested#3713, `scfactneg`) and P4 (gen#3759) remain its prerequisites. **Arbitration (review, 2026-12-08):** `p1extra` n = 2 accepted temporarily as the only new multi-pass case (both historical placements already need two calls); **P3 is the next mission, before P2**; review R1-R3 restricted the binary finishing pre-test to added pairs the rule admits and placed the user-code guard before the F3 test (§33.16).
 
 ## Execution-optimizer stages
 

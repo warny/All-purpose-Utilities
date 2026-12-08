@@ -713,6 +713,12 @@ public class ExpressionSimplifierOppositeCoefficientTests
         Assert.IsFalse(ExpressionSimplifier.BinaryFinishingPretestForTesting(M(K(-2), X), M(K(3), Y), added: true), "different magnitudes");
         Assert.IsFalse(Historical(() => ExpressionSimplifier.BinaryFinishingPretestForTesting(negative, positive, added: true)), "switched off");
 
+        // A group: its first two terms meet as an addition only when both are logically added (signs tracked through subtractions).
+        Assert.IsTrue(ExpressionSimplifier.BinaryFinishingGroupPretestForTesting(Add(negative, positive)));
+        Assert.IsTrue(ExpressionSimplifier.BinaryFinishingGroupPretestForTesting(Sub(Add(negative, positive), Y)));
+        Assert.IsFalse(ExpressionSimplifier.BinaryFinishingGroupPretestForTesting(Sub(negative, positive)), "second term subtracted");
+        Assert.IsFalse(ExpressionSimplifier.BinaryFinishingGroupPretestForTesting(Add(Sub(K(0), negative), positive)), "first term subtracted (0 - t)");
+        Assert.IsFalse(ExpressionSimplifier.BinaryFinishingGroupPretestForTesting(Add(Sub(Y, negative), positive)), "a subtracted first pair");
         // The historical comparisons (a shared factor) do not depend on the context.
         Assert.IsTrue(ExpressionSimplifier.BinaryFinishingPretestForTesting(M(K(2), X), M(K(2), Y), added: false));
         Assert.IsTrue(ExpressionSimplifier.BinaryFinishingPretestForTesting(M(K(2), X), M(K(3), X), added: true));

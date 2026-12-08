@@ -222,6 +222,14 @@ public partial class ExpressionSimplifier
     /// <param name="added">Whether the operands meet as the operands of an addition.</param>
     /// <returns>The answer of the pre-test.</returns>
     internal static bool BinaryFinishingPretestForTesting(Expression left, Expression right, bool added) => SharesBinaryFactor(left, right, new Stack<Expression>(), added);
+
+    /// <summary>
+    /// Tests only: the pre-test of a group operand of the binary finishing (<see cref="HasFactorableGroup"/>), with the logical signs
+    /// of its terms, for the built-in simplifier.
+    /// </summary>
+    /// <param name="group">The operand.</param>
+    /// <returns>The answer of the pre-test.</returns>
+    internal static bool BinaryFinishingGroupPretestForTesting(Expression group) => new ExpressionSimplifier().HasFactorableGroup(group, new Stack<Expression>());
     /// <summary>
     /// Whether two additive operands share a factor as <see cref="AdditionOfEqualsElements"/> and
     /// <see cref="SubstractionOfEqualsElements"/> decompose them: each operand, once an ordinary <c>0 - t</c> or <c>-t</c> is

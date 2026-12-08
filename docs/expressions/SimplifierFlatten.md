@@ -6549,9 +6549,9 @@ exit code 3; refused together with `S5_SIGNC_VARIANT`, `S5_SIGN_VARIANT` or `S5_
 | B+W | B with `TryAddOppositeProduct` also building the dual sum of a pair of equal coefficients |
 
 Two measured corrections are common to every variant (§33.6). With them, A, B, C and B+W give **the same anomaly sets, the same first
-results and the same family results**: 31 first results of `converge` change, every changed result is a fixed point, the only new
-multi-pass point is `p1extra` n = 2 (P3, §33.9), no cycle, `signs` identical (102 records, 0 bound association-dependent placement,
-28 forms). On the historical shapes of phase H (`(-2 * x) + 2 * x`, `2 * x + (-2 * x)`, `(-2 * (x + y)) + 2 * (x + y)`,
+results and the same family results**: 31 first results of `converge` change (2 cases of the historical corpus and 29 points of the
+new `p1*` families, §33.10), 30 of them fixed points; the only new multi-pass point is `p1extra` n = 2 (P3, §33.9), accepted by
+arbitration; no cycle, `signs` identical (102 records, 0 bound association-dependent placement, 28 forms). On the historical shapes of phase H (`(-2 * x) + 2 * x`, `2 * x + (-2 * x)`, `(-2 * (x + y)) + 2 * (x + y)`,
 `(-2 * (x - y)) + 2 * (y - x)`, `(-2 * (x * y)) + 2 * (x * z)`, `(-2 * x) + 2 * (x * y)`) every variant keeps the result of `master`:
 a pair of identical factors is cancelled by the historical comparison before the residual case is asked, and A gives the same
 cancellation through the coefficient `x - x`. The variants differ in cost only (`p1*` families, n = 32, visits / comparer
@@ -6572,8 +6572,9 @@ W changes nothing measurable: the pairs of equal coefficients it would add are f
 - **The binary finishing knows the pair.** A refused chain whose last canonicalization put such a pair at the bottom of its spine
   (`a + (-2 * x) + 2 * (1 + x)` rebuilt as `a + ((-2 * x) + (2 * (1 + x)))`) was factored only by the next call: the pre-test of
   mission B (`SharesBinaryFactor`) compares factors by raw equality. It now also accepts two operands with opposite admitted direct
-  coefficients (`HasOppositeCoefficients`, type tests and constant reads), and the finishing reruns the node through the rules as the
-  next call would (§23). The chain gives `2 + a` in one call.
+  coefficients the residual case admits (`HasOppositeCoefficients`), and the finishing reruns the node through the rules as the next
+  call would (§23). The chain gives `2 + a` in one call. Review R1 (§33.16) restricted that test to added pairs and to the rule's own
+  decision.
 
 ### 33.7 Construction (phase G)
 
@@ -6646,11 +6647,11 @@ Baseline and production (B) on the same harness, record by record:
 |---|---|---|
 | `terminate`, `inventory`, `comparer` | 0, 0, 0 | 0, 0, 0 |
 | `converge` (70,860 cases), `canon`, `diff`, `effects`, `s3` | 54, 1, 1, 1, 1 | the same records |
-| `converge` first results changed | — | 31, all fixed points; 1 new multi-pass (`p1extra` n = 2, P3) |
+| `converge` first results changed | — | 31: 2 historical corpus cases (nested#2979, gen#3666) and 28 family points, fixed points; 1 family point not fixed (`p1extra` n = 2, two calls, P3, accepted) |
 | stability free | `fixed@2` 92, `fixed@3` 1, 46 + 6 cycles | `fixed@2` 93 (`p1extra` n = 2), the same cycles |
 | stability bound | `fixed@2` 90, `fixed@3` 1 | `fixed@2` 91 (`p1extra` n = 2) |
 | `signs` | 102 records, 0 anomaly, 0 bound association-dependent, 28 forms | identical |
-| `reference` (switch `OppositeCoefficientFactoringDisabled`) | — | `converge` 30 not-F fixed + 1 NOT-FIXED (`p1extra` n = 2), `diff` 1 not-F fixed (diff#310), `terminate`, `effects`, `dag` unchanged |
+| `reference` (switch `OppositeCoefficientFactoringDisabled`) | — | `converge` 31 changed = 30 not-F fixed (2 historical, 28 family points) + 1 NOT-FIXED (`p1extra` n = 2); `diff` 1 not-F fixed (diff#310, historical corpus); `terminate`, `effects`, `dag` unchanged |
 | four `NaN` configurations, permissive | — | the same as REF plus `p1extra` n = 2 |
 | OCE: 171 call scenarios, AdversarialProbe, 207 substitutability cases | — | identical, identical, 207 `ok` |
 
@@ -6683,8 +6684,12 @@ expression tests of DUAL, SIGN-C, F3, K/N/F, sign equivariance and this mission:
 | M14 constant factor admitted | detected |
 | M15 recognition before the historical comparisons | detected (after adding the counter assertion on identical quotient factors; it first survived, since A and B give the same results) |
 | M16 dual switch ignored | detected |
+| M17 pre-test of the finishing ignores the context (a difference) | detected (review R1) |
+| M18 pre-test weaker than the rule (no guard, no F3 refusal) | detected (review R1) |
+| M19 F3 test before the guard | detected by the minimal structural budget of the historical policy (review R3) |
+| M20 logical signs of a group ignored | detected (review R1, after adding the group pre-test assertions; it first survived) |
 
-Not mutated: effect permissions and key reuse, which the retained architecture does not touch (no branch of this change exists there).
+Not mutated: effect permissions and key reuse, which the retained architecture does not touch (no branch of this change exists there). Round of the review (M01–M20, on the revised engine): 19 detected, M07 equivalent; Security filtered on `ExpressionSimplifierOppositeCoefficientSecurityTests`.
 Every mutation was restored (the mutated file rewritten from its saved content).
 
 ### 33.12 Complexity (phases V and W)
@@ -6740,6 +6745,7 @@ and P4, as §32.9 states.
   exceptions of hostile inputs those of the switched-off engine; structural budget of a refused chain of pairs, a 2,000-deep factor on
   a 256 KB stack, a 2^24-occurrence additive DAG as both sum factors refused by the budget, the refused instance reusable; per-thread
   isolation and re-entrance through a user equality.
+- Review R1–R3: `BinaryFinishingPretest_SelectsOnlyPairsTheRuleRewrites` (internal hooks `BinaryFinishingPretestForTesting`, `BinaryFinishingGroupPretestForTesting`), `RefusedChains_LoseNoHistoricalFinishing`, `F3Refusal_IsConservative`, `UserCodeGuard_ComesBeforeTheF3Test` (Unit), `UserCodeGuard_PrecedesEveryCollection` (Security).
 - Revised: `ExpressionSimplifierNegatedProductTests.OppositeCoefficients_AreFactoredInEveryPlacement` (P1 lifted, the limit kept under
   the switch) and one line of `ExpressionSimplifierDualSignConventionReviewTests.FinalCancellation_GroupsByValueClass` (another factor:
   the pair is now factored as its negated placement; the historical unfactored form kept under the switch). P2, P3 and L-3 tests are
@@ -6752,3 +6758,48 @@ and P4, as §32.9 states.
 - P1 covers the binary sums of two products with direct admitted coefficients of one type. Not covered: a coefficient nested in a
   factor, refused types and values, pairs inside a canonical chain whose rebuilt spine does not put them side by side (they keep the
   canonicalization's grouping), and operations that can reach user code under the guard (historical results by design).
+
+### 33.16 Review of the pull request (R1 to R4)
+
+Review of `8e20d8a3` (CI 48065057953). The architecture B is kept as validated (recognition after the historical comparisons, direct
+construction, DUAL domain, existing permissions, DUAL/OCE guard, `TryAddOppositeProduct` unchanged, built-in simplifier only).
+
+- **Arbitration P3.** `p1extra` n = 2 is accepted **temporarily** as the only new multi-pass case: both historical representations of the
+  same value already need two calls on `master`, and the dual form joins them (§33.9, pinned by
+  `FactoredDifference_KeepsTheP3LimitOfItsNegatedPlacement`). P3 is the next mission, before P2. The arbitration covers no other case.
+- **R1, the pre-test of the binary finishing.** `SharesBinaryFactor` serves the last node of a refused spine (an addition or a
+  subtraction) and the first two terms of a group (`HasFactorableGroup`), and `FinishRefusedBinaryPair` selects the deepest candidate
+  only and keeps the historical result when its re-run changes nothing: a candidate the rule cannot rewrite would hide a historical
+  candidate above it. As written in `8e20d8a3`, the opposite test accepted a terminal subtraction, a group whose first two terms have
+  different signs, a pair the guard suspends and a pair F3 relates. Reproductions (`RefusedChains_LoseNoHistoricalFinishing`: eleven
+  shapes — terminal addition and subtraction, a refused pair, an F3 pair, a guarded pair, a historical group or sum factor above the pair,
+  with F3 and with the guard, mixed signs, a subtracted opposite pair — in both orders and both associations, with and without P1):
+  **no observable loss** in `8e20d8a3` (in these reproductions the canonicalization did not rebuild those shapes at the bottom of a refused spine: F3 pairs are
+  merged before, a guarded chain holds a node the finishing does not re-run, a subtracted admitted product is written in its coefficient),
+  but no guarantee either. The test is now restricted to the contexts where the rule can apply: the last node only when it is an
+  addition, a group only when its two terms are both logically added (the signs are tracked through the crossed subtractions), and the
+  decision is the rule's (`HasOppositeCoefficients`: switches, recognition, guard, F3 refusal). No loop over candidates, the bounds of
+  mission B unchanged. The reproductions give the same results, candidates and finishings as `master` wherever P1 cannot rewrite, and
+  the factored fixed points elsewhere; the S5 campaigns are identical to `8e20d8a3` record by record.
+- **R2, the F3 refusal.** `IsRelatedSumFactorPair` is F3's recognition and `RelateSums`, not F3's whole admission: F3 also needs an
+  `int`, `long`, `float` or `double` sum, no comparison memo depth, no tied terms (`HasTiedTerms`, L-3), a group within
+  `OppositeFactorGroups` signatures and a mergeable group (`TryMergeOppositeGroup`). A pair P1 refuses and F3 does not merge keeps the
+  result of `master`, which had no rule for it: the refusal is conservative and never removes a factoring (`F3Refusal_IsConservative`:
+  a `short` pair, homonymous free parameters, the ordinary F3 pair). 15-, 16- and 17-term sums are F3's collection bound
+  (`OppositeSumTerms` = 16): a 17-term sum is not admissible, so P1 factors it as the historical difference (`LongSumFactors_StayFixedPoints`).
+  The XML documentation no longer states that F3 necessarily merges the pair.
+- **R3, the guard placement.** Placement A (recognition, F3 test, guard) collected the sum factors of a pair against the structural
+  budget before an operation of the public comparer refused the transformation; placement B (recognition, guard, F3 test) is retained:
+  a suspended operation pays the recognition only. `UserCodeGuard_ComesBeforeTheF3Test` (user calls and results of the switched-off
+  engine, suspension counted) and `UserCodeGuard_PrecedesEveryCollection` (Security: the minimal structural budget of the historical
+  policy equals the switched-off engine's for related, unrelated, 16-term and shared sum factors) pin it. The guard domain,
+  `ExpressionUserCodeReach` and `UserCodeDecision` are unchanged.
+- **R4.** §33.5 and §33.10 corrected: 31 changed `converge` results = 2 historical corpus cases + 29 family points, 30 fixed points and
+  `p1extra` n = 2.
+- **Validation of the revised engine.** S5 campaigns, stability free and bound, `signs`, `reference`, the four `NaN` configurations and
+  the permissive policy: identical to `8e20d8a3` record by record (0 first result changed out of 70,860); the 315 complexity points
+  and the families identical (the `p1*` gains kept, `z16` = `k16` = 3,110); DAG probes identical on the 42 points both runs completed
+  (the interrupted ones are not counted as validated); OCE 171 call scenarios identical, 207/207 substitutability cases `ok`,
+  AdversarialProbe identical but for its allocation counters. Mutations M01–M20: 19 detected, M07 equivalent. Suites in Release and
+  Debug: Unit 15,434 discovered / 15,433 passed / 1 not executed (pre-existing), Security 554 / 551 / 3 (Authenticode on other
+  platforms), Functional 383 / 383 / 0; release-warnings gate passed.
