@@ -1015,7 +1015,7 @@ internal static class FactoredCoefficientVariantSwitch
     public static readonly string? Name = Environment.GetEnvironmentVariable("S5_P3_VARIANT") is { Length: > 0 } text ? text.Trim() : null;
 
     /// <summary>The selector value of each variant other than <c>ref</c>.</summary>
-    private static readonly Dictionary<string, int> Variants = new(StringComparer.Ordinal) { ["C"] = 0, ["C1"] = 1, ["Caug"] = 2, ["A"] = 3, ["B"] = 4, ["AC"] = 5 };
+    private static readonly Dictionary<string, int> Variants = new(StringComparer.Ordinal) { ["C"] = 0, ["C1"] = 1, ["Caug"] = 2, ["A"] = 3, ["B"] = 4, ["AC"] = 5, ["CN"] = 6 };
 
     /// <summary>Applies <see cref="Name"/> to the current thread.</summary>
     public static void Apply()

@@ -61,6 +61,12 @@ public partial class ExpressionSimplifier
         if (variant == 3) return null;
         int maxDepth = variant == 1 ? 1 : CoefficientExtractionDepth;
         if (t_coefficientExtractionDepth >= maxDepth) return null;
+        // Variants Caug and CN: a coefficient negated by the orientation F, -(u) - v, is -(u + v).
+        if (variant is 2 or 6 && nodeType == ExpressionType.Subtract && left is UnaryExpression negation && IsOrdinaryUnaryNegate(negation))
+        {
+            return TryExtractCoefficientFactor(ExpressionType.Add, negation.Operand, right) is { } sum ? BuildNegation(sum) : null;
+        }
+
         if (!IsExtractionCandidate(left, right, variant == 2)) return null;
 
         SimplificationMetadataStatistics? statistics = t_metadataStatistics;
@@ -108,7 +114,7 @@ public partial class ExpressionSimplifier
         bool rightProduct = IsOrdinaryProduct(right);
         if (leftProduct && rightProduct) return true;
         if (!augmented) return false;
-        return (leftProduct && right is ParameterExpression) || (rightProduct && left is ParameterExpression);
+        return leftProduct || rightProduct;
     }
 
     /// <summary>
