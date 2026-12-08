@@ -171,6 +171,21 @@ internal sealed class SimplificationMetadataStatistics
     /// (mission SIGN-P1, <c>ExpressionResourceBudget.UserCodeReachable</c>).
     /// </summary>
     public long OppositeCoefficientSuspensions;
+
+    /// <summary>
+    /// Coefficient pairs of a binary factoring admitted by the type tests of the extraction of a further common factor (mission
+    /// SIGN-P3, <c>TryExtractCoefficientFactor</c>): two ordinary products of one inert arithmetic type.
+    /// </summary>
+    public long CoefficientExtractionAttempts;
+
+    /// <summary>Admitted pairs whose factoring rule found a further common factor, extracted in the same call (mission SIGN-P3).</summary>
+    public long CoefficientExtractions;
+
+    /// <summary>Admitted pairs whose factoring rule found no common factor; the coefficient is built as before (mission SIGN-P3).</summary>
+    public long CoefficientExtractionRefusals;
+
+    /// <summary>Admitted pairs left as built because the operation can run user code (mission SIGN-P3).</summary>
+    public long CoefficientExtractionSuspensions;
 }
 
 public partial class ExpressionSimplifier
