@@ -14,3 +14,7 @@ coefficients measured by `docs/expressions/SimplifierFlatten.md` §33 (branch `f
 
 C2-F on P1 lives in branch `exp/p1-c2f`: the production branch plus `audit/signc/c2f-production-candidate.patch`, compared with
 `S5_REFERENCE_SWITCH=NegatedProductAbsorptionDisabled`.
+
+## Review of PR #736
+
+`results/r2-review` holds the campaigns of the revised engine (review R1-R3: pre-test restricted to added pairs the rule admits, guard before the F3 test), identical to `B` record by record; `results/mutation-status-review.jsonl` the mutations M01-M20 (19 detected, M07 equivalent).

@@ -1,6 +1,6 @@
 # Mission SIGN-P1: the mutations of the integrated factoring of opposite coefficients (§24 of the brief, adapted to the production
-# retained: residual case of AdditionOfEqualsElements, F3 guard, binary finishing pre-test). Run by mutations.ps1 -MutationFile on a
-# worktree of the production branch. Every Old fragment must occur exactly once in its file.
+# retained: residual case of AdditionOfEqualsElements, guard, F3 refusal, binary finishing pre-test), review R1-R3 included. Run by
+# mutations.ps1 -MutationFile on a worktree of the production branch. Every Old fragment must occur exactly once in its file.
 @{
     Mutations = @(
         @{ Id = 'BASE-p1'; Variant = 'p1' },
@@ -22,13 +22,20 @@
         @{ Id = 'M10-derived-simplifiers-admitted'; Variant = 'p1'; File = 'Utils\Expressions\ExpressionSimplifier.OppositeCoefficients.cs'; Old = '        if (t_oppositeCoefficientFactoringDisabled || t_dualSignConventionDisabled || !StabilizesRebuiltForms) return false;'; New = '        if (t_oppositeCoefficientFactoringDisabled || t_dualSignConventionDisabled) return false;' },
         @{ Id = 'M11-public-comparer-in-f3-guard'; Variant = 'p1'; File = 'Utils\Expressions\ExpressionSimplifier.OppositeCoefficients.cs'; Old = '        return IsAdmissibleSum(first) && IsAdmissibleSum(second) && RelateSums(first, second) != SumRelation.Different;'; New = '        return ExpressionComparer.Default.Equals(first.Sum, second.Sum);' },
         @{ Id = 'M12-f3-guard-removed'; Variant = 'p1'; File = 'Utils\Expressions\ExpressionSimplifier.OppositeCoefficients.cs'; Old = '        if (IsRelatedSumFactorPair(left, right)) return false;'; New = '' },
-        @{ Id = 'M13-pretest-not-extended'; Variant = 'p1'; File = 'Utils\Expressions\ExpressionSimplifier.BinaryFinishing.cs'; Old = '            || BoundedRawEquals(b, d, pending)
-            || HasOppositeCoefficients(left, right);'; New = '            || BoundedRawEquals(b, d, pending);' },
+        @{ Id = 'M13-pretest-not-extended'; Variant = 'p1'; File = 'Utils\Expressions\ExpressionSimplifier.BinaryFinishing.cs'; Old = '            || added && HasOppositeCoefficients(left, right);'; New = '            || false;' },
         @{ Id = 'M14-constant-factor-admitted'; Variant = 'p1'; File = 'Utils\Expressions\ExpressionSimplifier.OppositeCoefficients.cs'; Old = '        if (leftFactor is ConstantExpression || rightFactor is ConstantExpression) return false;'; New = '' },
         @{ Id = 'M15-priority-over-historical-factors'; Variant = 'p1'; File = 'Utils\Expressions\ExpressionSimplifier.cs'; Old = '            var equalityProbe = new FactorEqualityProbe();
             bool leadingEqual = !leftAugmented && !rightAugmented && equalityProbe.Equals(leftleft, rightleft);'; New = '            if (!leftAugmented && !rightAugmented && TryFactorOppositeCoefficients(left, right, out Expression? first)) return first;
             var equalityProbe = new FactorEqualityProbe();
             bool leadingEqual = !leftAugmented && !rightAugmented && equalityProbe.Equals(leftleft, rightleft);' },
-        @{ Id = 'M16-dual-switch-ignored'; Variant = 'p1'; File = 'Utils\Expressions\ExpressionSimplifier.OppositeCoefficients.cs'; Old = '        if (t_oppositeCoefficientFactoringDisabled || t_dualSignConventionDisabled || !StabilizesRebuiltForms) return false;'; New = '        if (t_oppositeCoefficientFactoringDisabled || !StabilizesRebuiltForms) return false;' }
+        @{ Id = 'M16-dual-switch-ignored'; Variant = 'p1'; File = 'Utils\Expressions\ExpressionSimplifier.OppositeCoefficients.cs'; Old = '        if (t_oppositeCoefficientFactoringDisabled || t_dualSignConventionDisabled || !StabilizesRebuiltForms) return false;'; New = '        if (t_oppositeCoefficientFactoringDisabled || !StabilizesRebuiltForms) return false;' },
+        @{ Id = 'M17-pretest-ignores-context'; Variant = 'p1'; File = 'Utils\Expressions\ExpressionSimplifier.BinaryFinishing.cs'; Old = '            || added && HasOppositeCoefficients(left, right);'; New = '            || HasOppositeCoefficients(left, right);' },
+        @{ Id = 'M18-pretest-weaker-than-rule'; Variant = 'p1'; File = 'Utils\Expressions\ExpressionSimplifier.OppositeCoefficients.cs'; Old = '            && !ExpressionResourceBudget.UserCodeReachable
+            && !IsRelatedSumFactorPair(left, right);'; New = ';' },
+        @{ Id = 'M19-f3-test-before-guard'; Variant = 'p1'; File = 'Utils\Expressions\ExpressionSimplifier.OppositeCoefficients.cs'; Old = '        SimplificationMetadataStatistics? statistics = t_metadataStatistics;
+        if (ExpressionResourceBudget.UserCodeReachable)'; New = '        if (IsRelatedSumFactorPair(left, right)) return false;
+        SimplificationMetadataStatistics? statistics = t_metadataStatistics;
+        if (ExpressionResourceBudget.UserCodeReachable)' },
+        @{ Id = 'M20-group-signs-ignored'; Variant = 'p1'; File = 'Utils\Expressions\ExpressionSimplifier.BinaryFinishing.cs'; Old = '            return SharesBinaryFactor(first, node, pending, !firstIsNegative && !isNegative);'; New = '            return SharesBinaryFactor(first, node, pending, true);' }
     )
 }
