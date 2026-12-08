@@ -13228,6 +13228,477 @@ budget; historical).</li>
 <li>Reads of foreign metadata outside the algebraic relation and the classification (the historical public comparer, the rules'
 own reflection reads, the framework's validation at construction) are unchanged.</li>
 </ul>
+<h2 id="32-lone-negated-products-c1c2-mission-sign-c-audit-no-production-change">32. Lone negated products C1/C2 (mission SIGN-C, audit, no production change)</h2>
+<p>Mission of 2026-12-08, base <code>master</code> <code>5556049a</code> (#734 merged, checked against <code>origin/master</code>). The dual convention (§29) carries the
+sign of a product with an admitted coefficient in the coefficient whenever a sum collects it; a lone negation keeps its node
+(§29.12). The mission studied the absorption of that negation into the coefficient: <strong>C1</strong> <code>-(-2 * x)</code> gives <code>2 * x</code>, <strong>C2</strong>
+<code>-(c * x)</code> gives <code>(-c) * x</code> for both signs. Not to be confused with the C1/C2 admission missions of the Flatten chains. <strong>The
+production change is rejected</strong> (§28 of the brief: no new cycle, no new multi-pass case, no lost acquisition); the engine of
+this branch is <code>master</code>. The variants live in the audit commit <code>43846700</code> of the branch <code>exp/signc-variants</code>, pushed as an
+independent branch that is never to be merged; its directory <code>audit/signc</code> keeps the production candidate C2-F as a patch, the
+campaign drivers and their parameters, the comparison tools, the minimal reproductions, the compact results, and the way to rebuild
+C2-F on a future <code>master</code> (<code>audit/signc/README.md</code>). The full raw outputs (628 MB) stay on the audit workstation.</p>
+<h3 id="321-baseline">32.1 Baseline</h3>
+<p>Measured in a detached worktree of <code>5556049a</code> and checked again with the variant switch at <code>ref</code> (identical record by record):
+anomalies <code>terminate</code> 0, <code>inventory</code> 0, <code>converge</code> 54, <code>canon</code> 1, <code>comparer</code> 0, <code>diff</code> 1, <code>effects</code> 1, <code>s3</code> 1 (70,785 <code>converge</code>
+cases); stability free <code>fixed@2</code> 92, <code>fixed@3</code> 1, 52 L-3 cycles (46 of period 2, 6 of period 3); bound <code>fixed@2</code> 90, <code>fixed@3</code> 1,
+no cycle; <code>signs</code> 102 records, 0 anomaly, 82 free association-dependent placements, 0 bound, 28 distinct forms. The four <code>NaN</code>
+configurations and the permissive policy give the anomaly sets of §31. These are measured, not copied from #734.</p>
+<h3 id="322-reproductions-phase-b">32.2 Reproductions (phase B)</h3>
+<p><code>master</code>, free and bound alike, each a fixed point after one call (harness command <code>signc</code>, 65 templates of phases B and H):</p>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th><code>master</code></th>
+<th>C2-F</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-(-2 * x)</code>, <code>-(x * -2)</code>, <code>-2 * (-x)</code></td>
+<td><code>-(-2 * x)</code></td>
+<td><code>2 * x</code></td>
+</tr>
+<tr>
+<td><code>-(2 * x)</code>, <code>-(x * 2)</code></td>
+<td><code>-(2 * x)</code></td>
+<td><code>-2 * x</code></td>
+</tr>
+<tr>
+<td><code>-((-2 * x) - (2 * y))</code></td>
+<td><code>-(-2 * (x + y))</code></td>
+<td><code>2 * (x + y)</code></td>
+</tr>
+<tr>
+<td><code>(-2 * (x + y)) + (-2 * z)</code></td>
+<td><code>-(2 * (x + (y + z)))</code></td>
+<td><code>-2 * (x + (y + z))</code></td>
+</tr>
+<tr>
+<td><code>-(2 * (x - y))</code></td>
+<td><code>2 * ((0 - x) + y)</code> (F2)</td>
+<td>the same</td>
+</tr>
+<tr>
+<td><code>-(-2 * (x - y))</code></td>
+<td><code>-2 * ((0 - x) + y)</code> (F2)</td>
+<td>the same</td>
+</tr>
+<tr>
+<td><code>-(x * (2 * y))</code>, <code>-(2 * (x * y))</code></td>
+<td><code>-(2 * (x * y))</code></td>
+<td><code>-2 * (x * y)</code></td>
+</tr>
+<tr>
+<td><code>0 - (2 * x)</code>, <code>(1 - (2 * x)) - 1</code></td>
+<td><code>-2 * x</code> (dual)</td>
+<td>the same</td>
+</tr>
+<tr>
+<td><code>0 - (-2 * x)</code></td>
+<td><code>2 * x</code> (dual)</td>
+<td>the same</td>
+</tr>
+<tr>
+<td><code>w / -(2 * x)</code></td>
+<td><code>-(w / (2 * x))</code></td>
+<td><code>w / (-2 * x)</code></td>
+</tr>
+<tr>
+<td><code>(-(2 * x)) ^ 2</code>, <code>z ^ (-(2 * x))</code>, <code>sin(-(2 * x))</code></td>
+<td>negation kept inside</td>
+<td><code>-2 * x</code> inside</td>
+</tr>
+</tbody>
+</table>
+<p>Already resolved since #727 (DUAL, K/N/F): the subtracted forms (<code>0 - (2 * x)</code>, <code>0 - (-2 * x)</code>, <code>(1 - (2 * x)) - 1</code>) and the
+products of mixed sums (F2). Still present: every lone negation of a product with an admitted coefficient, whatever its source
+(source negation, <code>MultiplicationWithNegate</code>, <code>x * -1</code>, <code>BuildCanonicalProduct</code>, a factoring rule, a negated sum reduced to one
+product). Values: identical to the source on every sample except the signed zeros and the absorptions of the canonical sums (S3
+latitude, the same classes as <code>master</code>).</p>
+<h3 id="323-the-producers-of-lone-negations-phase-c">32.3 The producers of lone negations (phase C)</h3>
+<table>
+<thead>
+<tr>
+<th>Site</th>
+<th>Provenance</th>
+<th>Operand prepared</th>
+<th>Finalized after</th>
+<th>Collected by a sum</th>
+<th>F2</th>
+<th>F3</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>FinalizeExpression</code> of <code>Negate</code> (<code>TryFoldNegation</code>, N, F2)</td>
+<td>source, <code>0 - t</code> (<code>SubstractionWithZero</code>), <code>(-a) - b</code>, <code>-(a - b)</code></td>
+<td>yes</td>
+<td>—</td>
+<td>when a parent sums it</td>
+<td>yes</td>
+<td>through the parent</td>
+</tr>
+<tr>
+<td><code>BuildOrientedNegation</code></td>
+<td><code>MultiplicationWithNegate</code>, <code>x * -1</code>, <code>-1 * x</code>, <code>DivisionWithNegate</code>, <code>BuildCanonicalProduct</code> (negated factors), refused-chain finishing</td>
+<td>yes</td>
+<td>no (returned by the rule)</td>
+<td>when a parent sums it</td>
+<td>yes</td>
+<td>through the parent</td>
+</tr>
+<tr>
+<td><code>BuildNegation</code></td>
+<td><code>IsNegatedSum</code>, <code>NegateSubtractedSum</code>, factored coefficients of K (<code>IsSubtractedCoefficient</code>), <code>BuildOrientedFactoredProduct</code></td>
+<td>yes</td>
+<td>no</td>
+<td>rarely (a negated sum is a root or a factor)</td>
+<td>no</td>
+<td>no</td>
+</tr>
+</tbody>
+</table>
+<p><code>IsNegatedSum</code> and <code>NegateSubtractedSum</code> never hand a product with an admitted coefficient to <code>BuildNegation</code> (the dual convention
+has already moved its sign); the factored coefficient of K and <code>BuildOrientedFactoredProduct</code> can. Every site goes through
+<code>TryFoldNegation</code>, a static method shared by every simplifier, so a new case in it would reach the derived simplifiers (C2min
+below). The recognition is the one of DUAL (<code>TryFindDualCoefficient</code>, <code>TryNegateDirectCoefficient</code>, <code>IsDualCoefficient</code>,
+<code>TryNegateConstant</code>): a constant number of reads, opacity and provenance first, no walk; the admitted domain is unchanged.</p>
+<h3 id="324-variants-phases-f-g-h">32.4 Variants (phases F, G, H)</h3>
+<p>All in <code>exp/signc-variants</code>, selected per thread by <code>S5_SIGNC_VARIANT</code>; every variant reads back its switch, and a variant the
+checkout does not have fails the run (exit code 3).</p>
+<table>
+<thead>
+<tr>
+<th>Variant</th>
+<th>Placement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>REF</td>
+<td><code>master</code></td>
+</tr>
+<tr>
+<td>C1</td>
+<td>negative coefficients only, after N and F2, built-in simplifier only</td>
+</tr>
+<tr>
+<td>C2min</td>
+<td>both signs, a third case of <code>TryFoldNegation</code> (every site, every simplifier)</td>
+</tr>
+<tr>
+<td>C2-F</td>
+<td>both signs, after N and F2 at the three sites, built-in simplifier only (<code>StabilizesRebuiltForms</code>), user-code guard</td>
+</tr>
+<tr>
+<td>F-C2</td>
+<td>the same before F2</td>
+</tr>
+<tr>
+<td><code>+nodual</code></td>
+<td>the variant with <code>DualSignConventionDisabled</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Placement against F2.</strong> F2 orients <code>-(2 * (x - y))</code> as <code>2 * ((0 - x) + y)</code>, the form a sum gives <code>a - 2 * (x - y)</code>. C2min and F-C2
+absorb first and give <code>-2 * ((0 - y) + x)</code>, so <code>a + -(2 * (x - y))</code> and <code>a - 2 * (x - y)</code> give two forms (and <code>-(2 * (x - y))</code> free and
+bound differ by L-3), and <code>-(2 * (x - y)) + 2 * (z - y)</code>, factored as <code>2 * ((0 - x) + z)</code> on <code>master</code>, is left as two products. C2-F
+keeps F2's priority and agrees with it on every shape of phase H; it is the only placement that satisfies the measured
+interactions with F2. It remains a <strong>candidate architecture, not validated for production</strong>: §32.5 lists what it breaks today. C1 is partial (§25.5): <code>-(-(-2 * x))</code> keeps <code>-(2 * x)</code> where the
+other placements of the class give <code>-2 * x</code>.</p>
+<h3 id="325-convergence-and-canonicity-phases-j-k-u">32.5 Convergence and canonicity (phases J, K, U)</h3>
+<p>Each variant against REF, the anomaly sets compared record by record (70,785 <code>converge</code> cases, stability free and bound, <code>signs</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Variant</th>
+<th style="text-align: right;">First results changed</th>
+<th>New multi-pass</th>
+<th>New cycles</th>
+<th>Removed</th>
+<th><code>signs</code></th>
+<th>Other S5 anomalies</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C1</td>
+<td style="text-align: right;">113</td>
+<td>nested#3713 (free and bound)</td>
+<td>—</td>
+<td>—</td>
+<td>identical records</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>C2-F</td>
+<td style="text-align: right;">381</td>
+<td>nested#3713 (free and bound)</td>
+<td>gen#3759 (free, period 2)</td>
+<td>gen#821</td>
+<td>identical records</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>C2min</td>
+<td style="text-align: right;">388</td>
+<td>nested#3713, gen#3367 <code>fixed@2</code></td>
+<td>gen#3759</td>
+<td>gen#821, gen#3367 <code>fixed@3</code></td>
+<td>identical</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>F-C2</td>
+<td style="text-align: right;">388</td>
+<td>as C2min</td>
+<td>gen#3759</td>
+<td>as C2min</td>
+<td>identical</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>C2-F <code>+nodual</code></td>
+<td style="text-align: right;">473</td>
+<td>109 (the <code>0 - (c * t)</code> forms re-entered: <code>z</code>, <code>e</code>, <code>k</code>, <code>o</code> families, nested and generated cases)</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>C2 is therefore not coherent without the dual convention (expected: it is the dual convention applied to lone terms). Under C2-F
+the four <code>NaN</code> configurations (conservative, mathematical, mathematical with <code>TrustDeclarations</code>, aggressive) and the permissive
+policy give the same picture: the same two additions, gen#821 removed, every other anomaly set identical; gen#983 and gen#3391 stay
+fixed points (<code>NaN</code>), and no <code>NaN</code> decision changes. The <code>reference</code> campaign (C2-F against REF) classifies 379 changed <code>converge</code>
+results as fixed points and 2 as not fixed (nested#3713, gen#3759); <code>terminate</code> 331 / 3, <code>diff</code> 38 / 1, <code>effects</code> 25 / 1.</p>
+<p><strong>What C2-F improves.</strong> Of the 381 changed first results, 259 keep their size and 108 shrink; the changed results held 364 negation
+nodes on REF and 4 under C2-F. The lone forms of one value class become one form; nested#1470 and nested#1860 (two old residues of
+C2 in #727) are fixed points with the dual form.</p>
+<p><strong>What it breaks.</strong> 14 results grow:</p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>REF</th>
+<th>C2-F</th>
+<th>Mechanism</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>nested#3713</td>
+<td><code>0</code> (one call)</td>
+<td><code>2 * ((y * A) + (y * B))</code>, then <code>0</code></td>
+<td>P3</td>
+</tr>
+<tr>
+<td>nested#80, gen#442, gen#187, gen#821, gen#3891</td>
+<td>factored (<code>1E+300</code>, <code>1</code>, …)</td>
+<td><code>(-1E+300 * x) + (1E+300 * (1 + x))</code>, …</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>gen#1499, gen#2814, gen#3458</td>
+<td><code>(2 * (y * z)) / 0.5</code></td>
+<td><code>-((-2 * (y * z)) / 0.5)</code></td>
+<td>P2</td>
+</tr>
+<tr>
+<td>gen#3759</td>
+<td><code>-(-0.03125 + (z + (y + Q)))</code></td>
+<td>a flat sum whose <code>0 - z</code>, <code>0 - y</code> swap at every call</td>
+<td>P4</td>
+</tr>
+</tbody>
+</table>
+<p>10 existing Unit tests fail under C2-F (measured with the candidate in place): seven pin the lone forms (expectations a production
+change would keep on the historical engine), three protect invariants — <code>DualConvention_FactoredChainsConvergeInOneCall</code>
+(<code>1E+300 * (1 + x) + -(1E+300 * x)</code> is no longer factored), <code>Nested3674AndNested3002_AreFixedPointsOnMaster_AndFactorTheirCoefficient</code>
+(nested#3002 gives <code>(-2 * (2 + z)) + (2 * (x / (z * x)))</code>, P1) and <code>DerivedKeys_NeverAlterTheKeysOfTheirNode</code> (a result is no longer a fixed point).</p>
+<h3 id="326-old-residues-of-c1c2-phase-k">32.6 Old residues of C1/C2 (phase K)</h3>
+<table>
+<thead>
+<tr>
+<th>#727 residue</th>
+<th>REF (<code>5556049a</code>)</th>
+<th>C2-F</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>gen#3759 (C2 against V1)</td>
+<td>fixed point, negated sum</td>
+<td>free cycle</td>
+<td>P4, still present</td>
+</tr>
+<tr>
+<td>gen#3391 (<code>NaN</code> fold)</td>
+<td>fixed point</td>
+<td>fixed point</td>
+<td>resolved by NAN</td>
+</tr>
+<tr>
+<td>nested#1470, nested#1860</td>
+<td>fixed points, <code>-(2 * S)</code></td>
+<td>fixed points, <code>-2 * S</code></td>
+<td>resolved by DUAL + K/N/F</td>
+</tr>
+<tr>
+<td>gen#643, gen#402, gen#983, gen#2611, gen#699</td>
+<td>fixed points</td>
+<td>fixed points</td>
+<td>unchanged</td>
+</tr>
+<tr>
+<td>the 103 <code>C2 alone</code> residues of #727 (<code>-2 * x</code> against <code>0 - (2 * x)</code>)</td>
+<td>—</td>
+<td>absent</td>
+<td>resolved by DUAL (the sums carry the sign in the coefficient)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="327-the-four-mechanisms-each-a-class-that-already-exists-on-master">32.7 The four mechanisms (each a class that already exists on <code>master</code>)</h3>
+<p>Every residue of C2-F is a source whose negation node protected it from a mechanism that <code>master</code> already applies to the dual
+source of the same value. C2 does not create the mechanisms; it removes the negation that kept these sources out of them. The
+mission still refuses them (a new cycle and a lost acquisition are not acceptable because their mechanism exists elsewhere).</p>
+<ul>
+<li><strong>P1, opposite coefficients.</strong> <code>-(2 * x) + 2 * (1 + x)</code> gives <code>2</code> on <code>master</code> (<code>AdditionWithNegate</code> builds the difference
+<code>2 * (1 + x) - 2 * x</code>, which <code>SubstractionOfEqualsElements</code> factors), while <code>(-2 * x) + 2 * (1 + x)</code> stays unfactored: no binary
+rule relates <code>-c</code> and <code>c</code> in a sum (§29.2 item 4 restricted <code>TryAddOppositeProduct</code> to equal coefficients for this reason).
+Under C2 the negation is absorbed before the parent sees it, so the first source joins the second.</li>
+<li><strong>P2, quotient signs.</strong> <code>DivisionWithNegate</code> extracts the sign of a negation node only: <code>w / -(2 * x)</code> gives <code>-(w / (2 * x))</code>,
+<code>w / (-2 * x)</code> keeps it. A source <code>-(w / -(2 * x))</code> folded both negations on <code>master</code>; under C2 the inner one is absorbed first and
+<code>-(w / (-2 * x))</code> keeps two signs. A sign convention for quotients (carry a negative coefficient of a factor of the numerator or
+the divisor) is a separate change.</li>
+<li><strong>P3, factored coefficient sums.</strong> <code>AdditionOfEqualsElements</code> factors <code>(2 * (y * A)) + (2 * (y * B))</code> as <code>2 * ((y * A) + (y * B))</code>
+and leaves the common <code>y</code> to the next call: <code>(y - x) * (2 * y) + (x - y + 1) * (2 * y)</code> needs two calls on <code>master</code>, from both
+<code>2 * y</code> and <code>-(-2 * y)</code>. nested#3713 escaped it on <code>master</code> only because <code>-1 * (-2 * y)</code> stayed a negation and the constant
+<code>1E+300</code> let <code>SubstractionOfEqualsElements</code> cancel the terms; with <code>1000</code> instead of <code>1E+300</code>, <code>master</code> also needs two calls.</li>
+<li><strong>P4, L-3 next to a quotient by zero.</strong> <code>(((x ^ y) / 0) / (-1000 * x)) - (z - (0.03125 - y))</code> is a free cycle of period 2 on <code>master</code>
+(<code>0 - z</code> and <code>0 - y</code> tie and swap), a fixed point when bound. gen#3759 reached the negated-sum form instead (its divisor
+<code>1E+300 / (-1 / x)</code> gives <code>-(1E+300 * x)</code>); under C2 it reaches the dual one.</li>
+</ul>
+<h3 id="328-numeric-exactness-effects-security-complexity">32.8 Numeric exactness, effects, security, complexity</h3>
+<p>Not reached as production obligations (nothing is integrated); the properties of the candidate are those of DUAL (§29.5):
+<code>-(c * t)</code> and <code>(-c) * t</code> are the same ring element on <code>short</code>, <code>int</code>, <code>long</code> and the same bits on <code>float</code> and <code>double</code> (a <code>NaN</code>
+product keeping the sign and payload IEEE-754 leaves unspecified); the factor keeps its instance, its side and its single evaluation;
+the recognition reads no foreign metadata beyond <code>TryFindDualCoefficient</code>; the candidate declined under the user-code guard. The
+signc probe found no value difference beyond the S3 classes of <code>master</code> on its 130 cases. Mutations were not run (no mechanism is
+integrated); the user-call probes of OCE were not run on the variants (their thread does not apply the audit switch), so the user
+calls of C2-F are not measured.</p>
+<p><strong>Complexity (phases V, W).</strong> The 315 points of the complexity campaign (<code>measure</code>, limits lifted, deterministic counters): identical
+between <code>master</code>, REF and C2-F (visits, structural visits, comparer simplifications, rule applications, user calls, output size and
+the result text; none of them holds a lone negated product). DAG probes: the 40 points completed on both sides are identical; the
+others were stopped by the watchdog of one run on the loaded workstation. Families (<code>measure</code> and <code>profile</code>, sizes 4–32, 48 families,
+334 points): 292 identical (every historical family of the brief: <code>altsign</code>, <code>negcoef</code>, <code>negprodsum</code>, <code>sharedneg</code>, <code>negsum</code>, <code>subneg</code>,
+the <code>dual*</code> families but one, K/N/F, F3, <code>NaN</code>, <code>dagfactor</code>, <code>e</code>, <code>o</code>, <code>r</code>, <code>z</code>, <code>k</code>, <code>p</code>, <code>B</code>; <code>z16</code> = <code>k16</code> = 3,110 and <code>o10</code> = 1,395
+visits as in #734); <code>f3dag</code> 20 stopped by the watchdog on both sides. Changed:</p>
+<table>
+<thead>
+<tr>
+<th>Family</th>
+<th style="text-align: right;">n = 16 REF → C2-F</th>
+<th style="text-align: right;">n = 32 REF → C2-F</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dualfactored</code></td>
+<td style="text-align: right;">4,585 → 2,028</td>
+<td style="text-align: right;">27,057 → 10,692</td>
+<td>lower: the factoring rule's lone <code>-(2 * S)</code> no longer needs <code>TryAddOppositeProduct</code></td>
+</tr>
+<tr>
+<td><code>scneg</code>, <code>scalt</code></td>
+<td style="text-align: right;">568 → 505</td>
+<td style="text-align: right;">1,904 → 1,777</td>
+<td>lower, linear</td>
+</tr>
+<tr>
+<td><code>scnest</code></td>
+<td style="text-align: right;">107 → 51</td>
+<td style="text-align: right;">211 → 99</td>
+<td>lower, linear</td>
+</tr>
+<tr>
+<td><code>scshared</code></td>
+<td style="text-align: right;">145 → 153</td>
+<td style="text-align: right;">(comparer 296 → 266)</td>
+<td>+5 % visits at small sizes, fewer comparer simplifications</td>
+</tr>
+<tr>
+<td><code>scfactneg</code></td>
+<td style="text-align: right;">1,560 → 2,435</td>
+<td style="text-align: right;">5,224 → 14,843</td>
+<td><strong>higher and superlinear</strong> (×6.1 from 16 to 32 against ×3.3), and another term order</td>
+</tr>
+</tbody>
+</table>
+<p><code>scfactneg</code> (<code>x0/q + -(2*x1 + 2*y1) + -(2*x2 + 2*y2) + …</code>) is a sixth reason to wait for the prerequisites: the absorbed products
+<code>-2 * (x + y)</code> enter the refused chain as products with a coefficient, which every level factors again (the P1/P3 classes). No time
+or allocation is claimed: the workstation ran the variants in parallel.</p>
+<h3 id="329-prerequisites-and-recommendation">32.9 Prerequisites and recommendation</h3>
+<p>These four prerequisites are kept as they were arbitrated; none is started by this pull request.</p>
+<p>C2-F is the placement to integrate, after four separate changes (and a new measure of <code>scfactneg</code>), each measured on its own:</p>
+<ol>
+<li><strong>P1</strong> relate opposite admitted coefficients in a binary sum, so <code>(-c * u) + (c * v)</code> meets the factoring the difference meets
+(nested#80, gen#187, gen#442, gen#821, gen#3891, nested#3002, <code>DualConvention_FactoredChainsConvergeInOneCall</code>);</li>
+<li><strong>P2</strong> a sign convention for quotients whose dividend or divisor carries an admitted coefficient (gen#1499, gen#2814, gen#3458);</li>
+<li><strong>P3</strong> finish the factored coefficient sum of <code>AdditionOfEqualsElements</code> in the same call (nested#3713);</li>
+<li><strong>P4</strong> L-3, the ties of free parameters (gen#3759).</li>
+</ol>
+<p>Then measure C2-F against that base with the campaigns of this section; the acceptance criteria are those of the mission plus
+<code>ExpressionSimplifierNegatedProductTests</code>, whose prerequisite tests then change from pinned limits to the corrected behavior. C1 is
+not an alternative (partial), and neither is C2 without the dual convention. At that future integration:</p>
+<ul>
+<li>the user calls of OCE must be measured on C2-F (the 171 scenarios and the substitutability matrix): they were <strong>not measured</strong> in
+this mission, because the probes' thread does not apply the audit switch;</li>
+<li>every obligation of a production change applies in full (exactness on every admitted type, the effects and evaluation order,
+provenance and opacity, the user-code guard, derived simplifiers, mutations), the arguments of §32.8 being arguments, not proofs;</li>
+<li><code>scfactneg</code> is a complexity regression to examine again once P1 and P3 are corrected, before anything else;</li>
+<li>the historical campaigns do not show the absence of regression on the new families: the 315 complexity points hold no lone
+negated product and were identical by construction; only the <code>sc*</code> families and the reproductions of <code>signc</code> exercise C2.</li>
+</ul>
+<h3 id="3210-tests-and-harness">32.10 Tests and harness</h3>
+<ul>
+<li><code>ExpressionSimplifierNegatedProductTests</code> (Unit, <code>S5-Audit</code>, 7 cases, pin <code>master</code>): the lone negations kept, the subtracted
+products carrying their sign, F2 on mixed sums, and one test per prerequisite (P1 opposite coefficients factored only through a
+negation, P2 quotient signs, P3 the second call of factored coefficient sums with nested#3713's one-call escape, P4 the free cycle
+next to a quotient by zero, a fixed point when bound); each case free and bound, fixed points by strict structural comparison,
+values classified against the source (exact bits by default, the S3 latitude only where a test states it).</li>
+<li>Harness: the command <code>signc</code> (<code>Campaigns.SignC.cs</code>, <code>--templates &lt;file&gt;</code>), the switch <code>S5_SIGNC_VARIANT</code> (<code>ref</code> on any checkout;
+the other variants need <code>exp/signc-variants</code>, read back, exit code 3 otherwise; printed by <code>signs</code> and <code>reference</code>, and <code>reference</code>
+compares the variant with <code>ref</code>), the families <code>scneg</code>, <code>scalt</code>, <code>scmixsum</code>, <code>scfactneg</code>, <code>scnocoef</code>, <code>scshared</code>, <code>scnest</code>.</li>
+<li>Review (R2): the <code>reference</code> summary prints what it compares (the active variant, the reference variant, the state of the dual
+convention in each, the other selectors); <code>S5_SIGNC_VARIANT</code> together with <code>S5_SIGN_VARIANT</code> (both control the dual convention) or
+<code>S5_REFERENCE_SWITCH</code> (another comparison) is refused with exit code 3, as an absent or unknown variant is. Checked: <code>ref</code>, an
+available variant (on <code>exp/signc-variants</code>), an absent variant, an unknown one and both incompatible combinations.</li>
+<li>Review (R3): fixed points and cycles are decided by a strict structural comparison (<code>ExpressionComparer.StructuralEqualsRaw</code> and
+the formatted text), never <code>ExpressionComparer.Default</code>; the intermediate and final forms of P3 and both members of the P4 cycle
+are compared with their source (exact bits, two <code>NaN</code>, an infinity only against the same infinity; the S3 rounding latitude only
+for the reassociation of P3), on samples that reach an infinity and a <code>NaN</code>.</li>
+<li>Security count (R1): #734 reported 549, the tests discovered; this section reports 546, the tests passed. The suite is the same
+(this branch adds no Security test): 549 discovered in Release and in Debug, no filter, 546 passed, 3 not executed — the
+Authenticode tests reserved to other platforms (<code>HasValidAuthenticodeSignature_OnNonWindows_ThrowsPlatformNotSupportedException</code>,
+<code>TryCreate_ReturnsNull_OnNonWindowsPlatform</code>, <code>VerifyAuthenticodeSignature_OnNonWindows_ThrowsPlatformNotSupportedException</code>).
+Likewise Unit: 15,416 discovered (the 15,409 of #734 and the 7 cases of this branch), 15,415 passed, 1 not executed.</li>
+<li>Suites on this branch (no production code changed): Unit 15,415 passed in Release and in Debug (1 pre-existing not
+executed), Security 546 passed in Release and in Debug (3 pre-existing platform ignores), Functional 383 passed in Release and in
+Debug; release-warnings gate passed; the harness builds. The candidate C2-F (not kept) failed 10 Unit tests (32.5).</li>
+</ul>
+<h3 id="3211-remaining-limits">32.11 Remaining limits</h3>
+<ul>
+<li>L-11 (new in the S5 table): lone negated products keep their node while sums carry the sign in the coefficient, two forms per
+value class (<code>-(2 * x)</code> and <code>-2 * x</code>, <code>-(-2 * x)</code> and <code>2 * x</code>, <code>-(w / (2 * x))</code> and <code>w / (-2 * x)</code>).</li>
+<li>P1–P4 above, each pre-existing on <code>master</code> for the dual sources.</li>
+<li>L-3, the <code>-(sum)</code> residue of §17 and the merged monomials of a mixed sum (§29.12) are unchanged.</li>
+</ul>
 
 </article>
 
