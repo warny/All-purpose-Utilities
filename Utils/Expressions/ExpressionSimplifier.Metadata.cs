@@ -110,6 +110,12 @@ internal sealed class SimplificationMetadataStatistics
     /// </summary>
     public long DualSuspensions;
 
+    /// <summary>Negated products whose negation was absorbed into their admitted coefficient (mission SIGN-C).</summary>
+    public long NegatedProductsAbsorbed;
+
+    /// <summary>Negations of a product with an admitted coefficient kept because the operation can run user code (mission SIGN-C).</summary>
+    public long NegatedProductSuspensions;
+
     /// <summary>
     /// Walks of an input made to decide whether an operation can run user code (<c>ExpressionUserCodeReach</c>, review of mission
     /// DUAL): at most one per input of an operation chain that owns a decision.

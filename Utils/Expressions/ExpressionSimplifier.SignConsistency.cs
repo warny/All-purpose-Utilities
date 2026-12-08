@@ -534,7 +534,9 @@ public partial class ExpressionSimplifier
     {
         if (TryFoldNegation(operand, out Expression? folded)) return folded;
         if (TryOrientNegatedSum(operand, out Expression? sum)) return sum;
+        if (TryAbsorbNegatedProductAt("beforeF", operand, out Expression? before)) return before;
         if (TryOrientNegatedProduct(operand, out Expression? product)) return product;
+        if (TryAbsorbNegatedProductAt("afterF", operand, out Expression? after)) return after;
         return Expression.Negate(operand);
     }
 

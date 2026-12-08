@@ -28,6 +28,68 @@ public partial class ExpressionSimplifier
         set => t_dualSignConventionDisabled = value;
     }
 
+    /// <summary>AUDIT ONLY (mission SIGN-C): the experimental variant of the negated products, per thread.</summary>
+    [ThreadStatic]
+    private static string? t_negatedProductVariant;
+
+    /// <summary>AUDIT ONLY: whether the SIGN-C variant also runs with the dual convention off.</summary>
+    [ThreadStatic]
+    private static bool t_negatedProductVariantWithoutDual;
+
+    /// <summary>AUDIT ONLY (mission SIGN-C): <c>ref</c> (or <see langword="null"/>), <c>C1</c>, <c>C2min</c>, <c>C2F</c>, <c>FC2</c>.</summary>
+    internal static string? NegatedProductVariant
+    {
+        get => t_negatedProductVariant;
+        set => t_negatedProductVariant = value is null or "ref" or "C1" or "C2min" or "C2F" or "FC2" ? value : throw new ArgumentException("Unknown SIGN-C variant " + value);
+    }
+
+    /// <summary>AUDIT ONLY: whether the SIGN-C variant also runs with the dual convention off.</summary>
+    internal static bool NegatedProductVariantWithoutDual
+    {
+        get => t_negatedProductVariantWithoutDual;
+        set => t_negatedProductVariantWithoutDual = value;
+    }
+
+    /// <summary>AUDIT ONLY: whether the variant runs at the given placement.</summary>
+    /// <param name="placement"><c>min</c> (in TryFoldNegation), <c>beforeF</c>, <c>afterF</c>.</param>
+    /// <returns><see langword="true"/> when the variant runs there.</returns>
+    private static bool NegatedProductVariantAt(string placement) => (t_negatedProductVariant, placement) switch
+    {
+        ("C2min", "min") => true,
+        ("FC2", "beforeF") => true,
+        ("C2F" or "C1", "afterF") => true,
+        _ => false,
+    };
+
+    /// <summary>
+    /// AUDIT (mission SIGN-C): absorbs the ordinary negation of a product with an admitted direct coefficient into the coefficient,
+    /// <c>-(c * t)</c> giving <c>(-c) * t</c>.
+    /// </summary>
+    /// <param name="operand">The prepared operand of the negation.</param>
+    /// <param name="gated">Whether the derived simplifiers keep the historical negation.</param>
+    /// <param name="stabilizes">The value of <see cref="StabilizesRebuiltForms"/> for the caller.</param>
+    /// <param name="absorbed">Receives the product, or <see langword="null"/>.</param>
+    /// <returns><see langword="true"/> when the negation is absorbed.</returns>
+    private static bool TryAbsorbNegatedProduct(Expression operand, bool gated, bool stabilizes, [NotNullWhen(true)] out Expression? absorbed)
+    {
+        absorbed = null;
+        if (t_dualSignConventionDisabled && !t_negatedProductVariantWithoutDual) return false;
+        if (gated && !stabilizes) return false;
+        if (!TryFindDualCoefficient(operand, out _, out _, out ConstantExpression? coefficient)) return false;
+        if (t_negatedProductVariant == "C1" && !IsNegativeDualCoefficient(coefficient)) return false;
+        if (!TryNegateDirectCoefficient(operand, out BinaryExpression? negated)) return false;
+        SimplificationMetadataStatistics? statistics = t_metadataStatistics;
+        if (ExpressionResourceBudget.UserCodeReachable)
+        {
+            if (statistics is not null) statistics.NegatedProductSuspensions++;
+            return false;
+        }
+
+        if (statistics is not null) statistics.NegatedProductsAbsorbed++;
+        absorbed = negated;
+        return true;
+    }
+
     /// <summary>
     /// Applies the dual convention to the inert terms of an additive canonicalization: every subtracted product with an admitted
     /// direct coefficient <c>c</c> becomes the added product of the coefficient <c>-c</c>, <c>(-, c, f)</c> giving

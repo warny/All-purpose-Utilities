@@ -2984,12 +2984,22 @@ namespace Utils.Mathematics.Expressions
                 return oriented;
             }
 
+            if (e is UnaryExpression beforeF && IsOrdinaryUnaryNegate(beforeF) && TryAbsorbNegatedProductAt("beforeF", parameters[0], out Expression? absorbedBefore))
+            {
+                return absorbedBefore;
+            }
+
             // Mission K/N/F (F): the negation of a factored product of a sum holding both signs carries its sign in the sum.
             if (e is UnaryExpression negatedProduct
                 && IsOrdinaryUnaryNegate(negatedProduct)
                 && TryOrientNegatedProduct(parameters[0], out Expression? orientedProduct))
             {
                 return orientedProduct;
+            }
+
+            if (e is UnaryExpression afterF && IsOrdinaryUnaryNegate(afterF) && TryAbsorbNegatedProductAt("afterF", parameters[0], out Expression? absorbedAfter))
+            {
+                return absorbedAfter;
             }
 
             if (e is BinaryExpression binaryExpression)
@@ -4258,8 +4268,11 @@ namespace Utils.Mathematics.Expressions
         /// Custom, lifted and checked negations are never removed (<see cref="IsOrdinaryUnaryNegate(UnaryExpression)"/>).
         /// </para>
         /// </remarks>
-        private static Expression BuildNegation(Expression operand)
-            => TryFoldNegation(operand, out Expression? folded) ? folded : Expression.Negate(operand);
+        private Expression BuildNegation(Expression operand)
+            => TryFoldNegation(operand, out Expression? folded) ? folded
+                : TryAbsorbNegatedProductAt("beforeF", operand, out Expression? before) ? before
+                : TryAbsorbNegatedProductAt("afterF", operand, out Expression? after) ? after
+                : Expression.Negate(operand);
 
         /// <summary>
         /// The sign model shared by the finalization of an ordinary <c>Negate</c> node and <see cref="BuildNegation"/>: the
@@ -4295,10 +4308,24 @@ namespace Utils.Mathematics.Expressions
                 case ConstantExpression constant when TryNegateConstant(constant, out ConstantExpression? negated):
                     folded = negated;
                     return true;
+                case BinaryExpression when NegatedProductVariantAt("min") && TryAbsorbNegatedProduct(operand, gated: false, stabilizes: true, out Expression? absorbed):
+                    folded = absorbed;
+                    return true;
                 default:
                     folded = null;
                     return false;
             }
+        }
+
+        /// <summary>AUDIT (mission SIGN-C): the gated absorption at one placement of the experimental variant.</summary>
+        /// <param name="placement">The placement.</param>
+        /// <param name="operand">The operand of the negation.</param>
+        /// <param name="absorbed">Receives the product.</param>
+        /// <returns><see langword="true"/> when absorbed.</returns>
+        private bool TryAbsorbNegatedProductAt(string placement, Expression operand, [NotNullWhen(true)] out Expression? absorbed)
+        {
+            absorbed = null;
+            return NegatedProductVariantAt(placement) && TryAbsorbNegatedProduct(operand, gated: true, StabilizesRebuiltForms, out absorbed);
         }
 
         /// <summary>

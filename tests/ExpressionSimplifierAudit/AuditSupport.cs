@@ -521,6 +521,7 @@ internal static class Worker
                 // A variant that cannot be activated fails the run here (harness failure, exit code 3).
                 SignVariant.Apply();
                 KnfVariant.Apply();
+                NegatedProductVariantSwitch.Apply();
                 code = body();
             }
             catch (Exception exception)
@@ -839,5 +840,58 @@ internal static class Simplification
             scope?.Dispose();
             if (scope is not null && scope.UndeliveredEvents != 0) throw new InvalidOperationException("Trace events were dropped: " + scope.UndeliveredEvents);
         }
+    }
+}
+
+/// <summary>
+/// AUDIT ONLY (mission SIGN-C): the experimental variant of the negated products, read from <c>S5_SIGNC_VARIANT</c>
+/// (<c>ref</c>, <c>C1</c>, <c>C2min</c>, <c>C2F</c>, <c>FC2</c>, each optionally suffixed <c>+nodual</c>: the dual convention off and the
+/// variant kept). A variant the checkout cannot run fails the run (exit code 3); the switch must read back the value written.
+/// </summary>
+internal static class NegatedProductVariantSwitch
+{
+    /// <summary>The requested variant, or <see langword="null"/>.</summary>
+    public static readonly string? Name = Environment.GetEnvironmentVariable("S5_SIGNC_VARIANT") is { Length: > 0 } text ? text.Trim() : null;
+
+    /// <summary>Applies <see cref="Name"/> to the current thread.</summary>
+    public static void Apply()
+    {
+        if (Name is not null) Apply(Name);
+    }
+
+    /// <summary>Applies a variant to the current thread and verifies it.</summary>
+    /// <param name="name">The variant.</param>
+    public static void Apply(string name)
+    {
+        bool noDual = name.EndsWith("+nodual", StringComparison.Ordinal);
+        string variant = noDual ? name[..^"+nodual".Length] : name;
+        Type type = typeof(Utils.Mathematics.Expressions.ExpressionSimplifier);
+        PropertyInfo? property = type.GetProperty("NegatedProductVariant", BindingFlags.NonPublic | BindingFlags.Static);
+        PropertyInfo? withoutDual = type.GetProperty("NegatedProductVariantWithoutDual", BindingFlags.NonPublic | BindingFlags.Static);
+        PropertyInfo? dual = type.GetProperty("DualSignConventionDisabled", BindingFlags.NonPublic | BindingFlags.Static);
+        if (property is null || withoutDual is null || dual is null)
+        {
+            throw new InvalidOperationException("S5_SIGNC_VARIANT=" + name + " needs the SIGN-C audit switches, which this checkout does not have.");
+        }
+
+        property.SetValue(null, variant == "ref" ? null : variant);
+        withoutDual.SetValue(null, noDual);
+        dual.SetValue(null, noDual);
+        if (!Equals(property.GetValue(null), variant == "ref" ? null : variant) || !Equals(withoutDual.GetValue(null), noDual) || !Equals(dual.GetValue(null), noDual))
+        {
+            throw new InvalidOperationException("S5_SIGNC_VARIANT=" + name + ": the switches do not read back.");
+        }
+    }
+
+    /// <summary>Describes the effective variant of the current thread.</summary>
+    /// <returns>The description.</returns>
+    public static string Describe()
+    {
+        Type type = typeof(Utils.Mathematics.Expressions.ExpressionSimplifier);
+        PropertyInfo? property = type.GetProperty("NegatedProductVariant", BindingFlags.NonPublic | BindingFlags.Static);
+        PropertyInfo? withoutDual = type.GetProperty("NegatedProductVariantWithoutDual", BindingFlags.NonPublic | BindingFlags.Static);
+        PropertyInfo? dual = type.GetProperty("DualSignConventionDisabled", BindingFlags.NonPublic | BindingFlags.Static);
+        return "SIGN-C requested " + (Name ?? "(none)") + ", effective NegatedProductVariant=" + (property is null ? "absent" : property.GetValue(null) ?? "ref")
+            + " WithoutDual=" + (withoutDual?.GetValue(null) ?? "absent") + " DualSignConventionDisabled=" + (dual?.GetValue(null) ?? "absent");
     }
 }

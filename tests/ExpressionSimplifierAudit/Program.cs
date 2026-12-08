@@ -166,6 +166,8 @@ public static class Program
                     File.AppendAllText(Path.Combine(output, "dagprobe.jsonl"), line + Environment.NewLine, new UTF8Encoding(false));
                     return 0;
                 }, timeout, memory, (reason, current) => Abort(output, "dagprobe", reason, positional[0] + " " + positional[1]));
+            case "signc":
+                return Worker.Run(() => SignCProbe.Run(output, options.TryGetValue("templates", out string? extra) ? extra : null), timeout, memory, (reason, current) => Console.Error.WriteLine(reason + ": " + current));
             case "trace":
                 if (positional.Count < 1) return Fail("trace needs a template");
                 return Worker.Run(() => Trace(positional[0]), timeout, memory, (reason, current) => Console.Error.WriteLine(reason + ": " + current));
