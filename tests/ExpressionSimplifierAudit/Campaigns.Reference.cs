@@ -43,7 +43,7 @@ internal static partial class Campaigns
         }
 
         // The variant as the worker activated it, before the comparisons switch between it and ref.
-        string variant = SignVariant.Describe();
+        string variant = SignVariant.Describe() + "; " + NegatedProductVariantSwitch.Describe();
         var counts = new SortedDictionary<string, int>();
         foreach ((string corpus, string label, Expression tree) in ReferenceCases(options))
         {
@@ -90,12 +90,40 @@ internal static partial class Campaigns
 
         var summary = new StringBuilder("# Reference campaign\n\n")
             .Append("Sign variant: ").Append(variant).Append(".\n\nK/N/F variant: ").Append(KnfVariant.Describe()).Append(".\n\n")
-            .Append("Switch: ").Append(SignVariant.Name is null ? SuffixFinishingSwitch.Name : "the sign variant against ref")
-            .Append(". H: the finishing switched off; F: H simplified again with it switched off; branch: switched on.\n\n")
+            .Append(DescribeComparison())
+            .Append(" H: the reference; F: H simplified again with the reference; branch: the active configuration.\n\n")
             .Append("| Corpus and class | Cases |\n|---|---:|\n");
         foreach (KeyValuePair<string, int> pair in counts) summary.Append("| ").Append(pair.Key.Replace("|", " · ")).Append(" | ").Append(pair.Value).Append(" |\n");
         writer.Summary(summary.ToString());
         return writer.AnomalyCount;
+    }
+
+    /// <summary>
+    /// Describes what the campaign compares: the active configuration (branch), the reference (H, F), the state of the dual
+    /// convention in each, and the other selectors in effect (mission SIGN-C review R2: the switch of the latest mission is named
+    /// only when it is the one the campaign toggles).
+    /// </summary>
+    /// <returns>The description, one Markdown paragraph.</returns>
+    private static string DescribeComparison()
+    {
+        PropertyInfo? dual = typeof(ExpressionSimplifier).GetProperty("DualSignConventionDisabled", BindingFlags.NonPublic | BindingFlags.Static);
+        string reference = Environment.GetEnvironmentVariable("S5_REFERENCE_SWITCH") is { Length: > 0 } name ? name : "(none)";
+        string others = "S5_KNF_VARIANT=" + (KnfVariant.Name ?? "(none)") + ", S5_REFERENCE_SWITCH=" + reference;
+        if (NegatedProductVariantSwitch.Name is { } signc)
+        {
+            string dualState = signc.EndsWith("+nodual", StringComparison.Ordinal) ? "off" : "on";
+            return "Comparison: active variant S5_SIGNC_VARIANT=" + signc + " (dual convention " + dualState + ") against the reference variant "
+                + NegatedProductVariantSwitch.ReferenceName + " (dual convention " + dualState + "); other selectors: " + others + ".";
+        }
+
+        if (SignVariant.Name is { } sign)
+        {
+            return "Comparison: active sign variant S5_SIGN_VARIANT=" + sign + " against the reference variant ref (dual convention off); other selectors: " + others + ".";
+        }
+
+        string checkoutDual = dual is null ? "absent" : (bool)dual.GetValue(null)! ? "off" : "on";
+        return "Comparison: the checkout (branch, " + SuffixFinishingSwitch!.Name + " = false) against its reference (" + SuffixFinishingSwitch.Name + " = true); dual convention of the checkout: "
+            + checkoutDual + "; other selectors: " + others + ".";
     }
 
     /// <summary>Increments a counter.</summary>
@@ -109,6 +137,14 @@ internal static partial class Campaigns
     /// <returns>The result or the exception.</returns>
     private static (Expression? Result, Exception? Error) RunSuffix(Expression tree, bool disabled)
     {
+        // Mission SIGN-C (§32): a negated-product variant is compared with ref, the dual convention as the variant sets it.
+        if (NegatedProductVariantSwitch.Name is not null)
+        {
+            string requested = NegatedProductVariantSwitch.Name;
+            NegatedProductVariantSwitch.Apply(disabled ? NegatedProductVariantSwitch.ReferenceName! : requested);
+            return Simplification.Run(tree);
+        }
+
         // A sign variant (§25) is compared with the reference of every normalization off, whatever the switch.
         if (SignVariant.Name is not null)
         {

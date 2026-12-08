@@ -519,8 +519,10 @@ internal static class Worker
             try
             {
                 // A variant that cannot be activated fails the run here (harness failure, exit code 3).
+                NegatedProductVariantSwitch.CheckSelectors();
                 SignVariant.Apply();
                 KnfVariant.Apply();
+                NegatedProductVariantSwitch.Apply();
                 code = body();
             }
             catch (Exception exception)
@@ -839,5 +841,101 @@ internal static class Simplification
             scope?.Dispose();
             if (scope is not null && scope.UndeliveredEvents != 0) throw new InvalidOperationException("Trace events were dropped: " + scope.UndeliveredEvents);
         }
+    }
+}
+
+/// <summary>
+/// The negated-product variant of the campaigns (mission SIGN-C, <c>docs/expressions/SimplifierFlatten.md</c> §32), read from
+/// <c>S5_SIGNC_VARIANT</c>: <c>ref</c> (the engine as it is), <c>C1</c>, <c>C2min</c>, <c>C2F</c>, <c>FC2</c>, each optionally suffixed
+/// <c>+nodual</c> (the dual convention off, the variant kept).
+/// </summary>
+/// <remarks>
+/// The variants are not part of the engine: they live in the audit commit of branch <c>exp/signc-variants</c> (thread-static
+/// <c>NegatedProductVariant</c> and <c>NegatedProductVariantWithoutDual</c>). <c>ref</c> runs on any checkout (it only switches the
+/// dual convention when <c>+nodual</c> is asked and the checkout has that switch); any other variant needs the audit switches,
+/// writes and reads them back, and fails the run (harness failure, exit code 3) on a checkout without them, so a run never reports
+/// a variant it did not run. <see cref="Describe"/> prints the requested and the effective variant.
+/// </remarks>
+internal static class NegatedProductVariantSwitch
+{
+    /// <summary>The requested variant, or <see langword="null"/>.</summary>
+    public static readonly string? Name = Environment.GetEnvironmentVariable("S5_SIGNC_VARIANT") is { Length: > 0 } text ? text.Trim() : null;
+
+    /// <summary>Applies <see cref="Name"/> to the current thread.</summary>
+    public static void Apply()
+    {
+        if (Name is not null) Apply(Name);
+    }
+
+    /// <summary>
+    /// Refuses the selectors that control the same mechanisms as <c>S5_SIGNC_VARIANT</c>: <c>S5_SIGN_VARIANT</c> sets the dual
+    /// convention, which every SIGN-C variant sets too (<c>+nodual</c>), and <c>S5_REFERENCE_SWITCH</c> names the switch the
+    /// <c>reference</c> campaign toggles, which a SIGN-C variant replaces by its own comparison with <c>ref</c>. <c>S5_KNF_VARIANT</c>
+    /// controls N, F and F3, which no SIGN-C variant writes: it is allowed and printed.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">An incompatible selector is set together with <c>S5_SIGNC_VARIANT</c>.</exception>
+    public static void CheckSelectors()
+    {
+        if (Name is null) return;
+        if (SignVariant.Name is not null)
+        {
+            throw new InvalidOperationException("S5_SIGNC_VARIANT=" + Name + " and S5_SIGN_VARIANT=" + SignVariant.Name + " both control the dual convention (DualSignConventionDisabled); set only one.");
+        }
+
+        if (Environment.GetEnvironmentVariable("S5_REFERENCE_SWITCH") is { Length: > 0 } reference)
+        {
+            throw new InvalidOperationException("S5_SIGNC_VARIANT=" + Name + " compares the variant with ref; S5_REFERENCE_SWITCH=" + reference + " names another comparison; set only one.");
+        }
+    }
+
+    /// <summary>The variant the <c>reference</c> campaign compares <see cref="Name"/> with: <c>ref</c>, with the dual convention as the variant sets it.</summary>
+    /// <returns>The reference variant, or <see langword="null"/> when no variant is requested.</returns>
+    public static string? ReferenceName => Name is null ? null : Name.EndsWith("+nodual", StringComparison.Ordinal) ? "ref+nodual" : "ref";
+
+    /// <summary>Applies a variant to the current thread and verifies it.</summary>
+    /// <param name="name">The variant.</param>
+    public static void Apply(string name)
+    {
+        bool noDual = name.EndsWith("+nodual", StringComparison.Ordinal);
+        string variant = noDual ? name[..^"+nodual".Length] : name;
+        Type type = typeof(Utils.Mathematics.Expressions.ExpressionSimplifier);
+        PropertyInfo? property = type.GetProperty("NegatedProductVariant", BindingFlags.NonPublic | BindingFlags.Static);
+        PropertyInfo? withoutDual = type.GetProperty("NegatedProductVariantWithoutDual", BindingFlags.NonPublic | BindingFlags.Static);
+        PropertyInfo? dual = type.GetProperty("DualSignConventionDisabled", BindingFlags.NonPublic | BindingFlags.Static);
+        if (variant is not ("ref" or "C1" or "C2min" or "C2F" or "FC2")) throw new ArgumentException("Unknown S5_SIGNC_VARIANT: " + name);
+        if (property is null || withoutDual is null)
+        {
+            if (variant != "ref") throw new InvalidOperationException("S5_SIGNC_VARIANT=" + name + " needs the SIGN-C audit switches of branch exp/signc-variants, which this checkout does not have.");
+            if (noDual)
+            {
+                if (dual is null) throw new InvalidOperationException("S5_SIGNC_VARIANT=" + name + " needs ExpressionSimplifier.DualSignConventionDisabled, which this checkout does not have.");
+                dual.SetValue(null, true);
+                if (!Equals(dual.GetValue(null), true)) throw new InvalidOperationException("S5_SIGNC_VARIANT=" + name + ": the switch does not read back.");
+            }
+
+            return;
+        }
+
+        if (dual is null) throw new InvalidOperationException("S5_SIGNC_VARIANT=" + name + " needs ExpressionSimplifier.DualSignConventionDisabled, which this checkout does not have.");
+
+        property.SetValue(null, variant == "ref" ? null : variant);
+        withoutDual.SetValue(null, noDual);
+        dual.SetValue(null, noDual);
+        if (!Equals(property.GetValue(null), variant == "ref" ? null : variant) || !Equals(withoutDual.GetValue(null), noDual) || !Equals(dual.GetValue(null), noDual))
+        {
+            throw new InvalidOperationException("S5_SIGNC_VARIANT=" + name + ": the switches do not read back.");
+        }
+    }
+
+    /// <summary>Describes the effective variant of the current thread.</summary>
+    /// <returns>The description.</returns>
+    public static string Describe()
+    {
+        Type type = typeof(Utils.Mathematics.Expressions.ExpressionSimplifier);
+        PropertyInfo? property = type.GetProperty("NegatedProductVariant", BindingFlags.NonPublic | BindingFlags.Static);
+        PropertyInfo? withoutDual = type.GetProperty("NegatedProductVariantWithoutDual", BindingFlags.NonPublic | BindingFlags.Static);
+        PropertyInfo? dual = type.GetProperty("DualSignConventionDisabled", BindingFlags.NonPublic | BindingFlags.Static);
+        return "SIGN-C requested " + (Name ?? "(none)") + ", effective NegatedProductVariant=" + (property is null ? "absent" : property.GetValue(null) ?? "ref")
+            + " WithoutDual=" + (withoutDual?.GetValue(null) ?? "absent") + " DualSignConventionDisabled=" + (dual?.GetValue(null) ?? "absent");
     }
 }
