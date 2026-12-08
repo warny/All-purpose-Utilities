@@ -6178,3 +6178,47 @@ questions asked of a one-decision chain). Complexity campaign: 315 points identi
 higher. S5, the four `NaN` configurations and the permissive policy: anomaly sets and first results identical to `c481c588`; `signs`
 and `reference` identical; DAG probes identical on every point completed on both sides (`mdagnone 16` stopped by the watchdog on one
 side). Suites green in Debug and Release (Unit 15,409, Security 548, Functional 383); both harnesses and the three probes build.
+
+### 31.9 Final review (2026-12-08)
+
+**V1 — intermediate types of an array access: a defect, fixed.** `Expression.Block(Type, …)`, `Expression.Condition(…, Type)` (and a
+coalescing with a conversion) store an explicit type that may differ from the type of the child the chain follows; the framework
+accepts a hostile `Type` object there as long as it is assignable from the child's type (a `TypeDelegator` over `double[]` is). An
+array access over such a block computes its type with `GetElementType()` on the block's own (hostile) type. The memo of round 2
+decided the element-type risk from the type at the *end* of the chain (`double[]`, runtime), so the classification answered none and
+the walk then asked the hostile `GetElementType` (reproduced: the armed type threw from `Scan`, and from `TypeReadRisk` itself for the
+conditional). Fix (conservative, linear): an array access of a chain whose suffix reads no foreign object reads its operand's
+effective type, from the operand itself, never substituted by a child's, and reports foreign metadata when that object is foreign
+(`IsForeign` asks only `GetType()`); the flag `EndTypeForeign` is gone. The read is the framework's computation of the operand's type,
+O(depth) once per array access, the residual cost already documented (P9.3). Security test
+`ArrayAccess_OverAnExplicitlyTypedOperand_IsNeverAskedItsElementType`: block and conditional, resolution from the access directly and
+over an already memoized suffix, the classification under the three category sets, the algebraic relation; no armed call. Mutations
+M23, M28 and M29 now fail it as well.
+
+**V2 — `DecisionChainSteps`.** It counts the decisions inspected by the two searches of `Resolve` (answers already known, then own
+inputs); the recording of the answer (`Record`) and the separate search of `IsKnownPossible` are not counted. The bound 2d + 2 is a
+bound of these instrumented steps; a whole resolution stays O(d), with at most three passes over a chain of depth d (XML docs of the
+counter).
+
+**V3 — mutations.** 26 detected by assertions recorded in the test results; 1 (M31, recursive `IsKnownPossible`) detected by a stack
+overflow of the test host, identified in the mutated method by the run log; 0 surviving; M15 not applicable. A general handling of
+aborted runs in `mutres.py` is deferred (an aborted run is not counted as detected automatically).
+
+**V4 — validation after the fix (`01042ecf`).** Probes identical (0 wrong of 207, 171 / 171 call scenarios identical, 0 user `Equals`
+in algebraic decisions over opaque constants, adversarial identical). Families: 144 points identical to round 2 (`e32` 23,480, `o10`
+1,395, `r16` 5,475, `z16` 3,110 visits; median allocation ratio 1.000). Complexity: 315 points identical to round 2; against `master`
+279 identical, 26 lower, 0 higher. S5 and the four `NaN` / permissive configurations: anomaly sets and first results identical
+(70,785 cases); `signs` and `reference` identical. DAG probes: identical on every point completed on both sides; `mdagnone 16` is
+complete on both sides this time (1,703,946 / 1,441,957 visits, identical); `mdaglong 8` was stopped by the watchdog in the loaded
+run and, rerun alone, is identical (66,588 / 17,216,183). Targeted mutations M22–M24, M28, M29 detected. Suites Debug and Release:
+Unit 15,409, Security 549, Functional 383, 0 failure; release-warnings gate and both harnesses build.
+
+**Residual limits (accepted at merge).**
+
+- The framework computes the derived `Expression.Type` of a block, a conditional, a coalescing or an array access by recursing over
+  the same chain: O(depth) per read, bounded by the validated depth, paid by every consumer (the public comparer too).
+- The structural comparison of DAGs follows occurrences, not distinct nodes (exponential in sharing, bounded by the structural
+  budget; historical).
+- The historical public comparer keeps its exponential behaviors (its preliminary simplification and its occurrence walk).
+- Reads of foreign metadata outside the algebraic relation and the classification (the historical public comparer, the rules'
+  own reflection reads, the framework's validation at construction) are unchanged.

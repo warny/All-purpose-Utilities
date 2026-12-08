@@ -703,3 +703,8 @@ or a block over a foreign call); a nested public operation shared an enclosing d
 for the absence of another in inputs it had never classified. The audit of the computed types, the contract of the decisions per
 category (a decision of its own for every nested operation with inputs, linked to the enclosing one), the new reproductions, the
 23 of 23 detected mutations and the unchanged measurements are recorded there.
+
+The final review (SimplifierFlatten §31.9) found that an array access over a block or a conditional typed explicitly with a hostile
+type object asked that object its element type: the risk is now decided from the operand's effective type, read once its own chain is
+known safe. It also records the domain of `DecisionChainSteps`, the classification of the mutations (26 by assertions, 1 by a stack
+overflow, none surviving) and the residual limits accepted at merge.
