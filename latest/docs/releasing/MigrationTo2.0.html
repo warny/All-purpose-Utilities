@@ -501,6 +501,18 @@ code while simplifying and keeps its resource limits.</li>
 <code>AggressiveSimplification</code> keeps its contract. A power is never folded (<code>NaN ^ 0</code> is <code>1</code>).</li>
 </ul>
 <p><a id="omy-utils-fonts-2"></a></p>
+<h2 id="expression-engine-factored-coefficients-finished-in-one-call-mission-sign-p3">Expression engine: factored coefficients finished in one call (mission SIGN-P3)</h2>
+<p>Behavior change of the built-in <code>ExpressionSimplifier</code>; no public signature and no option changed.</p>
+<ul>
+<li>When a binary factoring builds a coefficient whose two terms are products sharing a further factor, that factor is extracted in the
+same call: <code>2 * (z * (1 + x)) - 2 * (z * x)</code> gives <code>2 * z</code> and <code>(2 * (y * (a + b))) + (2 * (y * (c + d)))</code> gives
+<code>2 * (y * (a + (b + (c + d))))</code>. A first call used to return the partially factored form (<code>2 * ((0 - (z * x)) + (z * (1 + x)))</code>) and
+only a second call reached the result. Code that compares the result of one call structurally may see the finished form, which is the
+form the second call already gave.</li>
+<li>Built-in simplifier only, inert operands only, <code>short</code>, <code>int</code>, <code>long</code>, <code>float</code>, <code>double</code> (never <code>decimal</code>), coefficient pairs of at
+most 32 nodes and at most four nested factors; pairs of opposite sum factors are left to the F3 merge, and operations that can run user
+code keep the previous result. Values are those of the previous second call (the same factoring).</li>
+</ul>
 <h2 id="expression-engine-opposite-coefficients-factored-mission-sign-p1">Expression engine: opposite coefficients factored (mission SIGN-P1)</h2>
 <p>Behavior change of the built-in <code>ExpressionSimplifier</code>; no public signature and no option changed.</p>
 <ul>
