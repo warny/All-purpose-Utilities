@@ -97,21 +97,18 @@ public partial class ExpressionSimplifier
                 if (key.CompareTo(groupKey) != 0) continue;
 
                 // Two parameters are the same base when they are the same object (the comparer's own fast path): no comparison.
-                if (groupBase is ParameterExpression && factorBase is ParameterExpression)
-                {
-                    if (!ReferenceEquals(groupBase, factorBase)) continue;
-                }
-                else
-                {
-                    // The guard is read before the first comparison only: a product without a candidate pair walks nothing.
-                    if (!guardRead)
-                    {
-                        if (ExpressionResourceBudget.UserCodeReachable) return false;
-                        guardRead = true;
-                    }
+                bool parameters = groupBase is ParameterExpression && factorBase is ParameterExpression;
+                if (parameters && !ReferenceEquals(groupBase, factorBase)) continue;
 
-                    if (!ExpressionComparer.RuleCandidatesEqual(groupBase, factorBase)) continue;
+                // The guard is read at the first candidate pair only: a product without one walks nothing. A merge in an operation
+                // that may run user code is left to the binary rule of a later call, whose comparisons the historical engine made.
+                if (!guardRead)
+                {
+                    if (ExpressionResourceBudget.UserCodeReachable) return false;
+                    guardRead = true;
                 }
+
+                if (!parameters && !ExpressionComparer.RuleCandidatesEqual(groupBase, factorBase)) continue;
 
                 exponents.Add(exponent);
                 absorbed.Add(index);

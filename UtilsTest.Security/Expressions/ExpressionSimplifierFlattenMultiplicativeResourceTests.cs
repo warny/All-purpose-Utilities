@@ -1,0 +1,112 @@
+using System;
+using System.Linq.Expressions;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Utils.Expressions;
+using Utils.Mathematics.Expressions;
+using static UtilsTest.Security.Expressions.ExpressionResourceTestTrees;
+
+namespace UtilsTest.Security.Expressions;
+
+/// <summary>
+/// Resource invariants of mission FLATTEN-MULT (<c>docs/expressions/SimplifierFlatten.md</c> §36): the equal-base merge of the
+/// canonical product compares a bounded number of factors, the source order of a rewritten <c>(-a) + s</c> leaves no state behind
+/// after a refusal, and deep inputs of both shapes end with a result or a controlled refusal on a 256 KiB stack.
+/// </summary>
+[TestClass]
+public class ExpressionSimplifierFlattenMultiplicativeResourceTests
+{
+    /// <summary>The stack size of the worker threads.</summary>
+    private const int SmallStack = 256 * 1024;
+
+    /// <summary>The maximum duration of a worker thread.</summary>
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(120);
+
+    private static readonly ParameterExpression X = Expression.Parameter(typeof(double), "x");
+    private static readonly ParameterExpression Y = Expression.Parameter(typeof(double), "y");
+    private static readonly ParameterExpression Z = Expression.Parameter(typeof(double), "z");
+    private static readonly ParameterExpression W = Expression.Parameter(typeof(double), "w");
+
+    /// <summary>Formats with the engine's safe formatter.</summary>
+    /// <param name="expression">The expression.</param>
+    /// <returns>The text.</returns>
+    private static string Text(Expression expression) => ExpressionTraceFormatter.Format(expression);
+
+    /// <summary>
+    /// The merge compares the bases of at most <see cref="ExpressionSimplifier.EqualBaseMergeMaxFactors"/> factors (its comparisons
+    /// are quadratic in the factor count): one factor above the bound, the product keeps the historical canonicalization; at the
+    /// bound it is merged.
+    /// </summary>
+    [TestMethod]
+    public void EqualBaseMerge_IsBoundedByTheFactorCount()
+    {
+        static Expression Product(int factors)
+        {
+            Expression product = Expression.Multiply(X, X);
+            for (int index = 2; index < factors; index++) product = Expression.Multiply(product, Expression.Parameter(typeof(double), "p" + index));
+            return product;
+        }
+
+        int bound = ExpressionSimplifier.EqualBaseMergeMaxFactors;
+        Assert.IsTrue(Text(new ExpressionSimplifier().Simplify(Product(bound))).Contains("x ** 2", StringComparison.Ordinal), "at the bound: merged");
+        Assert.IsFalse(Text(new ExpressionSimplifier().Simplify(Product(bound + 1))).Contains("x ** 2", StringComparison.Ordinal), "above the bound: kept");
+    }
+
+    /// <summary>
+    /// A refusal raised while the marked difference is transformed (a structural budget too small for the comparisons) leaves no
+    /// mark behind: the next simplification on the same thread gives the result of a fresh thread.
+    /// </summary>
+    [TestMethod]
+    public void LeadingSubtrahendMark_DoesNotLeakAfterARefusal()
+    {
+        Expression source = Expression.Add(Expression.Subtract(Expression.Constant(0.0), X),
+            Expression.Add(Expression.Subtract(Expression.Constant(0.0), Y), Expression.Divide(Z, W)));
+        string expected = Text(new ExpressionSimplifier().Simplify(source));
+
+        bool refused = false;
+        for (int visits = 1; visits < 400 && !refused; visits++)
+        {
+            try
+            {
+                new ExpressionSimplifier(ExpressionResourceLimits.Default with { MaxTransformVisits = visits }).Simplify(source);
+            }
+            catch (ExpressionResourceLimitException)
+            {
+                refused = true;
+                Assert.AreEqual(expected, Text(new ExpressionSimplifier().Simplify(source)), $"after a refusal at {visits} visits");
+            }
+        }
+
+        Assert.IsTrue(refused, "a refusal was expected under a small transformation budget");
+    }
+
+    /// <summary>
+    /// Deep inputs on a 256 KiB thread without limits: a product of 3,000 factors of one base and a sum of 3,000 tied subtracted
+    /// parameters ended by a quotient give a result or a controlled refusal, never a crash.
+    /// </summary>
+    [TestMethod]
+    public void DeepInputs_EndWithAResultOrAControlledRefusal()
+    {
+        Expression product = X;
+        for (int index = 0; index < 3_000; index++) product = Expression.Multiply(product, X);
+
+        Expression sum = Expression.Divide(Z, W);
+        for (int index = 0; index < 3_000; index++) sum = Expression.Add(Expression.Subtract(Expression.Constant(0.0), Expression.Parameter(typeof(double), "t" + index)), sum);
+
+        foreach (Expression source in new[] { product, sum })
+        {
+            RunOnThread(() =>
+            {
+                try
+                {
+                    Assert.IsNotNull(new ExpressionSimplifier(ExpressionResourceLimits.Unlimited).Simplify(source));
+                }
+                catch (ExpressionResourceLimitException)
+                {
+                }
+                catch (InsufficientExecutionStackException)
+                {
+                }
+            }, SmallStack, Timeout);
+        }
+    }
+}
