@@ -49,6 +49,7 @@ public class ExpressionSimplifierFlattenMultiplicativeResourceTests
         }
 
         int bound = ExpressionSimplifier.EqualBaseMergeMaxFactors;
+        Assert.IsTrue(HoldsPower(new ExpressionSimplifier().Simplify(Product(bound - 1))), "below the bound: merged");
         Assert.IsTrue(HoldsPower(new ExpressionSimplifier().Simplify(Product(bound))), "at the bound: merged");
         Assert.IsFalse(HoldsPower(new ExpressionSimplifier().Simplify(Product(bound + 1))), "above the bound: kept");
     }
@@ -124,4 +125,39 @@ public class ExpressionSimplifierFlattenMultiplicativeResourceTests
             }, SmallStack, Timeout);
         }
     }
-}
+
+    /// <summary>
+    /// A refusal raised during the tail merge (a structural budget just too small for the keys and comparisons of the merge, or a
+    /// transformation budget too small for the merged power) is the controlled resource refusal, never another exception or a
+    /// partial result, and leaves nothing behind: the next simplification on the same thread gives the result of a fresh one.
+    /// </summary>
+    [TestMethod]
+    public void TailMerge_RefusalIsControlledAndLeavesNothingBehind()
+    {
+        Expression source = Expression.Divide(Expression.Multiply(Y, X), Expression.Divide(Expression.Constant(3.0), Expression.Power(X, Expression.Constant(2.0))));
+        string expected = Text(new ExpressionSimplifier().Simplify(source));
+        Assert.AreEqual("(y * (x ** 3)) / 3", expected);
+
+        foreach (bool structural in new[] { true, false })
+        {
+            int refusals = 0;
+            for (long budget = 1; budget < 600; budget++)
+            {
+                ExpressionResourceLimits limits = structural
+                    ? ExpressionResourceLimits.Default with { MaxStructuralVisits = budget }
+                    : ExpressionResourceLimits.Default with { MaxTransformVisits = budget };
+                try
+                {
+                    Assert.AreEqual(expected, Text(new ExpressionSimplifier(limits).Simplify(source)), $"budget {budget}: partial result");
+                    break;
+                }
+                catch (ExpressionResourceLimitException)
+                {
+                    refusals++;
+                    Assert.AreEqual(expected, Text(new ExpressionSimplifier().Simplify(source)), $"after a refusal at {budget}");
+                }
+            }
+
+            Assert.IsTrue(refusals > 0, structural ? "structural budget never refused" : "transformation budget never refused");
+        }
+    }}

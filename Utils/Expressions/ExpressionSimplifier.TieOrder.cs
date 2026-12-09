@@ -11,9 +11,9 @@ namespace Utils.Mathematics.Expressions;
 public partial class ExpressionSimplifier
 {
     /// <summary>
-    /// The mark of the difference whose finalization collects the subtrahend first, set by
+    /// The prepared node of the difference whose finalization collects the subtrahend first, set by
     /// <see cref="TransformKeepingLeadingSubtrahend"/> or <see cref="TransformCoreKeepingLeadingSubtrahend"/> while they transform
-    /// that difference, and consumed by the first finalization of a subtraction of exactly its two prepared operands.
+    /// that difference, and consumed by the finalization of that very node.
     /// </summary>
     [System.ThreadStatic]
     private static LeadingSubtrahend? t_leadingSubtrahend;
@@ -34,57 +34,27 @@ public partial class ExpressionSimplifier
     private static bool t_leadingSubtrahendOrderDisabled;
 
     /// <summary>
-    /// The operands of a marked difference <c>s - a</c>. This type only holds data (and records the prepared operands the
-    /// transformation of the difference builds).
+    /// The mark of a difference <c>s - a</c>: the prepared node its transformation finalizes, known at once (prepared operands) or
+    /// recorded by the probe of the transformer when the transformation prepares it. This type only holds data.
     /// </summary>
     private sealed class LeadingSubtrahend
     {
-        /// <summary>Creates a mark whose prepared operands are known.</summary>
-        /// <param name="minuend">The prepared <c>s</c>.</param>
-        /// <param name="subtrahend">The prepared <c>a</c>.</param>
-        public LeadingSubtrahend(Expression minuend, Expression subtrahend)
-        {
-            Minuend = minuend;
-            Subtrahend = subtrahend;
-        }
+        /// <summary>Creates a mark of a node rebuilt by the caller.</summary>
+        /// <param name="node">The prepared node.</param>
+        public LeadingSubtrahend(BinaryExpression node) => Node = node;
 
-        /// <summary>Creates a mark whose operands the transformation still has to prepare.</summary>
-        /// <param name="difference">The raw difference.</param>
-        public LeadingSubtrahend(BinaryExpression difference)
-        {
-            RawMinuend = difference.Left;
-            RawSubtrahend = difference.Right;
-        }
+        /// <summary>Creates a mark whose node the transformation records through <paramref name="probe"/>.</summary>
+        /// <param name="probe">The probe of the raw difference.</param>
+        public LeadingSubtrahend(PreparedBinaryProbe probe) => Probe = probe;
 
-        /// <summary>
-        /// Gets whether the mark comes from the re-preparing path, whose operands are not proven inert arithmetic: its order is
-        /// applied only when no user code is reachable in the operation.
-        /// </summary>
-        public bool RequiresUserCodeGuard => RawMinuend is not null;
+        /// <summary>The node rebuilt by the caller, or <see langword="null"/> for a probed mark.</summary>
+        private BinaryExpression? Node { get; }
 
-        /// <summary>The raw <c>s</c>, whose preparation is recorded; <see langword="null"/> when the prepared one is given.</summary>
-        public Expression? RawMinuend { get; }
+        /// <summary>The probe of the raw difference, or <see langword="null"/> for a rebuilt node.</summary>
+        private PreparedBinaryProbe? Probe { get; }
 
-        /// <summary>The raw <c>a</c>, whose preparation is recorded; <see langword="null"/> when the prepared one is given.</summary>
-        public Expression? RawSubtrahend { get; }
-
-        /// <summary>The prepared <c>s</c>, once known.</summary>
-        public Expression? Minuend { get; private set; }
-
-        /// <summary>The prepared <c>a</c>, once known.</summary>
-        public Expression? Subtrahend { get; private set; }
-
-        /// <summary>
-        /// Records the preparation of a raw operand of the difference. The operands of the difference are prepared last, after
-        /// any occurrence of the same objects inside <c>s</c> (a shared node), so the last record is the operand's own.
-        /// </summary>
-        /// <param name="raw">The expression <see cref="PrepareExpression"/> received.</param>
-        /// <param name="prepared">What it returns.</param>
-        public void Capture(Expression raw, Expression prepared)
-        {
-            if (ReferenceEquals(raw, RawMinuend)) Minuend = prepared;
-            else if (ReferenceEquals(raw, RawSubtrahend)) Subtrahend = prepared;
-        }
+        /// <summary>Gets the prepared node of the difference, once known.</summary>
+        public BinaryExpression? Prepared => Node ?? Probe?.Prepared;
     }
 
     /// <summary>
@@ -110,26 +80,35 @@ public partial class ExpressionSimplifier
     /// <para>
     /// <b>What it changes.</b> Only the order of the collected terms, before the same canonicalization: the same terms, signs,
     /// merges and groupings, the same evaluations (no operand is prepared, compared or evaluated in addition, the subtraction rules
-    /// run as before), and a different form only when two terms tie (the stable sort is otherwise the same). This path is reached
-    /// with prepared operands only, that is for the exact built-in type, outside any lambda and on inert arithmetic
-    /// (<see cref="EqualsKeepingSimplifiedForms"/>).
+    /// run as before), and a different form only when two terms tie (the stable sort is otherwise the same).
     /// </para>
     /// <para>
-    /// <b>Scope of the mark.</b> The mark is the pair of prepared operand objects: only the finalization of a subtraction of these
-    /// two very objects reads it, and it consumes it. A nested treatment that rebuilds the difference with the same two objects
-    /// is the same difference, for which the source order is the right one too; the previous mark is restored in
-    /// <see langword="finally"/>, so nested rewrites never see the mark of an enclosing one.
+    /// <b>Identity of the mark (review of #739, R1).</b> The node is rebuilt here (<see cref="ExpressionTransformer.CopyBinaryExpression"/>,
+    /// as <see cref="ExpressionTransformer.TransformCoreWithPreparedOperands"/> rebuilds it) and given to the transformation with
+    /// <see cref="ExpressionTransformer.TransformCoreWithPreparedNode"/>: the mark is that object, which only this transformation
+    /// receives, so only its own finalization can consume it; a rule that rewrites the difference finalizes other nodes, which keep
+    /// the historical order. The previous mark is restored in <see langword="finally"/>, so nested rewrites, refusals and exceptions
+    /// leave nothing behind.
+    /// </para>
+    /// <para>
+    /// <b>Conditions.</b> This path is reached with prepared operands only, that is for the exact built-in type, outside any lambda
+    /// and on inert arithmetic (<see cref="EqualsKeepingSimplifiedForms"/>). Like the re-preparing path, the order is applied only
+    /// when no user code is reachable in the operation (review of #739, R2): the collection order decides the order in which the
+    /// canonicalization of the enclosing sum keys, groups and compares the terms, so an operation that may run user code keeps the
+    /// historical sequence of those calls (mission DUAL, decision of PR #732).
     /// </para>
     /// </remarks>
     private Expression TransformKeepingLeadingSubtrahend(BinaryExpression difference, Expression minuend, Expression subtrahend)
     {
         if (t_leadingSubtrahendOrderDisabled) return TransformCoreWithPreparedOperands(difference, minuend, subtrahend);
 
+        ExpressionResourceBudget.EnsureStack();
+        BinaryExpression node = CopyBinaryExpression(difference, minuend, subtrahend);
         LeadingSubtrahend? previous = t_leadingSubtrahend;
-        t_leadingSubtrahend = new LeadingSubtrahend(minuend, subtrahend);
+        t_leadingSubtrahend = new LeadingSubtrahend(node);
         try
         {
-            return TransformCoreWithPreparedOperands(difference, minuend, subtrahend);
+            return TransformCoreWithPreparedNode(difference, node);
         }
         finally
         {
@@ -145,26 +124,25 @@ public partial class ExpressionSimplifier
     /// <returns>The result of <see cref="ExpressionTransformer.TransformCore(Expression)"/> on the difference.</returns>
     /// <remarks>
     /// <para>
-    /// The transformation prepares <c>s</c>, then <c>a</c>, through <see cref="PrepareExpression"/>, which records their
-    /// prepared forms in the mark; the finalization then recognizes the two objects as above. Nothing else is prepared,
-    /// compared or evaluated.
+    /// The raw difference is a fresh object, watched by the probe of the transformer
+    /// (<see cref="ExpressionTransformer.WatchPreparedBinary"/>): the preparation of that object records the node it builds, which
+    /// is the node the finalization receives. Nothing else is prepared, compared or evaluated. A chain Flatten admits is
+    /// canonicalized by its rule, without preparing the difference as a node: the mark is then unused and released, the historical
+    /// order kept.
     /// </para>
     /// <para>
     /// <b>Conditions.</b> The built-in type only (<see cref="StabilizesRebuiltForms"/>: a derived simplifier keeps its own order, the
     /// level by level references of the tests follow the built-in type), and only when no user code is reachable in the operation
-    /// (<see cref="ExpressionResourceBudget.UserCodeReachable"/>, read only when the marked difference is finalized): the collection order
-    /// decides the order in which the canonicalization keys, groups and compares the terms, so an operation that may run a
-    /// user <see cref="object.Equals(object?)"/> keeps the historical order of those calls (mission DUAL, review decision kept by
-    /// the owner). A chain Flatten admits is canonicalized by its rule, not by the finalization: the mark is then left unused and
-    /// released, the historical order kept.
+    /// (<see cref="ExpressionResourceBudget.UserCodeReachable"/>, read only when the marked difference is finalized).
     /// </para>
     /// </remarks>
     private Expression TransformCoreKeepingLeadingSubtrahend(BinaryExpression difference)
     {
         if (t_leadingSubtrahendOrderDisabled || !StabilizesRebuiltForms) return TransformCore(difference);
 
+        PreparedBinaryProbe probe = WatchPreparedBinary(difference, out PreparedBinaryProbe? previousProbe);
         LeadingSubtrahend? previous = t_leadingSubtrahend;
-        t_leadingSubtrahend = new LeadingSubtrahend(difference);
+        t_leadingSubtrahend = new LeadingSubtrahend(probe);
         try
         {
             return TransformCore(difference);
@@ -172,25 +150,23 @@ public partial class ExpressionSimplifier
         finally
         {
             t_leadingSubtrahend = previous;
+            RestorePreparedBinaryProbe(previousProbe);
         }
     }
 
     /// <summary>
-    /// Tells whether the finalization of a subtraction of <paramref name="left"/> and <paramref name="right"/> is the marked
-    /// difference, and consumes the mark when it is.
+    /// Tells whether <paramref name="node"/> is the prepared node of the marked difference, and consumes the mark when it is.
     /// </summary>
-    /// <param name="nodeType">The node type of the finalized additive node.</param>
-    /// <param name="left">Its prepared left operand.</param>
-    /// <param name="right">Its prepared right operand.</param>
+    /// <param name="node">The finalized additive node.</param>
     /// <returns><see langword="true"/> when the subtrahend is collected first.</returns>
-    private static bool ConsumeLeadingSubtrahend(ExpressionType nodeType, Expression left, Expression right)
+    private static bool ConsumeLeadingSubtrahend(BinaryExpression node)
     {
-        if (nodeType != ExpressionType.Subtract || t_leadingSubtrahend is not { } mark) return false;
-        if (mark.Minuend is null || !ReferenceEquals(mark.Minuend, left) || !ReferenceEquals(mark.Subtrahend, right)) return false;
+        if (node.NodeType != ExpressionType.Subtract || t_leadingSubtrahend is not { } mark) return false;
+        if (!ReferenceEquals(mark.Prepared, node)) return false;
         t_leadingSubtrahend = null;
 
-        // The guard is read only here, when the order would change: a mark of the re-preparing path may hold user code.
-        return !mark.RequiresUserCodeGuard || !ExpressionResourceBudget.UserCodeReachable;
+        // The guard is read only here, when the order would change (both paths, review of #739, R2).
+        return !ExpressionResourceBudget.UserCodeReachable;
     }
 
     /// <summary>

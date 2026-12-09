@@ -68,8 +68,9 @@ public partial class ExpressionSimplifier
     /// compares them, once their canonical keys are equal (a necessary condition for two prepared bases, so a product without a
     /// candidate pair reads neither the guard nor the comparer; a pair the keys separate is left to the next call, as before). The merge declines when user code is reachable in the operation
     /// (<see cref="ExpressionResourceBudget.UserCodeReachable"/>, read at the first candidate pair only), so an operation that may
-    /// run a user <see cref="object.Equals(object?)"/> keeps the historical comparisons (mission DUAL, decision kept by the owner),
-    /// and when a merged power folds to a non-finite constant (the <c>NaN</c> policies decide such constants elsewhere).
+    /// run a user <see cref="object.Equals(object?)"/> keeps the historical comparisons (mission DUAL, decision kept by the owner). A
+    /// merged power that folds to a non-finite constant is kept, as the next call kept it: its caller folds the constants again and
+    /// absorbs a <c>NaN</c> under the policy, as the canonicalization of the next call did (review of #739, R4).
     /// </para>
     /// </remarks>
     /// <param name="scopes">The lexical scope snapshot of the canonicalization, for the canonical keys of the bases.</param>
@@ -100,11 +101,10 @@ public partial class ExpressionSimplifier
                 guardRead = true;
             }
 
-            if (!parameters && !ExpressionComparer.RuleCandidatesEqual(previousBase, mergedBase)) break;
+            if (!parameters && !MultiplicationBasesEqual(previousBase, mergedBase)) break;
 
             // The rule on the node previous * merged (its left and right operands): TransformCore(b ** TransformCore(e1 + e2)).
-            Expression power = TransformCore(Expression.Power(previousBase, TransformCore(Expression.Add(SplitPower(previous).Exponent, SplitPower(merged).Exponent))));
-            if (power is ConstantExpression { Value: double value } && !double.IsFinite(value)) break;
+            Expression power = BuildMergedPower(previousBase, SplitPower(previous).Exponent, SplitPower(merged).Exponent);
             merged = power;
             first--;
         }
@@ -116,6 +116,43 @@ public partial class ExpressionSimplifier
         return true;
     }
 
+    /// <summary>
+    /// Compares two bases of factors as <see cref="MultiplicationOfEqualsElements(BinaryExpression, Expression, Expression)"/>
+    /// compares them: <see cref="ExpressionComparer.RuleCandidatesEqual"/>, attributed to
+    /// <see cref="ExpressionComparer.ComparisonOrigin.Multiplication"/> while a diagnostic capture is active. Shared by the rule and
+    /// the tail merge of the canonical product (review of #739, R3 and R5).
+    /// </summary>
+    /// <param name="left">The base of the left factor.</param>
+    /// <param name="right">The base of the right factor.</param>
+    /// <returns><see langword="true"/> when the bases are equal for the rule.</returns>
+    private static bool MultiplicationBasesEqual(Expression left, Expression right)
+    {
+        if (!ExpressionComparer.IsDiagnosticCaptureActive) return ExpressionComparer.RuleCandidatesEqual(left, right);
+
+        ExpressionComparer.ComparisonOrigin previousOrigin = ExpressionComparer.CurrentComparisonOrigin;
+        ExpressionComparer.CurrentComparisonOrigin = ExpressionComparer.ComparisonOrigin.Multiplication;
+        try
+        {
+            return ExpressionComparer.RuleCandidatesEqual(left, right);
+        }
+        finally
+        {
+            ExpressionComparer.CurrentComparisonOrigin = previousOrigin;
+        }
+    }
+
+    /// <summary>
+    /// The merged power of two factors of one base, as <see cref="MultiplicationOfEqualsElements(BinaryExpression, Expression,
+    /// Expression)"/> builds it: <c>TransformCore(b ** TransformCore(e1 + e2))</c>. Shared by the rule and the tail merge (review of
+    /// #739, R3); each caller keeps its own admission (the rule: ordinary product, a <see cref="double"/> base; the tail merge: the
+    /// conditions of <see cref="MergeEqualBaseTail"/>).
+    /// </summary>
+    /// <param name="factorBase">The common base (a <see cref="double"/>).</param>
+    /// <param name="leftExponent">The exponent of the left factor.</param>
+    /// <param name="rightExponent">The exponent of the right factor.</param>
+    /// <returns>The transformed power.</returns>
+    private Expression BuildMergedPower(Expression factorBase, Expression leftExponent, Expression rightExponent)
+        => TransformCore(Expression.Power(factorBase, TransformCore(Expression.Add(leftExponent, rightExponent))));
     /// <summary>The base <see cref="SplitPower"/> returns, without building the implicit exponent.</summary>
     /// <param name="factor">The factor.</param>
     /// <returns>The left operand of an ordinary power, otherwise the factor.</returns>

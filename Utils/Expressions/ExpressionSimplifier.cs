@@ -601,11 +601,7 @@ namespace Utils.Mathematics.Expressions
                 return null;
             }
 
-            Expression prepared = FoldNaNOperand(TransformCore(e));
-
-            // Mission FLATTEN-MULT (L-3): the prepared operands of a marked difference are recorded (a field read otherwise).
-            if (t_leadingSubtrahend is { } mark) mark.Capture(e, prepared);
-            return prepared;
+            return FoldNaNOperand(TransformCore(e));
         }
 
         /// <summary>
@@ -2722,66 +2718,18 @@ namespace Utils.Mathematics.Expressions
         {
             if (!IsOrdinaryBinaryArithmetic(e)) return null;
 
-            Expression leftleft;
-            Expression leftright;
-            if (left is BinaryExpression leftPower && leftPower.NodeType == ExpressionType.Power && IsOrdinaryBinaryArithmetic(leftPower))
-            {
-                leftleft = leftPower.Left;
-                leftright = leftPower.Right;
-            }
-            else
-            {
-                leftleft = left;
-                leftright = Expression.Constant(Convert.ChangeType(1, left.Type));
-            }
+            // Mission FLATTEN-MULT (review of #739, R3): the decomposition, the comparison and the construction are shared with the
+            // tail merge of the canonical product (MergeEqualBaseTail), which keeps its own admission.
+            (Expression leftleft, Expression leftright) = SplitPower(left);
+            (Expression rightleft, Expression rightright) = SplitPower(right);
+            if (!MultiplicationBasesEqual(leftleft, rightleft)) return null;
 
-            Expression rightleft;
-            Expression rightright;
-            if (right is BinaryExpression rightPower && rightPower.NodeType == ExpressionType.Power && IsOrdinaryBinaryArithmetic(rightPower))
-            {
-                rightleft = rightPower.Left;
-                rightright = rightPower.Right;
-            }
-            else
-            {
-                rightleft = right;
-                rightright = Expression.Constant(Convert.ChangeType(1, right.Type));
-            }
+            // Expression.Power only resolves to Math.Pow(double,double); for other
+            // numeric types it throws. Skip the x^(a+b) rewrite in that case so
+            // the expression stays as repeated multiplications, which all handlers support.
+            if (leftleft.Type != typeof(double)) return null;
 
-            bool equalBases;
-            if (ExpressionComparer.IsDiagnosticCaptureActive)
-            {
-                ExpressionComparer.ComparisonOrigin previousOrigin = ExpressionComparer.CurrentComparisonOrigin;
-                ExpressionComparer.CurrentComparisonOrigin = ExpressionComparer.ComparisonOrigin.Multiplication;
-                try
-                {
-                    equalBases = ExpressionComparer.RuleCandidatesEqual(leftleft, rightleft);
-                }
-                finally
-                {
-                    ExpressionComparer.CurrentComparisonOrigin = previousOrigin;
-                }
-            }
-            else
-            {
-                equalBases = ExpressionComparer.RuleCandidatesEqual(leftleft, rightleft);
-            }
-
-            if (equalBases)
-            {
-                // Expression.Power only resolves to Math.Pow(double,double); for other
-                // numeric types it throws. Skip the x^(a+b) rewrite in that case so
-                // the expression stays as repeated multiplications, which all handlers support.
-                if (leftleft.Type != typeof(double)) return null;
-
-                return TransformCore(
-                    Expression.Power(
-                        leftleft,
-                        TransformCore(Expression.Add(leftright, rightright))
-                    )
-                );
-            }
-            return null;
+            return BuildMergedPower(leftleft, leftright, rightright);
         }
 
         /// <summary>
@@ -3044,7 +2992,7 @@ namespace Utils.Mathematics.Expressions
                     && CanCanonicalizeCommutativeBinary(binaryExpression)
                     && CanonicalizesOperator(binaryExpression))
                 {
-                    return ConsumeLeadingSubtrahend(binaryExpression.NodeType, parameters[0], parameters[1])
+                    return ConsumeLeadingSubtrahend(binaryExpression)
                         ? CanonicalizeAdditiveExpressionSubtrahendFirst(parameters[0], parameters[1], binaryExpression.Type)
                         : CanonicalizeAdditiveExpression(binaryExpression.NodeType, parameters[0], parameters[1], binaryExpression.Type);
                 }
@@ -3641,6 +3589,10 @@ namespace Utils.Mathematics.Expressions
                 while (MergeEqualBaseTail(orderedFactors, scopes))
                 {
                     if (NormalizeProductFactors(orderedFactors)) negated = !negated;
+
+                    // Review of #739, R4: the constants folded again may be NaN (an infinite coefficient times a merged power that
+                    // underflowed to zero), which the canonicalization of the next call absorbed under the policy: absorbed the same way.
+                    if (TryAbsorbMultiplicativeNaN(orderedFactors, null, out Expression? absorbedAfterMerge)) return absorbedAfterMerge;
                     orderedFactors = ExpressionResourceBudget.ToSortedList(orderedFactors
                         .OrderBy(factor => GetCanonicalKey(factor, scopes, storeKeys)));
                     if (orderedFactors.Count >= count) break;

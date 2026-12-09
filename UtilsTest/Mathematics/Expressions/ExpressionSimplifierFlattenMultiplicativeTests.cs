@@ -522,4 +522,290 @@ public class ExpressionSimplifierFlattenMultiplicativeTests
         AssertOneCall(Add(Mul(K(5), W), Sub(Mul(K(2), quotient()), Mul(K(2), quotient()))), "5 * w");
         AssertOneCall(Sub(Mul(K(5), W), Sub(Mul(K(2), quotient()), Mul(K(2), quotient()))), "5 * w");
     }
-}
+
+    // ---------------------------------------------------------------- Review of #739 (R1, R2, R4, R5)
+
+    /// <summary>The policies the review checks: the default one, each NaN folding mode, trust, aggressive and permissive.</summary>
+    private static readonly ExpressionSimplifierOptions[] Policies =
+    [
+        ExpressionSimplifierOptions.Default,
+        new() { NaNFoldingMode = ExpressionNaNFoldingMode.Mathematical },
+        new() { NaNFoldingMode = ExpressionNaNFoldingMode.Aggressive },
+        new() { TrustPolicy = ExpressionTrustPolicy.TrustDeclarations },
+        new() { AggressiveSimplification = true },
+        new() { TrustPolicy = ExpressionTrustPolicy.TrustDeclarations, AggressiveSimplification = true, ExceptionPreservation = ExpressionExceptionPreservation.None },
+    ];
+
+    /// <summary>
+    /// The historical fixed point under <paramref name="options"/>, both corrections off, after at most eight calls.
+    /// </summary>
+    /// <param name="source">The source.</param>
+    /// <param name="options">The policy.</param>
+    /// <returns>The historical fixed point.</returns>
+    private static Expression HistoricalFixedPoint(Expression source, ExpressionSimplifierOptions options)
+    {
+        ExpressionSimplifier.EqualBaseFactorMergeDisabled = true;
+        ExpressionSimplifier.LeadingSubtrahendOrderDisabled = true;
+        try
+        {
+            var simplifier = new ExpressionSimplifier { Options = options };
+            Expression current = simplifier.Simplify(source);
+            for (int call = 0; call < 8; call++)
+            {
+                Expression next = simplifier.Simplify(current);
+                if (StrictlyEqual(current, next)) return current;
+                current = next;
+            }
+
+            Assert.Fail("no historical fixed point for " + Text(source));
+            return current;
+        }
+        finally
+        {
+            ExpressionSimplifier.EqualBaseFactorMergeDisabled = false;
+            ExpressionSimplifier.LeadingSubtrahendOrderDisabled = false;
+        }
+    }
+
+    /// <summary>
+    /// R4: a merged power whose constants, folded again with a coefficient, give a non-finite or <c>NaN</c> constant (an infinite
+    /// coefficient times a power that underflows to zero, a large coefficient times a merged power that folds to a large constant, a
+    /// merge to <c>x ** 0</c>) is absorbed as the canonicalization of the next call absorbed it: under every policy, the first call
+    /// gives the historical fixed point, which is itself a fixed point.
+    /// </summary>
+    [TestMethod]
+    public void MergedPowers_FoldedAgain_FollowTheNaNPolicy()
+    {
+        Expression[] sources =
+        [
+            Mul(Div(K(1), K(0)), Mul(Y, Mul(Pow(K(0.5), X), Pow(K(0.5), Sub(K(2000), X))))),
+            Mul(K(1e10), Mul(Y, Mul(Pow(K(1e300), X), Pow(K(1e300), Sub(K(1), X))))),
+            Mul(K(0), Mul(Y, Mul(Pow(K(1e300), X), Pow(K(1e300), Sub(K(2), X))))),
+            Mul(K(double.NaN), Mul(Y, Mul(X, Pow(X, K(-1))))),
+            Mul(K(2), Mul(Y, Mul(X, Pow(X, K(-1))))),
+            // The tail merge itself meets the constants (the factors come from two operands, so no binary rule merges them first).
+            Mul(Mul(Div(K(1), K(0)), Pow(K(0.5), X)), Mul(Y, Pow(K(0.5), Sub(K(2000), X)))),
+            Mul(Mul(K(1e300), Pow(K(1e300), X)), Mul(Y, Pow(K(1e300), Sub(K(1), X)))),
+            Mul(Mul(K(0), Pow(K(1e300), X)), Mul(Y, Pow(K(1e300), Sub(K(2), X)))),
+        ];
+        foreach (ExpressionSimplifierOptions options in Policies)
+        {
+            var simplifier = new ExpressionSimplifier { Options = options };
+            foreach (Expression source in sources)
+            {
+                Expression once = simplifier.Simplify(source);
+                Expression expected = HistoricalFixedPoint(source, options);
+                Assert.IsTrue(StrictlyEqual(expected, once), $"{Text(source)} under {options}: {Text(once)} instead of {Text(expected)}");
+                Assert.IsTrue(StrictlyEqual(once, simplifier.Simplify(once)), $"not a fixed point under {options}: {Text(once)}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// R1: the mark of a rewritten <c>(-a) + s</c> is the prepared node of that transformation. Shared operands (a DAG whose
+    /// differences hold the same objects several times), nested rewrites (a tied sum inside the operand of another one) and a
+    /// simplification started again on the same thread give the results of fresh, independent simplifications: each nested sum is
+    /// the fixed point of its own source order.
+    /// </summary>
+    [TestMethod]
+    public void LeadingSubtrahendMark_IsTheNodeOfItsTransformation()
+    {
+        Expression tied = Add(Sub(K(0), X), Add(Sub(K(0), Y), Div(Z, W)));
+        Expression swapped = Add(Sub(K(0), Y), Add(Sub(K(0), X), Div(Z, W)));
+        Expression[] sources =
+        [
+            Mul(tied, tied),
+            Add(tied, Mul(K(2), tied)),
+            Call(nameof(double.Sin), Add(Sub(K(0), Y), Add(Sub(K(0), X), Call(nameof(double.Sin), tied)))),
+            Add(Sub(K(0), X), Add(Sub(K(0), Y), Div(tied, swapped))),
+            Div(tied, swapped),
+            // A subtraction Flatten refuses, finalized inside s while the mark of the enclosing difference is active.
+            Add(Sub(K(0), X), Add(Sub(K(0), Y), Call(nameof(double.Sin), Sub(Pow(Z, W), A)))),
+            Add(Sub(K(0), Y), Add(Sub(K(0), X), Call(nameof(double.Sin), Sub(Pow(Z, W), A)))),
+        ];
+        foreach (Expression source in sources)
+        {
+            Expression once = S(source);
+            Assert.IsTrue(StrictlyEqual(once, S(once)), "not a fixed point: " + Text(once));
+            AssertSameValues(source, once);
+
+            // Started again on the same thread, from inside nothing: the same result.
+            Assert.IsTrue(StrictlyEqual(once, S(source)), "a second simplification on the same thread differs: " + Text(source));
+        }
+
+        // The sub-sums keep their own source order, never the one of an enclosing mark.
+        Assert.AreEqual("(0 - x) + ((0 - y) + (z / w))", Text(S(tied)));
+        Assert.AreEqual("(0 - y) + ((0 - x) + (z / w))", Text(S(swapped)));
+        string quotient = Text(S(Div(tied, swapped)));
+        Assert.IsTrue(quotient.IndexOf("(0 - x) + ((0 - y)", StringComparison.Ordinal) >= 0 && quotient.IndexOf("(0 - y) + ((0 - x)", StringComparison.Ordinal) >= 0, quotient);
+    }
+
+    /// <summary>
+    /// R2: the order of the prepared path changes nothing in the user calls of an enclosing expression. The tied sums sit beside a
+    /// logging user call (and beside an opaque value whose equality logs), and the evaluation log (calls, order, arguments), the
+    /// exceptions of the compiled results are those of the historical engine and the values agree within the S3 latitude of a reordered sum; when user code is reachable in the
+    /// operation, the result itself is the historical one.
+    /// </summary>
+    [TestMethod]
+    public void EnclosingUserCalls_AreThoseOfTheHistoricalEngine()
+    {
+        Expression tied = Add(Sub(K(0), X), Add(Sub(K(0), Y), Div(Z, W)));
+        System.Reflection.MethodInfo log = typeof(UserLog).GetMethod(nameof(UserLog.Record))!;
+        Expression Logged(Expression argument) => Expression.Call(log, argument);
+        Expression equalityCarrier = Expression.Call(typeof(Math).GetMethod(nameof(Math.Truncate), [typeof(double)])!,
+            Expression.Coalesce(Expression.TypeAs(Expression.Constant(new LoggingEquality(), typeof(object)), typeof(double?)), K(1)));
+        Expression[] sources =
+        [
+            Add(Logged(X), tied),
+            Add(tied, Logged(Add(Sub(K(0), X), Add(Sub(K(0), Y), Div(Z, W))))),
+            Mul(Logged(Y), Add(tied, Logged(Z))),
+            Add(Mul(K(2), tied), Mul(equalityCarrier, tied)),
+            Div(Logged(Div(tied, W)), Sub(tied, Logged(X))),
+        ];
+        foreach (Expression source in sources)
+        {
+            LoggingEquality.Calls = 0;
+            Expression current = S(source);
+            int currentEqualityCalls = LoggingEquality.Calls;
+            LoggingEquality.Calls = 0;
+            Expression historical;
+            ExpressionSimplifier.LeadingSubtrahendOrderDisabled = true;
+            try
+            {
+                historical = S(source);
+            }
+            finally
+            {
+                ExpressionSimplifier.LeadingSubtrahendOrderDisabled = false;
+            }
+
+            Assert.AreEqual(LoggingEquality.Calls, currentEqualityCalls, "user equality calls during the simplification of " + Text(source));
+            foreach (double[] sample in Samples)
+            {
+                (string currentLog, string currentValue) = Evaluate(current, sample);
+                (string historicalLog, string historicalValue) = Evaluate(historical, sample);
+                Assert.AreEqual(historicalLog, currentLog, "evaluation log of " + Text(source));
+                Assert.IsTrue(SameOutcome(historicalValue, currentValue), "value or exception of " + Text(source) + ": " + currentValue + " against " + historicalValue);
+            }
+        }
+    }
+
+    /// <summary>Compiles a result over <see cref="Parameters"/> and evaluates it, returning the user log and the value or exception.</summary>
+    /// <param name="result">The simplified tree.</param>
+    /// <param name="sample">The values of the parameters.</param>
+    /// <returns>The log and the value (or the exception type).</returns>
+    private static (string Log, string Value) Evaluate(Expression result, double[] sample)
+    {
+        Delegate compiled = Expression.Lambda(Body(result), Parameters).Compile();
+        UserLog.Entries.Clear();
+        string value;
+        try
+        {
+            value = ((double)compiled.DynamicInvoke(sample.Cast<object>().ToArray())!).ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        }
+        catch (System.Reflection.TargetInvocationException exception)
+        {
+            value = exception.InnerException!.GetType().Name;
+        }
+
+        return (string.Join(",", UserLog.Entries), value);
+    }
+
+/// <summary>
+    /// Compares two outcomes of <see cref="Evaluate"/>: the same exception type, or two values equal bit for bit, both <c>NaN</c>, or
+    /// within the S3 latitude of a reordered sum (a relative 1e-12): the tie order changes the order of the terms of a sum.
+    /// </summary>
+    /// <param name="expected">The historical outcome.</param>
+    /// <param name="actual">The outcome of the branch.</param>
+    /// <returns><see langword="true"/> when they agree.</returns>
+    private static bool SameOutcome(string expected, string actual)
+    {
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        if (!double.TryParse(expected, System.Globalization.NumberStyles.Float, culture, out double e)
+            || !double.TryParse(actual, System.Globalization.NumberStyles.Float, culture, out double a))
+        {
+            return expected == actual;
+        }
+
+        return BitConverter.DoubleToInt64Bits(e) == BitConverter.DoubleToInt64Bits(a) || double.IsNaN(e) && double.IsNaN(a)
+            || double.IsFinite(e) && double.IsFinite(a) && Math.Abs(e - a) <= 1e-12 * Math.Max(Math.Abs(e), Math.Abs(a));
+    }
+
+    /// <summary>A logging user call: records its argument and returns it.</summary>
+    public static class UserLog
+    {
+        /// <summary>The recorded arguments, in call order.</summary>
+        public static readonly List<double> Entries = [];
+
+        /// <summary>Records <paramref name="value"/>.</summary>
+        /// <param name="value">The argument.</param>
+        /// <returns><paramref name="value"/>.</returns>
+        public static double Record(double value)
+        {
+            Entries.Add(value);
+            return value;
+        }
+    }
+
+    /// <summary>An opaque value whose equality is user code and counts its calls (the comparer may call it).</summary>
+    private sealed class LoggingEquality
+    {
+        /// <summary>The number of calls of <see cref="Equals(object?)"/> and <see cref="GetHashCode"/>.</summary>
+        public static int Calls;
+
+        /// <inheritdoc/>
+        public override bool Equals(object? obj)
+        {
+            Calls++;
+            return ReferenceEquals(this, obj);
+        }
+
+        /// <inheritdoc/>
+        public override int GetHashCode()
+        {
+            Calls++;
+            return 7;
+        }
+    }
+
+    /// <summary>
+    /// R5: the comparisons of the tail merge are attributed to <see cref="ExpressionComparer.ComparisonOrigin.Multiplication"/>, as
+    /// those of the binary rule whose decomposition, comparison and construction it shares: on a product of a composite base, every
+    /// comparison the simplification records has that origin, with the merge as without it, and the merge adds the comparisons of the
+    /// tail only.
+    /// </summary>
+    [TestMethod]
+    public void TailMergeComparisons_AreAttributedToTheMultiplication()
+    {
+        Expression Sum() => Add(X, Mul(Z, K(1)));
+        Expression source = Div(Mul(Y, Sum()), Div(K(3), Pow(Sum(), K(2))));
+        int Count(bool disabled, out Expression result)
+        {
+            ExpressionSimplifier.EqualBaseFactorMergeDisabled = disabled;
+            int count;
+            ExpressionComparer.BeginDiagnosticCapture();
+            try
+            {
+                result = S(source);
+            }
+            finally
+            {
+                IReadOnlyList<ExpressionComparer.ComparisonDiagnosticEvent> events = ExpressionComparer.EndDiagnosticCapture();
+                ExpressionSimplifier.EqualBaseFactorMergeDisabled = false;
+                foreach (ExpressionComparer.ComparisonDiagnosticEvent comparison in events)
+                {
+                    Assert.AreEqual(ExpressionComparer.ComparisonOrigin.Multiplication, comparison.Origin, "disabled = " + disabled);
+                }
+
+                count = events.Count;
+            }
+
+            return count;
+        }
+
+        int historical = Count(true, out Expression unmerged);
+        int merged = Count(false, out Expression result);
+        Assert.AreEqual("(y * ((x + z) * ((x + z) ** 2))) / 3", Text(unmerged));
+        Assert.AreEqual("(y * ((x + z) ** 3)) / 3", Text(result));
+        Assert.IsTrue(merged > historical && merged <= historical + 4, $"{historical} comparisons without the merge, {merged} with it");
+    }}

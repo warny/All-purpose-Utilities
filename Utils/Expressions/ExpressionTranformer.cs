@@ -1077,15 +1077,14 @@ public abstract partial class ExpressionTransformer
     /// </summary>
     /// <param name="trace">The tracing state of the operation.</param>
     /// <param name="expression">The binary node to transform.</param>
-    /// <param name="preparedLeft">The prepared left operand.</param>
-    /// <param name="preparedRight">The prepared right operand.</param>
+    /// <param name="prepared">The node rebuilt from the prepared operands.</param>
     /// <returns>The result <see cref="TransformCoreWithPreparedOperands"/> returns.</returns>
-    private Expression TransformPreparedOperandsTraced(ExpressionTraceSession trace, BinaryExpression expression, Expression preparedLeft, Expression preparedRight)
+    private Expression TransformPreparedOperandsTraced(ExpressionTraceSession trace, BinaryExpression expression, BinaryExpression prepared)
     {
         int frame = trace.EnterTreatment(GetType(), expression);
         try
         {
-            var context = new TransformContext(CopyBinaryExpression(expression, preparedLeft, preparedRight));
+            var context = new TransformContext(prepared);
             Expression result = TransformPrepared(context, trace);
             trace.ExitTreatment(frame, expression, context.Expression, result, context.IsBoundary);
             return result;
@@ -1115,8 +1114,23 @@ public abstract partial class ExpressionTransformer
     {
         // A rule may re-enter this path without passing through TransformCore: check the stack here too.
         ExpressionResourceBudget.EnsureStack();
-        if (ExpressionResourceBudget.ActiveTrace is { } trace) return TransformPreparedOperandsTraced(trace, expression, preparedLeft, preparedRight);
-        return TransformPrepared(new TransformContext(CopyBinaryExpression(expression, preparedLeft, preparedRight)), null);
+        return TransformCoreWithPreparedNode(expression, CopyBinaryExpression(expression, preparedLeft, preparedRight));
+    }
+
+    /// <summary>
+    /// <see cref="TransformCoreWithPreparedOperands"/> for a caller that rebuilt the node itself
+    /// (<see cref="CopyBinaryExpression"/> of <paramref name="expression"/> and its prepared operands), so that it knows the
+    /// object the rules and <see cref="FinalizeExpression"/> receive (mission FLATTEN-MULT: the identity of a marked difference).
+    /// </summary>
+    /// <param name="expression">The binary node to transform, as the trace reports it.</param>
+    /// <param name="prepared">The node rebuilt from the prepared operands, exactly as <see cref="CopyBinaryExpression"/> builds it.</param>
+    /// <returns>The result <see cref="TransformCore"/> returns for <paramref name="expression"/>.</returns>
+    /// <remarks>Same contract as <see cref="TransformCoreWithPreparedOperands"/>; not an extensibility point.</remarks>
+    internal Expression TransformCoreWithPreparedNode(BinaryExpression expression, BinaryExpression prepared)
+    {
+        ExpressionResourceBudget.EnsureStack();
+        if (ExpressionResourceBudget.ActiveTrace is { } trace) return TransformPreparedOperandsTraced(trace, expression, prepared);
+        return TransformPrepared(new TransformContext(prepared), null);
     }
 
     /// <summary>
@@ -1390,6 +1404,9 @@ public abstract partial class ExpressionTransformer
         Expression left = PrepareExpression(be.Left);
         Expression right = PrepareExpression(be.Right);
         BinaryExpression copied = CopyBinaryExpression(be, left, right);
+
+        // Mission FLATTEN-MULT: the prepared node of a watched raw node is recorded (one thread-static read otherwise).
+        if (t_preparedBinaryProbe is { } probe && ReferenceEquals(probe.Raw, be)) probe.Prepared = copied;
         return new TransformContext(copied);
     }
 
