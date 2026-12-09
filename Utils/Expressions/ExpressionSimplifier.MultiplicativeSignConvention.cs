@@ -135,6 +135,64 @@ public partial class ExpressionSimplifier
         return true;
     }
 
+    /// <summary>
+    /// The dual convention of quotients in an additive canonicalization (Q): a quotient term with an admitted coefficient carries its
+    /// additive sign in that coefficient, <c>a - ((2 * x) / y)</c> giving <c>a + ((-2 * x) / y)</c>, the form the finalization gives the
+    /// negated quotient; a quotient without an admitted coefficient keeps its additive sign.
+    /// </summary>
+    /// <param name="terms">The inert signed terms of the canonicalization; updated in place.</param>
+    private void NormalizeSubtractedQuotients(List<(Expression Term, bool IsNegative)> terms)
+    {
+        if (!NormalizesQuotients || !StabilizesRebuiltForms) return;
+        for (int index = 0; index < terms.Count; index++)
+        {
+            (Expression term, bool isNegative) = terms[index];
+            if (term is not BinaryExpression { NodeType: ExpressionType.Divide } division) continue;
+            if (TryNormalizeQuotientSign(division, division.Left, division.Right, isNegative, out Expression? normalized) && normalized is not UnaryExpression)
+            {
+                terms[index] = (normalized, false);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Finds the admitted coefficient that carries the sign of a floating-point quotient term (Q): the numerator's, else the
+    /// denominator's.
+    /// </summary>
+    /// <param name="term">A term.</param>
+    /// <param name="inNumerator">Receives whether the coefficient belongs to the numerator.</param>
+    /// <param name="coefficient">Receives the coefficient.</param>
+    /// <param name="rest">Receives the other factor of the carrying operand, or <see langword="null"/> for a constant operand.</param>
+    /// <param name="other">Receives the other operand of the quotient.</param>
+    /// <returns><see langword="true"/> for such a quotient.</returns>
+    private static bool TryFindQuotientCarrier(Expression term, out bool inNumerator, [NotNullWhen(true)] out ConstantExpression? coefficient, out Expression? rest, [NotNullWhen(true)] out Expression? other)
+    {
+        inNumerator = false;
+        coefficient = null;
+        rest = null;
+        other = null;
+        if (!NormalizesQuotients || t_dualSignConventionDisabled) return false;
+        if (term is not BinaryExpression { NodeType: ExpressionType.Divide } division) return false;
+        if (ExpressionOpacity.IsOpaque(division.Left) || ExpressionOpacity.IsOpaque(division.Right)) return false;
+        if (!IsOrdinaryBinaryArithmetic(division) || (division.Type != typeof(double) && division.Type != typeof(float))) return false;
+
+        CoefficientCarrier carrier = FindCarrier(division.Left, division.Type);
+        inNumerator = carrier.Exists;
+        if (!inNumerator) carrier = FindCarrier(division.Right, division.Type);
+        if (!carrier.Exists) return false;
+
+        coefficient = carrier.Coefficient;
+        rest = carrier.Product is null ? null : carrier.OnLeft ? carrier.Product.Right : carrier.Product.Left;
+        other = inNumerator ? division.Right : division.Left;
+        return true;
+    }
+
+    /// <summary>Whether a term is a floating-point quotient whose carrying coefficient is negative (Q).</summary>
+    /// <param name="term">A term.</param>
+    /// <returns><see langword="true"/> for such a quotient.</returns>
+    private static bool IsQuotientWithNegativeCarrier(Expression term)
+        => TryFindQuotientCarrier(term, out _, out ConstantExpression? coefficient, out _, out _) && IsNegativeDualCoefficient(coefficient);
+
     /// <summary>Removes an ordinary negation from <paramref name="operand"/>, telling whether one was removed.</summary>
     /// <param name="operand">The operand, updated.</param>
     /// <returns><see langword="true"/> when a negation was removed.</returns>

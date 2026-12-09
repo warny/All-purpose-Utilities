@@ -94,9 +94,10 @@ public partial class ExpressionSimplifier
     /// (<see cref="TryNegateDirectCoefficient"/>), so no budget is consumed and the cost is linear in the number of terms.
     /// </para>
     /// </remarks>
-    private static void NormalizeSubtractedCoefficients(List<(Expression Term, bool IsNegative)> terms)
+    private void NormalizeSubtractedCoefficients(List<(Expression Term, bool IsNegative)> terms)
     {
         if (t_dualSignConventionDisabled) return;
+        NormalizeSubtractedQuotients(terms);
 
         SimplificationMetadataStatistics? statistics = t_metadataStatistics;
         bool admitted = false;
@@ -335,7 +336,7 @@ public partial class ExpressionSimplifier
     /// normalization: a sum whose terms are all subtracted is a negated sum only when none of them carries an admitted coefficient.
     /// </remarks>
     private static bool CarriesDualSign(Expression term)
-        => !t_dualSignConventionDisabled && TryFindDualCoefficient(term, out _, out _, out _) && !ExpressionResourceBudget.UserCodeReachable;
+        => !t_dualSignConventionDisabled && (TryFindDualCoefficient(term, out _, out _, out _) || TryFindQuotientCarrier(term, out _, out _, out _, out _)) && !ExpressionResourceBudget.UserCodeReachable;
 
     /// <summary>
     /// The value sign of a collected term (review P2.2 of mission DUAL): under the dual convention a product with an admitted
@@ -347,7 +348,7 @@ public partial class ExpressionSimplifier
     /// <param name="dualSigns">Whether the group was formed by <see cref="DualGroupingEqualityComparer"/>.</param>
     /// <returns><see langword="true"/> when the term counts as subtracted in the cancellation of its group.</returns>
     private static bool IsEffectivelySubtracted(Expression term, bool isNegative, bool dualSigns)
-        => dualSigns && TryFindDualCoefficient(term, out _, out _, out ConstantExpression? coefficient) && IsNegativeDualCoefficient(coefficient)
+        => dualSigns && ((TryFindDualCoefficient(term, out _, out _, out ConstantExpression? coefficient) && IsNegativeDualCoefficient(coefficient)) || IsQuotientWithNegativeCarrier(term))
             ? !isNegative
             : isNegative;
 
@@ -406,6 +407,16 @@ public partial class ExpressionSimplifier
         public bool Equals(Expression? x, Expression? y)
         {
             if (x is null || y is null) return ReferenceEquals(x, y);
+            bool xQuotient = TryFindQuotientCarrier(x, out bool xInNumerator, out ConstantExpression? xQuotientCoefficient, out Expression? xRest, out Expression? xOther);
+            bool yQuotient = TryFindQuotientCarrier(y, out bool yInNumerator, out ConstantExpression? yQuotientCoefficient, out Expression? yRest, out Expression? yOther);
+            if (xQuotient != yQuotient) return false;
+            if (xQuotient)
+            {
+                return ReferenceEquals(x, y)
+                    || (xInNumerator == yInNumerator && xQuotientCoefficient!.Type == yQuotientCoefficient!.Type && SameMagnitude(xQuotientCoefficient.Value!, yQuotientCoefficient.Value!)
+                        && ((xRest is null && yRest is null) || (xRest is not null && yRest is not null && GroupEquals(xRest, yRest))) && GroupEquals(xOther!, yOther!));
+            }
+
             bool xDual = TryFindDualCoefficient(x, out BinaryExpression? xProduct, out bool xLeft, out ConstantExpression? xCoefficient);
             bool yDual = TryFindDualCoefficient(y, out BinaryExpression? yProduct, out bool yLeft, out ConstantExpression? yCoefficient);
             if (xDual != yDual) return false;
@@ -423,6 +434,11 @@ public partial class ExpressionSimplifier
         /// <returns>The hash code.</returns>
         public int GetHashCode(Expression obj)
         {
+            if (TryFindQuotientCarrier(obj, out bool inNumerator, out ConstantExpression? quotientCoefficient, out Expression? rest, out Expression? other))
+            {
+                return HashCode.Combine(0x71756F74, inNumerator, quotientCoefficient.Type, MagnitudeHash(quotientCoefficient.Value!), rest is null ? 0 : GroupHash(rest, _record), GroupHash(other, _record));
+            }
+
             if (!TryFindDualCoefficient(obj, out BinaryExpression? product, out bool onLeft, out ConstantExpression? coefficient)) return _historical.GetHashCode(obj);
             return HashCode.Combine(0x6475616C, onLeft, coefficient.Type, MagnitudeHash(coefficient.Value!), GroupHash(onLeft ? product.Right : product.Left, _record));
         }

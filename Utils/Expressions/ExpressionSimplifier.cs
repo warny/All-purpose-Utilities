@@ -3269,6 +3269,9 @@ namespace Utils.Mathematics.Expressions
                     : isNegative;
                 dualGrouping |= ordersAsNegative && !isNegative;
 
+                // Mission SIGN-QC: a quotient whose admitted coefficient carries a negative sign is grouped by magnitude too.
+                dualGrouping |= MergesMonomials && !isNegative && IsQuotientWithNegativeCarrier(term);
+
                 annotatedTerms.Add(new AnnotatedAdditiveTerm(
                     term,
                     isNegative,
