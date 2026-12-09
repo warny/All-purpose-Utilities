@@ -67,6 +67,12 @@ public static class Program
         }
 
         Console.Error.WriteLine("engine comparison contract: " + contract);
+        if (MultiplicativeSignVariantSwitch.Name is not null)
+        {
+            // SIGN-QC: the selector is thread-static; it is applied and read back here for the header, and again on every worker thread.
+            MultiplicativeSignVariantSwitch.Apply();
+            Console.Error.WriteLine(MultiplicativeSignVariantSwitch.Describe());
+        }
         AlgebraicComparisonContract = contract == "integrated-D1g" || contract.StartsWith('D');
         return true;
     }

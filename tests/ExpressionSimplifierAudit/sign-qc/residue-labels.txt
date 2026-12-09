@@ -1,0 +1,7 @@
+nested#21 (a - b) - c | a=[a - (b - (c - d)) | a=2,b=2,c=2,d=x],b=y,c=[(a / b) / (c / d) | a=z,b=0.5,c=0.5,d=y]
+nested#1511 a - b | a=[((a - b) - c) - d | a=0,b=1,c=z,d=y],b=[(a / b) / (c / d) | a=2,b=1E+300,c=x,d=x]
+nested#2073 a + (b - c) | a=0.5,b=[a - (b - (c - d)) | a=1E+300,b=x,c=1E+300,d=y],c=[(a / b) / (c / d) | a=0.5,b=1E+300,c=z,d=0.5]
+nested#2506 a*x + (1-a)*x | a=[(a / b) / (c / d) | a=z,b=-2,c=2,d=z],x=[a^b + c^d | a=x,b=0.5,c=x,d=1]
+nested#2689 (a / b) / (c / d) | a=2,b=[a^b + c^d | a=y,b=x,c=0,d=-1],c=[(a + b) - c | a=0,b=-1,c=1],d=x
+gen#3171
+gen#3759

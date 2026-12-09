@@ -1,0 +1,17 @@
+nested#80 a*x + (1-a)*x | a=[a * (b / c) | a=x,b=-1,c=1],x=1E+300
+nested#1485 (a ^ b) ^ c | a=[a - (b - (c - d)) | a=-1,b=1E+300,c=y,d=1],b=y,c=[(a / b) / c | a=x,b=1E+300,c=2]
+nested#1670 (a / b) / c | a=[a - (b - (c - d)) | a=1,b=z,c=-1,d=x],b=x,c=[(a / b) / (c / d) | a=1,b=z,c=1,d=2]
+nested#1888 a / (b / c) | a=[(a / b) / (c / d) | a=1E+300,b=z,c=0,d=z],b=[a*x - b*x | a=x,b=0,x=1E+300],c=1E+300
+nested#3002 a*x - b*x | a=[(a / b) / (c / d) | a=x,b=z,c=x,d=-1],b=[((a - b) - c) - d | a=z,b=z,c=2,d=z],x=[((a - b) - c) - d | a=x,b=x,c=0,d=2]
+nested#3713 a*x + (1-a)*x | a=[((a - b) - c) - d | a=y,b=x,c=x,d=1E+300],x=[a * (b * c) | a=-1,b=-2,c=y]
+family:p1extra | n=2
+family:p3callsame | n=8
+gen#187
+gen#442
+gen#821
+gen#1499
+gen#2814
+gen#3458
+gen#3666
+gen#3759
+gen#3891
