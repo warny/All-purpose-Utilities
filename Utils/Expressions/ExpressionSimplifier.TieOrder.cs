@@ -56,6 +56,12 @@ public partial class ExpressionSimplifier
             RawSubtrahend = difference.Right;
         }
 
+        /// <summary>
+        /// Gets whether the mark comes from the re-preparing path, whose operands are not proven inert arithmetic: its order is
+        /// applied only when no user code is reachable in the operation.
+        /// </summary>
+        public bool RequiresUserCodeGuard => RawMinuend is not null;
+
         /// <summary>The raw <c>s</c>, whose preparation is recorded; <see langword="null"/> when the prepared one is given.</summary>
         public Expression? RawMinuend { get; }
 
@@ -144,8 +150,9 @@ public partial class ExpressionSimplifier
     /// compared or evaluated.
     /// </para>
     /// <para>
-    /// <b>Conditions.</b> The exact built-in type only (a derived simplifier keeps its own preparation and order), and only when
-    /// no user code is reachable in the operation (<see cref="ExpressionResourceBudget.UserCodeReachable"/>): the collection order
+    /// <b>Conditions.</b> The built-in type only (<see cref="StabilizesRebuiltForms"/>: a derived simplifier keeps its own order, the
+    /// level by level references of the tests follow the built-in type), and only when no user code is reachable in the operation
+    /// (<see cref="ExpressionResourceBudget.UserCodeReachable"/>, read only when the marked difference is finalized): the collection order
     /// decides the order in which the canonicalization keys, groups and compares the terms, so an operation that may run a
     /// user <see cref="object.Equals(object?)"/> keeps the historical order of those calls (mission DUAL, review decision kept by
     /// the owner). A chain Flatten admits is canonicalized by its rule, not by the finalization: the mark is then left unused and
@@ -154,10 +161,7 @@ public partial class ExpressionSimplifier
     /// </remarks>
     private Expression TransformCoreKeepingLeadingSubtrahend(BinaryExpression difference)
     {
-        if (t_leadingSubtrahendOrderDisabled || GetType() != typeof(ExpressionSimplifier) || ExpressionResourceBudget.UserCodeReachable)
-        {
-            return TransformCore(difference);
-        }
+        if (t_leadingSubtrahendOrderDisabled || !StabilizesRebuiltForms) return TransformCore(difference);
 
         LeadingSubtrahend? previous = t_leadingSubtrahend;
         t_leadingSubtrahend = new LeadingSubtrahend(difference);
@@ -184,7 +188,9 @@ public partial class ExpressionSimplifier
         if (nodeType != ExpressionType.Subtract || t_leadingSubtrahend is not { } mark) return false;
         if (mark.Minuend is null || !ReferenceEquals(mark.Minuend, left) || !ReferenceEquals(mark.Subtrahend, right)) return false;
         t_leadingSubtrahend = null;
-        return true;
+
+        // The guard is read only here, when the order would change: a mark of the re-preparing path may hold user code.
+        return !mark.RequiresUserCodeGuard || !ExpressionResourceBudget.UserCodeReachable;
     }
 
     /// <summary>

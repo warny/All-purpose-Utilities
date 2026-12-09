@@ -77,12 +77,13 @@ public partial class ExpressionSimplifier
             if (factor.Type == typeof(double)) candidates++;
         }
 
-        if (candidates < 2 || ExpressionResourceBudget.UserCodeReachable) return false;
+        if (candidates < 2) return false;
 
         ParameterExpression[][] scopes = CaptureLexicalScopeSnapshot();
         var bases = new List<(int Index, Expression Base, ExpressionCanonicalOrder.KeyNode Key, List<Expression> Exponents)>();
         var absorbed = new HashSet<int>();
         bool merged = false;
+        bool guardRead = false;
         for (int index = 0; index < factors.Count; index++)
         {
             Expression factor = factors[index];
@@ -93,7 +94,25 @@ public partial class ExpressionSimplifier
             bool found = false;
             foreach ((int _, Expression groupBase, ExpressionCanonicalOrder.KeyNode groupKey, List<Expression> exponents) in bases)
             {
-                if (key.CompareTo(groupKey) != 0 || !ExpressionComparer.RuleCandidatesEqual(groupBase, factorBase)) continue;
+                if (key.CompareTo(groupKey) != 0) continue;
+
+                // Two parameters are the same base when they are the same object (the comparer's own fast path): no comparison.
+                if (groupBase is ParameterExpression && factorBase is ParameterExpression)
+                {
+                    if (!ReferenceEquals(groupBase, factorBase)) continue;
+                }
+                else
+                {
+                    // The guard is read before the first comparison only: a product without a candidate pair walks nothing.
+                    if (!guardRead)
+                    {
+                        if (ExpressionResourceBudget.UserCodeReachable) return false;
+                        guardRead = true;
+                    }
+
+                    if (!ExpressionComparer.RuleCandidatesEqual(groupBase, factorBase)) continue;
+                }
+
                 exponents.Add(exponent);
                 absorbed.Add(index);
                 found = true;

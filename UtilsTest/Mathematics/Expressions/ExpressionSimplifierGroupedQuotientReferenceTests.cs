@@ -161,8 +161,11 @@ public class ExpressionSimplifierGroupedQuotientReferenceTests
     ];
 
     /// <summary>
-    /// The structure after one and two passes, identical under every policy. With mixed signs the second pass reorders the
-    /// subtracted terms: free parameters tie in the canonical order (S4, docs/expressions/SimplifierFlatten.md §14.7, §15.9).
+    /// The structure after one and two passes, identical under every policy. With mixed signs the second pass of <c>master</c>
+    /// <c>49202e0a</c> reordered the subtracted terms: free parameters tie in the canonical order (S4,
+    /// docs/expressions/SimplifierFlatten.md §14.7, §15.9) and <c>AdditionWithNegate</c> collected them in reverse (L-3). That
+    /// historical second pass is kept under <see cref="ExpressionSimplifier.LeadingSubtrahendOrderDisabled"/>; since mission
+    /// FLATTEN-MULT (§36) the first pass is a fixed point.
     /// </summary>
     [TestMethod]
     public void Structure_IsPinned_UnderEveryPolicy()
@@ -175,7 +178,19 @@ public class ExpressionSimplifierGroupedQuotientReferenceTests
                 var simplifier = new ExpressionSimplifier { Options = policy };
                 Expression result = simplifier.Simplify(source);
                 Assert.AreEqual(first, Infix(result), $"{family} {n} under {policy}");
-                Assert.AreEqual(second, Infix(simplifier.Simplify(result)), $"{family} {n} (second pass) under {policy}");
+                Assert.AreEqual(first, Infix(simplifier.Simplify(result)), $"{family} {n} (second pass) under {policy}");
+
+                ExpressionSimplifier.LeadingSubtrahendOrderDisabled = true;
+                try
+                {
+                    Expression historical = simplifier.Simplify(source);
+                    Assert.AreEqual(first, Infix(historical), $"{family} {n} (historical) under {policy}");
+                    Assert.AreEqual(second, Infix(simplifier.Simplify(historical)), $"{family} {n} (historical second pass) under {policy}");
+                }
+                finally
+                {
+                    ExpressionSimplifier.LeadingSubtrahendOrderDisabled = false;
+                }
             }
         }
     }

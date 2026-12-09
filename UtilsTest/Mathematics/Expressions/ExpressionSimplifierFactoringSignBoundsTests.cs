@@ -310,6 +310,11 @@ public class ExpressionSimplifierFactoringSignBoundsTests
     /// point. A regression observable on these inputs (master hid the tie in a negated sum or a factored product), whose
     /// mechanism is the pre-existing L-3 one; the canonical order of free parameters is not changed here.
     /// </summary>
+    /// <remarks>
+    /// Mission FLATTEN-MULT (§36) lifted L-3: <c>AdditionWithNegate</c> keeps the source position of the negated term, so the first
+    /// result is a fixed point, free as well as bound. The historical cycle is kept under
+    /// <see cref="ExpressionSimplifier.LeadingSubtrahendOrderDisabled"/>.
+    /// </remarks>
     [TestMethod]
     [DataRow("gen#1807")]
     [DataRow("gen#2243")]
@@ -318,11 +323,22 @@ public class ExpressionSimplifierFactoringSignBoundsTests
     public void FreeParameterCycles_AreStableWhenBound(string label)
     {
         Expression source = CycleSource(label);
+        ExpressionSimplifier.LeadingSubtrahendOrderDisabled = true;
+        try
+        {
+            Expression historicalOnce = S(source);
+            Expression historicalTwice = S(historicalOnce);
+            Assert.IsFalse(ExpressionComparer.StructuralEqualsRaw(historicalOnce, historicalTwice), $"{label}: historical free cycle expected: {Text(historicalOnce)}");
+            Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(historicalOnce, S(historicalTwice)), $"{label}: not of period 2");
+            Assert.AreEqual(Text(historicalOnce).Length, Text(historicalTwice).Length, "the two forms only swap tied parameters");
+        }
+        finally
+        {
+            ExpressionSimplifier.LeadingSubtrahendOrderDisabled = false;
+        }
+
         Expression once = S(source);
-        Expression twice = S(once);
-        Assert.IsFalse(ExpressionComparer.StructuralEqualsRaw(once, twice), $"{label}: no longer a free cycle: {Text(once)}");
-        Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(once, S(twice)), $"{label}: not of period 2");
-        Assert.AreEqual(Text(once).Length, Text(twice).Length, "the two forms only swap tied parameters");
+        Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(once, S(once)), $"{label}: not a fixed point: {Text(once)}");
 
         LambdaExpression bound = Expression.Lambda(source, X, Y, Z);
         Expression boundOnce = S(bound);

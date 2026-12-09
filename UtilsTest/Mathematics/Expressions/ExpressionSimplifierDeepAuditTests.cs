@@ -664,7 +664,10 @@ public class ExpressionSimplifierDeepAuditTests
     /// </summary>
     /// <remarks>
     /// The additive half is fixed by mission C3c: the canonicalization merges the terms holding the same factors, so
-    /// <c>x + (x + y)</c> gives <c>y + 2 * x</c> at the first pass, a fixed point. The multiplicative half is unchanged.
+    /// <c>x + (x + y)</c> gives <c>y + 2 * x</c> at the first pass, a fixed point. The multiplicative half is fixed by mission
+    /// FLATTEN-MULT (§36, Q-R1): the canonical product merges the factors of one base, so <c>x * (x * y)</c> gives
+    /// <c>y * (x ** 2)</c> and the comparer identifies it with <c>y * x^2</c>; the historical result is kept under
+    /// <see cref="ExpressionSimplifier.EqualBaseFactorMergeDisabled"/>.
     /// </remarks>
     [TestMethod]
     public void S5A09_EqualTermsGroupedButNotCombined()
@@ -676,8 +679,21 @@ public class ExpressionSimplifierDeepAuditTests
 
         var product = Expression.Lambda<Func<double, double, double>>(Expression.Multiply(X, Expression.Multiply(X, Y)), X, Y);
         var power = Expression.Lambda<Func<double, double, double>>(Expression.Multiply(Y, Expression.Power(X, C(2))), X, Y);
-        Assert.AreEqual("(x, y) => x * (x * y)", Text(Simplify(product)));
-        Assert.IsFalse(ExpressionComparer.Default.Equals(product, power));
+        ExpressionSimplifier.EqualBaseFactorMergeDisabled = true;
+        try
+        {
+            Assert.AreEqual("(x, y) => x * (x * y)", Text(Simplify(product)));
+            Assert.IsFalse(ExpressionComparer.Default.Equals(product, power));
+        }
+        finally
+        {
+            ExpressionSimplifier.EqualBaseFactorMergeDisabled = false;
+        }
+
+        Expression merged = Simplify(product);
+        Assert.AreEqual("(x, y) => y * (x ** 2)", Text(merged));
+        Assert.AreEqual(Text(merged), Text(Simplify(merged)), "the first pass already merges the equal bases");
+        Assert.IsTrue(ExpressionComparer.Default.Equals(product, power));
     }
 
     /// <summary>
