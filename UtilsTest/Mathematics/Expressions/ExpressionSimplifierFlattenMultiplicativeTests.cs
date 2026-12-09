@@ -180,22 +180,65 @@ public class ExpressionSimplifierFlattenMultiplicativeTests
     }
 
     /// <summary>
-    /// Phase B4: every association of one product of three factors, two of them of one base, gives one form in one call: the
-    /// canonical product merges the factors of one base (Q-R1), whatever the operand that held them.
+    /// The fixed point the historical engine (<see cref="ExpressionSimplifier.EqualBaseFactorMergeDisabled"/>) reaches by simplifying
+    /// again and again (at most eight calls).
+    /// </summary>
+    /// <param name="source">The source.</param>
+    /// <returns>The historical fixed point.</returns>
+    private static Expression HistoricalFixedPoint(Expression source)
+    {
+        ExpressionSimplifier.EqualBaseFactorMergeDisabled = true;
+        try
+        {
+            Expression current = S(source);
+            for (int call = 0; call < 8; call++)
+            {
+                Expression next = S(current);
+                if (StrictlyEqual(current, next)) return current;
+                current = next;
+            }
+
+            Assert.Fail("no historical fixed point for " + Text(source));
+            return current;
+        }
+        finally
+        {
+            ExpressionSimplifier.EqualBaseFactorMergeDisabled = false;
+        }
+    }
+
+    /// <summary>
+    /// Phase B4 and Q-R1: the canonical product makes in one call the merges of factors of one base that the binary rule made at
+    /// the next calls, at the tail of the product, and no other: each source gives in one call the fixed point the historical engine
+    /// reached after several calls (free and bound). Two factors of one base that the canonical order does not bring to the tail
+    /// stay apart, as they always did (<c>x * (x * y)</c>, S5A-09): the merge reaches exactly the historical fixed point, the power
+    /// rules keep their domain.
     /// </summary>
     [TestMethod]
-    public void EqualBases_MergeWhateverTheAssociation()
+    public void EqualBases_GiveTheHistoricalFixedPointInOneCall()
     {
         Expression[] sources =
         [
             Mul(Mul(X, X), Y), Mul(X, Mul(X, Y)), Mul(Mul(X, Y), X), Mul(Y, Mul(X, X)), Mul(Mul(Y, X), X), Mul(X, Mul(Y, X)),
+            Mul(Mul(X, Y), Y), Mul(Mul(X, Pow(X, K(2))), Y), Mul(Pow(X, K(2)), Mul(Y, Pow(X, K(3)))), Mul(Mul(X, Y), Mul(X, Y)),
+            Mul(Mul(X, X), Mul(Z, X)), Div(Mul(Y, X), Div(K(3), Pow(X, K(2)))), Div(Mul(X, Y), Div(K(3), Pow(X, K(2)))),
         ];
-        foreach (Expression source in sources) AssertOneCall(source, "y * (x ** 2)");
+        foreach (Expression source in sources)
+        {
+            foreach (Expression input in new[] { source, Expression.Lambda(source, Parameters) })
+            {
+                Expression once = S(input);
+                Expression expected = HistoricalFixedPoint(input);
+                Assert.IsTrue(StrictlyEqual(expected, once), Text(input) + " gave " + Text(once) + " instead of " + Text(expected));
+                Assert.IsTrue(StrictlyEqual(once, S(once)), "not a fixed point: " + Text(once));
+                AssertSameValues(source, once);
+            }
+        }
 
-        // Powers and plain factors of one base, at several levels.
-        AssertOneCall(Mul(Mul(X, Pow(X, K(2))), Y), "y * (x ** 3)");
-        AssertOneCall(Mul(Pow(X, K(2)), Mul(Y, Pow(X, K(3)))), "y * (x ** 5)");
-        AssertOneCall(Mul(Mul(X, Y), Mul(X, Y)), "(x * y) ** 2");
+        // The forms themselves: merged at the tail, kept elsewhere.
+        Assert.AreEqual("x * (y ** 2)", Text(S(Mul(Mul(X, Y), Y))));
+        Assert.AreEqual("z * (x ** 3)", Text(S(Mul(Mul(X, X), Mul(Z, X)))));
+        Assert.AreEqual("x * (x * y)", Text(S(Mul(X, Mul(X, Y)))));
     }
 
     /// <summary>
@@ -206,8 +249,10 @@ public class ExpressionSimplifierFlattenMultiplicativeTests
     public void ProductsDividedByQuotients_ConvergeInOneCall()
     {
         AssertOneCall(Div(Mul(Y, X), Div(K(3), Pow(X, K(2)))), "(y * (x ** 3)) / 3");
-        AssertOneCall(Div(Mul(X, Y), Div(K(3), Pow(X, K(2)))), "(y * (x ** 3)) / 3");
         AssertOneCall(Div(Mul(Y, X), Div(Div(K(3), X), X)), "(y * (x ** 3)) / 3");
+
+        // The other association: the canonical order puts y between x and x ** 2, the historical fixed point, never merged.
+        AssertOneCall(Div(Mul(X, Y), Div(K(3), Pow(X, K(2)))), "(x * (y * (x ** 2))) / 3");
         // A product of a quotient keeps the quotient as a factor (the limit of §36: no rule writes it as one quotient).
         AssertOneCall(Mul(X, Div(Mul(Y, X), Div(K(3), Pow(X, K(2))))), "x * ((y * (x ** 3)) / 3)");
 
@@ -336,15 +381,14 @@ public class ExpressionSimplifierFlattenMultiplicativeTests
 
     /// <summary>
     /// A shared factor of a DAG keeps its multiplicity: <c>s * s</c> with a shared <c>s = x * y</c> is the square the binary rule
-    /// builds, and the factors of a shared node met twice are merged twice, not once (<c>(s * x) * s</c> gives <c>y ** 2</c> and
-    /// <c>x ** 3</c>).
+    /// builds, and <c>s * (s * y)</c> keeps every occurrence of <c>x</c> and <c>y</c> (five factors), the two <c>y</c> at the tail merged.
     /// </summary>
     [TestMethod]
     public void EqualBases_SharedNodes_KeepTheirMultiplicity()
     {
         Expression shared = Mul(X, Y);
         AssertOneCall(Mul(shared, shared), "(x * y) ** 2");
-        AssertOneCall(Mul(Mul(shared, X), shared), "(y ** 2) * (x ** 3)");
+        AssertOneCall(Mul(shared, Mul(shared, Y)), "x * (y * (x * (y ** 2)))");
     }
 
     /// <summary>
@@ -361,7 +405,7 @@ public class ExpressionSimplifierFlattenMultiplicativeTests
         Expression[] sources =
         [
             Add(Sub(K(0), X), Add(Sub(K(0), Y), Div(Z, carrier))),
-            Mul(Mul(Mul(X, Y), Y), carrier),
+            Div(Mul(Mul(X, Y), Y), carrier),
         ];
         foreach (Expression source in sources)
         {

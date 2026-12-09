@@ -41,16 +41,31 @@ public class ExpressionSimplifierFlattenMultiplicativeResourceTests
     {
         static Expression Product(int factors)
         {
-            Expression product = Expression.Multiply(X, X);
-            for (int index = 2; index < factors; index++) product = Expression.Multiply(product, Expression.Parameter(typeof(double), "p" + index));
+            // The free parameters tie in the canonical order, so the two x collected last stay at the tail, where the merge reads.
+            Expression product = Expression.Parameter(typeof(double), "p0");
+            for (int index = 1; index < factors - 2; index++) product = Expression.Multiply(product, Expression.Parameter(typeof(double), "p" + index));
+            product = Expression.Multiply(Expression.Multiply(product, X), X);
             return product;
         }
 
         int bound = ExpressionSimplifier.EqualBaseMergeMaxFactors;
-        Assert.IsTrue(Text(new ExpressionSimplifier().Simplify(Product(bound))).Contains("x ** 2", StringComparison.Ordinal), "at the bound: merged");
-        Assert.IsFalse(Text(new ExpressionSimplifier().Simplify(Product(bound + 1))).Contains("x ** 2", StringComparison.Ordinal), "above the bound: kept");
+        Assert.IsTrue(HoldsPower(new ExpressionSimplifier().Simplify(Product(bound))), "at the bound: merged");
+        Assert.IsFalse(HoldsPower(new ExpressionSimplifier().Simplify(Product(bound + 1))), "above the bound: kept");
     }
 
+    /// <summary>Tells whether a product holds a power node (the formatter truncates deep trees, so the tree is walked).</summary>
+    /// <param name="expression">The product.</param>
+    /// <returns><see langword="true"/> when one factor is a power.</returns>
+    private static bool HoldsPower(Expression expression)
+    {
+        while (expression is BinaryExpression { NodeType: ExpressionType.Multiply } product)
+        {
+            if (product.Left.NodeType == ExpressionType.Power) return true;
+            expression = product.Right;
+        }
+
+        return expression.NodeType == ExpressionType.Power;
+    }
     /// <summary>
     /// A refusal raised while the marked difference is transformed (a structural budget too small for the comparisons) leaves no
     /// mark behind: the next simplification on the same thread gives the result of a fresh thread.

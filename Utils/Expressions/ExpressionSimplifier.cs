@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
@@ -3608,10 +3608,6 @@ namespace Utils.Mathematics.Expressions
             // Mission C3d: the negations and the constants of the inert factors are normalized as the next call normalized them.
             bool negated = StabilizesRebuiltForms && NormalizeProductFactors(factors);
 
-            // Mission FLATTEN-MULT (Q-R1): the factors of one base are merged as the binary rule of the next call merged them;
-            // the merged powers may hold constants or negations again, normalized the same way.
-            if (record is null && StabilizesRebuiltForms && MergeEqualBaseFactors(factors) && NormalizeProductFactors(factors)) negated = !negated;
-
             // Mission NAN: a floating-point product holding a NaN factor, explicit or produced by folding the constants
             // (0 * Infinity), is NaN; the factors the policy lets disappear go with it.
             if (TryAbsorbMultiplicativeNaN(factors, pinned, out Expression? absorbed)) return absorbed;
@@ -3625,6 +3621,19 @@ namespace Utils.Mathematics.Expressions
             // The key comparisons consume the structural budget: a refusal raised inside the sort is restored (ETC R1a-Security).
             var orderedFactors = ExpressionResourceBudget.ToSortedList(factors
                 .OrderBy(factor => GetCanonicalKey(factor, scopes, storeKeys)));
+
+            // Mission FLATTEN-MULT (Q-R1): the merges of factors of one base that the next calls made at the tail of the product
+            // are made now, until none is left; a merged power may hold constants or negations again, normalized the same way.
+            if (record is null && pinned is null && StabilizesRebuiltForms)
+            {
+                while (MergeEqualBaseTail(orderedFactors, scopes))
+                {
+                    if (NormalizeProductFactors(orderedFactors)) negated = !negated;
+                    orderedFactors = ExpressionResourceBudget.ToSortedList(orderedFactors
+                        .OrderBy(factor => GetCanonicalKey(factor, scopes, storeKeys)));
+                }
+            }
+
             if (pinned is not null) orderedFactors.AddRange(pinned);
 
             Expression product = BuildRightAssociative(orderedFactors, Expression.Multiply);

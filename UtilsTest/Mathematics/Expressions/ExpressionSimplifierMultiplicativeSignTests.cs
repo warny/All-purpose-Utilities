@@ -240,8 +240,9 @@ public class ExpressionSimplifierMultiplicativeSignTests
     /// Limit Q-R1 (pre-existing on <c>master</c> <c>49202e0a</c>, gen#3171, lifted by mission FLATTEN-MULT, §36): a product divided by
     /// a quotient left the factors <c>x * (x ** 2)</c>, which only the binary rule of the next call merged as <c>x ** 3</c>. The
     /// historical characterization is kept under <see cref="ExpressionSimplifier.EqualBaseFactorMergeDisabled"/>; with the correction
-    /// the canonical product merges them in the same call, free and bound (bound, <c>y</c> separated <c>x</c> from <c>x ** 2</c> and
-    /// they were never merged). The merge is the rule's own rewrite, so the values move within the S3 latitude the rule already took.
+    /// the canonical product makes the next call's merge in the same call. Bound, <c>y</c> separates <c>x</c> from <c>x ** 2</c> and
+    /// they stay apart, the fixed point of <c>master</c>: the merge is the next call's, at the tail of the product, and no other. The
+    /// merge is the rule's own rewrite, so the values move within the S3 latitude the rule already took.
     /// </summary>
     [TestMethod]
     public void ProductDividedByQuotient_NeedsTwoCalls()
@@ -264,16 +265,16 @@ public class ExpressionSimplifierMultiplicativeSignTests
             Assert.IsTrue(StrictlyEqual(unmerged, S(unmerged)), "bound form not a fixed point: " + Text(unmerged));
         });
 
-        // The correction: one call, free and bound.
+        // The correction: free, one call to the historical fixed point; bound, the historical fixed point unchanged.
         Expression free = S(source);
         Assert.AreEqual("(y * (x ** 3)) / 3", Text(free), "first call");
         Assert.IsTrue(StrictlyEqual(free, S(free)), "not a fixed point: " + Text(free));
         AssertSameValues(source, free, allowS3: true);
 
         Expression bound = S(Bind(source));
-        Assert.AreEqual("(y * (x ** 3)) / 3", Text(Body(bound)), "bound call");
+        Assert.AreEqual("(x * (y * (x ** 2))) / 3", Text(Body(bound)), "bound call");
         Assert.IsTrue(StrictlyEqual(bound, S(bound)), "bound form not a fixed point: " + Text(bound));
-        AssertSameValues(source, bound, allowS3: true);
+        AssertSameValues(source, bound);
     }
 
     /// <summary>Runs <paramref name="action"/> with an internal switch of the engine set, and clears it afterwards.</summary>

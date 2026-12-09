@@ -5,20 +5,21 @@ using Utils.Expressions;
 namespace Utils.Mathematics.Expressions;
 
 /// <summary>
-/// Mission FLATTEN-MULT, Q-R1 (see <c>docs/expressions/SimplifierFlatten.md</c> §36): the canonical product merges the factors
-/// of one base, as <see cref="ExpressionSimplifier.MultiplicationOfEqualsElements(BinaryExpression, Expression, Expression)"/>
-/// merges them on the binary products of the next call.
+/// Mission FLATTEN-MULT, Q-R1 (see <c>docs/expressions/SimplifierFlatten.md</c> §36): the canonical product makes, in the same call,
+/// the merges of factors of one base that
+/// <see cref="ExpressionSimplifier.MultiplicationOfEqualsElements(BinaryExpression, Expression, Expression)"/> made on the binary
+/// products of the next call.
 /// </summary>
 public partial class ExpressionSimplifier
 {
     /// <summary>
-    /// The largest number of inert factors whose bases <see cref="MergeEqualBaseFactors"/> compares; a longer product keeps
-    /// the historical canonicalization (its merges are left to the binary rule of a later call).
+    /// The largest number of factors whose tail <see cref="MergeEqualBaseTail"/> merges; a longer product keeps the historical
+    /// canonicalization (its merges are left to the binary rule of a later call).
     /// </summary>
     internal const int EqualBaseMergeMaxFactors = 32;
 
     /// <summary>
-    /// Gets or sets whether the canonical product leaves the factors of one base unmerged (the engine of <c>master</c>
+    /// Gets or sets whether the canonical product leaves the merges of its tail to the next call (the engine of <c>master</c>
     /// <c>49202e0a</c>) on the current thread. Internal switch of the audit harness and of the tests; <see langword="false"/>
     /// (the merge active) by default.
     /// </summary>
@@ -33,122 +34,83 @@ public partial class ExpressionSimplifier
     private static bool t_equalBaseFactorMergeDisabled;
 
     /// <summary>
-    /// Merges the inert factors of a canonical product that share a base into one power, in collection order:
-    /// <c>x * (x ** 2)</c> gives <c>x ** 3</c>, <c>(y * x) * (x ** 2)</c> gives <c>y * (x ** 3)</c>.
+    /// Merges the factors of one base at the end of a sorted canonical product, as the next call merges them: <c>x * (x ** 2)</c>
+    /// gives <c>x ** 3</c>, <c>y * (x * (x ** 2))</c> gives <c>y * (x ** 3)</c>.
     /// </summary>
-    /// <param name="factors">The inert factors, after <see cref="NormalizeProductFactors"/>; updated in place, never emptied.</param>
-    /// <returns><see langword="true"/> when at least one pair was merged (the factors must then be normalized again).</returns>
+    /// <param name="ordered">The inert factors in canonical order (no pinned factor); updated in place, never emptied.</param>
+    /// <returns><see langword="true"/> when the tail was merged (the factors must then be normalized and sorted again).</returns>
     /// <remarks>
     /// <para>
-    /// <b>Why (Q-R1).</b> The multiplication rules are binary: <see cref="MultiplicationOfEqualsElements(BinaryExpression,
-    /// Expression, Expression)"/> merges two operands of one base, and the canonicalization of a product only collected, sorted
-    /// and rebuilt its factors. A product built by a rule from factors of different operands (<c>(y * x) / (3 / (x ** 2))</c>
-    /// gives <c>(y * x) * (x ** 2)</c> through <see cref="DivisionOfDivision(BinaryExpression, Expression, BinaryExpression)"/>)
-    /// was therefore rebuilt as <c>y * (x * (x ** 2))</c>, and only the next call met <c>x * (x ** 2)</c> as a binary node. The
-    /// canonicalization is the one place every product goes through, flattened: the merge is made there once, on the whole
-    /// list of factors, instead of being left to the binary levels of another call.
+    /// <b>Why (Q-R1).</b> The multiplication rules are binary, and the canonicalization of a product only collected, sorted and
+    /// rebuilt its factors. A product built by a rule from factors of different operands (<c>(y * x) / (3 / (x ** 2))</c> gives
+    /// <c>(y * x) * (x ** 2)</c> through <see cref="DivisionOfDivision(BinaryExpression, Expression, BinaryExpression)"/>) was
+    /// rebuilt as <c>y * (x * (x ** 2))</c>, and only the next call met <c>x * (x ** 2)</c> as a binary node and merged it.
     /// </para>
     /// <para>
-    /// <b>The same rewrite as the rule.</b> A factor is <c>b ** e</c> for an ordinary power and <c>b ** 1</c> otherwise; two factors
-    /// merge when <see cref="ExpressionComparer.RuleCandidatesEqual"/> finds their bases equal and the base is a
-    /// <see cref="double"/> (the only type <see cref="Expression.Power(Expression, Expression)"/> supports), into
-    /// <c>TransformCore(b ** TransformCore(e1 + e2))</c>, exactly what the rule builds. No new identity is used: the rule already
-    /// took that latitude on the same two factors, and the product of the other factors is unchanged (the canonical order already
-    /// reassociates them). The pairs are compared in collection order, each factor against the first factor of every base
-    /// met before it, so the merges are deterministic; a merged factor keeps the position of the first one.
+    /// <b>Exactly the next call.</b> The canonical product is right-associated: the next call transforms its innermost node
+    /// first, the product of the two last factors, where
+    /// <see cref="MultiplicationOfEqualsElements(BinaryExpression, Expression, Expression)"/> merges two factors of one base into
+    /// <c>TransformCore(b ** TransformCore(e1 + e2))</c> (a factor is <c>b ** e</c> for an ordinary power, <c>b ** 1</c>
+    /// otherwise, and the base a <see cref="double"/>). After a merge, the enclosing node is the previous factor times the
+    /// merged one, two operands again; after a node that merges nothing, the enclosing node is a factor times a product, which
+    /// the rule never merges. So this method merges the last factor with the previous one while their bases are equal and
+    /// stops at the first one that differs, which is the next call's work; its caller then normalizes, sorts and merges the new
+    /// tail again, which is the work of the calls after it, until nothing merges. A product is therefore rebuilt into the fixed
+    /// point the historical engine reached after several calls, and never merged further: two factors of one base that are not
+    /// at the tail (<c>x * (y * x)</c>) stay apart, as they always did. The merge is the rule's own construction, so no identity
+    /// is added and the power rules keep their domain.
     /// </para>
     /// <para>
-    /// <b>Conditions.</b> The built-in type only (<see cref="StabilizesRebuiltForms"/>): a derived simplifier keeps its products.
-    /// Only the inert factors are given (the pinned ones were split off). The merge declines when user code is reachable in the
-    /// operation (<see cref="ExpressionResourceBudget.UserCodeReachable"/>), so the comparisons that may run a user
-    /// <see cref="object.Equals(object?)"/> keep their historical number and order (DUAL review), and above
-    /// <see cref="EqualBaseMergeMaxFactors"/> factors (the comparisons are at most quadratic in the factor count). A pair is
-    /// compared only when the canonical keys of the two bases are equal, a cheap necessary condition for two prepared
-    /// bases to be structurally equal; the comparisons and keys consume the budgets of the operation.
+    /// <b>Conditions.</b> The built-in type only (<see cref="StabilizesRebuiltForms"/>), and a product without pinned factors: a
+    /// pinned factor is placed last, so the next call's innermost node holds it and the rule's effect gate refused it. At most
+    /// <see cref="EqualBaseMergeMaxFactors"/> factors. Two parameters are the same base when they are the same object (the
+    /// comparer's fast path); other bases are compared with <see cref="ExpressionComparer.RuleCandidatesEqual"/>, as the rule
+    /// compares them, once their canonical keys are equal (a necessary condition for two prepared bases, so a product without a
+    /// candidate pair reads neither the guard nor the comparer; a pair the keys separate is left to the next call, as before). The merge declines when user code is reachable in the operation
+    /// (<see cref="ExpressionResourceBudget.UserCodeReachable"/>, read at the first candidate pair only), so an operation that may
+    /// run a user <see cref="object.Equals(object?)"/> keeps the historical comparisons (mission DUAL, decision kept by the owner),
+    /// and when a merged power folds to a non-finite constant (the <c>NaN</c> policies decide such constants elsewhere).
     /// </para>
     /// </remarks>
-    private bool MergeEqualBaseFactors(List<Expression> factors)
+    /// <param name="scopes">The lexical scope snapshot of the canonicalization, for the canonical keys of the bases.</param>
+    private bool MergeEqualBaseTail(List<Expression> ordered, ParameterExpression[][] scopes)
     {
-        if (t_equalBaseFactorMergeDisabled || factors.Count < 2 || factors.Count > EqualBaseMergeMaxFactors) return false;
-
-        int candidates = 0;
-        foreach (Expression factor in factors)
-        {
-            if (factor.Type == typeof(double)) candidates++;
-        }
-
-        if (candidates < 2) return false;
-
-        ParameterExpression[][] scopes = CaptureLexicalScopeSnapshot();
-        var bases = new List<(int Index, Expression Base, ExpressionCanonicalOrder.KeyNode Key, List<Expression> Exponents)>();
-        var absorbed = new HashSet<int>();
-        bool merged = false;
+        if (t_equalBaseFactorMergeDisabled || ordered.Count < 2 || ordered.Count > EqualBaseMergeMaxFactors) return false;
+        Expression merged = ordered[^1];
+        int first = ordered.Count - 1;
         bool guardRead = false;
-        for (int index = 0; index < factors.Count; index++)
+        while (first > 0 && merged.Type == typeof(double))
         {
-            Expression factor = factors[index];
-            if (factor.Type != typeof(double)) continue;
-            (Expression factorBase, Expression exponent) = SplitPower(factor);
-            ExpressionCanonicalOrder.KeyNode key = GetCanonicalKey(factorBase, scopes, record: false);
+            Expression previous = ordered[first - 1];
+            if (previous.Type != typeof(double)) break;
+            (Expression previousBase, Expression previousExponent) = SplitPower(previous);
+            (Expression mergedBase, Expression mergedExponent) = SplitPower(merged);
 
-            bool found = false;
-            foreach ((int _, Expression groupBase, ExpressionCanonicalOrder.KeyNode groupKey, List<Expression> exponents) in bases)
+            bool parameters = previousBase is ParameterExpression && mergedBase is ParameterExpression;
+            if (parameters && !ReferenceEquals(previousBase, mergedBase)) break;
+
+            // Equal canonical keys are necessary for two prepared bases to be the same structure: a cheap filter, so that a
+            // product without a candidate pair reads neither the guard nor the comparer.
+            if (!parameters && GetCanonicalKey(previousBase, scopes, record: false).CompareTo(GetCanonicalKey(mergedBase, scopes, record: false)) != 0) break;
+            if (!guardRead)
             {
-                if (key.CompareTo(groupKey) != 0) continue;
-
-                // Two parameters are the same base when they are the same object (the comparer's own fast path): no comparison.
-                bool parameters = groupBase is ParameterExpression && factorBase is ParameterExpression;
-                if (parameters && !ReferenceEquals(groupBase, factorBase)) continue;
-
-                // The guard is read at the first candidate pair only: a product without one walks nothing. A merge in an operation
-                // that may run user code is left to the binary rule of a later call, whose comparisons the historical engine made.
-                if (!guardRead)
-                {
-                    if (ExpressionResourceBudget.UserCodeReachable) return false;
-                    guardRead = true;
-                }
-
-                if (!parameters && !ExpressionComparer.RuleCandidatesEqual(groupBase, factorBase)) continue;
-
-                exponents.Add(exponent);
-                absorbed.Add(index);
-                found = true;
-                merged = true;
-                break;
+                if (ExpressionResourceBudget.UserCodeReachable) return false;
+                guardRead = true;
             }
 
-            if (!found) bases.Add((index, factorBase, key, [exponent]));
+            if (!parameters && !ExpressionComparer.RuleCandidatesEqual(previousBase, mergedBase)) break;
+
+            // The rule on the node previous * merged (its left and right operands): TransformCore(b ** TransformCore(e1 + e2)).
+            Expression power = TransformCore(Expression.Power(previousBase, TransformCore(Expression.Add(previousExponent, mergedExponent))));
+            if (power is ConstantExpression { Value: double value } && !double.IsFinite(value)) break;
+            merged = power;
+            first--;
         }
 
-        if (!merged) return false;
+        if (first == ordered.Count - 1) return false;
 
-        // The merged factor of each base takes the place of its first factor; the others go.
-        var result = new List<Expression>(factors.Count);
-        var mergedAt = new Dictionary<int, Expression>();
-        foreach ((int first, Expression groupBase, ExpressionCanonicalOrder.KeyNode _, List<Expression> exponents) in bases)
-        {
-            if (exponents.Count < 2) continue;
-
-            // The rule's own construction, pair by pair in collection order: b ** (e1 + e2), then (b ** s) * b ** e3...
-            Expression sum = exponents[0];
-            for (int i = 1; i < exponents.Count; i++) sum = TransformCore(Expression.Add(sum, exponents[i]));
-            mergedAt[first] = TransformCore(Expression.Power(groupBase, sum));
-        }
-
-        for (int index = 0; index < factors.Count; index++)
-        {
-            if (mergedAt.TryGetValue(index, out Expression? power))
-            {
-                CollectMultiplicativeFactors(result, power);
-                continue;
-            }
-
-            if (absorbed.Contains(index)) continue;
-            result.Add(factors[index]);
-        }
-
-        factors.Clear();
-        factors.AddRange(result);
+        ordered.RemoveRange(first, ordered.Count - first);
+        CollectMultiplicativeFactors(ordered, merged);
         return true;
     }
 
