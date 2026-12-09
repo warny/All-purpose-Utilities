@@ -15056,6 +15056,12 @@ coefficient, and otherwise by an outer negation; no artificial <code>-1</code> i
 <code>ed62486e</code>, <code>635aea52</code>, not to be merged). <strong>Outcome: the convention reaches every expected form in one call, but it exposes a
 pre-existing free-parameter tie cycle (L-3q, §35.6) and is not integrated</strong>; this pull request carries the record and the
 characterizations only.</p>
+<blockquote>
+<p><strong>Update (mission FLATTEN-MULT, §36).</strong> L-3q and Q-R1 (§35.6) are fixed on <code>master</code> since that mission: the order of
+<code>AdditionWithNegate</code> and the tail merge of the canonical product. Replayed on the fixed engine, QC adds no multi-pass case and no
+cycle (§36.7); the figures of §35.5 and §35.6 describe the engine of <code>7b2137ab</code> and are kept as the record. <code>scfactneg</code>, effects#3102,
+R1-R3 and the validations of §35.11 still apply.</p>
+</blockquote>
 <h3 id="351-baseline-phase-a">35.1 Baseline (phase A)</h3>
 <p><code>master</code> <code>7b2137ab</code>, corpus of 70,925 <code>converge</code> cases (seeds 4,000, nested 4,000, seven types): <code>terminate</code>, <code>inventory</code>, <code>comparer</code> 0;
 <code>converge</code> 54 anomalies; <code>canon</code>, <code>diff</code>, <code>effects</code>, <code>s3</code> 1 record each; stability free <code>fixed@2</code> 96, <code>fixed@3</code> 9, <code>fixed@4</code> 1, 46 cycles
@@ -15337,6 +15343,460 @@ campaigns of the final variants, are mandatory for a future integration.</li>
 commands, selectors and their refusals, parameters, comparison scripts, minimal reproductions, raw results kept outside the repository,
 rebuilding on a future <code>master</code>); the harness header and <code>environment.txt</code> name the active variant.</li>
 </ul>
+<h2 id="36-multiplicative-normalization-and-convergence-mission-flatten-mult">36. Multiplicative normalization and convergence (mission FLATTEN-MULT)</h2>
+<p>Mission FLATTEN-MULT examined whether the multiplicative anomalies that kept SIGN-QC experimental (§35.6, §35.8) come from rules
+working on multiplicative structures that are not normalized consistently, and whether the declarative Flatten mechanism should
+handle the chains of products and quotients. Base <code>master</code> <code>49202e0a</code> (PR #738, no production change since <code>7b2137ab</code>, so the
+SIGN-QC baseline <code>run-base</code> is the reference of every comparison), branch <code>fix/expression-multiplicative-flatten-normalization</code>.
+<strong>Outcome: the initial hypothesis is partially confirmed.</strong> The two blocking anomalies have causes of their own, both now fixed:
+L-3 is an ordering defect of the additive rewrite <code>AdditionWithNegate</code> (no multiplicative cause), and Q-R1 is a merge the canonical
+product left to the next call (the multiplicative normalization point, not a missing flattening of the quotients). No multiplicative
+<code>[Flatten]</code> rule is added: the inversions are already normalized by the division rules, and a rule over <code>Multiply</code>/<code>Divide</code> chains
+would either reproduce them or widen the transformations. SIGN-QC is re-evaluated on the fixed engine: its five residues are gone, but
+<code>scfactneg</code> and the full validation of §35.11 still keep it out of this pull request.</p>
+<h3 id="361-flatten-for-multiplications-and-divisions-what-exists-phase-a1">36.1 Flatten for multiplications and divisions: what exists (phase A1)</h3>
+<ul>
+<li><strong>The declaration.</strong> <code>FlattenAttribute</code> declares couples of a direct and an inverse binary operation (<code>[Flatten(Multiply, Divide)]</code>
+gives <code>*a /b *c</code> for <code>a / (b / c)</code>); the engine (<code>ExpressionTranformer.Flatten.cs</code>) propagates the context, inverts it for the right
+operand of the inverse operation and for a declared unary operator, so a double inversion cancels (<code>a / (b / (c / d))</code> gives
+<code>*a /b *c /d</code>). The engine's own tests cover every row of the table of phase A2 for a transformer that declares the couple
+(<code>ExpressionTransformerFlattenTests</code>, <code>ExpressionTransformerFlattenDeclarationTests</code>); the operations are symbolic only
+(<code>FlattenedTerm</code> remarks): they never prove that a regrouping is valid for the operand types.</li>
+<li><strong>The simplifier.</strong> <code>ExpressionSimplifier</code> declares one flatten rule, <code>FlattenAdditiveChain</code> (<code>[Flatten(Add, Subtract)]</code>, §3), with
+the admission <code>FlattenAdmission</code> (linear, anchored, spine, factorable and grouped-quotient chains, §3 to §16). <strong>No multiplicative
+chain is flattened</strong>: <code>Multiply</code> and <code>Divide</code> are always simplified level by level.</li>
+<li><strong>Where the inversions are normalized.</strong> The three overloads of <code>DivisionOfDivision</code> and <code>FinishDivision</code> rewrite <code>(a/b)/c</code>,
+<code>a/(b/c)</code> and <code>(a/b)/(c/d)</code> into one quotient of products, for <code>IsOrdinaryFieldDivision</code> only (<code>double</code> and <code>float</code>; integer and
+<code>decimal</code> divisions are never reassociated, S5A-03, C-06). Level by level they compose into exactly the factors of the table of A2,
+double inversions included: every row gives its direct factors in the dividend and its inverted factors in the divisor, in one call
+(§36.6, <code>MixedChains_PropagateTheInversion_InOneCall</code>).</li>
+<li><strong>Where products are normalized.</strong> <code>FinalizeExpression</code> gives every ordinary product to <code>CanonicalizeMultiplicativeExpression</code>, which
+collects the factors (<code>CollectMultiplicativeFactors</code>, through ordinary products only, every occurrence of a shared node, one
+structural visit per product, §24), and <code>BuildCanonicalProduct</code>, which splits the pinned factors (C-06), normalizes signs and
+constants (<code>NormalizeProductFactors</code>, C3d), absorbs <code>NaN</code>, sorts by canonical key and rebuilds a right-associated product.</li>
+</ul>
+<h3 id="362-the-consumers-phase-a3">36.2 The consumers (phase A3)</h3>
+<table>
+<thead>
+<tr>
+<th>Consumer</th>
+<th>Before or after the multiplicative normalization</th>
+<th>Collects or inverts itself</th>
+<th>Rebuilds</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CollectMultiplicativeFactors</code></td>
+<td>the collection of every consumer below</td>
+<td>products only, never a quotient</td>
+<td>—</td>
+<td>occurrences kept (DAG multiplicity), budgeted</td>
+</tr>
+<tr>
+<td><code>NormalizeProductFactors</code></td>
+<td>inside <code>BuildCanonicalProduct</code></td>
+<td>flattens a negated factor</td>
+<td>—</td>
+<td>signs outside the product, historical placement</td>
+</tr>
+<tr>
+<td><code>BuildCanonicalProduct</code></td>
+<td>the reconstruction of products (finalization, <code>AdditionOfEqualsElements</code> S5A-05, <code>BuildFactoredProduct</code> C3c, global factoring, F3, sign consistency)</td>
+<td>—</td>
+<td>right-associated, canonical order</td>
+<td>the single reconstruction convention of products</td>
+</tr>
+<tr>
+<td><code>MultiplicationOfEqualsElements</code></td>
+<td>rules of a binary product, before its finalization</td>
+<td>none (binary)</td>
+<td><code>b ** (e1 + e2)</code></td>
+<td>merges two operands only (Q-R1)</td>
+</tr>
+<tr>
+<td><code>FinishDivision</code>, <code>DivisionOfDivision</code></td>
+<td>rules of a division</td>
+<td>the inversion of nested quotients</td>
+<td>one quotient of two prepared products</td>
+<td>field division only</td>
+</tr>
+<tr>
+<td><code>DivisionOfConstants</code></td>
+<td>rule</td>
+<td>—</td>
+<td>exact fold</td>
+<td>unchanged</td>
+</tr>
+<tr>
+<td><code>CanonicalizeFactoredCoefficient</code></td>
+<td>factorings (K)</td>
+<td>additive</td>
+<td>canonical sum</td>
+<td>unchanged</td>
+</tr>
+<tr>
+<td><code>AdditionOfEqualsElements</code>, <code>SubstractionOfEqualsElements</code></td>
+<td>additive rules</td>
+<td>factor comparison (<code>FactorEqualityProbe</code>)</td>
+<td><code>BuildFactoredProduct</code></td>
+<td>unchanged</td>
+</tr>
+<tr>
+<td><code>AdditionWithNegate</code></td>
+<td>additive rule on <code>(-a) + s</code></td>
+<td>—</td>
+<td><code>s - a</code>, then the finalization</td>
+<td><strong>the L-3 defect (§36.3)</strong></td>
+</tr>
+<tr>
+<td><code>TryFoldNegation</code>, <code>BuildNegation</code>, <code>HistoricalSignConvention</code></td>
+<td>negations, test helper</td>
+<td>—</td>
+<td>—</td>
+<td>not responsible for any measured cycle (§36.3); unchanged</td>
+</tr>
+<tr>
+<td>global factoring, comparers, keys, Same/Opposite/Different, magnitude grouping</td>
+<td>additive canonicalization</td>
+<td>read the products as built</td>
+<td><code>BuildCanonicalProduct</code></td>
+<td>unchanged; they see the products the canonicalization builds</td>
+</tr>
+</tbody>
+</table>
+<p>No consumer duplicates an inversion: only the division rules invert, and every product, whoever builds it, is rebuilt by
+<code>BuildCanonicalProduct</code>. The two defects are an order and a merge, below.</p>
+<h3 id="363-l-3-and-l-3q-the-cause-and-the-correction-phase-c">36.3 L-3 and L-3q: the cause and the correction (phase C)</h3>
+<p><strong>Cause, shown on <code>master</code>.</strong> The canonical key of a free parameter is its type alone (S4, never its name), so two free parameters of
+one type tie and the stable sort of the additive canonicalization keeps their collection order. A canonical sum <code>(0 - a) + R</code> whose
+chain Flatten refuses (a quotient, a power, a call, a product of a sum in <code>R</code>) is simplified again level by level at the next call:
+<code>0 - a</code> becomes <code>-a</code> (<code>FlattenAdditiveChain</code> or <code>SubstractionWithZero</code>), then
+<code>AdditionWithNegate(BinaryExpression, UnaryExpression, Expression)</code> rewrites <code>(-a) + R</code> as <code>R - a</code>, whose finalization collected the
+terms of <code>R</code> first, <code>a</code> last. Two leading subtracted terms whose keys tie were therefore swapped at every call: <code>(0 - x) + ((0 - y) + (z / w))</code> and <code>(0 - y) + ((0 - x) + (z / w))</code> alternate (trace: <code>trace &quot;(0 - x) + ((0 - y) + (z / w))&quot;</code>, the first transformation that
+permits the cycle is the canonicalization of <code>(z / w) - y</code> collecting <code>z / w</code> first, the one that returns to the previous form is the
+same canonicalization at the root). The hypothesis of §35.6 is confirmed and is the whole of L-3: the 52 free cycles of the baseline
+(46 of period 2, 6 of period 3, <code>subdivR</code>/<code>subdivM</code>/<code>subdivRD</code>/<code>subdivRF</code>/<code>subdivBM</code> families included) are all this mechanism, and
+the bound forms never cycled (bound parameters do not tie). <code>TryFoldNegation</code> and <code>BuildNegation</code> play no part.</p>
+<p><strong>Correction (<code>ExpressionSimplifier.TieOrder.cs</code>).</strong> The difference <code>R - a</code> built by the rule is marked, and its finalization, when no
+subtraction rule rewrites it, collects <code>a</code> first, the position <code>a</code> has in the source; collecting the result again rebuilds it, so the
+canonical form is a fixed point. Nothing else changes: the same terms, signs, merges, groupings and evaluations (no operand is
+prepared, compared or evaluated in addition; the subtraction rules run as before), and a different form only when two terms tie.
+The mark is the prepared node of the transformation itself (thread-static, restored in <code>finally</code>, consumed only by the finalization of
+that object; since the review, §36.12 R1): the prepared path rebuilds the node and hands it to <code>TransformCoreWithPreparedNode</code>, the
+re-preparing path (<code>TransformCore(R - a)</code>, operands not inert arithmetic) has the transformer's probe record the node <code>PrepareBinary</code>
+builds. It follows <code>StabilizesRebuiltForms</code> (the built-in type and the level by level references of the tests; a derived simplifier
+keeps its order), and on both paths it is applied only when no user code is reachable (<code>UserCodeReachable</code>, read only when the
+marked difference is finalized; §36.12 R2). No order by address, hash or name is introduced, and no
+iteration bound is raised. Internal switch <code>LeadingSubtrahendOrderDisabled</code> (harness <code>S5_REFERENCE_SWITCH</code>).</p>
+<p><strong>Cases.</strong> nested#21, nested#1511, nested#2073 and gen#3759 (the four L-3q cycles QC added) are fixed points in one call under QC
+(§36.7); on the branch without QC they were not cycles to begin with. gen#1807, gen#2243, gen#3089, gen#3771 (the four free cycles of
+K/N/F, §26.9), the cycle next to a quotient by zero (P4 of SIGN-C) and the grouped quotient chains with mixed signs (<code>subdivR</code> and
+the others, whose second pass used to reorder the subtracted terms) are all fixed points in one call.</p>
+<h3 id="364-q-r1-the-cause-and-the-correction-phase-d">36.4 Q-R1: the cause and the correction (phase D)</h3>
+<p><strong>Cause.</strong> gen#3171, <code>(y * x) / (3 / (x ** 2))</code>: <code>DivisionOfDivision</code> builds <code>(y * x) * (x ** 2)</code> and transforms it; the binary rule
+<code>MultiplicationOfEqualsElements</code> compares <code>y * x</code> with <code>x ** 2</code> (different), and the canonicalization collects <code>[y, x, x ** 2]</code>, sorts
+and rebuilds <code>y * (x * (x ** 2))</code>. The innermost node <code>x * (x ** 2)</code> is merged by the rule only at the next call. The inversion of the
+inner quotient is right (the factors are those of the table of A2); the merge is the missing step, and it is the work of the next call
+on the product the canonicalization just built.</p>
+<p><strong>Correction (<code>ExpressionSimplifier.ProductPowers.cs</code>).</strong> <code>BuildCanonicalProduct</code>, after sorting, makes the merges the next calls made:
+the canonical product is right-associated, so the next call transforms the product of the two last factors first, where the rule merges
+two factors of one base into <code>TransformCore(b ** TransformCore(e1 + e2))</code>; after a merge the enclosing node is the previous factor times
+the merged one, after a node that merges nothing it is a factor times a product, which the rule never merges. <code>MergeEqualBaseTail</code>
+therefore merges the last factor with the previous ones while their bases are equal, with the rule's own construction, and stops at
+the first one that differs; the product is normalized and sorted again, and the new tail merged, until nothing merges. <strong>The result is
+the fixed point the historical engine reached after several calls, and nothing more</strong>: two factors of one base the canonical order does
+not bring to the tail stay apart (<code>x * (x * y)</code>, S5A-09, unchanged), the power rules keep their domain, and bound Q-R1
+(<code>(x * (y * (x ** 2))) / 3</code>, <code>y</code> between <code>x</code> and <code>x ** 2</code>) keeps its historical fixed point. Conditions: built-in type
+(<code>StabilizesRebuiltForms</code>), no pinned factor (it would hold the innermost node), <code>double</code> factors (the only type of <code>Expression.Power</code>),
+at most <code>EqualBaseMergeMaxFactors</code> = 32 factors, bases of one node type then equal canonical keys before any comparison (two parameters: the same object), the
+user-code guard read at the first candidate pair; a merged power that folds to a non-finite constant is kept as the next call kept
+<code>EqualBaseFactorMergeDisabled</code>.</p>
+<p><strong>Rejected first variant.</strong> Merging any two factors of one base, wherever they are, reached forms <code>master</code> never built, among them a
+semantic difference: gen#345 <code>y * (z * (y ** 1E+300))</code> gave <code>z * (y ** 1E+300)</code> (the exponent <code>1 + 1E+300</code> rounds to <code>1E+300</code>;
+<code>y = -1</code> changes the sign), and gen#1094, gen#1167, gen#1226 lost a factoring the unmerged factors allowed. The tail merge changes no
+case that was a fixed point of <code>master</code> (§36.8).</p>
+<h3 id="365-phase-b-why-no-multiplicative-flatten-rule">36.5 Phase B: why no multiplicative flatten rule</h3>
+<ul>
+<li><strong>B1.</strong> Of the hypotheses of the brief, the demonstrated ones are &quot;a rule reconstructs with another convention&quot; (L-3: the collection
+order of <code>AdditionWithNegate</code>) and &quot;a normalization is left to another call&quot; (Q-R1). Flatten is not solicited too late for products:
+it is not solicited at all, and the cases do not need it.</li>
+<li><strong>B2, B4.</strong> The inversions are already centralized in the division rules; the reconstruction of products is already single
+(<code>BuildCanonicalProduct</code>). A <code>[Flatten(Multiply, Divide)]</code> rule would have to refuse integer and <code>decimal</code> divisions, custom, lifted and
+checked operators, equal bases (merges), constants (folds), signs and non-finite values to be provably equal to the level by level
+result (the argument of §3), so it would only change costs, or else it would rebuild every product of quotients as one quotient,
+a new normal form. <strong>Open limit (owner decision):</strong> the form of a product of a quotient still depends on the association,
+<code>(a / b) * c</code> gives <code>c * (a / b)</code> and <code>(a * c) / b</code> stays <code>(a * c) / b</code>; making it one quotient is a new rewrite (the reassociation
+latitude of field division, <code>DivisionOfDivision</code> takes it for nested quotients only), which this mission does not introduce.</li>
+<li><strong>B3.</strong> Coefficients at different levels are folded once by <code>NormalizeProductFactors</code> (<code>(2 * x) * 3</code> and <code>2 * (x * 3)</code> give <code>6 * x</code>),
+quotients of constants fold (<code>(x / 2) / 3</code> gives <code>x / 6</code>, <code>x / (2 / 3)</code> gives <code>x / 0.6666666666666666</code>), and the signs keep the
+placements of §35.2 (<code>(2 * x) / (-3 * y)</code>, <code>-((2 * x) / y)</code>): the unified convention is SIGN-QC's, §36.7.</li>
+<li><strong>B5.</strong> A chain Flatten refuses keeps the level by level treatment: L-3 changes only the collection order of one rule's difference,
+never an admission, and no global transformation is reached through it.</li>
+</ul>
+<h3 id="366-tests">36.6 Tests</h3>
+<ul>
+<li><code>ExpressionSimplifierFlattenMultiplicativeTests</code> (Unit, <code>S5-Audit</code>): the table of A2 (one call, free and bound, values within the S3
+latitude), the coefficients and signs of B3, the merges at the tail (each source gives in one call the fixed point the historical
+engine reaches, free and bound), Q-R1 at several levels of nesting, the ties of L-3 with a quotient, a power, a call, a logarithm, a
+product of a sum and nested quotients in both associations, the left-associated sources of the historical cycle families (each with
+its historical cycle under the switch), other numeric types and custom operators, shared DAG nodes, reachable user code (an
+<code>IConvertible</code> value behind the inert carrier of the DUAL review: both corrections keep the historical engine), concurrent
+simplifications, and the cancellation <code>5*w - 2*(x/y) + 2*(x/y)</code> in three associations.</li>
+<li><code>ExpressionSimplifierFlattenMultiplicativeResourceTests</code> (Security): the merge bound at 32 and 33 factors (structural check, the
+formatter truncates), no mark left after a budget refusal, deep products and tied sums (3,000 levels) on a 256 KiB stack.</li>
+<li>Revised characterizations of the lifted limits, each keeping its historical assertions under the switch (DUAL review rule):
+<code>AddedQuotientAfterSubtractedParameters_CyclesFree</code> and <code>ProductDividedByQuotient_NeedsTwoCalls</code>
+(<code>ExpressionSimplifierMultiplicativeSignTests</code>), <code>FreeParameterCycles_AreStableWhenBound</code>
+(<code>ExpressionSimplifierFactoringSignBoundsTests</code>), <code>FreeParameterTie_CyclesNextToAQuotientByZero</code>
+(<code>ExpressionSimplifierNegatedProductTests</code>), <code>Structure_IsPinned_UnderEveryPolicy</code> (<code>ExpressionSimplifierGroupedQuotientReferenceTests</code>,
+the second pass now equals the first). <code>S5A09_EqualTermsGroupedButNotCombined</code> is unchanged (<code>x * (x * y)</code> is not at the tail).</li>
+<li>Mutations: no source-order restore, no guard on the order, no guard on the merge, no factor bound: each detected (the mutations of the review are in §36.12).</li>
+</ul>
+<h3 id="367-sign-qc-re-evaluated-phase-g">36.7 SIGN-QC re-evaluated (phase G)</h3>
+<p>The candidate of §35 (<code>exp/qc-variants</code>, commits <code>4197a858</code>, <code>ed62486e</code>, <code>635aea52</code>, <code>8727e907</code>) was cherry-picked without change on the
+final commit of this branch and campaigned with <code>S5_QC_VARIANT=QC</code> (not merged, not part of this pull request):</p>
+<table>
+<thead>
+<tr>
+<th>QC on</th>
+<th>New multi-pass cases against <code>master</code></th>
+<th>Cycles</th>
+<th><code>effects</code>, <code>diff</code>, <code>canon</code>, <code>s3</code></th>
+<th><code>signs</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>7b2137ab</code> (§35.5, <code>635aea52</code>)</td>
+<td>5 (nested#21, nested#1511, nested#2073, gen#3759 cycles; gen#3171)</td>
+<td>4 new</td>
+<td>1 record each, identical</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>this branch</td>
+<td><strong>0</strong> (and the 64 removed by the branch stay removed)</td>
+<td><strong>0</strong></td>
+<td>1 record each, identical</td>
+<td>identical</td>
+</tr>
+</tbody>
+</table>
+<p>Against the branch itself QC changes 1,693 first results and no category (stability free and bound identical). The five residues of
+§35.6 are fixed points in one call (nested#21: <code>2 + ((0 - x) + ((0 - y) + ((z * y) / -0.25)))</code>, gen#3171:
+<code>(0 - y) + (((y * (x ** 3)) / -3) * ...)</code>). <strong>No modification of QC became redundant</strong>: QC never touched the order of
+<code>AdditionWithNegate</code> nor the tail merge, it only exposed them.</p>
+<p><strong>What still keeps QC out (G3).</strong></p>
+<ul>
+<li><strong><code>scfactneg</code> (phase E).</strong> Measured on the branch (<code>--unlimited</code>, <code>measure scfactneg n</code>): QC off 496 / 1,560 / 5,224 / 18,696 visits at
+n = 8, 16, 32, 64 (the <code>master</code> figures of §35.7, the corrections change nothing); QC on 487 / 2,435 / 14,843 / 97,906 visits, 0.75 /
+3.9 / 24.0 / 157.6 MB, and at n = 64 the result is no longer one factored product (<code>(-2 * (x1 + y1)) + ((-2 * (x2 + y2)) + ...)</code>: the
+factoring of the absorbed groups stops). The cause of §35.7 is confirmed and independent of L-3 and Q-R1: each negated group
+<code>-(2 * (x + y))</code> is absorbed at its own level as <code>-2 * (x + y)</code>, so every level meets two products with the coefficient <code>-2</code> and
+factors them through <code>AdditionOfEqualsElements</code>, rebuilding a factor sum that grows by one group per level. The flattened representation
+does not help: these are additive chains of products, refused by Flatten as factorable chains only past the K bounds. A fix belongs to
+QC itself (absorb a negation only where the enclosing chain is canonicalized once, or before the binary factoring), not to this mission.</li>
+<li><strong>effects#3102 (phase F).</strong> Unchanged on the branch: <code>2 + (x + ((0 - EffectLeaves.Next()) + (2 * z)))</code>, one call per evaluation, the
+<code>effects</code> campaign identical, the reference campaigns of both switches with 4,000 <code>effects</code> cases unchanged or equal to the historical
+second call. Under QC replayed: <code>... + (0 - (-2 * z))</code>, the same structural difference as §35.6, same values, same calls. Neither
+correction can bypass the guard: the order of L-3 on the re-preparing path and the tail merge both decline when <code>UserCodeReachable</code>
+is set, and the prepared path of L-3 is reached on inert arithmetic only. Keeping the historical form there is the decision of PR #732.</li>
+<li><strong>The review points R1-R3 of §35.10</strong> are untouched by this mission (they concern the QC code) and stay to verify; <strong>the validations of
+§35.11</strong> (OCE probes with QC active, the DUAL reproductions, the P1 matrix, mutations of QC) were not run.</li>
+</ul>
+<p>QC is therefore not integrated. Its convergence condition, the reason it was rejected, is now satisfied on the 70,925-case corpus;
+the next integration attempt starts from <code>scfactneg</code>.</p>
+<h3 id="368-campaigns-phases-a4-and-13">36.8 Campaigns (phases A4 and 13)</h3>
+<p>Corpus of 70,925 <code>converge</code> cases (seeds 4,000, nested 4,000, seven types), production budgets, record by record against <code>run-base</code>
+(<code>master</code>): the default policy, the three other <code>NaN</code> configurations (mathematical, trust, aggressive) and the permissive policy give
+the same figures.</p>
+<table>
+<thead>
+<tr>
+<th>Indicator</th>
+<th style="text-align: right;"><code>master</code> <code>49202e0a</code></th>
+<th style="text-align: right;">L-3, prepared path only (<code>c432965a</code>)</th>
+<th style="text-align: right;">L-3 + first Q-R1 variant (<code>94d3b1fa</code>)</th>
+<th style="text-align: right;">Final (<code>ae7b6b8e</code>, <code>f38981a4</code> identical)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Semantic defects (<code>diff</code> records, default / permissive)</td>
+<td style="text-align: right;">1 / 46</td>
+<td style="text-align: right;">1 / —</td>
+<td style="text-align: right;">1 / 46</td>
+<td style="text-align: right;">1 / 46 (same records)</td>
+</tr>
+<tr>
+<td>Free cycles</td>
+<td style="text-align: right;">52</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>New cycles</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>Not stable after one call, free (<code>fixed@2+</code>)</td>
+<td style="text-align: right;">106</td>
+<td style="text-align: right;">105</td>
+<td style="text-align: right;">94</td>
+<td style="text-align: right;">94</td>
+</tr>
+<tr>
+<td>Not stable after one call, bound</td>
+<td style="text-align: right;">104</td>
+<td style="text-align: right;">104</td>
+<td style="text-align: right;">94</td>
+<td style="text-align: right;">94</td>
+</tr>
+<tr>
+<td>New multi-pass cases</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>First results changed</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">72</td>
+<td style="text-align: right;">14</td>
+</tr>
+<tr>
+<td>Differences of user calls (<code>effects</code>, reference campaigns)</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>Unexpected exceptions (<code>terminate</code>, <code>error@1</code>)</td>
+<td style="text-align: right;">0, 2</td>
+<td style="text-align: right;">0, 2</td>
+<td style="text-align: right;">0, 2</td>
+<td style="text-align: right;">0, 2</td>
+</tr>
+<tr>
+<td>Resource refusals (<code>terminate</code>)</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table>
+<p>The 14 first results the final engine changes: 11 cases that were multi-pass and are now their historical fixed point (the reference
+campaign of <code>EqualBaseFactorMergeDisabled</code> classifies all its differences <code>F · fixed</code>: 11 <code>converge</code>, 7 <code>terminate</code>, 1 <code>effects</code>, each the
+historical second call), and 3 cases whose two tied free parameters now keep their source order (nested#1836, gen#2163, gen#2191: an
+acceptable difference, both forms canonical). Of the 72 of the first variant, 58 were merges <code>master</code> never made, among them the
+semantic difference gen#345 and the lost factorings of §36.4: it was rejected for that. <code>canon</code>, <code>comparer</code>, <code>s3</code> and <code>signs</code> (102 records,
+0 association-dependent bound placement) are identical in every column.</p>
+<h3 id="369-l-11-and-l-12-phase-h">36.9 L-11 and L-12 (phase H)</h3>
+<ul>
+<li><strong>L-11</strong> (lone negated products keep their node, two forms per value class) is still reproducible (<code>-(2 * x)</code>): it is the purpose of C
+and QC, whose convergence blockers L-3q and Q-R1 are gone; it stays open behind <code>scfactneg</code> (§36.7).</li>
+<li><strong>L-12</strong> (K keeps a factored coefficient with non-atomic terms: <code>2 * sin(x) + 2 * (1 + sin(x))</code> needs two calls, <code>p3callsame</code> n = 8
+three) is still reproducible and unchanged: an additive limit of K, independent of the multiplicative normalization; it stays open.</li>
+</ul>
+<h3 id="3610-limits-and-decisions-for-the-owner">36.10 Limits and decisions for the owner</h3>
+<ul>
+<li>A product of a quotient keeps its association (<code>(a / b) * c</code> gives <code>c * (a / b)</code>, <code>(a * c) / b</code> stays): making it one quotient is a new
+rewrite of field division (§36.5), not done.</li>
+<li>The tie of free parameters remains (one fixed point per association, <code>(0 - x) + ((0 - y) + q)</code> and <code>(0 - y) + ((0 - x) + q)</code>): only its
+cycle is fixed. The canonical order of free parameters is not changed.</li>
+<li>The tail merge reaches only the historical fixed point: <code>x * (x * y)</code> and bound Q-R1 stay unmerged (S5A-09 unchanged); merging them is a
+widening of the power rules, which the first variant showed to be unsafe (gen#345).</li>
+<li>The re-preparing path of L-3 keeps the historical order when user code is reachable, so a chain with user code can still cycle on ties
+(none in the corpus).</li>
+<li>SIGN-QC: not integrated, <code>scfactneg</code> first (§36.7).</li>
+</ul>
+<h3 id="3611-performance-phase-e-and-validation">36.11 Performance (phase E and validation)</h3>
+<p>Complexity points (<code>measure &lt;family&gt; &lt;n&gt; --unlimited</code>, one process per point, Release, untraced timing median of up to 15 runs, the
+instrumented counters measured separately), <code>master</code> (<code>fm-base</code>, <code>49202e0a</code>) against the final engine (<code>f38981a4</code>), sizes 8, 16, 32 and 64,
+both runs sequential on the same idle machine. Families: <code>scfactneg</code>, <code>dualfactored</code>, <code>dualquot</code>, <code>p1extra</code>, <code>scneg</code>, <code>scalt</code>, <code>negmul</code>,
+<code>negdiv</code>, <code>neg</code>, <code>e</code>, <code>o</code>, <code>r</code>, <code>z</code>, <code>k</code>, <code>p</code>, <code>B</code>, <code>knfpos</code>, <code>f3pair</code> (72 points).</p>
+<ul>
+<li><strong>Work:</strong> visits, rule applications, comparer simplifications and result size are <strong>identical on all 72 points</strong>.</li>
+<li><strong>Allocations:</strong> −0.1 % to +0.9 % (largest <code>p</code> n = 8, +230 bytes; <code>negdiv</code> and <code>negmul</code> +0.3 to +0.7 %: the mark of <code>AdditionWithNegate</code>
+and the tail test). The first committed tail merge allocated +2 to +12 % (the implicit exponent <code>1</code> and the keys of every product's last
+pair); the node-type prefilter of <code>f38981a4</code> removed it.</li>
+<li><strong>Time:</strong> the points above 100 ms are within ±5 % (<code>dualquot</code> 64: 2,130 → 2,115 ms; <code>e</code> 64: 2,288 → 2,228; <code>k</code> 64: 2,190 → 2,166; <code>o</code> 64:
+3,299 → 3,389; <code>r</code> 64: 2,882 → 2,910; <code>z</code> 64: 2,260 → 2,349; <code>dualfactored</code> 64: 321 → 337; <code>negdiv</code> 64: 261 → 262). The points of a few
+milliseconds swing by ±50 % in both directions with identical work (JIT and machine noise: <code>scalt</code> and <code>scneg</code> faster, <code>B</code> 64 and
+<code>knfpos</code> 64 slower); no systematic growth.</li>
+<li><strong><code>p3call</code> / <code>p3calldag</code> (phase AL, production budgets):</strong> n = 32 ends with <code>ResourceLimit:StructuralWork</code> and <code>ResourceLimit:Nodes</code> on
+both engines, as in §35.7; unlimited, n = 32 exceeds the memory limit of the harness on both (known since SIGN-P3).</li>
+<li><strong><code>scfactneg</code>:</strong> 496 / 1,560 / 5,224 / 18,696 visits on both engines; the growth of §35.7 exists only with QC (§36.7).</li>
+</ul>
+<p>No production budget was changed. Raw tables outside the repository (<code>E:\projets\fm\perf-table.md</code>, <code>fam-time-base</code>, <code>fam-time-d</code>).</p>
+<h3 id="3612-review-of-739-r1-to-r5">36.12 Review of #739 (R1 to R5)</h3>
+<p>Commit <code>64aa1b09</code>. No point was a reproduced defect; each was checked, and changed where the code could be made more robust.</p>
+<ul>
+<li><strong>R1, identity of the L-3 mark.</strong> The mark is no longer a pair of operand objects but <strong>the prepared node of its own transformation</strong>.
+On the prepared path the rule rebuilds the node itself (<code>CopyBinaryExpression</code>) and hands it to the new internal entry
+<code>ExpressionTransformer.TransformCoreWithPreparedNode</code> (<code>TransformCoreWithPreparedOperands</code> now delegates to it, unchanged
+behaviour); on the re-preparing path the transformer's thread-static probe (<code>ExpressionTranformer.PreparedProbe.cs</code>, one read in
+<code>PrepareBinary</code>, replacing the read the first version made in <code>PrepareExpression</code>) records the node <code>PrepareBinary</code> builds for the
+fresh raw difference. <code>FinalizeExpression</code> consumes the mark only for that very object: a nested treatment, a rule that rewrites the
+difference, a DAG holding the same operands in several differences or a later simplification on the same thread finalize other
+objects and keep the historical order. Marks and probes are restored in <code>finally</code> (exceptions, refusals). Tests:
+<code>LeadingSubtrahendMark_IsTheNodeOfItsTransformation</code> (shared operands, nested tied sums with their own orders, a subtraction Flatten
+refuses inside a call of the enclosing operand, a repeated simplification), <code>LeadingSubtrahendMark_DoesNotLeakAfterARefusal</code>
+(Security). The mutation &quot;no identity check&quot; is not observable on public inputs: canonical forms hold no subtraction the
+canonicalization finalizes while a mark is active (their <code>0 - t</code> terms are rewritten by <code>FlattenAdditiveChain</code>), so the identity is a
+guarantee by construction rather than a measured behaviour; the first version, matching operand pairs, was not observably different
+either.</li>
+<li><strong>R2, user-code guard on both paths.</strong> The prepared path now reads <code>UserCodeReachable</code> too, when its mark is consumed (lazily, so an
+operation without such a difference walks nothing; <code>UserCodeReach_IsDecidedOncePerOperationChain</code> unchanged). Differential test
+<code>EnclosingUserCalls_AreThoseOfTheHistoricalEngine</code>: tied sums beside logging user calls, inside their arguments and beside an opaque
+value with a logging equality; the evaluation log (calls, order, arguments), the exceptions and the number of user equality calls
+during the simplification are those of the historical engine, the values agree within the S3 latitude (one case differs by one unit
+in the last place: the tie order reorders a sum).</li>
+<li><strong>R3, one power merge.</strong> <code>MultiplicationOfEqualsElements(BinaryExpression, Expression, Expression)</code> and <code>MergeEqualBaseTail</code> now share
+the decomposition (<code>SplitPower</code>), the comparison (<code>MultiplicationBasesEqual</code>) and the construction (<code>BuildMergedPower</code>); the rule is
+rewritten on them with identical behaviour (same constants built in the same order, same comparison, same <code>double</code> check, same
+construction). Each caller keeps its admission: the rule an ordinary product, the tail merge the conditions of §36.4.</li>
+<li><strong>R4, NaN after the merge.</strong> <code>BuildCanonicalProduct</code> calls <code>TryAbsorbMultiplicativeNaN</code> again after the merged factors are normalized,
+as the canonicalization of the next call did. The refusal of a merged power that folds to a non-finite constant is removed: it made
+the tail merge diverge from the next call (<code>(1E+300 * (1E+300 ** x)) * (y * (1E+300 ** (1 - x)))</code> gave an unmerged form where the
+historical fixed point is <code>Infinity * y</code>). Test <code>MergedPowers_FoldedAgain_FollowTheNaNPolicy</code>: an infinite coefficient with a power
+underflowing to zero, coefficients overflowing with a merged constant, <code>0</code> with a large power, <code>NaN</code>, <code>x * x ** -1</code>, also with the
+factors split over two operands so that the tail merge itself folds them, under six policies (default, the <code>NaN</code> modes mathematical and
+aggressive, trust, aggressive, permissive): the first call is the historical fixed point. The new absorption is defence in depth: the
+enclosing <code>FoldNaNOperand</code> absorbed the same <code>NaN</code> at the parent level, so removing it changes no public result (mutation equivalent).</li>
+<li><strong>R5, diagnostics and budgets.</strong> The comparisons of the tail merge go through <code>MultiplicationBasesEqual</code>, attributed to
+<code>ComparisonOrigin.Multiplication</code> like those of the rule (<code>TailMergeComparisons_AreAttributedToTheMultiplication</code>: every recorded
+comparison has that origin, the merge adds two). Two parameters are compared by reference without the comparer (the comparer's own
+fast path, which records no simplification), and different node types or canonical keys stop the tail before any comparison, so the
+comparisons the diagnostics see are the ones that can merge. Keys and comparisons consume the structural budget; the factor bound is
+checked at 31, 32 (merged) and 33 (kept); a structural or transformation budget refusal during the merge is the controlled
+<code>ExpressionResourceLimitException</code> and leaves nothing behind (<code>TailMerge_RefusalIsControlledAndLeavesNothingBehind</code>). The identical
+visit and comparison counts of §36.11 are measured with the harness's instrumented runs (transformation visits, comparer
+simplifications), which count the tail merge's work; they are identical because the measured families never reach a tail merge.</li>
+</ul>
+<p>Mutations of the review: origin removed and guard removed detected; identity check removed and absorption removed not observable (above).</p>
+<p><strong>Point 5 of the review (Flatten multiplicative).</strong> The conclusion of §36.5 is restated precisely: Flatten is not needed for L-3 and Q-R1
+(confirmed); whether a declarative representation of direct and inverted factors would improve the multiplicative canonicalization
+(<code>(a / b) * c</code> against <code>(a * c) / b</code>) is <strong>not demonstrated either way</strong> and stays an architectural question for a later mission, which
+should examine whether such a declaration can unify the division rules and the canonical product rather than add a layer.</p>
+<p><strong>Point 6 (<code>scfactneg</code>).</strong> The next QC mission starts by determining whether the visit growth under QC causes the loss of factoring at
+n = 64, follows from it, or is a second consequence of the signed-factor representation.</p>
+<p><strong>Campaigns and measures on <code>64aa1b09</code>.</strong> Against <code>f38981a4</code>: 0 first result changed on the 70,925 cases, every category identical,
+free and bound; against <code>master</code> the table of §36.8 is unchanged (free 158 → 94, bound 104 → 94, 0 new, cycles 52 → 0) under the five
+configurations; the reference campaign of <code>EqualBaseFactorMergeDisabled</code> still classifies all its differences <code>F · fixed</code> (11
+<code>converge</code>, 7 <code>terminate</code>, 1 <code>effects</code>). Complexity (72 points, sequential, idle machine): visits and comparer simplifications identical
+to <code>master</code> on every point, allocations −0.06 % to +0.69 %, points above 100 ms within ±3 % but <code>f3pair</code> n = 64 (+9.6 %, +0.3 % in the
+previous run with identical work: noise).</p>
 
 </article>
 
