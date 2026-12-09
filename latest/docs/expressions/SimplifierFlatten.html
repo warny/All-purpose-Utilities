@@ -15048,6 +15048,295 @@ scenarios identical to <code>master</code>, AdversarialProbe identical but for i
 <p>Engine and tests of the review at <code>50448948</code> (pull request #737), CI run 48276319939 successful (build, unit, security, functional,
 expression-engine Debug, canonical packages, packaged validation, source gates). This section is the only change after it. The pull
 request is not merged; P2, L-3 (P4), L-11, L-12, <code>scfactneg</code>, nested#1888 and effects#3102 stay open; C2-F is not integrated.</p>
+<h2 id="35-unified-multiplicative-sign-convention-mission-sign-qc-audit-no-production-change">35. Unified multiplicative sign convention (mission SIGN-QC, audit, no production change)</h2>
+<p>Mission SIGN-QC treated together SIGN-P2 (quotient signs) and C2-F (absorption of lone negated products): the sign of a multiplicative
+expression is carried by an existing admitted numeric coefficient, in the order product coefficient, numerator coefficient, denominator
+coefficient, and otherwise by an outer negation; no artificial <code>-1</code> is introduced and nothing is reassociated to move a sign. Base
+<code>7b2137ab</code> (SIGN-P3 merged), branch <code>fix/expression-multiplicative-sign-convention</code>; variants on <code>exp/qc-variants</code> (<code>4197a858</code>,
+<code>ed62486e</code>, <code>635aea52</code>, not to be merged). <strong>Outcome: the convention reaches every expected form in one call, but it exposes a
+pre-existing free-parameter tie cycle (L-3q, §35.6) and is not integrated</strong>; this pull request carries the record and the
+characterizations only.</p>
+<h3 id="351-baseline-phase-a">35.1 Baseline (phase A)</h3>
+<p><code>master</code> <code>7b2137ab</code>, corpus of 70,925 <code>converge</code> cases (seeds 4,000, nested 4,000, seven types): <code>terminate</code>, <code>inventory</code>, <code>comparer</code> 0;
+<code>converge</code> 54 anomalies; <code>canon</code>, <code>diff</code>, <code>effects</code>, <code>s3</code> 1 record each; stability free <code>fixed@2</code> 96, <code>fixed@3</code> 9, <code>fixed@4</code> 1, 46 cycles
+of period 2 and 6 of period 3; stability bound <code>fixed@2</code> 94, <code>fixed@3</code> 9, <code>fixed@4</code> 1; <code>signs</code> 102 records, 0 anomaly, 0 bound
+association-dependent placement. The three other <code>NaN</code> configurations (mathematical, trust, aggressive) and the permissive policy give
+the same picture.</p>
+<h3 id="352-placements-of-master-and-target-phase-c">35.2 Placements of <code>master</code> and target (phase C)</h3>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th><code>master</code></th>
+<th>Target (QC)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-(2 * x)</code>, <code>(-x) * 2</code></td>
+<td><code>-(2 * x)</code></td>
+<td><code>-2 * x</code></td>
+</tr>
+<tr>
+<td><code>-(-2 * x)</code>, <code>-2 * (-x)</code></td>
+<td><code>-(-2 * x)</code></td>
+<td><code>2 * x</code></td>
+</tr>
+<tr>
+<td><code>-(x * y)</code></td>
+<td><code>-(x * y)</code></td>
+<td><code>-(x * y)</code> (no coefficient)</td>
+</tr>
+<tr>
+<td><code>-((2 * x) / y)</code></td>
+<td><code>-((2 * x) / y)</code></td>
+<td><code>(-2 * x) / y</code></td>
+</tr>
+<tr>
+<td><code>-(x / (2 * y))</code>, <code>(-x) / (2 * y)</code></td>
+<td><code>-(x / (2 * y))</code></td>
+<td><code>x / (-2 * y)</code></td>
+</tr>
+<tr>
+<td><code>(2 * x) / (-3 * y)</code></td>
+<td><code>(2 * x) / (-3 * y)</code></td>
+<td><code>(-2 * x) / (3 * y)</code></td>
+</tr>
+<tr>
+<td><code>(-2 * x) / (-3 * y)</code></td>
+<td><code>(-2 * x) / (-3 * y)</code></td>
+<td><code>(2 * x) / (3 * y)</code></td>
+</tr>
+<tr>
+<td><code>-(x / (-2 * y))</code></td>
+<td><code>-(x / (-2 * y))</code></td>
+<td><code>x / (2 * y)</code></td>
+</tr>
+<tr>
+<td><code>(-x) / (-y)</code></td>
+<td><code>x / y</code></td>
+<td><code>x / y</code></td>
+</tr>
+<tr>
+<td><code>-(x / y)</code></td>
+<td><code>-(x / y)</code></td>
+<td><code>-(x / y)</code> (no coefficient)</td>
+</tr>
+<tr>
+<td><code>a - ((2 * x) / y)</code></td>
+<td><code>a + (0 - ((2 * x) / y))</code></td>
+<td><code>a + ((-2 * x) / y)</code></td>
+</tr>
+</tbody>
+</table>
+<p>The producers of final forms were mapped: <code>BuildOrientedNegation</code> (the <code>x * -1</code>, <code>-1 * x</code>, <code>x / -1</code> rules, <code>MultiplicationWithNegate</code>,
+<code>DivisionWithNegate</code>, <code>BuildCanonicalProduct</code>, <code>FinishRefusedChain</code> of the global factoring), <code>TransformCore(Expression.Negate(...))</code>
+(<code>x - 0</code>, <code>SubstractionWithNegate</code>, <code>NegateWithSubstraction</code>), and the logical helper <code>BuildNegation</code> (factored coefficients, negated
+sums of the canonicalization, <code>NegateSubtractedSum</code>, the <code>-(u) - v</code> path of P3, <code>BuildOrientedFactoredProduct</code>). Every final negation
+meets <code>FinalizeExpression</code>, so the convention is placed there and in <code>BuildOrientedNegation</code>, after <code>TryFoldNegation</code>, N and F2;
+<code>BuildNegation</code> stays historical (a logical helper whose callers rely on the negation node, among them the progression of P3).</p>
+<h3 id="353-variants-phases-e-to-k">35.3 Variants (phases E to K)</h3>
+<p>Harness selector <code>S5_QC_VARIANT</code> (<code>exp/qc-variants</code>, <code>ExpressionSimplifier.MultiplicativeSignConvention.cs</code>): <code>ref</code>; <code>C</code> products only
+(C2-F replayed on the merged engine); <code>Q</code> quotients only; <code>QC</code> both; <code>QCM</code> the coefficient before F2; <code>QCB</code> also in <code>BuildNegation</code>; <code>CL</code>
+products in <code>BuildNegation</code> only. The recognition reuses the DUAL primitives (<code>TryNegateDirectCoefficient</code>, <code>TryFindDualCoefficient</code>,
+<code>TryNegateConstant</code>, <code>IsDualCoefficient</code>); quotients are normalized for <code>float</code> and <code>double</code> only (signed integer division keeps the
+C-06/C-09 barriers of <code>DivisionWithNegate</code>; <code>int.MinValue / -1</code> and the truncation of negative quotients are never touched), ordinary
+arithmetic only (no custom, impersonated or lifted operator, no opaque operand), and every rewrite declines when user code is reachable
+(<code>UserCodeReachable</code>, counters <code>NegatedProductSuspensions</code>, <code>QuotientSignSuspensions</code>). For a quotient the parity is
+<code>outer ⊕ neg(numerator) ⊕ neg(denominator) ⊕ sign(numerator coefficient) ⊕ sign(denominator coefficient)</code>: the numerator coefficient takes
+it and the denominator coefficient becomes positive; otherwise the denominator coefficient takes it; otherwise the outer negation.
+<code>(-c) * t</code> is bit for bit <code>-(c * t)</code> and <code>a / (-b)</code> is <code>-(a / b)</code> in IEEE-754 (the sign of a product or quotient is the exclusive or of
+the signs, the rounding of the magnitude is symmetric), so no value changes; the <code>signc</code> value column and the <code>diff</code> campaign are
+identical.</p>
+<p>QCM, QCB and CL were implemented and traced but not campaigned: QC failed on a mechanism they do not touch (§35.6).</p>
+<h3 id="354-q-alone-and-the-dual-convention-of-quotients-phase-p">35.4 Q alone and the dual convention of quotients (phase P)</h3>
+<p>Q alone added <strong>132 multi-pass cases</strong> and a cycle (nested#21): a subtracted quotient in a sum was written <code>a + (0 - ((2 * x) / y))</code>, and
+the next call prepared <code>0 - q</code> as a negation which Q rewrote, <code>a + ((-2 * x) / y)</code>. The dual convention (§29) covers products only, so the
+canonicalization and the finalization disagreed. The local extension measured separately (<code>exp/qc-variants</code>, active only with Q):</p>
+<ul>
+<li><code>NormalizeSubtractedQuotients</code> (from <code>NormalizeSubtractedCoefficients</code>): a quotient term with an admitted coefficient carries its
+additive sign in that coefficient, by the same parity as the finalization;</li>
+<li><code>GetQuotientOrderingKey</code>: an added quotient whose carrying coefficient is negative is ordered as its magnitude subtracted, with the
+<strong>real key of the rebuilt quotient</strong> derived without a walk (<code>ExpressionCanonicalOrder.TryDeriveWithNestedBinaryOperand</code> for a coefficient
+inside the numerator or denominator product); a real key is never replaced by a magnitude-only key;</li>
+<li><code>DualGroupingEqualityComparer</code>, <code>IsEffectivelySubtracted</code>, <code>CarriesDualSign</code>: such quotients are grouped by magnitude and cancelled by
+their value sign;</li>
+<li><code>HasAdditiveNegation</code>: a factored coefficient holding such a quotient is canonicalized (nested#2506:
+<code>x * (((z ** 2) / -4) + (1 + ((z ** 2) / 4)))</code> was cancelled only at the next call);</li>
+<li><code>FinishDivision</code>: a division left as built (a non-finite constant left to the <code>NaN</code> fold) still carries its sign by the convention
+(nested#2689).</li>
+</ul>
+<p>With it, 132 new multi-pass cases become 7 (<code>635aea52</code>: 5).</p>
+<h3 id="355-campaigns-phases-v-and-ai">35.5 Campaigns (phases V and AI)</h3>
+<p>Same corpus and harness, record by record against the baseline:</p>
+<table>
+<thead>
+<tr>
+<th>Variant</th>
+<th><code>converge</code> first changed</th>
+<th>New multi-pass</th>
+<th>Gone</th>
+<th>Anomalies</th>
+<th>Stability free / bound</th>
+<th><code>signs</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C (<code>4197a858</code>)</td>
+<td>379</td>
+<td>1: gen#3759 (cycle)</td>
+<td>0</td>
+<td>55</td>
+<td>47 + 6 cycles / identical</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>Q (<code>4197a858</code>)</td>
+<td>1,234</td>
+<td>132, cycle nested#21</td>
+<td>0</td>
+<td>58</td>
+<td>—</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>QC (<code>4197a858</code>)</td>
+<td>1,588</td>
+<td>134, cycle nested#21</td>
+<td>0</td>
+<td>58</td>
+<td>—</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>Q + quotient DUAL (<code>ed62486e</code>)</td>
+<td>1,338</td>
+<td>7</td>
+<td>0</td>
+<td>58</td>
+<td>50 + 6 cycles, <code>fixed@2</code> 99 / <code>fixed@2</code> 97</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>QC + quotient DUAL (<code>ed62486e</code>)</td>
+<td>1,693</td>
+<td>7</td>
+<td>0</td>
+<td>58</td>
+<td>the same</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>Q (<code>635aea52</code>)</td>
+<td>1,339</td>
+<td>5</td>
+<td>0</td>
+<td>58</td>
+<td>50 + 6 cycles, <code>fixed@2</code> 97 / <code>fixed@2</code> 95</td>
+<td>identical</td>
+</tr>
+<tr>
+<td><strong>QC (<code>635aea52</code>)</strong></td>
+<td>1,694</td>
+<td><strong>5</strong>: nested#21, nested#1511, nested#2073, gen#3759 (cycles), gen#3171 (<code>fixed@2</code>)</td>
+<td>0</td>
+<td>58</td>
+<td>the same</td>
+<td>identical</td>
+</tr>
+</tbody>
+</table>
+<p><code>terminate</code>, <code>inventory</code>, <code>comparer</code> stay at 0 and <code>canon</code>, <code>diff</code>, <code>effects</code>, <code>s3</code> keep their single record under every variant. The
+default policy, the three other <code>NaN</code> configurations (mathematical, trust, aggressive) and the permissive policy, five configurations in
+all, give exactly the same five new cases under QC. <code>signc</code> under QC: 62 of 130 rows change their form
+(C1/C2 normalized, e.g. <code>-(-2 * x)</code> → <code>2 * x</code>, <code>(-2 * (x + y)) + (-2 * z)</code> → <code>-2 * (x + (y + z))</code>); calls, statuses and value classes are
+identical, all 130 cases are fixed points.</p>
+<h3 id="356-the-residues">35.6 The residues</h3>
+<p><strong>L-3q (pre-existing, blocking).</strong> On <code>master</code>, <code>(0 - x) + ((0 - y) + (z / w))</code> is a free cycle of period 2, and so is the same sum with
+<code>z ** w</code>: Flatten refuses a chain holding a quotient or a power, so it is simplified level by level, and
+<code>AdditionWithNegate(BinaryExpression, UnaryExpression, Expression)</code> rewrites <code>(-a) + S</code> as <code>S - a</code>, which collects <code>S</code> first and reverses
+the tie of the two free parameters at every call (trace in the record of the mission). A product or a lone parameter in the last position
+does not cycle (the chain is admitted). On <code>master</code> a subtracted quotient made the chain all-subtracted, a negated sum, which is stable;
+the convention makes the quotient added with a signed coefficient and opens that path. The four cycles of QC are this mechanism, gen#3759
+included (also the only new case of C). Bound, the parameters no longer tie: no bound cycle is added. Fixing it is the general L-3
+(the collection order of a refused chain), out of scope.</p>
+<p><strong>Q-R1 (pre-existing).</strong> gen#3171: <code>(y * x) / (3 / (x ** 2))</code> gives <code>(y * (x * (x ** 2))) / 3</code> and needs a second call for
+<code>(y * (x ** 3)) / 3</code>, on <code>master</code> too; an enclosing negation re-simplified such a term on <code>master</code>, and the convention absorbs it. Bound,
+the parameters no longer tie and are ordered by position, so <code>y</code> separates <code>x</code> from <code>x ** 2</code>: <code>(x * (y * (x ** 2))) / 3</code> is a fixed point
+after one call whose factors are never merged, the other face of the same limit.</p>
+<p><strong>Named cases.</strong> nested#80, nested#1485, nested#1888, nested#3002, nested#3713, gen#187, gen#442, gen#821 and <code>p1extra</code> n = 2 reach their
+<code>master</code> result in one call under C and QC; <code>p3callsame</code> n = 8 keeps its three calls (L-12). Under C, gen#1499, gen#2814, gen#3458 and
+gen#3666 take a double sign, <code>-((3 + x) / (-2.5 * ...))</code> (the coefficient of the denominator absorbs an inner negation while the outer one
+stays: the quotient-sign doubling of §32), which QC removes (the <code>master</code> form); under QC nested#1670 and gen#3891 only move their sign
+(one call). nested#1888 is unchanged by every measured variant (C, Q, QC): it is not a regression of QC. <strong>effects#3102</strong> regresses under C and QC: <code>2 + (x + ((0 - EffectLeaves.Next()) + (0 - (-2 * z))))</code> instead of <code>... + (2 * z)</code> (same values, a fixed point): the subterm without user code absorbs its negation, then the
+enclosing chain, which holds a user call, keeps the historical canonicalization (DUAL suspended, §29) and subtracts the signed product. The
+single <code>effects</code> record of the campaign (seed 691) is identical.</p>
+<h3 id="357-complexity-phases-w-and-al">35.7 Complexity (phases W and AL)</h3>
+<p><code>measure</code> (unlimited budgets) of 14 families at n = 4, 8, 16, 32, REF against C and QC: <code>e</code>, <code>o</code>, <code>r</code>, <code>z</code>, <code>k</code>, <code>neg</code>, <code>negdiv</code>,
+<code>negmul</code>, <code>dualquot</code>, <code>p1extra</code> identical (but for a few bytes); <code>dualfactored</code> −60 % visits and −45 % bytes at n = 32, <code>scneg</code> and
+<code>scalt</code> −7 % visits; <strong><code>scfactneg</code> grows</strong>: 5,224 → 14,843 visits and 5.7 → 22.5 MB at n = 32 (quadratic). Cause: the negation of each
+factored group is absorbed at its own level (<code>-(2 * (y + z))</code> → <code>-2 * (y + z)</code>), so every following level meets two products with the
+equal coefficient <code>-2</code> and factors them by <code>AdditionOfEqualsElements</code>, rebuilding a factor sum that grows by one group per level, where
+<code>master</code> took <code>AdditionWithNegate</code> and the flat canonicalization; the cost was already observed for C2-F on SIGN-P3 (§34.13). Widening P3
+to sums or reopening K was not attempted. Phase AL, production budgets only: <code>p3call</code> n = 32 ends with <code>ResourceLimit:StructuralWork</code>
+(2.5 s REF, 2.9 s QC) and <code>p3calldag</code> n = 32 with <code>ResourceLimit:Nodes</code> (under 0.1 s), a clean refusal in both.</p>
+<h3 id="358-decision-and-prerequisites">35.8 Decision and prerequisites</h3>
+<p>Neither C nor QC is integrated: each adds free cycles (C one, QC four), all of mechanism L-3q, and the integration condition of the
+mission is no new cycle. Q alone is not validable either (the same cycles). The production code of <code>master</code> is unchanged by this mission.</p>
+<p>The next mission is <strong>L-3 as a whole</strong>, L-3q being its first reproduction: it examines the 52 historical free cycles (46 of period 2,
+6 of period 3), the key equalities of free parameters and the collection order of refused chains, not only the four cycles QC adds.
+Separate prerequisites of a QC integration, kept apart from L-3: Q-R1; the <code>scfactneg</code> growth (absorption of factored-group negations
+before a binary factoring of equal coefficients); effects#3102 (an absorption below a chain whose dual convention is suspended by user
+code); the full validation of §35.11; L-11; L-12.</p>
+<h3 id="359-tests">35.9 Tests</h3>
+<p><code>ExpressionSimplifierMultiplicativeSignTests</code> (Unit, category <code>S5-Audit</code>) pins, free and bound, with strict structural identity
+(<code>StructuralEqualsRaw</code> and the formatted text, never <code>ExpressionComparer.Default</code>):</p>
+<ul>
+<li>the placements of <code>master</code>: negated products, signed quotients, subtracted quotients (fixed points, bit-exact values);</li>
+<li>L-3q (<code>AddedQuotientAfterSubtractedParameters_CyclesFree</code>): quotient and power, free cycle of period 2 within the S3 latitude, bound
+fixed point;</li>
+<li>Q-R1 (<code>ProductDividedByQuotient_NeedsTwoCalls</code>): free, the two forms of the two calls, both values (the second within the S3 latitude),
+the fixed point after two calls; bound, the unmerged fixed point;</li>
+<li>effects#3102 (<code>Effects3102_KeepsTheCallAndTheDualForm</code>): the exact source of the corpus with the test's own effectful leaf, the form
+<code>2 + (x + ((0 - SignEffects.Next()) + (2 * z)))</code>, the fixed point, the values (within the S3 latitude of the reordered sum), one call of
+the leaf per evaluation in the order and multiplicity of the source; the leaf cannot throw. The experimental form <code>... + (0 - (-2 * z))</code>
+is documented in §35.6 only: it is a structural difference under a suspended dual convention, and no effect difference was observed.</li>
+</ul>
+<p>These are limits of <code>master</code>, not contracts: the mission that lifts each one revises its test explicitly. The <code>scfactneg</code> growth is not
+pinned by a production test (no visit count is frozen); its reproduction is <code>tests/ExpressionSimplifierAudit/sign-qc/scfactneg.ps1</code> on
+<code>exp/qc-variants</code> (sizes 4, 8, 16, 32 of the same family; the family itself is in the harness of <code>master</code>).</p>
+<h3 id="3510-review-points-of-the-candidate-for-a-future-integration">35.10 Review points of the candidate (for a future integration)</h3>
+<p>Not confirmed defects; to be checked when QC is taken up again:</p>
+<ul>
+<li><strong>R1, grouping of quotient carriers.</strong> <code>DualGroupingEqualityComparer</code> keeps the side of the coefficient in a product (DUAL), but for a
+quotient it keeps only whether the carrier is the numerator or the denominator, not the side of the coefficient inside the carrying
+product. To verify: coefficients on the left and on the right, normalized and non-normalized quotients, the partition of the grouping
+classes, the consistency of <code>Equals</code> and <code>GetHashCode</code>, the behaviour permissions, the logical signs of the terms, provenance.</li>
+<li><strong>R2, reconstruction before the guard.</strong> <code>TryNormalizeQuotientSign</code> may build the new operands (<code>CoefficientCarrier.TryWithSign</code>) before it
+reads <code>UserCodeReachable</code>. To verify: no hostile read, no user call, exceptions preserved, the cost of refused reconstructions, and
+whether recognition and reconstruction should be separated.</li>
+<li><strong>R3, common recognition.</strong> <code>TryNormalizeQuotientSign</code> strips direct negations of both operands before searching a coefficient, while
+<code>TryFindQuotientCarrier</code> (grouping and ordering) searches the operands as they are. To verify: that every grouping and ordering input is
+necessarily a normalized quotient, including the operations suspended by <code>UserCodeReachable</code> and the mechanism of effects#3102. The
+recognition is not to be duplicated to fix a hypothesis no case reproduces.</li>
+</ul>
+<h3 id="3511-scope-of-the-conclusions">35.11 Scope of the conclusions</h3>
+<ul>
+<li><strong>Shown locally:</strong> the numeric identities used (<code>(-c) * t</code> is bit for bit <code>-(c * t)</code>, <code>a / (-b)</code> is <code>-(a / b)</code> in IEEE-754, the
+admission closed under negation), and the integer barriers kept by construction (quotients normalized for <code>float</code> and <code>double</code> only).</li>
+<li><strong>Measured:</strong> the campaigns of §35.5 on the 70,925-case corpus in five configurations (default policy, three other <code>NaN</code> configurations,
+permissive), <code>signc</code>, the named cases, the 14 complexity families and phase AL, for C, Q and QC as committed (<code>4197a858</code>, <code>ed62486e</code>,
+<code>635aea52</code>). QC-M, QC-B and C-L were studied on cases only, without campaign; nothing concludes they are equivalent to QC.</li>
+<li><strong>Not run:</strong> the full matrix of floating-point values and special constants with QC active, the OCE probes with QC really active (171
+user-call scenarios, 207 substitutability cases), the 468 DUAL reproductions and the 792 permanent cases of the DUAL review, the
+480-case P1 matrix, the progression proof of P3 under QC (the <code>-(u) - v</code> path uses <code>BuildNegation</code>, which only QCB changes), budgets and
+provenance tests, mutations, tracing validations. The experimental campaigns are not a production validation: all of these, and the
+campaigns of the final variants, are mandatory for a future integration.</li>
+<li><strong>Reproducibility:</strong> <code>tests/ExpressionSimplifierAudit/sign-qc/README.md</code> on <code>exp/qc-variants</code> (SHAs, candidate patch, build and campaign
+commands, selectors and their refusals, parameters, comparison scripts, minimal reproductions, raw results kept outside the repository,
+rebuilding on a future <code>master</code>); the harness header and <code>environment.txt</code> name the active variant.</li>
+</ul>
 
 </article>
 
