@@ -5683,3 +5683,10 @@ one call: free 158 → 94, bound 104 → 94, no new case; `effects`, `diff`, `si
 fixed engine: 0 new multi-pass case and 0 cycle (5 before); still deferred: `scfactneg` (14,843 visits at n = 32, 97,906 at n = 64 against
 5,224 and 18,696, and the factoring lost at n = 64), effects#3102 (structural) and the validations of §35.11. L-11 open (needs QC), L-12
 open (K, additive). Open owner decision: a product of a quotient keeps its association (`(a / b) * c` against `(a * c) / b`).
+
+**Review of #739 (2026-12-09):** R1 the L-3 mark is the prepared node of its own transformation (`TransformCoreWithPreparedNode`,
+prepared-binary probe of the transformer); R2 the user-code guard on both paths, differential test of enclosing user calls; R3 the binary
+rule and the tail merge share decomposition, comparison and merged power; R4 NaN absorption after the merge, non-finite merged powers kept
+as the next call kept them; R5 comparisons attributed to `Multiplication`, bounds 31/32/33, controlled refusals. Campaigns identical to
+the previous head, work counters identical to `master`. §36.12. Open: a declarative representation of direct and inverted factors
+(not demonstrated either way), then QC starting from `scfactneg`.

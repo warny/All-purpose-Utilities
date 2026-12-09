@@ -7537,11 +7537,12 @@ the bound forms never cycled (bound parameters do not tie). `TryFoldNegation` an
 subtraction rule rewrites it, collects `a` first, the position `a` has in the source; collecting the result again rebuilds it, so the
 canonical form is a fixed point. Nothing else changes: the same terms, signs, merges, groupings and evaluations (no operand is
 prepared, compared or evaluated in addition; the subtraction rules run as before), and a different form only when two terms tie.
-The mark is the pair of prepared operand objects (thread-static, restored in `finally`, consumed by the first finalization of a
-subtraction of these two objects); the re-preparing path (`TransformCore(R - a)`, operands not inert arithmetic) records the prepared
-forms through `PrepareExpression`. It follows `StabilizesRebuiltForms` (the built-in type and the level by level references of the
-tests; a derived simplifier keeps its order), and on the re-preparing path it is applied only when no user code is reachable
-(`UserCodeReachable`, read only when the marked difference is finalized). No order by address, hash or name is introduced, and no
+The mark is the prepared node of the transformation itself (thread-static, restored in `finally`, consumed only by the finalization of
+that object; since the review, §36.12 R1): the prepared path rebuilds the node and hands it to `TransformCoreWithPreparedNode`, the
+re-preparing path (`TransformCore(R - a)`, operands not inert arithmetic) has the transformer's probe record the node `PrepareBinary`
+builds. It follows `StabilizesRebuiltForms` (the built-in type and the level by level references of the tests; a derived simplifier
+keeps its order), and on both paths it is applied only when no user code is reachable (`UserCodeReachable`, read only when the
+marked difference is finalized; §36.12 R2). No order by address, hash or name is introduced, and no
 iteration bound is raised. Internal switch `LeadingSubtrahendOrderDisabled` (harness `S5_REFERENCE_SWITCH`).
 
 **Cases.** nested#21, nested#1511, nested#2073 and gen#3759 (the four L-3q cycles QC added) are fixed points in one call under QC
@@ -7568,7 +7569,7 @@ not bring to the tail stay apart (`x * (x * y)`, S5A-09, unchanged), the power r
 (`(x * (y * (x ** 2))) / 3`, `y` between `x` and `x ** 2`) keeps its historical fixed point. Conditions: built-in type
 (`StabilizesRebuiltForms`), no pinned factor (it would hold the innermost node), `double` factors (the only type of `Expression.Power`),
 at most `EqualBaseMergeMaxFactors` = 32 factors, bases of one node type then equal canonical keys before any comparison (two parameters: the same object), the
-user-code guard read at the first candidate pair, and no merge that folds to a non-finite constant. Internal switch
+user-code guard read at the first candidate pair; a merged power that folds to a non-finite constant is kept as the next call kept
 `EqualBaseFactorMergeDisabled`.
 
 **Rejected first variant.** Merging any two factors of one base, wherever they are, reached forms `master` never built, among them a
@@ -7611,7 +7612,7 @@ case that was a fixed point of `master` (§36.8).
   (`ExpressionSimplifierFactoringSignBoundsTests`), `FreeParameterTie_CyclesNextToAQuotientByZero`
   (`ExpressionSimplifierNegatedProductTests`), `Structure_IsPinned_UnderEveryPolicy` (`ExpressionSimplifierGroupedQuotientReferenceTests`,
   the second pass now equals the first). `S5A09_EqualTermsGroupedButNotCombined` is unchanged (`x * (x * y)` is not at the tail).
-- Mutations: no source-order restore, no guard on the order, no guard on the merge, no factor bound: each detected.
+- Mutations: no source-order restore, no guard on the order, no guard on the merge, no factor bound: each detected (the mutations of the review are in §36.12).
 
 ### 36.7 SIGN-QC re-evaluated (phase G)
 
@@ -7715,3 +7716,66 @@ both runs sequential on the same idle machine. Families: `scfactneg`, `dualfacto
 - **`scfactneg`:** 496 / 1,560 / 5,224 / 18,696 visits on both engines; the growth of §35.7 exists only with QC (§36.7).
 
 No production budget was changed. Raw tables outside the repository (`E:\projets\fm\perf-table.md`, `fam-time-base`, `fam-time-d`).
+
+### 36.12 Review of #739 (R1 to R5)
+
+Commit `64aa1b09`. No point was a reproduced defect; each was checked, and changed where the code could be made more robust.
+
+- **R1, identity of the L-3 mark.** The mark is no longer a pair of operand objects but **the prepared node of its own transformation**.
+  On the prepared path the rule rebuilds the node itself (`CopyBinaryExpression`) and hands it to the new internal entry
+  `ExpressionTransformer.TransformCoreWithPreparedNode` (`TransformCoreWithPreparedOperands` now delegates to it, unchanged
+  behaviour); on the re-preparing path the transformer's thread-static probe (`ExpressionTranformer.PreparedProbe.cs`, one read in
+  `PrepareBinary`, replacing the read the first version made in `PrepareExpression`) records the node `PrepareBinary` builds for the
+  fresh raw difference. `FinalizeExpression` consumes the mark only for that very object: a nested treatment, a rule that rewrites the
+  difference, a DAG holding the same operands in several differences or a later simplification on the same thread finalize other
+  objects and keep the historical order. Marks and probes are restored in `finally` (exceptions, refusals). Tests:
+  `LeadingSubtrahendMark_IsTheNodeOfItsTransformation` (shared operands, nested tied sums with their own orders, a subtraction Flatten
+  refuses inside a call of the enclosing operand, a repeated simplification), `LeadingSubtrahendMark_DoesNotLeakAfterARefusal`
+  (Security). The mutation "no identity check" is not observable on public inputs: canonical forms hold no subtraction the
+  canonicalization finalizes while a mark is active (their `0 - t` terms are rewritten by `FlattenAdditiveChain`), so the identity is a
+  guarantee by construction rather than a measured behaviour; the first version, matching operand pairs, was not observably different
+  either.
+- **R2, user-code guard on both paths.** The prepared path now reads `UserCodeReachable` too, when its mark is consumed (lazily, so an
+  operation without such a difference walks nothing; `UserCodeReach_IsDecidedOncePerOperationChain` unchanged). Differential test
+  `EnclosingUserCalls_AreThoseOfTheHistoricalEngine`: tied sums beside logging user calls, inside their arguments and beside an opaque
+  value with a logging equality; the evaluation log (calls, order, arguments), the exceptions and the number of user equality calls
+  during the simplification are those of the historical engine, the values agree within the S3 latitude (one case differs by one unit
+  in the last place: the tie order reorders a sum).
+- **R3, one power merge.** `MultiplicationOfEqualsElements(BinaryExpression, Expression, Expression)` and `MergeEqualBaseTail` now share
+  the decomposition (`SplitPower`), the comparison (`MultiplicationBasesEqual`) and the construction (`BuildMergedPower`); the rule is
+  rewritten on them with identical behaviour (same constants built in the same order, same comparison, same `double` check, same
+  construction). Each caller keeps its admission: the rule an ordinary product, the tail merge the conditions of §36.4.
+- **R4, NaN after the merge.** `BuildCanonicalProduct` calls `TryAbsorbMultiplicativeNaN` again after the merged factors are normalized,
+  as the canonicalization of the next call did. The refusal of a merged power that folds to a non-finite constant is removed: it made
+  the tail merge diverge from the next call (`(1E+300 * (1E+300 ** x)) * (y * (1E+300 ** (1 - x)))` gave an unmerged form where the
+  historical fixed point is `Infinity * y`). Test `MergedPowers_FoldedAgain_FollowTheNaNPolicy`: an infinite coefficient with a power
+  underflowing to zero, coefficients overflowing with a merged constant, `0` with a large power, `NaN`, `x * x ** -1`, also with the
+  factors split over two operands so that the tail merge itself folds them, under six policies (default, the `NaN` modes mathematical and
+  aggressive, trust, aggressive, permissive): the first call is the historical fixed point. The new absorption is defence in depth: the
+  enclosing `FoldNaNOperand` absorbed the same `NaN` at the parent level, so removing it changes no public result (mutation equivalent).
+- **R5, diagnostics and budgets.** The comparisons of the tail merge go through `MultiplicationBasesEqual`, attributed to
+  `ComparisonOrigin.Multiplication` like those of the rule (`TailMergeComparisons_AreAttributedToTheMultiplication`: every recorded
+  comparison has that origin, the merge adds two). Two parameters are compared by reference without the comparer (the comparer's own
+  fast path, which records no simplification), and different node types or canonical keys stop the tail before any comparison, so the
+  comparisons the diagnostics see are the ones that can merge. Keys and comparisons consume the structural budget; the factor bound is
+  checked at 31, 32 (merged) and 33 (kept); a structural or transformation budget refusal during the merge is the controlled
+  `ExpressionResourceLimitException` and leaves nothing behind (`TailMerge_RefusalIsControlledAndLeavesNothingBehind`). The identical
+  visit and comparison counts of §36.11 are measured with the harness's instrumented runs (transformation visits, comparer
+  simplifications), which count the tail merge's work; they are identical because the measured families never reach a tail merge.
+
+Mutations of the review: origin removed and guard removed detected; identity check removed and absorption removed not observable (above).
+
+**Point 5 of the review (Flatten multiplicative).** The conclusion of §36.5 is restated precisely: Flatten is not needed for L-3 and Q-R1
+(confirmed); whether a declarative representation of direct and inverted factors would improve the multiplicative canonicalization
+(`(a / b) * c` against `(a * c) / b`) is **not demonstrated either way** and stays an architectural question for a later mission, which
+should examine whether such a declaration can unify the division rules and the canonical product rather than add a layer.
+
+**Point 6 (`scfactneg`).** The next QC mission starts by determining whether the visit growth under QC causes the loss of factoring at
+n = 64, follows from it, or is a second consequence of the signed-factor representation.
+
+**Campaigns and measures on `64aa1b09`.** Against `f38981a4`: 0 first result changed on the 70,925 cases, every category identical,
+free and bound; against `master` the table of §36.8 is unchanged (free 158 → 94, bound 104 → 94, 0 new, cycles 52 → 0) under the five
+configurations; the reference campaign of `EqualBaseFactorMergeDisabled` still classifies all its differences `F · fixed` (11
+`converge`, 7 `terminate`, 1 `effects`). Complexity (72 points, sequential, idle machine): visits and comparer simplifications identical
+to `master` on every point, allocations −0.06 % to +0.69 %, points above 100 ms within ±3 % but `f3pair` n = 64 (+9.6 %, +0.3 % in the
+previous run with identical work: noise).
