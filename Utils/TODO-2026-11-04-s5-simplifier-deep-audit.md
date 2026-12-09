@@ -1258,6 +1258,7 @@ Found by the same audit, same base, default policy, also present under every pol
 | L-9 | lifted nullable and custom operators atomic | S3, R1b | yes |
 | L-10 | the comparer identifies exact numeric constants across types (`1` and `1.0`) | S1 (documented model) | yes; no rule observed to misuse it |
 | L-11 | lone negated products keep their node (`-(2 * x)`, `-(-2 * x)`) while sums carry the sign in the coefficient (`-2 * x`): two forms per value class | DUAL §29.12 | yes, SIGN-C §32 (`ExpressionSimplifierNegatedProductTests`); C2 blocked by prerequisites P2 and P4 (P1 lifted by SIGN-P1, §33; P3 by SIGN-P3, §34) |
+| L-12 | K keeps a factored coefficient whose terms are not atomic (a call, a nested sum) as built: `2 * sin(x) + 2 * (1 + sin(x))` needs two calls; since SIGN-P3 the extraction can reach that limit inside a refused chain where `master` kept a less factored fixed point (`p3callsame` n = 8: three calls, the fixed point `master` reaches from the first result; accepted by arbitration of the review of #737, as `p1extra` n = 2 was for SIGN-P1) | K §26.13, SIGN-P3 §34.16 | yes (`NonAtomicResidues_KeepTheLimitOfK`, `CallChainException_ReachesTheFixedPointMasterReachesFromTheFirstResult`); K not reopened |
 
 Not reproduced any more: **`F` (custom multiplication operator, P16: 848,334 visits at n = 10)** is linear (79 visits at n = 20):
 since ETC R1b a custom operator is user code, so its terms are not inert and the rules around them are gated.

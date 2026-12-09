@@ -7143,3 +7143,122 @@ Suites on `025376a4` (the engine of the pull request), Release and Debug: Unit 1
 (pre-existing), Security 558 / 555 / 3 (Authenticode on other platforms), Functional 383 / 383 / 0; the test-only commits after it
 were run on the filtered SIGN-P3 tests. Release-warnings gate (`eng/validate-release-warnings.ps1`) passed. The audit harness and the
 three OCE probes build. Raw results are kept under the mission's output directory until the review.
+
+### 34.16 Review of the pull request (R1 to R10)
+
+Review of `495dd9b6` (CI 48135886215). The architecture C (the binary rules re-run on the prepared coefficients) is kept as
+validated; the review asked for traceability, the real domain of the 32-node bound, the scope of the depth counter, the accounting of
+the added work and the proof of progression.
+
+- **R1, the trace.** The extraction ran `AdditionOfEqualsElements` or `SubstractionOfEqualsElements` outside `TransformCore` without a
+  treatment of the active trace (AGENTS.md rule 13). It now opens a treatment of the coefficient node through `ExpressionTraceSession`,
+  on the model of `TransformCoreWithPreparedOperands`: enter, the rule marked as running (`BeginRule`, so the treatments of its
+  comparisons nest under it and the requesting rule of the treatment is the outer factoring), applied or declined (`RuleApplied`,
+  `RuleDeclined`, a `RuleRejected` event at the detailed level), exit with the outcome of the rule (or `Unchanged`), and a failure
+  recorded by an exception filter that always declines (`TreatmentFailed`), so the trace context is restored on success, refusal and
+  exception. The rule's identity comes from the transformer's plan (`ExpressionTransformer.FindRuleInfo`, read only when traced);
+  untraced, the cost is the read of `ExpressionResourceBudget.ActiveTrace`. Nothing is prepared, transformed, compared, walked or
+  rendered for the trace. **Budget**: the run of the rule is one execution of the engine on a node and consumes one transformation
+  visit, inside the treatment (as `TransformPrepared` does), so a refusal at that visit is the failure of the extraction; no
+  preparation or finalization is counted because none runs. There is no rule-application budget in the engine (the budgets are the
+  transformation and structural visits); the rule-application counters of the audit harness come from the trace and now include the
+  extractions, which were previously unmeasured. Tests: `Trace_OpensATreatmentPerExtraction` (P3-A, P3-B, three nested levels, each
+  treatment nested in the previous one; every event while an extraction is open belongs to it or to a deeper treatment),
+  `Trace_RecordsRefusalsAndChangesNothing` (declined rule; results, counters, user calls and both minimal budgets identical traced and
+  untraced), `Trace_RecordsFailuresAndRestoresTheContext` (a budget refusal inside the extraction recorded as its failure, the trace and
+  the depth usable afterwards).
+- **R2, the domain of the bound.** Confirmed: `HasFewExtractionNodes` counted any node other than an ordinary arithmetic binary or
+  negation as one leaf, so `y * Sin(x1 + … + xk)` counted three nodes and the comparisons of the rule simplified arguments of any size.
+  Reproduced with four families added to the harness (`p3call`: growing arguments; `p3calldag`: shared DAG arguments; `p3callnest`:
+  nested calls; `p3callsame`: one argument shared by both sides): with the extraction (round 1) against REF, `p3call` n = 4 visits
+  715 → 939 and comparer simplifications 372 → 566 (+31 %, +52 %), n = 8 6,439 → 7,078 and 2,816 → 3,410; `p3calldag` n = 4
+  1,046 → 1,285 and 672 → 918. Two corrections were studied. **A** refuses every composite node (a call included): 0 new multi-pass case
+  but gen#235, gen#1091, gen#1186 and gen#3367 (historical corpus cases fixed by round 1, R7) and the `p3callnest` gains lost.
+  **B (retained)** walks the static calls of runtime methods (`ExpressionReflectionProvenance.IsRuntime`, never an instance call) and
+  counts their arguments in the same bound, takes parameters and constants as leaves and refuses any other node (a conversion, a
+  conditional, a member, an invocation, a lambda, an extension, a custom, impersonated or foreign operator or method) without reading
+  it further. Every node of an admitted pair is now counted, so the comparisons of the rule see at most 32 nodes. With B against REF:
+  `p3call` n = 4 715 → 766 visits (+7 %) and 372 → 448 comparer simplifications, n = 8 6,439 → 4,596 and 2,816 → 2,166, n = 16
+  66,688 → 65,588 and 21,232 → 22,778 (+7 %); `p3calldag` n = 4 1,046 → 993, n = 16 328,540 → 334,446 (+1.8 %) and 75,438 → 80,678;
+  `p3callsame` n = 4 756 → 506, n = 8 4,280 → 2,983, n = 16 32,743 → 38,724 (+18 %: 8 extractions only, the increase is the work of the
+  enclosing chain on the more factored forms, +1,788 probe comparisons and +1,275 additive canonicalizations); `p3callnest` identical
+  visits. `NonAtomicResidues_KeepTheLimitOfK` keeps its gain (three calls to two). **Arbitration (review, 2026-12-09):** B is retained;
+  it adds one multi-pass point, `p3callsame` n = 8 (a refused chain of `2 * (y * (k + Sin(S)))` pairs whose pairs pass or exceed the
+  bound with the length of `S`): REF keeps a less factored fixed point in one call, B factors the pairs within the bound and reaches K's
+  non-atomic limit (L-12 of the S5 TODO); the fixed point comes at the third call and is the one `master` itself reaches from the first
+  result, with the same values (`CallChainException_ReachesTheFixedPointMasterReachesFromTheFirstResult`). Accepted as `p1extra` n = 2
+  was for SIGN-P1; K is not reopened.
+- **R3, the depth.** Confirmed and corrected: the thread-static depth was inherited by any simplification started during an extraction
+  (a comparison of the rule, a public or re-entrant call), so its result depended on the context (demonstrated: with the reset removed,
+  a public simplification of four nested levels at depth 1 gives a less finished form than the same simplification alone; the comparison
+  memos, keyed by the candidate only, would then store and reuse a context-dependent form). Every independent simplification now saves,
+  resets and restores the depth at its boundary (`TransformWithinBoundary`, which also holds the lexical scope and the refused-chain
+  marker), so the bound of four levels is per factoring and the memoized forms are those of a fresh simplification, in either order
+  (`ExtractionDepth_DoesNotLeakIntoIndependentSimplifications`: public call, `Equals`, `GetHashCode` and the historical policy at depths
+  1, 3 and 4; memoized structural copies in both orders; restoration after a budget refusal). **Alternation** (extraction, comparison,
+  independent simplification, extraction…): bounded by size, since the input of such a simplification is a comparison candidate of a
+  pair of at most 32 counted nodes and each extraction it reaches compares parts of strictly smaller pairs; it joins the operation's
+  resource session (`SimplifyForComparisonInSession` runs inside the same `ExpressionResourceBudget` session), so the visit budgets and
+  the stack checks stay shared. Measured with a new diagnostic (`CoefficientExtractionMaxAlternation`): 0 on eight levels of nested
+  pairs (the candidates are prepared, finished operands; an unfinished candidate does not fit in a 32-node pair), structural budget below
+  the switched-off engine's at every level, a reduced budget refused cleanly, a 256 KB stack enough
+  (`ExtractionAlternation_IsBoundedAndShareTheBudgets`). The strict keys, the memo isolation, OCE and M05 are unchanged: no admission of
+  the memos changed.
+- **R4, accounting and provenance.** The admission walk is a walker of its own (AGENTS.md rule 1): each visit now consumes a structural
+  visit (which also checks the stack); on a pair the bound refuses, the minimal structural budget is exactly the switched-off engine's
+  plus the admission visits, and the budget just below is refused cleanly (`AdmissionWalk_IsChargedOnTheStructuralBudget`). The 315
+  complexity points stay identical, structural visits included (their pairs are not walked). Counters added: `CoefficientExtractionDomainRefusals`,
+  `CoefficientExtractionSizeRefusals`, `CoefficientExtractionF3Refusals`, `CoefficientExtractionAdmissionVisits`,
+  `CoefficientExtractionMaxAlternation` (opt-in, no allocation). **Provenance:** the callers are the binary rules and the opposite
+  coefficients of SIGN-P1, which run only inside the effect gate (their operands are proven inert); the admission nevertheless reads
+  nothing hostile: type patterns of framework node classes whose constructors are internal (an extension can be none
+  of them), the operator provenance before anything else, `IsRuntime` of a call's method before its arguments, and the types last, by
+  reference (`ReferenceEquals`, no `Type` member is called), once every node is known to be a framework node of runtime provenance (a
+  call's type is then a runtime method's return type). A parameter of a foreign `Type` differs by reference from the runtime type of the
+  product and is refused; an impersonated operator or method is refused by provenance; a rebuilt coefficient (`BuildNegation`) is a
+  framework node. No `TypeReadRisk` walk is needed. Security tests extended with an impersonating call inside the coefficients and as a
+  factor: reads and results of the switched-off engine.
+- **R5, progression.** The proof covers every path of the reused rules: the historical addition and subtraction (direct operands), the
+  augmentation by `1` (the constant `1`, whose own extraction the rule refuses), the cancellation and S5A-05 (constant or
+  `BuildCanonicalProduct`, no recursion), SIGN-P1 (operands of operands), and the orientation F, which hands back `BuildNegation(l)`:
+  `-(l)`, `t` for `l = -(t)`, or a folded constant (`TryFoldNegation` builds nothing else), stripped again by the negated-coefficient
+  path, so the pair measured without that outer negation strictly shrinks. F2 runs in the canonicalization, not in this recursion. The
+  proof relies on the shapes of `TryFoldNegation`; a change there (C2-F absorbs negations into coefficients) must re-check it.
+- **R6, mutations.** The 18 mutations of §34.11, re-anchored on the revised code, and 8 for the mechanisms of the review, on
+  `bd96df70` (Unit filtered on the expression, comparer, deep-audit and tracing tests; Security on the SIGN-P3, SIGN-P1 and DUAL
+  security tests): **24 detected, 2 equivalent**. Detected: M01–M10 (but M07 and M08 rebuilt on the new admission), M12–M17, and the new
+  M19 no trace treatment, M20 rule misattributed, M21 walk not charged on the structural budget, M22 call arguments ignored, M23 a
+  composite node taken as a leaf, M24 depth context mixed (the reset removed), M26 the rule's run not counted. M25 (the provenance check
+  of calls in the walk removed) survived the campaign — end to end, an impersonating method's call is never inert, so the effect gate
+  keeps it away from the rules — and is detected since `AdmissionWalk_RefusesForeignCallsWithoutReadingThem` tests the walk's own check
+  (verified by applying it to the final code). Equivalent, the justifications of §34.11 still valid: M11 (`decimal` admitted: a `decimal`
+  product may throw, so it is never inert and never reaches the rule, under every policy) and M18 (augmentation by `1` admitted inside
+  the extraction: no prepared operand holds a factor `1`). No mutation was written for the memos (the review changed no memo admission:
+  the reset of the depth is M24) nor for a rule-application budget (none exists).
+- **R7, acquired results.** Compared with round 1 (`495dd9b6`), the historical corpus is unchanged (0 first result changed out of
+  70,905 common cases): P3-A, P3-B, `p1extra` n = 2, the 12 historical cases (gen#821, nested#2545, gen#3367…), diff#3627, gen#643,
+  gen#983, gen#3391 kept; no new cycle, no bound cycle, no bound association-dependent placement (`signs` identical); the 171 OCE call
+  scenarios, AdversarialProbe and the 207 substitutability cases identical to `master`.
+- **R8, C2-F.** The replay of §34.13 is kept unchanged (the engine of `exp/p3-c2f` is round 1's; the review does not change what C2-F
+  meets on P3). Open before C2-F, each to characterize separately: P2 (gen#1499, gen#2814, gen#3458, gen#3666), L-3 (gen#3759),
+  nested#1888 (`(Infinity * (2 * y)) / y`), effects#3102 (`0 - (-2 * z)`), and `scfactneg` (14,843 visits at n = 32 under C2-F on P1
+  and on P3: a sign-convention cost on sum coefficients, not P3; P3 is not widened to sums for it).
+- **R9, validation.** Campaigns on `bd96df70`, REF (`S5_P3_VARIANT=ref`) and SIGN-P3 on the same harness (70,925
+  `converge` cases: the 70,905 of §34.10 and 20 points of the four `p3call*` families): anomaly sets identical but `p3nested` n = 8
+  (fixed now), `converge` 63 first results changed, **44 multi-pass cases gone, 1 new (`p3callsame` n = 8, arbitrated)**, the same 52
+  free cycles, no bound cycle; `signs` (grouped/levels) identical, `signc` identical byte for byte; the four `NaN` configurations and
+  the permissive policy give the same picture record by record. Against round 1 (`495dd9b6`): 0 first result changed on the 70,905
+  common cases. Complexity: the 315 points identical, structural visits included (`z16` = `k16` = 3,110, `o10` = 1,395); DAG probes
+  identical on the 43 points both runs completed (`mdagmix` 16 and `mdaglong` 8 stopped by the watchdog on the loaded workstation: not
+  counted). Families (8, 16, 32): every historical family identical to REF; against round 1, one more transformation visit per run of
+  the rule (`p1extra` n = 8: 252 → 259; the work of the rule, now counted, R1/R4), comparer simplifications unchanged; the `p3*`
+  families keep their gains (`p3grow` n = 32: 168,037 → 99,155 visits; n = 8 2,743 → 3,543, as in round 1). OCE probes: 171 call
+  scenarios identical to `master`, AdversarialProbe identical but for its allocation counter, 207/207 substitutability cases `ok`
+  (the engine label printed by the probes is the main checkout's `HEAD`; the probes of the reference were checked to embed the
+  `Utils.dll` of `03234a6b`). Suites on `2c421d63`, Release and Debug: Unit 15,461 discovered / 15,460 passed / 1 not executed
+  (pre-existing), Security 559 / 556 / 3 (Authenticode on other platforms), Functional 383 / 383 / 0; the Security test added after it
+  (`AdmissionWalk_RefusesForeignCallsWithoutReadingThem`) passes in the filtered run (Security 560 discovered). Release-warnings gate (`eng/validate-release-warnings.ps1`) passed. Pull request head and CI: see §34.17.
+
+### 34.17 Head of the reviewed pull request
+
+{{HEAD}}

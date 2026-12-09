@@ -9,7 +9,9 @@ All notable changes to this project will be documented in this file.
   leaving it to the next one: `2 * (z * (1 + x)) - 2 * (z * x)` gives `2 * z` (was `2 * ((0 - (z * x)) + (z * (1 + x)))`, then `2 * z`
   at the next call), `(2 * (y * (a + b))) + (2 * (y * (c + d)))` gives `2 * (y * (a + (b + (c + d))))`. The extraction runs the
   factoring rule the next call ran, on the prepared coefficients (same comparisons and priority, same construction), at most four
-  nested levels, for coefficient pairs of at most 32 nodes; larger pairs keep the previous two-call behaviour.
+  nested levels, for coefficient pairs of at most 32 nodes, every node counted (the arguments of static runtime calls included; any other
+  composite node refuses the pair); larger pairs keep the previous two-call behaviour. Traced as a treatment of its own, charged on the
+  structural and transformation budgets, its depth isolated per independent simplification (review of #737).
 - Built-in simplifier only, inert operands only, `short`/`int`/`long`/`float`/`double` (never `decimal`); pairs of opposite sum
   factors stay with the F3 merge; operations that can reach user code keep the previous result. The results are the fixed points the
   previous engine reached at its second (or later) call, with the same values. `docs/expressions/SimplifierFlatten.md` §34.

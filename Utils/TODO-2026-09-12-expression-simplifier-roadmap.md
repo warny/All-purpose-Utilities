@@ -5644,3 +5644,5 @@ atomic-term refusal is the limit); B and C solve the same pairs, C retained (the
 case, 39 gone (`p1extra` n = 2 closed), every anomaly set, the 315 complexity points, the DAG probes, `signs`, `signc` and the OCE probes
 unchanged. C2-F on P3 fixes nested#3713/1485/1670; P2, P4 and the `scfactneg` growth (a sign-convention cost) remain its prerequisites.
 Next: P2 (quotient signs).
+
+**Review of #737 (2026-12-09):** R1 traced treatment of the extraction, R2 the 32-node bound counts call arguments and refuses other composites (solution B; solution A would lose gen#235, gen#1091, gen#1186, gen#3367), R3 depth reset per independent simplification (alternation bounded by size, budgets shared), R4 structural and transformation accounting, R5 proof completed for the orientation F. Arbitration: `p3callsame` n = 8 accepted as the only new multi-pass case (K non-atomic limit, L-12 of the S5 TODO; K not reopened). Mutations 24 detected, 2 equivalent. §34.16.

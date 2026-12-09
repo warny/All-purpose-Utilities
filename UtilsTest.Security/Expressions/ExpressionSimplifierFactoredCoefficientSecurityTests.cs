@@ -218,6 +218,36 @@ public class ExpressionSimplifierFactoredCoefficientSecurityTests
         Assert.IsNull(failure, failure?.ToString());
     }
 
+    /// <summary>
+    /// Review R4.3: the admission walk itself refuses a call whose method is not a runtime reflection object (an impersonating method),
+    /// and an instance call, without reading the method beyond its object type: the trap of the impersonating method records no call
+    /// and no type read. End to end, the effect gate already keeps such a call away from the binary rules; this pins the walk's own
+    /// provenance check (defence in depth).
+    /// </summary>
+    [TestMethod]
+    public void AdmissionWalk_RefusesForeignCallsWithoutReadingThem()
+    {
+        var method = new ImpersonatingMethod(typeof(Math).GetMethod(nameof(Math.Sin), [typeof(double)])!);
+        Expression foreign = Expression.Call(method, X);
+        Expression instance = Expression.Call(Expression.Constant(new Random(1)), typeof(Random).GetMethod(nameof(Random.NextDouble))!);
+        Expression foreignLeft = Expression.Multiply(Y, foreign), foreignRight = Expression.Multiply(Y, Expression.Add(K(1), foreign)), plain = Expression.Multiply(Y, B);
+        method.Trap.Reset();
+        method.Trap.Armed = true;
+        try
+        {
+            Assert.IsFalse(ExpressionSimplifier.HasFewExtractionNodes(foreignLeft, plain, out _), "impersonating method");
+            Assert.IsFalse(ExpressionSimplifier.HasFewExtractionNodes(plain, foreignRight, out _), "impersonating method, right side");
+            Assert.AreEqual(0, method.Trap.ArmedCalls + method.Trap.TypeReads, "the impersonating method is never read");
+        }
+        finally
+        {
+            method.Trap.Armed = false;
+        }
+
+        Assert.IsFalse(ExpressionSimplifier.HasFewExtractionNodes(Expression.Multiply(Y, instance), Expression.Multiply(Y, B), out _), "instance call");
+        Assert.IsTrue(ExpressionSimplifier.HasFewExtractionNodes(Expression.Multiply(Y, Expression.Call(typeof(Math).GetMethod(nameof(Math.Sin), [typeof(double)])!, X)), Expression.Multiply(Y, B), out _), "runtime static call");
+    }
+
     /// <summary>Finds the smallest structural budget under which <paramref name="source"/> is simplified.</summary>
     /// <param name="source">The source.</param>
     /// <returns>The minimal budget.</returns>
