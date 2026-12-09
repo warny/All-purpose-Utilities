@@ -5667,3 +5667,26 @@ validation list in §35.11; reproducibility folder `tests/ExpressionSimplifierAu
 **Next mission: L-3 as a whole**, L-3q as the first reproduction: the 52 historical free cycles, the key equalities of free parameters
 and the collection order of refused chains, not only the four cycles of QC. Kept separate: Q-R1, `scfactneg`, effects#3102, the
 definitive validation of QC, L-11, L-12. nested#1888 is unchanged by the measured variants.
+
+### Multiplicative normalization and convergence, mission FLATTEN-MULT (2026-12-09)
+
+Branch `fix/expression-multiplicative-flatten-normalization`, base `49202e0a`; record `docs/expressions/SimplifierFlatten.md` §36. The
+hypothesis that Flatten could resolve the multiplicative anomalies is **partially confirmed**: the simplifier flattens no
+multiplicative chain, the inversions are already normalized level by level by `DivisionOfDivision`/`FinishDivision` (field division
+only), and the two blocking anomalies have causes of their own. **L-3** (`AdditionWithNegate` collected `s` before `a` when it rewrote
+`(-a) + s`, reversing the tie of free parameters at every call): the difference keeps the source position of `a`
+(`ExpressionSimplifier.TieOrder.cs`, switch `LeadingSubtrahendOrderDisabled`); the 52 free cycles of the corpus are fixed points in one
+call. **Q-R1** (the canonical product left the merge `x * (x ** 2)` to the next call): `BuildCanonicalProduct` makes the merges of the
+next calls at the tail of the product, exactly (`ExpressionSimplifier.ProductPowers.cs`, switch `EqualBaseFactorMergeDisabled`); a first
+variant merging any two factors of one base was rejected (gen#345: a semantic difference, gen#1094: a lost factoring). Not stable after
+one call: free 158 → 94, bound 104 → 94, no new case; `effects`, `diff`, `signs` identical, user calls identical. SIGN-QC replayed on the
+fixed engine: 0 new multi-pass case and 0 cycle (5 before); still deferred: `scfactneg` (14,843 visits at n = 32, 97,906 at n = 64 against
+5,224 and 18,696, and the factoring lost at n = 64), effects#3102 (structural) and the validations of §35.11. L-11 open (needs QC), L-12
+open (K, additive). Open owner decision: a product of a quotient keeps its association (`(a / b) * c` against `(a * c) / b`).
+
+**Review of #739 (2026-12-09):** R1 the L-3 mark is the prepared node of its own transformation (`TransformCoreWithPreparedNode`,
+prepared-binary probe of the transformer); R2 the user-code guard on both paths, differential test of enclosing user calls; R3 the binary
+rule and the tail merge share decomposition, comparison and merged power; R4 NaN absorption after the merge, non-finite merged powers kept
+as the next call kept them; R5 comparisons attributed to `Multiplication`, bounds 31/32/33, controlled refusals. Campaigns identical to
+the previous head, work counters identical to `master`. §36.12. Open: a declarative representation of direct and inverted factors
+(not demonstrated either way), then QC starting from `scfactneg`.

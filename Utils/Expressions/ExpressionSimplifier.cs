@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
@@ -1304,7 +1304,11 @@ namespace Utils.Mathematics.Expressions
         /// Simplifies <c>(-left) + right</c> to <c>0</c> when both operands are equal.
         /// Otherwise rewrites it as <c>right - left</c>.
         /// </summary>
-        /// <remarks>The rewritten difference reuses the forms simplified by the comparison: see <see cref="EqualsKeepingSimplifiedForms"/>.</remarks>
+        /// <remarks>
+        /// The rewritten difference reuses the forms simplified by the comparison: see <see cref="EqualsKeepingSimplifiedForms"/>. Since
+        /// mission FLATTEN-MULT (L-3) its finalization collects <c>left</c> first, its source position, so terms whose canonical keys
+        /// tie keep the source order instead of being reversed at every call (<see cref="TransformKeepingLeadingSubtrahend"/>).
+        /// </remarks>
         [ExpressionSignature(ExpressionType.Add)]
         protected Expression AdditionWithNegate(BinaryExpression e, [ExpressionSignature(ExpressionType.Negate)] UnaryExpression left, Expression right)
         {
@@ -1318,10 +1322,12 @@ namespace Utils.Mathematics.Expressions
             // Mission DUAL: the negation of a product with an admitted coefficient is added with the opposite coefficient.
             if (TryAddOppositeProduct(right, left.Operand, simplifiedRight, simplifiedOperand, out Expression? added)) return added;
 
+            // Mission FLATTEN-MULT (L-3): the difference keeps the negated term first, its source position, so terms whose keys
+            // tie keep the order of the source instead of being reversed at every call (TransformKeepingLeadingSubtrahend).
             BinaryExpression difference = Expression.Subtract(right, left.Operand);
             return simplifiedRight is null
-                ? TransformCore(difference)
-                : TransformCoreWithPreparedOperands(difference, simplifiedRight, simplifiedOperand!);
+                ? TransformCoreKeepingLeadingSubtrahend(difference)
+                : TransformKeepingLeadingSubtrahend(difference, simplifiedRight, simplifiedOperand!);
         }
 
         /// <summary>
@@ -2712,66 +2718,18 @@ namespace Utils.Mathematics.Expressions
         {
             if (!IsOrdinaryBinaryArithmetic(e)) return null;
 
-            Expression leftleft;
-            Expression leftright;
-            if (left is BinaryExpression leftPower && leftPower.NodeType == ExpressionType.Power && IsOrdinaryBinaryArithmetic(leftPower))
-            {
-                leftleft = leftPower.Left;
-                leftright = leftPower.Right;
-            }
-            else
-            {
-                leftleft = left;
-                leftright = Expression.Constant(Convert.ChangeType(1, left.Type));
-            }
+            // Mission FLATTEN-MULT (review of #739, R3): the decomposition, the comparison and the construction are shared with the
+            // tail merge of the canonical product (MergeEqualBaseTail), which keeps its own admission.
+            (Expression leftleft, Expression leftright) = SplitPower(left);
+            (Expression rightleft, Expression rightright) = SplitPower(right);
+            if (!MultiplicationBasesEqual(leftleft, rightleft)) return null;
 
-            Expression rightleft;
-            Expression rightright;
-            if (right is BinaryExpression rightPower && rightPower.NodeType == ExpressionType.Power && IsOrdinaryBinaryArithmetic(rightPower))
-            {
-                rightleft = rightPower.Left;
-                rightright = rightPower.Right;
-            }
-            else
-            {
-                rightleft = right;
-                rightright = Expression.Constant(Convert.ChangeType(1, right.Type));
-            }
+            // Expression.Power only resolves to Math.Pow(double,double); for other
+            // numeric types it throws. Skip the x^(a+b) rewrite in that case so
+            // the expression stays as repeated multiplications, which all handlers support.
+            if (leftleft.Type != typeof(double)) return null;
 
-            bool equalBases;
-            if (ExpressionComparer.IsDiagnosticCaptureActive)
-            {
-                ExpressionComparer.ComparisonOrigin previousOrigin = ExpressionComparer.CurrentComparisonOrigin;
-                ExpressionComparer.CurrentComparisonOrigin = ExpressionComparer.ComparisonOrigin.Multiplication;
-                try
-                {
-                    equalBases = ExpressionComparer.RuleCandidatesEqual(leftleft, rightleft);
-                }
-                finally
-                {
-                    ExpressionComparer.CurrentComparisonOrigin = previousOrigin;
-                }
-            }
-            else
-            {
-                equalBases = ExpressionComparer.RuleCandidatesEqual(leftleft, rightleft);
-            }
-
-            if (equalBases)
-            {
-                // Expression.Power only resolves to Math.Pow(double,double); for other
-                // numeric types it throws. Skip the x^(a+b) rewrite in that case so
-                // the expression stays as repeated multiplications, which all handlers support.
-                if (leftleft.Type != typeof(double)) return null;
-
-                return TransformCore(
-                    Expression.Power(
-                        leftleft,
-                        TransformCore(Expression.Add(leftright, rightright))
-                    )
-                );
-            }
-            return null;
+            return BuildMergedPower(leftleft, leftright, rightright);
         }
 
         /// <summary>
@@ -3034,7 +2992,9 @@ namespace Utils.Mathematics.Expressions
                     && CanCanonicalizeCommutativeBinary(binaryExpression)
                     && CanonicalizesOperator(binaryExpression))
                 {
-                    return CanonicalizeAdditiveExpression(binaryExpression.NodeType, parameters[0], parameters[1], binaryExpression.Type);
+                    return ConsumeLeadingSubtrahend(binaryExpression)
+                        ? CanonicalizeAdditiveExpressionSubtrahendFirst(parameters[0], parameters[1], binaryExpression.Type)
+                        : CanonicalizeAdditiveExpression(binaryExpression.NodeType, parameters[0], parameters[1], binaryExpression.Type);
                 }
 
                 if (binaryExpression.NodeType == ExpressionType.Multiply
@@ -3592,6 +3552,11 @@ namespace Utils.Mathematics.Expressions
         /// multiplicative canonicalization (stored for more than two inert factors).
         /// </param>
         /// <returns>The right-associated product of the factors in canonical order, the pinned ones last.</returns>
+        /// <remarks>
+        /// For the multiplicative canonicalization of the built-in type (<paramref name="record"/> <see langword="null"/>, no pinned
+        /// factor), the merges of factors of one base that the binary rule made at the tail of the product in the next calls are made
+        /// here, until none is left (mission FLATTEN-MULT, Q-R1, <see cref="MergeEqualBaseTail"/>).
+        /// </remarks>
         private Expression BuildCanonicalProduct(List<Expression> factors, bool? record)
         {
             // ETC R1b (C-06): a factor whose evaluation is observable keeps its place after the sorted inert factors.
@@ -3613,6 +3578,28 @@ namespace Utils.Mathematics.Expressions
             // The key comparisons consume the structural budget: a refusal raised inside the sort is restored (ETC R1a-Security).
             var orderedFactors = ExpressionResourceBudget.ToSortedList(factors
                 .OrderBy(factor => GetCanonicalKey(factor, scopes, storeKeys)));
+
+            // Mission FLATTEN-MULT (Q-R1): the merges of factors of one base that the next calls made at the tail of the product
+            // are made now, until none is left; a merged power may hold constants or negations again, normalized the same way.
+            if (record is null && pinned is null && StabilizesRebuiltForms)
+            {
+                // Each round must remove a factor (a merged power that a rule distributes over a product could give as many back):
+                // the loop ends after at most as many rounds as there are factors.
+                int count = orderedFactors.Count;
+                while (MergeEqualBaseTail(orderedFactors, scopes))
+                {
+                    if (NormalizeProductFactors(orderedFactors)) negated = !negated;
+
+                    // Review of #739, R4: the constants folded again may be NaN (an infinite coefficient times a merged power that
+                    // underflowed to zero), which the canonicalization of the next call absorbed under the policy: absorbed the same way.
+                    if (TryAbsorbMultiplicativeNaN(orderedFactors, null, out Expression? absorbedAfterMerge)) return absorbedAfterMerge;
+                    orderedFactors = ExpressionResourceBudget.ToSortedList(orderedFactors
+                        .OrderBy(factor => GetCanonicalKey(factor, scopes, storeKeys)));
+                    if (orderedFactors.Count >= count) break;
+                    count = orderedFactors.Count;
+                }
+            }
+
             if (pinned is not null) orderedFactors.AddRange(pinned);
 
             Expression product = BuildRightAssociative(orderedFactors, Expression.Multiply);

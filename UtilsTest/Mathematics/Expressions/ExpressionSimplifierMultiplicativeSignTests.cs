@@ -193,11 +193,12 @@ public class ExpressionSimplifierMultiplicativeSignTests
     // ---------------------------------------------------------------- The limits that keep SIGN-QC experimental (§35.6)
 
     /// <summary>
-    /// Limit L-3q (pre-existing): an added non-polynomial term (a quotient or a power) after two subtracted free parameters makes a
-    /// chain Flatten refuses, simplified level by level; <c>AdditionWithNegate</c> rewrites <c>(-a) + S</c> as <c>S - a</c>, which
-    /// collects <c>S</c> first and reverses the tie of the two free parameters at every call: a cycle of period 2 (the values move within the S3 latitude of a reordered sum). Bound, the
-    /// parameters no longer tie and the form is a fixed point. The unified convention turns subtracted quotients into added ones and
-    /// exposes this cycle (nested#21, nested#1511, nested#2073, gen#3759).
+    /// Limit L-3q (pre-existing on <c>master</c> <c>49202e0a</c>, lifted by mission FLATTEN-MULT, §36): an added non-polynomial term
+    /// (a quotient or a power) after two subtracted free parameters makes a chain Flatten refuses, simplified level by level;
+    /// <c>AdditionWithNegate</c> rewrites <c>(-a) + S</c> as <c>S - a</c>, which collected <c>S</c> first and reversed the tie of the
+    /// two free parameters at every call: a cycle of period 2. The historical characterization is kept under
+    /// <see cref="ExpressionSimplifier.LeadingSubtrahendOrderDisabled"/>; with the correction the difference collects <c>a</c> first
+    /// and the first result is a fixed point, the source order kept. Bound, the parameters never tied: a fixed point either way.
     /// </summary>
     [TestMethod]
     public void AddedQuotientAfterSubtractedParameters_CyclesFree()
@@ -205,12 +206,29 @@ public class ExpressionSimplifierMultiplicativeSignTests
         foreach (Expression last in new[] { Div(Z, W), Pow(Z, W) })
         {
             Expression source = Add(Sub(K(0), X), Add(Sub(K(0), Y), last));
-            Expression once = S(source);
-            Expression twice = S(once);
-            Assert.IsFalse(StrictlyEqual(once, twice), "the tie cycle is lifted: " + Text(once));
-            Assert.IsTrue(StrictlyEqual(once, S(twice)), "not a cycle of period 2: " + Text(once) + " / " + Text(twice));
-            AssertSameValues(source, once, allowS3: true);
-            AssertSameValues(source, twice, allowS3: true);
+
+            // master 49202e0a: the free cycle of period 2.
+            WithSwitch(value => ExpressionSimplifier.LeadingSubtrahendOrderDisabled = value, () =>
+            {
+                Expression once = S(source);
+                Expression twice = S(once);
+                Assert.IsFalse(StrictlyEqual(once, twice), "historical cycle expected: " + Text(once));
+                Assert.IsTrue(StrictlyEqual(once, S(twice)), "not a cycle of period 2: " + Text(once) + " / " + Text(twice));
+                AssertSameValues(source, once, allowS3: true);
+                AssertSameValues(source, twice, allowS3: true);
+            });
+
+            // The correction: the source is already its canonical form, a fixed point, values bit for bit.
+            Expression fixedPoint = S(source);
+            Assert.AreEqual("(0 - x) + ((0 - y) + (" + Text(last) + "))", Text(fixedPoint));
+            Assert.IsTrue(StrictlyEqual(fixedPoint, S(fixedPoint)), "not a fixed point: " + Text(fixedPoint));
+            AssertSameValues(source, fixedPoint);
+
+            // The other association of the ties is a fixed point of its own: the tie keeps the source order, never the reverse.
+            Expression swapped = Add(Sub(K(0), Y), Add(Sub(K(0), X), last));
+            Expression swappedOnce = S(swapped);
+            Assert.AreEqual("(0 - y) + ((0 - x) + (" + Text(last) + "))", Text(swappedOnce));
+            Assert.IsTrue(StrictlyEqual(swappedOnce, S(swappedOnce)), "not a fixed point: " + Text(swappedOnce));
 
             Expression bound = S(Bind(source));
             Assert.IsTrue(StrictlyEqual(bound, S(bound)), "bound form not a fixed point: " + Text(bound));
@@ -219,32 +237,60 @@ public class ExpressionSimplifierMultiplicativeSignTests
     }
 
     /// <summary>
-    /// Limit Q-R1 (pre-existing, gen#3171): a product divided by a quotient leaves the merged factors <c>x * (x ** 2)</c>, which only
-    /// the next call merges as <c>x ** 3</c>. On <c>master</c> an enclosing negation re-simplifies such a term; the unified convention
-    /// absorbs that negation and exposes the second call. Free and bound alike; both results compute the source's values (bit for
-    /// bit, or within the S3 latitude when the merge of <c>x * (x ** 2)</c> rounds differently, which the test reports). A limit of
-    /// <c>master</c>, to be revised explicitly by the mission that lifts Q-R1.
+    /// Limit Q-R1 (pre-existing on <c>master</c> <c>49202e0a</c>, gen#3171, lifted by mission FLATTEN-MULT, §36): a product divided by
+    /// a quotient left the factors <c>x * (x ** 2)</c>, which only the binary rule of the next call merged as <c>x ** 3</c>. The
+    /// historical characterization is kept under <see cref="ExpressionSimplifier.EqualBaseFactorMergeDisabled"/>; with the correction
+    /// the canonical product makes the next call's merge in the same call. Bound, <c>y</c> separates <c>x</c> from <c>x ** 2</c> and
+    /// they stay apart, the fixed point of <c>master</c>: the merge is the next call's, at the tail of the product, and no other. The
+    /// merge is the rule's own rewrite, so the values move within the S3 latitude the rule already took.
     /// </summary>
     [TestMethod]
     public void ProductDividedByQuotient_NeedsTwoCalls()
     {
         Expression source = Div(Mul(Y, X), Div(K(3), Pow(X, K(2))));
-        // Free: two calls.
-        Expression once = S(source);
-        Assert.AreEqual("(y * (x * (x ** 2))) / 3", Text(once), "first call");
-        Expression twice = S(once);
-        Assert.AreEqual("(y * (x ** 3)) / 3", Text(twice), "second call");
-        Assert.IsFalse(StrictlyEqual(once, twice), "Q-R1 is lifted: revise this characterization");
-        Assert.IsTrue(StrictlyEqual(twice, S(twice)), "not a fixed point after two calls: " + Text(twice));
-        AssertSameValues(source, once);
-        AssertSameValues(source, twice, allowS3: true);
 
-        // Bound: the parameters no longer tie (L-3) and are ordered by position, so y separates x from x ** 2: the first result is
-        // already a fixed point, whose factors x and x ** 2 are never merged (the other face of Q-R1).
+        // master 49202e0a: free, two calls; bound, an unmerged fixed point.
+        WithSwitch(value => ExpressionSimplifier.EqualBaseFactorMergeDisabled = value, () =>
+        {
+            Expression once = S(source);
+            Assert.AreEqual("(y * (x * (x ** 2))) / 3", Text(once), "historical first call");
+            Expression twice = S(once);
+            Assert.AreEqual("(y * (x ** 3)) / 3", Text(twice), "historical second call");
+            Assert.IsTrue(StrictlyEqual(twice, S(twice)), "not a fixed point after two calls: " + Text(twice));
+            AssertSameValues(source, once);
+            AssertSameValues(source, twice, allowS3: true);
+
+            Expression unmerged = S(Bind(source));
+            Assert.AreEqual("(x * (y * (x ** 2))) / 3", Text(Body(unmerged)), "historical bound call");
+            Assert.IsTrue(StrictlyEqual(unmerged, S(unmerged)), "bound form not a fixed point: " + Text(unmerged));
+        });
+
+        // The correction: free, one call to the historical fixed point; bound, the historical fixed point unchanged.
+        Expression free = S(source);
+        Assert.AreEqual("(y * (x ** 3)) / 3", Text(free), "first call");
+        Assert.IsTrue(StrictlyEqual(free, S(free)), "not a fixed point: " + Text(free));
+        AssertSameValues(source, free, allowS3: true);
+
         Expression bound = S(Bind(source));
         Assert.AreEqual("(x * (y * (x ** 2))) / 3", Text(Body(bound)), "bound call");
         Assert.IsTrue(StrictlyEqual(bound, S(bound)), "bound form not a fixed point: " + Text(bound));
         AssertSameValues(source, bound);
+    }
+
+    /// <summary>Runs <paramref name="action"/> with an internal switch of the engine set, and clears it afterwards.</summary>
+    /// <param name="set">Sets the switch.</param>
+    /// <param name="action">The checks to run.</param>
+    private static void WithSwitch(Action<bool> set, Action action)
+    {
+        set(true);
+        try
+        {
+            action();
+        }
+        finally
+        {
+            set(false);
+        }
     }
 
     /// <summary>

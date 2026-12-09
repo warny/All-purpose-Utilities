@@ -312,6 +312,10 @@ public class ExpressionSimplifierNegatedProductTests
     /// and swap at every call; bound, the sum is a fixed point. <c>master</c> reaches that class from the dual source only: from the
     /// negated divisor it builds a negated sum, which does not tie. C2 removes the negation and brings gen#3759 into the cycle.
     /// </summary>
+    /// <remarks>
+    /// Mission FLATTEN-MULT (§36) lifted L-3: the first result is now a fixed point; the historical cycle is kept under
+    /// <see cref="ExpressionSimplifier.LeadingSubtrahendOrderDisabled"/>.
+    /// </remarks>
     [TestMethod]
     public void FreeParameterTie_CyclesNextToAQuotientByZero()
     {
@@ -319,22 +323,35 @@ public class ExpressionSimplifierNegatedProductTests
         Expression dual = Sub(Div(power, Mul(K(-1000), X)), Sub(Z, Sub(K(0.03125), Y)));
         Expression negated = Sub(Div(power, Neg(Mul(K(1000), X))), Sub(Z, Sub(K(0.03125), Y)));
 
-        Expression once = S(dual);
-        Expression twice = S(once);
-        Assert.AreNotEqual(Text(once), Text(twice));
-        Assert.IsFalse(StrictlyEqual(once, twice), "the two members of the cycle differ");
-        Assert.AreEqual(Text(once), Text(S(twice)));
-        Assert.IsTrue(StrictlyEqual(once, S(twice)), "a cycle of period 2");
-
-        // Both members compute the source: the samples exercise an infinity (a positive power divided by zero) and NaN (a negative
-        // base with a fractional exponent), classified exactly (same bits, or two NaN).
+        // The samples exercise an infinity (a positive power divided by zero) and NaN (a negative base with a fractional exponent),
+        // classified exactly (same bits, or two NaN).
         var source = (Func<double, double, double, double, double>)Expression.Lambda(dual, Parameters).Compile();
         Assert.IsTrue(double.IsNegativeInfinity(source(Samples[0][0], Samples[0][1], Samples[0][2], Samples[0][3])));
         Assert.IsTrue(double.IsNaN(source(Samples[3][0], Samples[3][1], Samples[3][2], Samples[3][3])));
-        foreach (Expression member in new[] { once, twice })
+
+        ExpressionSimplifier.LeadingSubtrahendOrderDisabled = true;
+        try
         {
-            AssertSameValues(dual, member);
+            Expression historicalOnce = S(dual);
+            Expression historicalTwice = S(historicalOnce);
+            Assert.AreNotEqual(Text(historicalOnce), Text(historicalTwice));
+            Assert.IsFalse(StrictlyEqual(historicalOnce, historicalTwice), "the two members of the cycle differ");
+            Assert.AreEqual(Text(historicalOnce), Text(S(historicalTwice)));
+            Assert.IsTrue(StrictlyEqual(historicalOnce, S(historicalTwice)), "a cycle of period 2");
+            foreach (Expression member in new[] { historicalOnce, historicalTwice })
+            {
+                AssertSameValues(dual, member);
+            }
         }
+        finally
+        {
+            ExpressionSimplifier.LeadingSubtrahendOrderDisabled = false;
+        }
+
+        Expression once = S(dual);
+        Assert.AreEqual("0.03125 + ((0 - z) + ((0 - y) + (((x ** y) / 0) / (-1000 * x))))", Text(once));
+        Assert.IsTrue(StrictlyEqual(once, S(once)), "a fixed point");
+        AssertSameValues(dual, once);
 
         Expression bound = S(Bind(dual));
         Assert.IsTrue(StrictlyEqual(bound, S(bound)));
