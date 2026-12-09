@@ -7261,4 +7261,6 @@ the added work and the proof of progression.
 
 ### 34.17 Head of the reviewed pull request
 
-{{HEAD}}
+Engine and tests of the review at `50448948` (pull request #737), CI run 48276319939 successful (build, unit, security, functional,
+expression-engine Debug, canonical packages, packaged validation, source gates). This section is the only change after it. The pull
+request is not merged; P2, L-3 (P4), L-11, L-12, `scfactneg`, nested#1888 and effects#3102 stay open; C2-F is not integrated.
