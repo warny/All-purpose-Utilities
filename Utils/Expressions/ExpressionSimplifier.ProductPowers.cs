@@ -83,9 +83,11 @@ public partial class ExpressionSimplifier
         {
             Expression previous = ordered[first - 1];
             if (previous.Type != typeof(double)) break;
-            (Expression previousBase, Expression previousExponent) = SplitPower(previous);
-            (Expression mergedBase, Expression mergedExponent) = SplitPower(merged);
+            Expression previousBase = BaseOf(previous);
+            Expression mergedBase = BaseOf(merged);
 
+            // Two bases of different node types are never the same structure: no key, no allocation (most products end here).
+            if (previousBase.NodeType != mergedBase.NodeType) break;
             bool parameters = previousBase is ParameterExpression && mergedBase is ParameterExpression;
             if (parameters && !ReferenceEquals(previousBase, mergedBase)) break;
 
@@ -101,7 +103,7 @@ public partial class ExpressionSimplifier
             if (!parameters && !ExpressionComparer.RuleCandidatesEqual(previousBase, mergedBase)) break;
 
             // The rule on the node previous * merged (its left and right operands): TransformCore(b ** TransformCore(e1 + e2)).
-            Expression power = TransformCore(Expression.Power(previousBase, TransformCore(Expression.Add(previousExponent, mergedExponent))));
+            Expression power = TransformCore(Expression.Power(previousBase, TransformCore(Expression.Add(SplitPower(previous).Exponent, SplitPower(merged).Exponent))));
             if (power is ConstantExpression { Value: double value } && !double.IsFinite(value)) break;
             merged = power;
             first--;
@@ -114,6 +116,11 @@ public partial class ExpressionSimplifier
         return true;
     }
 
+    /// <summary>The base <see cref="SplitPower"/> returns, without building the implicit exponent.</summary>
+    /// <param name="factor">The factor.</param>
+    /// <returns>The left operand of an ordinary power, otherwise the factor.</returns>
+    private Expression BaseOf(Expression factor)
+        => factor is BinaryExpression { NodeType: ExpressionType.Power } power && IsOrdinaryBinaryArithmetic(power) ? power.Left : factor;
     /// <summary>
     /// Splits a factor into the base and the exponent <see cref="MultiplicationOfEqualsElements(BinaryExpression, Expression,
     /// Expression)"/> reads: the operands of an ordinary power, otherwise the factor and the constant <c>1</c>.
