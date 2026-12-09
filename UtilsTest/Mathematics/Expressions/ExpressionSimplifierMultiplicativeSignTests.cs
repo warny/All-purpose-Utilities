@@ -221,16 +221,93 @@ public class ExpressionSimplifierMultiplicativeSignTests
     /// <summary>
     /// Limit Q-R1 (pre-existing, gen#3171): a product divided by a quotient leaves the merged factors <c>x * (x ** 2)</c>, which only
     /// the next call merges as <c>x ** 3</c>. On <c>master</c> an enclosing negation re-simplifies such a term; the unified convention
-    /// absorbs that negation and exposes the second call.
+    /// absorbs that negation and exposes the second call. Free and bound alike; both results compute the source's values (bit for
+    /// bit, or within the S3 latitude when the merge of <c>x * (x ** 2)</c> rounds differently, which the test reports). A limit of
+    /// <c>master</c>, to be revised explicitly by the mission that lifts Q-R1.
     /// </summary>
     [TestMethod]
     public void ProductDividedByQuotient_NeedsTwoCalls()
     {
         Expression source = Div(Mul(Y, X), Div(K(3), Pow(X, K(2))));
+        // Free: two calls.
         Expression once = S(source);
-        Assert.AreEqual("(y * (x * (x ** 2))) / 3", Text(once));
+        Assert.AreEqual("(y * (x * (x ** 2))) / 3", Text(once), "first call");
         Expression twice = S(once);
-        Assert.AreEqual("(y * (x ** 3)) / 3", Text(twice));
+        Assert.AreEqual("(y * (x ** 3)) / 3", Text(twice), "second call");
+        Assert.IsFalse(StrictlyEqual(once, twice), "Q-R1 is lifted: revise this characterization");
         Assert.IsTrue(StrictlyEqual(twice, S(twice)), "not a fixed point after two calls: " + Text(twice));
+        AssertSameValues(source, once);
+        AssertSameValues(source, twice, allowS3: true);
+
+        // Bound: the parameters no longer tie (L-3) and are ordered by position, so y separates x from x ** 2: the first result is
+        // already a fixed point, whose factors x and x ** 2 are never merged (the other face of Q-R1).
+        Expression bound = S(Bind(source));
+        Assert.AreEqual("(x * (y * (x ** 2))) / 3", Text(Body(bound)), "bound call");
+        Assert.IsTrue(StrictlyEqual(bound, S(bound)), "bound form not a fixed point: " + Text(bound));
+        AssertSameValues(source, bound);
+    }
+
+    /// <summary>
+    /// effects#3102, with the exact source of the corpus (the effectful leaf is this class's <see cref="SignEffects.Next"/>, the same
+    /// shape as the harness's <c>EffectLeaves.Next()</c>): on <c>master</c> the chain holding the call keeps it pinned and the
+    /// subtracted product carries its sign, <c>2 + (x + ((0 - Next()) + (2 * z)))</c>, a fixed point whose evaluation calls the leaf
+    /// once, as the source does, and computes the same values; no exception is possible. Under the experimental QC (and C) the result
+    /// is <c>... + (0 - (-2 * z))</c>: the subterm without user code absorbs its negation, then the enclosing chain, whose dual convention
+    /// is suspended by the reachable user code, subtracts the signed product (§35.6). That is a structural difference; no effect
+    /// difference was observed.
+    /// </summary>
+    [TestMethod]
+    public void Effects3102_KeepsTheCallAndTheDualForm()
+    {
+        Expression next = Expression.Call(typeof(SignEffects).GetMethod(nameof(SignEffects.Next))!);
+        Expression source = Add(K(2), Sub(Sub(X, next), Sub(Sub(K(1E+300), K(1E+300)), Sub(Mul(Z, K(1)), Div(Z, K(-1))))));
+        foreach (Expression input in new Expression[] { source, Bind(source) })
+        {
+            Expression once = S(input);
+            Assert.AreEqual("2 + (x + ((0 - SignEffects.Next()) + (2 * z)))", Text(Body(once)));
+            Assert.IsTrue(StrictlyEqual(once, S(once)), "not a fixed point: " + Text(once));
+
+            var expected = (Func<double, double, double, double, double>)Expression.Lambda(source, Parameters).Compile();
+            var actual = (Func<double, double, double, double, double>)Expression.Lambda(Body(once), Parameters).Compile();
+            foreach (double[] sample in Samples)
+            {
+                SignEffects.Reset();
+                double e = expected(sample[0], sample[1], sample[2], sample[3]);
+                string[] expectedLog = SignEffects.Log.ToArray();
+                SignEffects.Reset();
+                double a = actual(sample[0], sample[1], sample[2], sample[3]);
+                string[] actualLog = SignEffects.Log.ToArray();
+                CollectionAssert.AreEqual(expectedLog, actualLog, "calls, order or multiplicity differ");
+                Assert.AreEqual(1, actualLog.Length, "the leaf must be called once");
+                bool close = BitConverter.DoubleToInt64Bits(e) == BitConverter.DoubleToInt64Bits(a)
+                    || Math.Abs(e - a) <= 1e-12 * Math.Max(Math.Abs(e), Math.Abs(a));
+                Assert.IsTrue(close, Text(once) + " at " + string.Join(", ", sample) + ": " + e + " against " + a);
+            }
+        }
+    }
+
+    /// <summary>An effectful leaf for <see cref="Effects3102_KeepsTheCallAndTheDualForm"/>: every call is logged.</summary>
+    public static class SignEffects
+    {
+        /// <summary>The log of the current evaluation.</summary>
+        public static readonly System.Collections.Generic.List<string> Log = new();
+
+        /// <summary>The counter returned by <see cref="Next"/>.</summary>
+        private static int s_counter;
+
+        /// <summary>Resets the log and the counter.</summary>
+        public static void Reset()
+        {
+            Log.Clear();
+            s_counter = 0;
+        }
+
+        /// <summary>Returns 1, 2, 3, ... and logs the call.</summary>
+        /// <returns>The next value.</returns>
+        public static double Next()
+        {
+            Log.Add("next");
+            return ++s_counter;
+        }
     }
 }

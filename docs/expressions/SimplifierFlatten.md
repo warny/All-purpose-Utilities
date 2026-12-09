@@ -7280,7 +7280,8 @@ characterizations only.
 `master` `7b2137ab`, corpus of 70,925 `converge` cases (seeds 4,000, nested 4,000, seven types): `terminate`, `inventory`, `comparer` 0;
 `converge` 54 anomalies; `canon`, `diff`, `effects`, `s3` 1 record each; stability free `fixed@2` 96, `fixed@3` 9, `fixed@4` 1, 46 cycles
 of period 2 and 6 of period 3; stability bound `fixed@2` 94, `fixed@3` 9, `fixed@4` 1; `signs` 102 records, 0 anomaly, 0 bound
-association-dependent placement. The four `NaN` configurations and the permissive policy give the same picture.
+association-dependent placement. The three other `NaN` configurations (mathematical, trust, aggressive) and the permissive policy give
+the same picture.
 
 ### 35.2 Placements of `master` and target (phase C)
 
@@ -7357,7 +7358,8 @@ Same corpus and harness, record by record against the baseline:
 | **QC (`635aea52`)** | 1,694 | **5**: nested#21, nested#1511, nested#2073, gen#3759 (cycles), gen#3171 (`fixed@2`) | 0 | 58 | the same | identical |
 
 `terminate`, `inventory`, `comparer` stay at 0 and `canon`, `diff`, `effects`, `s3` keep their single record under every variant. The
-four `NaN` configurations (mathematical, trust, aggressive) and the permissive policy give exactly the same five new cases under QC. `signc` under QC: 62 of 130 rows change their form
+default policy, the three other `NaN` configurations (mathematical, trust, aggressive) and the permissive policy, five configurations in
+all, give exactly the same five new cases under QC. `signc` under QC: 62 of 130 rows change their form
 (C1/C2 normalized, e.g. `-(-2 * x)` → `2 * x`, `(-2 * (x + y)) + (-2 * z)` → `-2 * (x + (y + z))`); calls, statuses and value classes are
 identical, all 130 cases are fixed points.
 
@@ -7373,13 +7375,15 @@ included (also the only new case of C). Bound, the parameters no longer tie: no 
 (the collection order of a refused chain), out of scope.
 
 **Q-R1 (pre-existing).** gen#3171: `(y * x) / (3 / (x ** 2))` gives `(y * (x * (x ** 2))) / 3` and needs a second call for
-`(y * (x ** 3)) / 3`, on `master` too; an enclosing negation re-simplified such a term on `master`, and the convention absorbs it.
+`(y * (x ** 3)) / 3`, on `master` too; an enclosing negation re-simplified such a term on `master`, and the convention absorbs it. Bound,
+the parameters no longer tie and are ordered by position, so `y` separates `x` from `x ** 2`: `(x * (y * (x ** 2))) / 3` is a fixed point
+after one call whose factors are never merged, the other face of the same limit.
 
 **Named cases.** nested#80, nested#1485, nested#1888, nested#3002, nested#3713, gen#187, gen#442, gen#821 and `p1extra` n = 2 reach their
 `master` result in one call under C and QC; `p3callsame` n = 8 keeps its three calls (L-12). Under C, gen#1499, gen#2814, gen#3458 and
 gen#3666 take a double sign, `-((3 + x) / (-2.5 * ...))` (the coefficient of the denominator absorbs an inner negation while the outer one
 stays: the quotient-sign doubling of §32), which QC removes (the `master` form); under QC nested#1670 and gen#3891 only move their sign
-(one call). nested#1888 is unchanged by every variant. **effects#3102** regresses under C and QC: `2 + (x + ((0 - EffectLeaves.Next()) +
+(one call). nested#1888 is unchanged by every measured variant (C, Q, QC): it is not a regression of QC. **effects#3102** regresses under C and QC: `2 + (x + ((0 - EffectLeaves.Next()) +
 (0 - (-2 * z))))` instead of `... + (2 * z)` (same values, a fixed point): the subterm without user code absorbs its negation, then the
 enclosing chain, which holds a user call, keeps the historical canonicalization (DUAL suspended, §29) and subtracts the signed product. The
 single `effects` record of the campaign (seed 691) is identical.
@@ -7398,16 +7402,61 @@ to sums or reopening K was not attempted. Phase AL, production budgets only: `p3
 ### 35.8 Decision and prerequisites
 
 Neither C nor QC is integrated: each adds free cycles (C one, QC four), all of mechanism L-3q, and the integration condition of the
-mission is no new cycle. Q alone is not validable either (the same cycles). Prerequisites of a later integration: (1) L-3q, an
-order-preserving collection for the refused chains rewritten by `AdditionWithNegate`; (2) Q-R1, the finishing of a product divided by a
-quotient; (3) the `scfactneg` growth (absorption of factored-group negations before a binary factoring of equal coefficients); (4) effects#3102,
-an absorption below a chain whose dual convention is suspended by user code. L-11 stays
-open, L-12 too. Not run because nothing is integrated: mutations, the OCE probes, the 468/792 DUAL cases and the 480-case P1 matrix under
-QC, the progression proof of P3 under QC (the `-(u) - v` path uses `BuildNegation`, which no measured variant but QCB changes).
+mission is no new cycle. Q alone is not validable either (the same cycles). The production code of `master` is unchanged by this mission.
+
+The next mission is **L-3 as a whole**, L-3q being its first reproduction: it examines the 52 historical free cycles (46 of period 2,
+6 of period 3), the key equalities of free parameters and the collection order of refused chains, not only the four cycles QC adds.
+Separate prerequisites of a QC integration, kept apart from L-3: Q-R1; the `scfactneg` growth (absorption of factored-group negations
+before a binary factoring of equal coefficients); effects#3102 (an absorption below a chain whose dual convention is suspended by user
+code); the full validation of §35.11; L-11; L-12.
 
 ### 35.9 Tests
 
-`ExpressionSimplifierMultiplicativeSignTests` (Unit, category `S5-Audit`) pins the placements of `master` (negated products, signed
-quotients, subtracted quotients, free and bound, fixed points, bit-exact values) and the two pre-existing limits: L-3q
-(`AddedQuotientAfterSubtractedParameters_CyclesFree`, quotient and power, free cycle of period 2 within the S3 latitude, bound fixed point)
-and Q-R1 (`ProductDividedByQuotient_NeedsTwoCalls`). These are limits of `master`, not contracts: the mission that lifts them revises them.
+`ExpressionSimplifierMultiplicativeSignTests` (Unit, category `S5-Audit`) pins, free and bound, with strict structural identity
+(`StructuralEqualsRaw` and the formatted text, never `ExpressionComparer.Default`):
+
+- the placements of `master`: negated products, signed quotients, subtracted quotients (fixed points, bit-exact values);
+- L-3q (`AddedQuotientAfterSubtractedParameters_CyclesFree`): quotient and power, free cycle of period 2 within the S3 latitude, bound
+  fixed point;
+- Q-R1 (`ProductDividedByQuotient_NeedsTwoCalls`): free, the two forms of the two calls, both values (the second within the S3 latitude),
+  the fixed point after two calls; bound, the unmerged fixed point;
+- effects#3102 (`Effects3102_KeepsTheCallAndTheDualForm`): the exact source of the corpus with the test's own effectful leaf, the form
+  `2 + (x + ((0 - SignEffects.Next()) + (2 * z)))`, the fixed point, the values (within the S3 latitude of the reordered sum), one call of
+  the leaf per evaluation in the order and multiplicity of the source; the leaf cannot throw. The experimental form `... + (0 - (-2 * z))`
+  is documented in §35.6 only: it is a structural difference under a suspended dual convention, and no effect difference was observed.
+
+These are limits of `master`, not contracts: the mission that lifts each one revises its test explicitly. The `scfactneg` growth is not
+pinned by a production test (no visit count is frozen); its reproduction is `tests/ExpressionSimplifierAudit/sign-qc/scfactneg.ps1` on
+`exp/qc-variants` (sizes 4, 8, 16, 32 of the same family; the family itself is in the harness of `master`).
+
+### 35.10 Review points of the candidate (for a future integration)
+
+Not confirmed defects; to be checked when QC is taken up again:
+
+- **R1, grouping of quotient carriers.** `DualGroupingEqualityComparer` keeps the side of the coefficient in a product (DUAL), but for a
+  quotient it keeps only whether the carrier is the numerator or the denominator, not the side of the coefficient inside the carrying
+  product. To verify: coefficients on the left and on the right, normalized and non-normalized quotients, the partition of the grouping
+  classes, the consistency of `Equals` and `GetHashCode`, the behaviour permissions, the logical signs of the terms, provenance.
+- **R2, reconstruction before the guard.** `TryNormalizeQuotientSign` may build the new operands (`CoefficientCarrier.TryWithSign`) before it
+  reads `UserCodeReachable`. To verify: no hostile read, no user call, exceptions preserved, the cost of refused reconstructions, and
+  whether recognition and reconstruction should be separated.
+- **R3, common recognition.** `TryNormalizeQuotientSign` strips direct negations of both operands before searching a coefficient, while
+  `TryFindQuotientCarrier` (grouping and ordering) searches the operands as they are. To verify: that every grouping and ordering input is
+  necessarily a normalized quotient, including the operations suspended by `UserCodeReachable` and the mechanism of effects#3102. The
+  recognition is not to be duplicated to fix a hypothesis no case reproduces.
+
+### 35.11 Scope of the conclusions
+
+- **Shown locally:** the numeric identities used (`(-c) * t` is bit for bit `-(c * t)`, `a / (-b)` is `-(a / b)` in IEEE-754, the
+  admission closed under negation), and the integer barriers kept by construction (quotients normalized for `float` and `double` only).
+- **Measured:** the campaigns of §35.5 on the 70,925-case corpus in five configurations (default policy, three other `NaN` configurations,
+  permissive), `signc`, the named cases, the 14 complexity families and phase AL, for C, Q and QC as committed (`4197a858`, `ed62486e`,
+  `635aea52`). QC-M, QC-B and C-L were studied on cases only, without campaign; nothing concludes they are equivalent to QC.
+- **Not run:** the full matrix of floating-point values and special constants with QC active, the OCE probes with QC really active (171
+  user-call scenarios, 207 substitutability cases), the 468 DUAL reproductions and the 792 permanent cases of the DUAL review, the
+  480-case P1 matrix, the progression proof of P3 under QC (the `-(u) - v` path uses `BuildNegation`, which only QCB changes), budgets and
+  provenance tests, mutations, tracing validations. The experimental campaigns are not a production validation: all of these, and the
+  campaigns of the final variants, are mandatory for a future integration.
+- **Reproducibility:** `tests/ExpressionSimplifierAudit/sign-qc/README.md` on `exp/qc-variants` (SHAs, candidate patch, build and campaign
+  commands, selectors and their refusals, parameters, comparison scripts, minimal reproductions, raw results kept outside the repository,
+  rebuilding on a future `master`); the harness header and `environment.txt` name the active variant.

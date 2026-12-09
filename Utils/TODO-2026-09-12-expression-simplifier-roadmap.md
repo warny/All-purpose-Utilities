@@ -5659,3 +5659,11 @@ divisions) leaves 5: four free cycles of the pre-existing L-3q (refused chains r
 adds gen#3759 (L-3q). `scfactneg` grows quadratically under C/QC (binary factoring of the absorbed groups); `p3call`/`p3calldag`
 n = 32 end with clean refusals under production budgets. Prerequisites before an integration: L-3q, Q-R1, `scfactneg`, effects#3102.
 L-11 and L-12 stay open.
+
+**Review of #738 (2026-12-09):** decision not to integrate validated; production code identical to `master`. Review points of the
+candidate recorded for a future integration (§35.10: grouping of quotient carriers, reconstruction before the user-code guard, common
+recognition); Q-R1 characterized free and bound, effects#3102 pinned with its observable calls; scope of the conclusions and the mandatory
+validation list in §35.11; reproducibility folder `tests/ExpressionSimplifierAudit/sign-qc` on `exp/qc-variants` (kept, not merged).
+**Next mission: L-3 as a whole**, L-3q as the first reproduction: the 52 historical free cycles, the key equalities of free parameters
+and the collection order of refused chains, not only the four cycles of QC. Kept separate: Q-R1, `scfactneg`, effects#3102, the
+definitive validation of QC, L-11, L-12. nested#1888 is unchanged by the measured variants.
