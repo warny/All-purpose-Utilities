@@ -5646,3 +5646,16 @@ unchanged. C2-F on P3 fixes nested#3713/1485/1670; P2, P4 and the `scfactneg` gr
 Next: P2 (quotient signs).
 
 **Review of #737 (2026-12-09):** R1 traced treatment of the extraction, R2 the 32-node bound counts call arguments and refuses other composites (solution B; solution A would lose gen#235, gen#1091, gen#1186, gen#3367), R3 depth reset per independent simplification (alternation bounded by size, budgets shared), R4 structural and transformation accounting, R5 proof completed for the orientation F. Arbitration: `p3callsame` n = 8 accepted as the only new multi-pass case (K non-atomic limit, L-12 of the S5 TODO; K not reopened). Mutations 24 detected, 2 equivalent. §34.16.
+
+### Unified multiplicative sign convention, mission SIGN-QC (2026-12-09)
+
+Branch `fix/expression-multiplicative-sign-convention`, base `7b2137ab`; record `docs/expressions/SimplifierFlatten.md` §35; variants on
+`exp/qc-variants` (not to be merged). **Audit, no production change.** The sign of a negated product or floating-point quotient carried
+by an admitted coefficient (product, then numerator, then denominator; otherwise an outer negation), placed after N and F2 in
+`FinalizeExpression` and `BuildOrientedNegation`, `BuildNegation` historical, integer quotients untouched (C-06/C-09), user code
+declining: all expected forms in one call. Q alone adds 132 multi-pass cases (the dual convention covers products only); its local
+extension to subtracted quotients (normalization, real derived ordering keys, magnitude grouping, factored coefficients, unfinished
+divisions) leaves 5: four free cycles of the pre-existing L-3q (refused chains rewritten by `AdditionWithNegate`) and Q-R1. C alone
+adds gen#3759 (L-3q). `scfactneg` grows quadratically under C/QC (binary factoring of the absorbed groups); `p3call`/`p3calldag`
+n = 32 end with clean refusals under production budgets. Prerequisites before an integration: L-3q, Q-R1, `scfactneg`, effects#3102.
+L-11 and L-12 stay open.
