@@ -239,6 +239,25 @@ internal static class ExpressionCanonicalOrder
     }
 
     /// <summary>
+    /// Derives, from the key of a binary node whose operand is itself a binary node, the key of the same node with one operand of
+    /// that inner node replaced by <paramref name="operand"/> (mission SIGN-QC: the order of a quotient whose numerator or
+    /// denominator coefficient carries a sign is the order of its magnitude). Nothing is walked again.
+    /// </summary>
+    /// <param name="key">The key of the outer binary node.</param>
+    /// <param name="outerLeft">Whether the inner node is the left operand.</param>
+    /// <param name="innerLeft">Whether the left operand of the inner node is replaced.</param>
+    /// <param name="operand">The new operand, a constant.</param>
+    /// <param name="enclosingScopes">The snapshot the key was built under.</param>
+    /// <param name="derived">Receives the derived key, or <see langword="null"/>.</param>
+    /// <returns><see langword="true"/> when both keys are binary keys.</returns>
+    internal static bool TryDeriveWithNestedBinaryOperand(KeyNode key, bool outerLeft, bool innerLeft, ConstantExpression operand, ParameterExpression[][] enclosingScopes, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out KeyNode? derived)
+    {
+        derived = null;
+        if (key is not BinaryKey outer || (outerLeft ? outer.Left : outer.Right) is not BinaryKey inner) return false;
+        derived = outer.WithOperand(outerLeft, inner.WithOperand(innerLeft, BuildKeyFromSnapshot(operand, enclosingScopes)));
+        return true;
+    }
+    /// <summary>
     /// Compares two expressions' complete structural canonical-order keys under the same enclosing scope.
     /// </summary>
     /// <param name="x">The first (already simplified) expression, or <see langword="null"/>.</param>
@@ -1620,6 +1639,12 @@ internal static class ExpressionCanonicalOrder
 
         /// <inheritdoc/>
         protected override int Rank => RankBinary;
+
+        /// <summary>Gets the key of the left operand.</summary>
+        public KeyNode Left => _left;
+
+        /// <summary>Gets the key of the right operand.</summary>
+        public KeyNode Right => _right;
 
         /// <summary>
         /// Builds the key of the same binary node with one operand replaced (mission DUAL, <see cref="WithBinaryOperand"/>): every

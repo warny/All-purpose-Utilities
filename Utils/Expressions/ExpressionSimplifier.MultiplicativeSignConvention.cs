@@ -187,6 +187,40 @@ public partial class ExpressionSimplifier
         return true;
     }
 
+    /// <summary>
+    /// The position of an added quotient whose carrying coefficient is negative in the order of an additive canonicalization (Q): the
+    /// key of the same quotient with the magnitude of the coefficient, ordered among the subtracted terms, as
+    /// <see cref="GetDualOrderingKey"/> orders a product, so the order is that of the value class.
+    /// </summary>
+    /// <param name="term">The term, added.</param>
+    /// <param name="key">Its canonical key.</param>
+    /// <param name="scopes">The scope snapshot of the key.</param>
+    /// <param name="orderingKey">Receives the key the sort compares.</param>
+    /// <returns><see langword="true"/> when the term is ordered as subtracted.</returns>
+    private static bool GetQuotientOrderingKey(Expression term, ExpressionCanonicalOrder.KeyNode key, ParameterExpression[][] scopes, out ExpressionCanonicalOrder.KeyNode orderingKey)
+    {
+        orderingKey = key;
+        if (term is not BinaryExpression { NodeType: ExpressionType.Divide } division) return false;
+        if (!TryFindQuotientCarrier(term, out bool inNumerator, out ConstantExpression? coefficient, out Expression? rest, out _) || !IsNegativeDualCoefficient(coefficient)) return false;
+        if (!TryNegateConstant(coefficient, out ConstantExpression? magnitude) || ExpressionResourceBudget.UserCodeReachable) return false;
+
+        bool derivedKey;
+        ExpressionCanonicalOrder.KeyNode? derived;
+        if (rest is null)
+        {
+            derivedKey = ExpressionCanonicalOrder.TryDeriveWithBinaryOperand(key, inNumerator, magnitude, scopes, out derived);
+        }
+        else
+        {
+            BinaryExpression product = (BinaryExpression)(inNumerator ? division.Left : division.Right);
+            derivedKey = ExpressionCanonicalOrder.TryDeriveWithNestedBinaryOperand(key, inNumerator, ReferenceEquals(product.Left, coefficient), magnitude, scopes, out derived);
+        }
+
+        if (!derivedKey) return false;
+        orderingKey = derived!;
+        return true;
+    }
+
     /// <summary>Whether a term is a floating-point quotient whose carrying coefficient is negative (Q).</summary>
     /// <param name="term">A term.</param>
     /// <returns><see langword="true"/> for such a quotient.</returns>

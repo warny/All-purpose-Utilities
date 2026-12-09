@@ -2839,7 +2839,11 @@ namespace Utils.Mathematics.Expressions
         private Expression FinishDivision(Expression dividend, Expression divisor)
         {
             BinaryExpression division = Expression.Divide(dividend, divisor);
-            return FinishesRebuilt(dividend, divisor) ? TransformCoreWithPreparedOperands(division, dividend, divisor) : division;
+            if (FinishesRebuilt(dividend, divisor)) return TransformCoreWithPreparedOperands(division, dividend, divisor);
+
+            // Mission SIGN-QC: a division left as built (a non-finite constant, left to the NaN fold of the next preparation) still
+            // carries its sign by the convention: only the sign moves, between admitted coefficients, nothing is folded.
+            return TryNormalizeQuotientSign(division, dividend, divisor, outerNegated: false, out Expression? normalized) ? normalized : division;
         }
 
         /// <summary>
@@ -3267,10 +3271,15 @@ namespace Utils.Mathematics.Expressions
                 bool ordersAsNegative = MergesMonomials
                     ? GetDualOrderingKey(term, isNegative, key, scopes, out key)
                     : isNegative;
-                dualGrouping |= ordersAsNegative && !isNegative;
+                // Mission SIGN-QC: an added quotient whose admitted coefficient carries a negative sign is ordered as its magnitude
+                // subtracted, and grouped by magnitude.
+                if (MergesMonomials && !isNegative && !ordersAsNegative && GetQuotientOrderingKey(term, key, scopes, out ExpressionCanonicalOrder.KeyNode quotientKey))
+                {
+                    key = quotientKey;
+                    ordersAsNegative = true;
+                }
 
-                // Mission SIGN-QC: a quotient whose admitted coefficient carries a negative sign is grouped by magnitude too.
-                dualGrouping |= MergesMonomials && !isNegative && IsQuotientWithNegativeCarrier(term);
+                dualGrouping |= ordersAsNegative && !isNegative;
 
                 annotatedTerms.Add(new AnnotatedAdditiveTerm(
                     term,
@@ -3501,6 +3510,9 @@ namespace Utils.Mathematics.Expressions
                 BinaryExpression { NodeType: ExpressionType.Add } addition when IsOrdinaryBinaryArithmetic(addition)
                     => HasAdditiveNegation(addition.Left) || HasAdditiveNegation(addition.Right),
                 UnaryExpression unary => IsOrdinaryUnaryNegate(unary),
+
+                // Mission SIGN-QC: a quotient whose admitted coefficient carries a negative sign is a subtracted term of its value class.
+                BinaryExpression { NodeType: ExpressionType.Divide } quotient => IsQuotientWithNegativeCarrier(quotient),
                 _ => false,
             };
         }
