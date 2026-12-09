@@ -171,12 +171,25 @@ namespace Utils.Mathematics.Expressions
             // (a comparison inside a rule) is being transformed.
             bool callerWithinRefusedChain = WithinRefusedChain;
             WithinRefusedChain = false;
+
+            // Mission SIGN-P3 (review R3): an independent simplification (a comparison of a rule, a public call, a re-entrant call from
+            // user code) is not a level of the factoring that started it, so it starts with the whole extraction depth. Its result is
+            // then the form a fresh simplification gives, whatever extraction context reached it, which is what the comparison memos
+            // (keyed by the candidate only) store and reuse; the depth of the caller's factoring is restored afterwards.
+            // The alternations of such simplifications inside extractions are bounded by the size of their inputs (§34.16, R3): the
+            // input of a simplification started by an extraction is a comparison candidate of a pair of at most 32 counted nodes, and
+            // each extraction it reaches compares parts of strictly smaller pairs. They share the operation's budgets and stack checks.
+            int callerExtractionDepth = t_coefficientExtractionDepth;
+            t_coefficientExtractionDepth = 0;
+            if (callerExtractionDepth > 0) EnterExtractionAlternation();
             try
             {
                 return FoldNaNOperand(TransformCore(expression));
             }
             finally
             {
+                if (callerExtractionDepth > 0) t_extractionAlternation--;
+                t_coefficientExtractionDepth = callerExtractionDepth;
                 WithinRefusedChain = callerWithinRefusedChain;
                 _lexicalScopeStack = callerScope;
                 if (diagnosticsActive) metricsScope.Dispose();
@@ -2210,10 +2223,22 @@ namespace Utils.Mathematics.Expressions
         /// directly on the product: <c>2*x - x</c> gives <c>x</c> instead of <c>1 * x</c>, without dispatching rules or
         /// traversing <paramref name="factor"/> again.
         /// </para>
+        /// <para>
+        /// <b>Mission SIGN-P3.</b> For the built-in type, two coefficients of which one at least is an ordinary product (a small pair) are first handed to the factoring
+        /// rule of the coefficient (<see cref="TryExtractCoefficientFactor"/>): a further common factor is extracted in the same call,
+        /// <c>2 * (z * (1 + x)) - 2 * (z * x)</c> giving <c>2 * z</c> instead of <c>2 * ((0 - (z * x)) + (z * (1 + x)))</c>. The rule's result
+        /// is the coefficient, and the canonical product collects the outer factor first, as the next call collected
+        /// <c>factor * (u op v)</c>. A pair the rule does not factor keeps the path above.
+        /// </para>
         /// </remarks>
         private Expression BuildFactoredProduct(ExpressionType nodeType, Expression leftCoefficient, Expression rightCoefficient, Expression factor)
         {
-            Expression coefficient = TryFoldFactoredCoefficient(nodeType, leftCoefficient, rightCoefficient)
+            Expression? foldedCoefficient = TryFoldFactoredCoefficient(nodeType, leftCoefficient, rightCoefficient);
+
+            // Mission SIGN-P3: two product coefficients sharing a further factor are factored by their rule in the same call.
+            Expression? extracted = foldedCoefficient is null ? TryExtractCoefficientFactor(nodeType, leftCoefficient, rightCoefficient) : null;
+            Expression coefficient = foldedCoefficient
+                ?? extracted
                 ?? (StabilizesRebuiltForms ? CanonicalizeFactoredCoefficient(nodeType, leftCoefficient, rightCoefficient) : null)
                 ?? AggregateFactoredCoefficient(nodeType, leftCoefficient, rightCoefficient)
                 ?? (nodeType == ExpressionType.Add ? Expression.Add(leftCoefficient, rightCoefficient) : Expression.Subtract(leftCoefficient, rightCoefficient));
@@ -2221,10 +2246,13 @@ namespace Utils.Mathematics.Expressions
             if (coefficient is not ConstantExpression && MergesMonomials)
             {
                 // Mission C3c: a symbolic coefficient gives the canonical product a second call would build ((a + b) * x became
-                // x * (a + b) at the next call), the shape the global factoring builds too.
+                // x * (a + b) at the next call), the shape the global factoring builds too. Mission SIGN-P3: the next call met an
+                // extracted coefficient as the right operand of factor * (u op v) and collected it after the factor; the same order is
+                // kept, so factors the canonical order ties (free parameters, L-3) keep the order the second call gave them.
                 var factors = new List<Expression>(4);
+                if (extracted is not null) CollectMultiplicativeFactors(factors, factor);
                 CollectMultiplicativeFactors(factors, coefficient);
-                CollectMultiplicativeFactors(factors, factor);
+                if (extracted is null) CollectMultiplicativeFactors(factors, factor);
                 return BuildCanonicalProduct(factors, record: null);
             }
 

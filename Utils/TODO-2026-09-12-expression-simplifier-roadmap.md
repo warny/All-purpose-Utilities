@@ -5631,3 +5631,18 @@ Consider additional benchmark-driven rewrites such as factorization, reassociati
 - Every production change receives focused tests.
 - If `Utils` changes, run Unit, Functional and Security test projects plus a Release build.
 - Keep `Utils/Utils.csproj` on `net8.0` until its dependent projects are upgraded together.
+
+### Finishing of factored coefficients, mission SIGN-P3 (2026-12-08)
+
+Branch `fix/expression-factored-coefficient-finalization`, base `03234a6b`; record `docs/expressions/SimplifierFlatten.md` §34; variants on
+`exp/p3-variants`, C2-F replayed on `exp/p3-c2f` (neither to be merged). **P3 of §32.9 lifted for bounded coefficients**: `BuildFactoredProduct`
+hands two coefficients of which one at least is a product to the factoring rule of their operator (`TryExtractCoefficientFactor`), which
+extracts a further common factor in the same call (P3-A differences, P3-B sums, quotient factors, negated coefficients of F, augmented
+operands, nested factors up to four levels); pairs of more than 32 nodes keep the historical coefficient (the bound keeps `p3grow` below REF),
+F3 pairs stay with F3, the user-code guard of DUAL/OCE-I/SIGN-P1 is reused. Variant A (widened `CommonFactors` of K) solves nothing (K's
+atomic-term refusal is the limit); B and C solve the same pairs, C retained (the rule itself, no second implementation). 0 new multi-pass
+case, 39 gone (`p1extra` n = 2 closed), every anomaly set, the 315 complexity points, the DAG probes, `signs`, `signc` and the OCE probes
+unchanged. C2-F on P3 fixes nested#3713/1485/1670; P2, P4 and the `scfactneg` growth (a sign-convention cost) remain its prerequisites.
+Next: P2 (quotient signs).
+
+**Review of #737 (2026-12-09):** R1 traced treatment of the extraction, R2 the 32-node bound counts call arguments and refuses other composites (solution B; solution A would lose gen#235, gen#1091, gen#1186, gen#3367), R3 depth reset per independent simplification (alternation bounded by size, budgets shared), R4 structural and transformation accounting, R5 proof completed for the orientation F. Arbitration: `p3callsame` n = 8 accepted as the only new multi-pass case (K non-atomic limit, L-12 of the S5 TODO; K not reopened). Mutations 24 detected, 2 equivalent. §34.16.

@@ -271,13 +271,13 @@ public class ExpressionSimplifierNegatedProductTests
     }
 
     /// <summary>
-    /// Prerequisite P3 (§32.7, nested#3713): <c>AdditionOfEqualsElements</c> extracts the common coefficient of
-    /// <c>(2 * (y * A)) + (2 * (y * B))</c> but leaves the factored sum <c>(y * A) + (y * B)</c> to the next call, whatever the source
-    /// placement of the coefficient. nested#3713 escaped it on <c>master</c> through <c>-1 * (-2 * y)</c> kept as a negation and a
-    /// constant 1E+300 that cancels; C1 and C2 make it a product <c>2 * y</c> and bring it back to this class.
+    /// Prerequisite P3 (§32.7, nested#3713), lifted by mission SIGN-P3 (§34): <c>AdditionOfEqualsElements</c> extracts the common
+    /// coefficient of <c>(2 * (y * A)) + (2 * (y * B))</c> and now extracts the further common factor <c>y</c> of the coefficient
+    /// <c>(y * A) + (y * B)</c> in the same call, whatever the source placement of the coefficient. The engine with the extraction
+    /// switched off keeps the historical two calls (the first result, then <c>2 * y</c>).
     /// </summary>
     [TestMethod]
-    public void FactoredCoefficientSums_NeedASecondCall()
+    public void FactoredCoefficientSums_AreFinishedInOneCall()
     {
         Expression a = Sub(Sub(Sub(Y, X), X), K(1000));
         Expression twoY = Mul(K(2), Y);
@@ -286,15 +286,18 @@ public class ExpressionSimplifierNegatedProductTests
             foreach (Expression input in new Expression[] { source, Bind(source) })
             {
                 Expression once = S(input);
-                Expression twice = S(once);
-                Assert.AreNotEqual(Text(once), Text(twice), Text(source));
-                Assert.IsFalse(StrictlyEqual(once, twice), Text(source));
-                Assert.AreEqual("2 * y", Text(Body(twice)), Text(source));
-                Assert.IsTrue(StrictlyEqual(twice, S(twice)), Text(source));
+                Assert.AreEqual("2 * y", Text(Body(once)), Text(source));
+                Assert.IsTrue(StrictlyEqual(once, S(once)), Text(source));
+
+                // The historical engine: two calls, the second giving the same structure.
+                Expression historicalOnce = ExpressionSimplifierFactoredCoefficientTests.Historical(() => S(input));
+                Expression historicalTwice = ExpressionSimplifierFactoredCoefficientTests.Historical(() => S(historicalOnce));
+                Assert.IsFalse(StrictlyEqual(historicalOnce, historicalTwice), Text(source));
+                Assert.IsTrue(StrictlyEqual(once, historicalTwice), Text(source));
 
                 // Both forms compute the source; a * 2y + (1 - a) * 2y and 2y differ by the rounding of the reassociation only (S3).
+                AssertSameValues(source, historicalOnce, allowS3: true);
                 AssertSameValues(source, once, allowS3: true);
-                AssertSameValues(source, twice, allowS3: true);
             }
         }
 

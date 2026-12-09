@@ -171,6 +171,48 @@ internal sealed class SimplificationMetadataStatistics
     /// (mission SIGN-P1, <c>ExpressionResourceBudget.UserCodeReachable</c>).
     /// </summary>
     public long OppositeCoefficientSuspensions;
+
+    /// <summary>
+    /// Coefficient pairs of a binary factoring admitted by the extraction of a further common factor (mission SIGN-P3,
+    /// <c>TryExtractCoefficientFactor</c>): at least one ordinary product, at most 32 counted nodes, one inert arithmetic type.
+    /// </summary>
+    public long CoefficientExtractionAttempts;
+
+    /// <summary>Admitted pairs whose factoring rule found a further common factor, extracted in the same call (mission SIGN-P3).</summary>
+    public long CoefficientExtractions;
+
+    /// <summary>Admitted pairs whose factoring rule ran and found no common factor; the coefficient is built as before (mission SIGN-P3).</summary>
+    public long CoefficientExtractionRefusals;
+
+    /// <summary>Admitted pairs left as built because the operation can run user code (mission SIGN-P3).</summary>
+    public long CoefficientExtractionSuspensions;
+
+    /// <summary>
+    /// Coefficient pairs refused by the domain of the extraction (mission SIGN-P3 review R4): no ordinary product, or two types
+    /// that are not one inert arithmetic type.
+    /// </summary>
+    public long CoefficientExtractionDomainRefusals;
+
+    /// <summary>
+    /// Coefficient pairs refused by the bounded walk (mission SIGN-P3 review R2/R4): more than 32 nodes, or a node the walk does not
+    /// count (a conversion, a conditional, a member, an instance or foreign call, an extension).
+    /// </summary>
+    public long CoefficientExtractionSizeRefusals;
+
+    /// <summary>Admitted pairs of opposite sum factors left to F3 (mission SIGN-P3 review R4).</summary>
+    public long CoefficientExtractionF3Refusals;
+
+    /// <summary>
+    /// Nodes visited by the admission walk of the extraction (mission SIGN-P3 review R4), each also consumed as a structural visit
+    /// of the operation.
+    /// </summary>
+    public long CoefficientExtractionAdmissionVisits;
+
+    /// <summary>
+    /// The deepest nesting of independent simplifications started inside running extractions (mission SIGN-P3 review R3): an
+    /// extraction whose comparison simplifies a candidate that reaches another extraction, and so on.
+    /// </summary>
+    public long CoefficientExtractionMaxAlternation;
 }
 
 public partial class ExpressionSimplifier
