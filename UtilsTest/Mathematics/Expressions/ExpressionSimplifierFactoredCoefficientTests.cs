@@ -1137,6 +1137,56 @@ public class ExpressionSimplifierFactoredCoefficientTests
         Assert.IsTrue(StrictlyEqual(Historical(() => S(bigPair)), S(bigPair)));
     }
 
+    /// <summary>
+    /// The arbitrated exception of review R2 (solution B, §34.16): <c>p3callsame</c> n = 8, a refused chain of products of calls whose
+    /// pairs pass or exceed the 32-node bound depending on the length of the call argument. <c>master</c> keeps a less factored fixed
+    /// point in one call; the extraction factors the pairs within the bound, which brings the chain to K's non-atomic limit, and the
+    /// fixed point is reached at the third call. Pinned: the number of calls, that the fixed point is the one <c>master</c> itself
+    /// reaches from the first result (no new non-convergence mechanism: no cycle, a fixed point), and the values (reassociation only).
+    /// </summary>
+    [TestMethod]
+    public void CallChainException_ReachesTheFixedPointMasterReachesFromTheFirstResult()
+    {
+        MethodInfo sin = typeof(Math).GetMethod(nameof(Math.Sin), [typeof(double)])!;
+        ParameterExpression[] xs = Enumerable.Range(0, 8).Select(i => Expression.Parameter(typeof(double), "x" + i)).ToArray();
+        Expression chain = Div(xs[0], Q);
+        for (int k = 1; k <= 8; k++)
+        {
+            Expression call = Expression.Call(sin, xs.Take(Math.Min(k + 1, 8)).Cast<Expression>().Aggregate((a, b) => Add(a, b)));
+            chain = Add(chain, Add(M(K(2), M(Y, Add(K(1), call))), M(K(2), M(Y, Add(K(2), call)))));
+        }
+
+        Expression once = S(chain);
+        Expression current = once;
+        int calls = 1;
+        while (!StrictlyEqual(current, S(current)) && calls < 8)
+        {
+            current = S(current);
+            calls++;
+        }
+
+        Assert.AreEqual(3, calls, "the arbitrated exception needs three calls");
+        (Expression masterFromSource, int masterCalls) = HistoricalFixedPoint(chain);
+        Assert.AreEqual(1, masterCalls, "master keeps its own fixed point in one call");
+        (Expression masterFromFirst, _) = HistoricalFixedPoint(once);
+        Assert.IsTrue(StrictlyEqual(masterFromFirst, current), $"{Text(current)} against master from the first result {Text(masterFromFirst)}");
+
+        // Values: the forms compute the source up to the reassociation of the symbolic contract (S3), on moderate samples.
+        var parameters = xs.Append(Q).Append(Y).ToArray();
+        Delegate source = Expression.Lambda(chain, parameters).Compile(), result = Expression.Lambda(current, parameters).Compile(), master = Expression.Lambda(masterFromSource, parameters).Compile();
+        var random = new Random(37);
+        for (int sample = 0; sample < 50; sample++)
+        {
+            object[] values = parameters.Select(_ => (object)(random.NextDouble() * 4 - 2)).ToArray();
+            double expected = (double)source.DynamicInvoke(values)!;
+            foreach (Delegate tested in new[] { result, master })
+            {
+                double actual = (double)tested.DynamicInvoke(values)!;
+                Assert.IsTrue(Math.Abs(actual - expected) <= 1e-12 * Math.Max(1, Math.Abs(expected)), $"{actual} against {expected}");
+            }
+        }
+    }
+
     /// <summary>A holder of a mutable field (a member read refused by the walk).</summary>
     private sealed class Holder
     {
@@ -1176,6 +1226,11 @@ public class ExpressionSimplifierFactoredCoefficientTests
         Assert.IsTrue(ExpressionSimplifier.RunAtCoefficientExtractionDepthForTesting(3, () => comparer.Equals(Add(deep, A), Add(copy, A))));
         Assert.IsTrue(comparer.Equals(Add(deep, A), ExpressionSimplifier.RunAtCoefficientExtractionDepthForTesting(3, () => S(Add(copy, A)))));
         Assert.IsTrue(ExpressionSimplifier.RunAtCoefficientExtractionDepthForTesting(3, () => comparer.Equals(Add(independent, A), Add(deep, A))));
+
+        // A simplification started inside an extraction is counted as one alternation, and the count is restored afterwards.
+        SimplificationMetadataStatistics alternation = Count(() => ExpressionSimplifier.RunAtCoefficientExtractionDepthForTesting(2, () => S(deep)));
+        Assert.AreEqual(1, alternation.CoefficientExtractionMaxAlternation);
+        Assert.AreEqual(0, Count(() => S(deep)).CoefficientExtractionMaxAlternation, "restored after the simplification");
 
         // The depth is restored after a budget refusal inside an extraction.
         var limited = new ExpressionSimplifier(ExpressionResourceLimits.Unlimited with { MaxTransformVisits = 40 });

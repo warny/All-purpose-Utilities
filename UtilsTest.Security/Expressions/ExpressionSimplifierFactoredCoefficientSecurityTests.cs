@@ -295,6 +295,70 @@ public class ExpressionSimplifierFactoredCoefficientSecurityTests
     }
 
     /// <summary>
+    /// Review R3: the depth of an extraction is reset by every independent simplification, so the bound of four levels applies per
+    /// factoring. The alternation extraction, comparison, independent simplification, extraction… stays bounded by the size of the
+    /// inputs (a candidate of a pair of at most 32 nodes, strictly smaller at each alternation), and it shares the operation's budgets
+    /// and stack checks: on nested pairs whose factors are themselves pairs (8 levels), the deepest alternation stays within the size
+    /// bound (measured: 0, the candidates of a comparison are prepared, finished operands, and an unfinished candidate does not fit in a
+    /// 32-node pair), the structural budget stays below the switched-off engine's, a reduced budget is refused cleanly, and a 256 KB
+    /// stack is enough.
+    /// </summary>
+    [TestMethod]
+    public void ExtractionAlternation_IsBoundedAndShareTheBudgets()
+    {
+        ParameterExpression y = Expression.Parameter(typeof(double), "y"), z = Expression.Parameter(typeof(double), "z");
+        Expression Level(int depth, int seed)
+        {
+            if (depth == 0) return Expression.Add(Expression.Parameter(typeof(double), "a" + seed), Expression.Parameter(typeof(double), "b" + seed));
+            Expression left = Level(depth - 1, 2 * seed), right = Level(depth - 1, 2 * seed + 1);
+            ParameterExpression factor = depth % 2 == 0 ? y : z;
+            return Expression.Add(Expression.Multiply(K(2), Expression.Multiply(factor, left)), Expression.Multiply(K(2), Expression.Multiply(factor, right)));
+        }
+
+        for (int depth = 1; depth <= 8; depth++)
+        {
+            Expression source = Level(depth, 1);
+            var statistics = new SimplificationMetadataStatistics();
+            ExpressionSimplifier.MetadataStatistics = statistics;
+            try
+            {
+                new ExpressionSimplifier().Simplify(source);
+            }
+            finally
+            {
+                ExpressionSimplifier.MetadataStatistics = null;
+            }
+
+            Assert.IsTrue(statistics.CoefficientExtractionMaxAlternation <= ExpressionSimplifier.ExtractionNodes / 2, $"depth {depth}: alternation {statistics.CoefficientExtractionMaxAlternation}");
+            long with = MinimalStructuralBudget(source);
+            long without = Historical(() => MinimalStructuralBudget(source));
+            Console.WriteLine($"depth {depth}: alternation {statistics.CoefficientExtractionMaxAlternation}, extractions {statistics.CoefficientExtractions}, structural budget {with} against {without}");
+            Assert.IsTrue(with <= 2 * without + 1000, $"depth {depth}: structural budget {with} against {without}");
+        }
+
+        Expression deepest = Level(8, 1);
+        var limited = new ExpressionSimplifier(ExpressionResourceLimits.Unlimited with { MaxStructuralVisits = MinimalStructuralBudget(deepest) - 1 });
+        Assert.ThrowsExactly<ExpressionResourceLimitException>(() => limited.Simplify(deepest));
+        Exception? failure = null;
+        Expression? result = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                result = new ExpressionSimplifier().Simplify(deepest);
+            }
+            catch (Exception exception)
+            {
+                failure = exception;
+            }
+        }, 256 * 1024);
+        thread.Start();
+        Assert.IsTrue(thread.Join(TimeSpan.FromSeconds(120)), "timeout");
+        Assert.IsTrue(failure is null or ExpressionResourceLimitException, failure?.ToString());
+        if (result is not null) Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(result, new ExpressionSimplifier().Simplify(deepest)));
+    }
+
+    /// <summary>
     /// Concurrency: threads with and without the extraction simplify the same shared tree at the same time, each with the result of
     /// its own switch; the nesting depth of one thread never leaks into another.
     /// </summary>

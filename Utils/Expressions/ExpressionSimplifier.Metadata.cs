@@ -207,6 +207,12 @@ internal sealed class SimplificationMetadataStatistics
     /// of the operation.
     /// </summary>
     public long CoefficientExtractionAdmissionVisits;
+
+    /// <summary>
+    /// The deepest nesting of independent simplifications started inside running extractions (mission SIGN-P3 review R3): an
+    /// extraction whose comparison simplifies a candidate that reaches another extraction, and so on.
+    /// </summary>
+    public long CoefficientExtractionMaxAlternation;
 }
 
 public partial class ExpressionSimplifier

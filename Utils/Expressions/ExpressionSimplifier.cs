@@ -176,14 +176,19 @@ namespace Utils.Mathematics.Expressions
             // user code) is not a level of the factoring that started it, so it starts with the whole extraction depth. Its result is
             // then the form a fresh simplification gives, whatever extraction context reached it, which is what the comparison memos
             // (keyed by the candidate only) store and reuse; the depth of the caller's factoring is restored afterwards.
+            // The alternations of such simplifications inside extractions are bounded by the size of their inputs (§34.16, R3): the
+            // input of a simplification started by an extraction is a comparison candidate of a pair of at most 32 counted nodes, and
+            // each extraction it reaches compares parts of strictly smaller pairs. They share the operation's budgets and stack checks.
             int callerExtractionDepth = t_coefficientExtractionDepth;
             t_coefficientExtractionDepth = 0;
+            if (callerExtractionDepth > 0) EnterExtractionAlternation();
             try
             {
                 return FoldNaNOperand(TransformCore(expression));
             }
             finally
             {
+                if (callerExtractionDepth > 0) t_extractionAlternation--;
                 t_coefficientExtractionDepth = callerExtractionDepth;
                 WithinRefusedChain = callerWithinRefusedChain;
                 _lexicalScopeStack = callerScope;

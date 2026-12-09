@@ -6906,9 +6906,11 @@ pair of constants and before the canonicalization of the coefficient:
    `MergesMonomials`), at most `CoefficientExtractionDepth` = 4 nested extractions (thread-static depth).
 2. The negated coefficient of F: `-(u) - v` is `-(u + v)`; the extraction of `u + v` is negated with `BuildNegation`, as the
    canonicalization negates a coefficient whose terms are all subtracted.
-3. Admission, by type tests first: one inert arithmetic type (`short`, `int`, `long`, `float`, `double`; never `decimal`), at least
-   one ordinary product (provenance first, `IsOrdinaryBinaryArithmetic`), and at most `ExtractionNodes` = 32 nodes for the pair
-   (`HasFewExtractionNodes`, §34.6).
+3. Admission (review R2/R4.3, §34.16): at least one ordinary product (type tests and operator provenance first,
+   `IsOrdinaryBinaryArithmetic`); then the bounded walk of the pair (`HasFewExtractionNodes`, §34.6), which counts every node,
+   descendants of runtime static calls included, and refuses any node it cannot count; then one inert arithmetic type (`short`, `int`,
+   `long`, `float`, `double`; never `decimal`), read only once the walk proved every node a framework node of runtime provenance,
+   compared by reference.
 4. The user-code guard of DUAL, OCE-I and SIGN-P1 (`ExpressionResourceBudget.UserCodeReachable`), counted as a suspension.
 5. The F3 refusal of SIGN-P1 (`IsRelatedSumFactorPair`): two products of one sum factor in both orientations are left to F3
    (`(y * (1 + x)) - (y * (-1 - x))` gave `4 * (y * (1 + x))` through F3 at the next call; the extraction would have given
@@ -6916,7 +6918,8 @@ pair of constants and before the canonicalization of the coefficient:
 6. The rule of the coefficient's operator, called directly on the node `left op right` built from the prepared coefficients:
    `AdditionOfEqualsElements` or `SubstractionOfEqualsElements`, their comparisons in their order through one `FactorEqualityProbe`
    (the relation of the running operation), their construction through `BuildOrientedFactoredProduct` and `BuildFactoredProduct`.
-   Nothing is prepared again, no rule is dispatched, no other rule is reached, and the operands keep their instances.
+   Nothing is prepared again, no other rule is dispatched, and the operands keep their instances. The run is one transformation
+   visit and, in a traced operation, one treatment of the coefficient node attributed to the rule (review R1, §34.16).
 
 The rule's result replaces the coefficient. `BuildFactoredProduct` then rebuilds the canonical product of the outer factor and the
 coefficient's factors (`BuildCanonicalProduct`, so `NormalizeProductFactors` folds the constants and moves a negation outside), or,
@@ -6935,8 +6938,10 @@ P1 and the convention of lone negated products are untouched: the extraction bui
 ### 34.5 Progression (phase F)
 
 At least one coefficient is an ordinary product, so the inner pair is made of a direct operand of that product and either a direct
-operand of the other product or, for a term the rule augments, the constant `1`. The node count of the pair strictly decreases at every
-nested level (a product loses its node and one operand; an augmented term of `k ≥ 1` nodes becomes one node), so a nested extraction
+operand of the other product or, for a term the rule augments, the constant `1`; the orientation F may hand back the opposite `-l` of a
+direct operand, which `BuildNegation` writes `-(l)`, `t` for `l = -(t)` or a folded constant, and which the negated-coefficient path
+strips again (review R5, §34.16). Measured without that outer negation, the node count of the pair strictly decreases at every nested
+level (a product loses its node and one operand; an augmented term of `k ≥ 1` nodes becomes one node), so a nested extraction
 never meets its own pair again; and the rule refuses an augmented constant `1` (AUD-03), so `y - 1` never gives `(y - 1) * 1`. No
 history set, no loop to a fixed point: the depth bound (4) is a resource bound, not the argument of termination. Tested: factors `1`,
 `-1`, `0`, identical factors, products of products, factors present several times, `y - 1` and its products
@@ -6945,15 +6950,18 @@ history set, no loop to a fixed point: the depth bound (4) is a resource bound, 
 ### 34.6 Resources (phases L and M)
 
 `HasFewExtractionNodes` walks both coefficients over the fixed inline stack of K (no allocation, no recursion), counting every node
-and every occurrence of a shared subtree, crossing only ordinary arithmetic binaries and negations (any other node is one leaf, never
-read), and stops at the first node past 32: a 100,000-level product, either spine, and additive or multiplicative DAGs of 2^40
-occurrences cost at most 33 visits, on a 64 KB stack (`AdmissionWalk_IsBoundedOnEveryShape`). The bound is what keeps a coefficient
+and every occurrence of a shared subtree, crossing ordinary arithmetic binaries, ordinary negations and static calls of runtime methods
+(their arguments counted), taking parameters and constants as leaves and refusing any other node (review R2, §34.16), and stops at the
+first node past 32: a 100,000-level product, either spine, and additive or multiplicative DAGs of 2^40 occurrences cost at most 33
+visits, each charged as a structural visit of the operation (review R4), on a 256 KB stack (`AdmissionWalk_IsBoundedOnEveryShape`). The bound is what keeps a coefficient
 that grows level by level at a constant cost per factoring: without it `p3grow` multiplied its comparer simplifications by 19 at
 n = 32 (§34.3); with it, a pair past the bound keeps the historical coefficient and the next call factors it as before. The work added
 per factoring is then the walk (≤ 33 nodes) and at most five comparisons of the rule per level, on operands of at most 32 nodes, at
 most four levels. `CoefficientWalkNodes`, `FinishedCoefficientTerms`, `IsAtomicCoefficientTerm`, the DAG guards of §24 and every budget
 are unchanged. Counters (`SimplificationMetadataStatistics`, opt-in, no allocation when inactive): `CoefficientExtractionAttempts`,
-`CoefficientExtractions`, `CoefficientExtractionRefusals`, `CoefficientExtractionSuspensions`; the comparisons the rule makes are
+`CoefficientExtractions`, `CoefficientExtractionRefusals` (the rule ran and declined), `CoefficientExtractionSuspensions`, and since
+the review `CoefficientExtractionDomainRefusals`, `CoefficientExtractionSizeRefusals`, `CoefficientExtractionF3Refusals`,
+`CoefficientExtractionAdmissionVisits`; the comparisons the rule makes are
 counted by the existing `ProbeComparisons` and `AlgebraicComparisons`. Security tests: hostile coefficients (armed extension, impersonated
 operator, impersonating call) read and give what the switched-off engine reads and gives; a `p3grow` chain of 24 levels needs at most
 twice the structural budget of the switched-off engine; a 2,000-deep product on a 256 KB stack; a 2^24-occurrence DAG as the common factor
@@ -7123,7 +7131,7 @@ own residues (nested#1888, effects#3102) and the growth of `scfactneg`, which ne
   exactness; floating-point bits of the historical fixed point; the five `NaN`/trust policies; effectful factors; the user-code guard;
   no user equality and nothing prepared again; derived simplifiers; comparer equality and hash; counters and switch.
 - `ExpressionSimplifierFactoredCoefficientSecurityTests` (Security, 4 tests): hostile coefficients read and give what the switched-off
-  engine reads and gives; the admission walk bounded on every shape on a 64 KB stack; resource bounds (growing chain, 2,000-deep product
+  engine reads and gives; the admission walk bounded on every shape on a 256 KB stack; resource bounds (growing chain, 2,000-deep product
   on 256 KB, 2^24-occurrence DAG refused, instance reusable); per-thread isolation.
 - Revised, sources kept and historical behaviour pinned under the switch: `ExpressionSimplifierNegatedProductTests.FactoredCoefficientSums_NeedASecondCall`
   becomes `FactoredCoefficientSums_AreFinishedInOneCall`, and `ExpressionSimplifierOppositeCoefficientTests.FactoredDifference_KeepsTheP3LimitOfItsNegatedPlacement`

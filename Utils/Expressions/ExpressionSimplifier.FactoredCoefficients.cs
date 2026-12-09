@@ -24,6 +24,24 @@ public partial class ExpressionSimplifier
     [ThreadStatic]
     private static int t_coefficientExtractionDepth;
 
+    /// <summary>
+    /// The number of independent simplifications nested on this thread inside a running extraction, each started by a comparison of
+    /// a rule the extraction runs (review R3): an extraction, a comparison, a simplification, an extraction again, and so on.
+    /// </summary>
+    [ThreadStatic]
+    private static int t_extractionAlternation;
+
+    /// <summary>
+    /// Counts one more independent simplification started inside a running extraction, and records the deepest alternation in
+    /// <see cref="SimplificationMetadataStatistics.CoefficientExtractionMaxAlternation"/> when the counters are captured. Called only
+    /// when an extraction is running; the caller decrements in its <see langword="finally"/>.
+    /// </summary>
+    private static void EnterExtractionAlternation()
+    {
+        int alternation = ++t_extractionAlternation;
+        if (t_metadataStatistics is { } statistics && alternation > statistics.CoefficientExtractionMaxAlternation) statistics.CoefficientExtractionMaxAlternation = alternation;
+    }
+
     /// <summary>The rule <see cref="AdditionOfEqualsElements"/>, for the trace of an extraction.</summary>
     private static readonly MethodInfo s_additionOfEqualsElementsRule = typeof(ExpressionSimplifier).GetMethod(nameof(AdditionOfEqualsElements), BindingFlags.NonPublic | BindingFlags.Instance)!;
 
