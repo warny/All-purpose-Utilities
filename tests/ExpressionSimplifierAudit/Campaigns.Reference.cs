@@ -112,6 +112,7 @@ internal static partial class Campaigns
         PropertyInfo? dual = typeof(ExpressionSimplifier).GetProperty("DualSignConventionDisabled", BindingFlags.NonPublic | BindingFlags.Static);
         string reference = Environment.GetEnvironmentVariable("S5_REFERENCE_SWITCH") is { Length: > 0 } name ? name : "(none)";
         string others = "S5_KNF_VARIANT=" + (KnfVariant.Name ?? "(none)") + ", S5_REFERENCE_SWITCH=" + reference;
+        if (MultiplicativeSignVariantSwitch.Name is { } qcName) return "Comparison: active variant S5_QC_VARIANT=" + qcName + " against the reference variant ref; other selectors: " + others + ".";
         if (FactoredCoefficientVariantSwitch.Name is { } p3Name) return "Comparison: active variant S5_P3_VARIANT=" + p3Name + " against the reference variant ref; other selectors: " + others + ".";
         if (OppositeCoefficientVariantSwitch.Name is { } p1Name) return "Comparison: active variant S5_P1_VARIANT=" + p1Name + " against the reference variant ref; other selectors: " + others + ".";
 
@@ -143,6 +144,13 @@ internal static partial class Campaigns
     /// <returns>The result or the exception.</returns>
     private static (Expression? Result, Exception? Error) RunSuffix(Expression tree, bool disabled)
     {
+        // Mission SIGN-QC (§35): a multiplicative sign variant is compared with ref.
+        if (MultiplicativeSignVariantSwitch.Name is { } qc)
+        {
+            MultiplicativeSignVariantSwitch.Apply(disabled ? "ref" : qc);
+            return Simplification.Run(tree);
+        }
+
         // Mission SIGN-P3 (§34): a factored-coefficient variant is compared with ref.
         if (FactoredCoefficientVariantSwitch.Name is { } p3)
         {

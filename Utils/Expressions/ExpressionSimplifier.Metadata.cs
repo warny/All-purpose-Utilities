@@ -213,6 +213,18 @@ internal sealed class SimplificationMetadataStatistics
     /// extraction whose comparison simplifies a candidate that reaches another extraction, and so on.
     /// </summary>
     public long CoefficientExtractionMaxAlternation;
+
+    /// <summary>Negations of products with an admitted coefficient absorbed into it (mission SIGN-QC, C2).</summary>
+    public long NegatedProductsAbsorbed;
+
+    /// <summary>Absorptions left as built because the operation can run user code (mission SIGN-QC).</summary>
+    public long NegatedProductSuspensions;
+
+    /// <summary>Floating-point quotients whose sign was moved to an admitted coefficient or outside (mission SIGN-QC, Q).</summary>
+    public long QuotientSignNormalizations;
+
+    /// <summary>Quotient normalizations left as built because the operation can run user code (mission SIGN-QC).</summary>
+    public long QuotientSignSuspensions;
 }
 
 public partial class ExpressionSimplifier

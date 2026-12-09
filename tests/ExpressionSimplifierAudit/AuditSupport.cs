@@ -525,6 +525,7 @@ internal static class Worker
                 NegatedProductVariantSwitch.Apply();
                 OppositeCoefficientVariantSwitch.Apply();
                 FactoredCoefficientVariantSwitch.Apply();
+                MultiplicativeSignVariantSwitch.Apply();
                 code = body();
             }
             catch (Exception exception)
@@ -1057,5 +1058,50 @@ internal static class FactoredCoefficientVariantSwitch
         PropertyInfo? selector = type.GetProperty("FactoredCoefficientExtractionVariant", BindingFlags.NonPublic | BindingFlags.Static);
         return "SIGN-P3 requested " + (Name ?? "(none)") + ", effective FactoredCoefficientExtractionDisabled=" + (disabled?.GetValue(null) ?? "absent")
             + " FactoredCoefficientExtractionVariant=" + (selector?.GetValue(null) ?? "absent");
+    }
+}
+/// <summary>
+/// The multiplicative sign variant of the campaigns (mission SIGN-QC, <c>docs/expressions/SimplifierFlatten.md</c> §35), read from
+/// <c>S5_QC_VARIANT</c>: <c>ref</c>, <c>C</c> (historical C2-F), <c>Q</c> (quotients), <c>QC</c>, <c>QCM</c> (coefficient before F2),
+/// <c>QCB</c> (QC with the absorption in the logical negation) and <c>CL</c> (products only, logical negation kept). The selector
+/// <c>MultiplicativeSignVariant</c> must exist and read back; refused together with the other variant selectors.
+/// </summary>
+internal static class MultiplicativeSignVariantSwitch
+{
+    /// <summary>The requested variant, or <see langword="null"/>.</summary>
+    public static readonly string? Name = Environment.GetEnvironmentVariable("S5_QC_VARIANT") is { Length: > 0 } text ? text.Trim() : null;
+
+    /// <summary>The selector value of each variant.</summary>
+    private static readonly Dictionary<string, int> Variants = new(StringComparer.Ordinal) { ["ref"] = 0, ["C"] = 1, ["Q"] = 2, ["QC"] = 3, ["QCM"] = 4, ["QCB"] = 5, ["CL"] = 6 };
+
+    /// <summary>Applies <see cref="Name"/> to the current thread.</summary>
+    public static void Apply()
+    {
+        if (Name is null) return;
+        if (FactoredCoefficientVariantSwitch.Name is not null || OppositeCoefficientVariantSwitch.Name is not null || NegatedProductVariantSwitch.Name is not null || SignVariant.Name is not null || Environment.GetEnvironmentVariable("S5_REFERENCE_SWITCH") is { Length: > 0 })
+        {
+            throw new InvalidOperationException("S5_QC_VARIANT=" + Name + " compares the variant with ref; the other variant selectors and S5_REFERENCE_SWITCH name other comparisons; set only one.");
+        }
+
+        Apply(Name);
+    }
+
+    /// <summary>Applies a variant to the current thread and verifies it.</summary>
+    /// <param name="name">The variant.</param>
+    public static void Apply(string name)
+    {
+        if (!Variants.TryGetValue(name, out int value)) throw new ArgumentException("Unknown S5_QC_VARIANT: " + name);
+        PropertyInfo selector = typeof(Utils.Mathematics.Expressions.ExpressionSimplifier).GetProperty("MultiplicativeSignVariant", BindingFlags.NonPublic | BindingFlags.Static)
+            ?? throw new InvalidOperationException("S5_QC_VARIANT=" + name + " needs the SIGN-QC audit selector of branch exp/qc-variants, which this checkout does not have.");
+        selector.SetValue(null, value);
+        if (!Equals(selector.GetValue(null), value)) throw new InvalidOperationException("S5_QC_VARIANT=" + name + ": the selector does not read back.");
+    }
+
+    /// <summary>Describes the effective variant of the current thread.</summary>
+    /// <returns>The description.</returns>
+    public static string Describe()
+    {
+        PropertyInfo? selector = typeof(Utils.Mathematics.Expressions.ExpressionSimplifier).GetProperty("MultiplicativeSignVariant", BindingFlags.NonPublic | BindingFlags.Static);
+        return "SIGN-QC requested " + (Name ?? "(none)") + ", effective MultiplicativeSignVariant=" + (selector?.GetValue(null) ?? "absent");
     }
 }

@@ -3020,12 +3020,25 @@ namespace Utils.Mathematics.Expressions
                 return oriented;
             }
 
+            // Mission SIGN-QC (QC-M audit variant): the coefficient before F2.
+            if (CoefficientBeforeF2 && e is UnaryExpression earlyNegation && IsOrdinaryUnaryNegate(earlyNegation) && TryCarryNegationInCoefficient(parameters[0], out Expression? earlyCarried))
+            {
+                return earlyCarried;
+            }
+
             // Mission K/N/F (F): the negation of a factored product of a sum holding both signs carries its sign in the sum.
             if (e is UnaryExpression negatedProduct
                 && IsOrdinaryUnaryNegate(negatedProduct)
                 && TryOrientNegatedProduct(parameters[0], out Expression? orientedProduct))
             {
                 return orientedProduct;
+            }
+
+            // Mission SIGN-QC: the negation F2 leaves on a product or a floating-point quotient with an admitted coefficient is carried by
+            // the coefficient.
+            if (!CoefficientBeforeF2 && e is UnaryExpression carriedNegation && IsOrdinaryUnaryNegate(carriedNegation) && TryCarryNegationInCoefficient(parameters[0], out Expression? carried))
+            {
+                return carried;
             }
 
             if (e is BinaryExpression binaryExpression)
@@ -3048,6 +3061,9 @@ namespace Utils.Mathematics.Expressions
                 // DivisionOfDivision does in gen#3391) is folded here, before anything wraps it; sums and products are absorbed by
                 // their canonicalizations above.
                 if (TryFoldNaNOperation(binaryExpression, parameters[0], parameters[1], out ConstantExpression? nan)) return nan;
+
+                // Mission SIGN-QC: a floating-point quotient carries its sign in the numerator's coefficient, else the denominator's.
+                if (binaryExpression.NodeType == ExpressionType.Divide && TryNormalizeQuotientSign(binaryExpression, parameters[0], parameters[1], outerNegated: false, out Expression? quotient)) return quotient;
             }
 
             // The exact-runtime-type check deliberately excludes subclasses. FinalizeExpression is
@@ -4294,8 +4310,10 @@ namespace Utils.Mathematics.Expressions
         /// Custom, lifted and checked negations are never removed (<see cref="IsOrdinaryUnaryNegate(UnaryExpression)"/>).
         /// </para>
         /// </remarks>
-        private static Expression BuildNegation(Expression operand)
-            => TryFoldNegation(operand, out Expression? folded) ? folded : Expression.Negate(operand);
+        private Expression BuildNegation(Expression operand)
+            => TryFoldNegation(operand, out Expression? folded) ? folded
+                : AbsorbsInLogicalNegation && StabilizesRebuiltForms && !t_dualSignConventionDisabled && TryAbsorbNegatedProduct(operand, out Expression? absorbed) ? absorbed
+                : Expression.Negate(operand);
 
         /// <summary>
         /// The sign model shared by the finalization of an ordinary <c>Negate</c> node and <see cref="BuildNegation"/>: the
