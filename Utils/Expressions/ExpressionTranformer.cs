@@ -1120,6 +1120,24 @@ public abstract partial class ExpressionTransformer
     }
 
     /// <summary>
+    /// The trace identity of the signature rule <paramref name="method"/> of this transformer's plan, for an engine entry that
+    /// runs one rule directly on a prepared node and reports it in its own treatment (mission SIGN-P3,
+    /// <c>ExpressionSimplifier.TryExtractCoefficientFactor</c>). Called only while an operation is traced.
+    /// </summary>
+    /// <param name="nodeType">The node type the rule is declared on.</param>
+    /// <param name="method">The rule method (a runtime reflection object).</param>
+    /// <returns>The rule's <see cref="ExpressionTransformRuleInfo"/>, or <see langword="null"/> when the plan holds no such rule.</returns>
+    internal ExpressionTransformRuleInfo? FindRuleInfo(ExpressionType nodeType, MethodInfo method)
+    {
+        foreach (TransformRule rule in _transformPlan.GetCandidates(nodeType))
+        {
+            if (rule.Method.MethodHandle == method.MethodHandle) return rule.Info;
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Applies the rules to a prepared node and, when none matches, <see cref="FinalizeExpression"/>: the part of
     /// <see cref="TransformCore"/> that follows <see cref="PrepareTransform"/>.
     /// </summary>

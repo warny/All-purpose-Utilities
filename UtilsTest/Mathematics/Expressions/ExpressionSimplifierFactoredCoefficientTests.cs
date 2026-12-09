@@ -332,8 +332,8 @@ public class ExpressionSimplifierFactoredCoefficientTests
     [TestMethod]
     public void NestedCommonFactors_AreBoundedByTheExtractionDepth()
     {
-        static Expression Nested(int depth, Expression tail)
-            => Enumerable.Range(1, depth).Reverse().Aggregate(tail, (acc, i) => M(Expression.Parameter(typeof(double), "f" + i), acc));
+        ParameterExpression[] f = Enumerable.Range(1, 7).Select(i => Expression.Parameter(typeof(double), "f" + i)).ToArray();
+        Expression Nested(int depth, Expression tail) => Enumerable.Range(0, depth).Reverse().Aggregate(tail, (acc, i) => M(f[i], acc));
 
         Assert.AreEqual(4, ExpressionSimplifier.CoefficientExtractionDepth);
         for (int depth = 1; depth <= 7; depth++)
@@ -746,21 +746,36 @@ public class ExpressionSimplifierFactoredCoefficientTests
     [TestMethod]
     public void UserEquality_IsNeverCalledByTheExtraction()
     {
-        Expression Source() => Sub(M(K(2), M(Z, Add(K(1), Carrier(new CountingEquality())))), M(K(2), M(Z, Carrier(new CountingEquality()))));
+        // Inside the coefficients, the carrier (a coalescing conversion) is a node the admission walk does not count (review R2): the
+        // pair keeps the historical result, and no user equality runs.
+        Expression Inside() => Sub(M(K(2), M(Z, Add(K(1), Carrier(new CountingEquality())))), M(K(2), M(Z, Carrier(new CountingEquality()))));
+
+        // Next to an extracted pair, in the same operation.
+        Expression Beside() => Add(Sub(M(K(2), M(Z, Add(K(1), X))), M(K(2), M(Z, X))), Add(Carrier(new CountingEquality()), Carrier(new CountingEquality())));
 
         CountingEquality.Calls = 0;
-        SimplificationMetadataStatistics algebraic = Count(() => S(Source()));
-        Assert.AreEqual(0, CountingEquality.Calls, "algebraic simplification");
-        Assert.IsTrue(algebraic.CoefficientExtractions > 0, "the pair is extracted");
+        SimplificationMetadataStatistics inside = Count(() => S(Inside()));
+        Assert.AreEqual(0, CountingEquality.Calls, "algebraic simplification, carriers inside");
+        Assert.AreEqual(0, inside.CoefficientExtractions, "a coefficient holding a conversion is refused");
+        Assert.IsTrue(inside.CoefficientExtractionSizeRefusals > 0);
+        Expression insideSource = Inside();
+        Assert.IsTrue(StrictlyEqual(Historical(() => S(insideSource)), S(insideSource)));
 
-        Expression guarded = Source();
         CountingEquality.Calls = 0;
-        Expression reference = Historical(() => HistoricalComparisonPolicy.Simplify(guarded));
-        int referenceCalls = CountingEquality.Calls;
-        CountingEquality.Calls = 0;
-        Expression branch = HistoricalComparisonPolicy.Simplify(guarded);
-        Assert.AreEqual(referenceCalls, CountingEquality.Calls, "historical policy");
-        Assert.IsTrue(StrictlyEqual(reference, branch), $"{Text(branch)} against {Text(reference)}");
+        SimplificationMetadataStatistics beside = Count(() => S(Beside()));
+        Assert.AreEqual(0, CountingEquality.Calls, "algebraic simplification, carriers beside");
+        Assert.IsTrue(beside.CoefficientExtractions > 0, "the pair is extracted");
+
+        foreach (Expression guarded in new[] { Inside(), Beside() })
+        {
+            CountingEquality.Calls = 0;
+            Expression reference = Historical(() => HistoricalComparisonPolicy.Simplify(guarded));
+            int referenceCalls = CountingEquality.Calls;
+            CountingEquality.Calls = 0;
+            Expression branch = HistoricalComparisonPolicy.Simplify(guarded);
+            Assert.AreEqual(referenceCalls, CountingEquality.Calls, "historical policy");
+            Assert.IsTrue(StrictlyEqual(reference, branch), $"{Text(branch)} against {Text(reference)}");
+        }
     }
 
     /// <summary>
@@ -777,7 +792,9 @@ public class ExpressionSimplifierFactoredCoefficientTests
             Add(M(K(2), M(Y, M(Z, Add(K(1), A)))), M(K(2), M(Y, M(Z, Add(K(1), B))))),
         })
         {
-            Assert.IsTrue(Enters(source) <= Historical(() => Enters(source)), $"{Text(source)}: {Enters(source)} against {Historical(() => Enters(source))}");
+            SimplificationMetadataStatistics runs = Count(() => S(source));
+            long ruleRuns = runs.CoefficientExtractions + runs.CoefficientExtractionRefusals;
+            Assert.IsTrue(Enters(source) <= Historical(() => Enters(source)) + ruleRuns, $"{Text(source)}: {Enters(source)} against {Historical(() => Enters(source))} + {ruleRuns}");
         }
 
         static long Enters(Expression source)
@@ -882,9 +899,317 @@ public class ExpressionSimplifierFactoredCoefficientTests
         Expression source = Sub(M(K(2), M(Z, Add(K(1), X))), M(K(2), M(Z, X)));
         SimplificationMetadataStatistics counted = Count(() => S(source));
         Assert.AreEqual(1, counted.CoefficientExtractions);
-        Assert.AreEqual(counted.CoefficientExtractionAttempts, counted.CoefficientExtractions + counted.CoefficientExtractionRefusals + counted.CoefficientExtractionSuspensions);
+        Assert.AreEqual(counted.CoefficientExtractionAttempts, counted.CoefficientExtractions + counted.CoefficientExtractionRefusals + counted.CoefficientExtractionSuspensions + counted.CoefficientExtractionF3Refusals);
+        Assert.IsTrue(counted.CoefficientExtractionAdmissionVisits > 0);
         Assert.AreEqual(0, Historical(() => Count(() => S(source))).CoefficientExtractionAttempts);
         Assert.AreEqual("2 * ((0 - (z * x)) + (z * (1 + x)))", Historical(() => Text(S(source))));
         Assert.IsFalse(ExpressionSimplifier.FactoredCoefficientExtractionDisabled);
+
+        // The refusals are told apart: size (a 42-node pair), domain (no product), F3 (opposite sum factors).
+        Expression wideU = Enumerable.Range(0, 9).Aggregate((Expression)A, (sum, i) => Add(sum, Expression.Parameter(typeof(double), "u" + i)));
+        Expression wideV = Enumerable.Range(0, 9).Aggregate((Expression)B, (sum, i) => Add(sum, Expression.Parameter(typeof(double), "v" + i)));
+        Assert.IsTrue(Count(() => S(Add(M(K(2), M(Y, wideU)), M(K(2), M(Y, wideV))))).CoefficientExtractionSizeRefusals > 0, "size");
+        Assert.IsTrue(Count(() => S(Add(M(K(2), Add(A, Expression.Call(Truncate, Y))), M(K(2), Add(B, Expression.Call(Truncate, Y)))))).CoefficientExtractionDomainRefusals > 0, "domain");
+        Assert.IsTrue(Count(() => S(Sub(M(K(2), M(Y, Add(K(1), X))), M(K(2), M(Y, Sub(K(-1), X)))))).CoefficientExtractionF3Refusals > 0, "F3");
+    }
+
+    // ---------------------------------------------------------------- Review of PR #737 (R1 to R5)
+
+    /// <summary>The events of one traced simplification (standard or detailed level).</summary>
+    /// <param name="source">The source.</param>
+    /// <param name="detail">The level.</param>
+    /// <param name="simplifier">The simplifier, a new built-in one by default.</param>
+    /// <returns>The result and the events.</returns>
+    private static (Expression Result, ExpressionTransformEvent[] Events) Traced(Expression source, ExpressionTraceDetail detail = ExpressionTraceDetail.Standard, ExpressionSimplifier? simplifier = null)
+    {
+        var collector = new ExpressionTraceCollector();
+        Expression result;
+        using (ExpressionTransformTracing.Begin(collector, detail))
+        {
+            result = (simplifier ?? new ExpressionSimplifier()).Simplify(source);
+        }
+
+        return (result, collector.GetEvents());
+    }
+
+    /// <summary>The identifiers of the treatments whose input is formatted as <paramref name="text"/>.</summary>
+    /// <param name="events">The events.</param>
+    /// <param name="text">The formatted input.</param>
+    /// <returns>The operation identifiers.</returns>
+    private static long[] TreatmentsOf(ExpressionTransformEvent[] events, string text)
+        => events.Where(e => e.Kind == ExpressionTransformEventKind.TransformEnter && e.Input is not null && Text(e.Input) == text).Select(e => e.OperationId).ToArray();
+
+    /// <summary>
+    /// Review R1 (AGENTS.md rule 13): the extraction opens a treatment of the coefficient node in the active trace, attributed to the
+    /// rule it runs, nested under the outer factoring (the outer rule is the requesting rule), and closed; the comparisons of the rule
+    /// nest under it. P3-A (a difference), P3-B (a sum) and a nested extraction (three levels, each one a treatment nested in the
+    /// previous one).
+    /// </summary>
+    [TestMethod]
+    public void Trace_OpensATreatmentPerExtraction()
+    {
+        foreach ((Expression source, string coefficient, string rule, string outerRule) in new (Expression, string, string, string)[]
+        {
+            (Sub(M(K(2), M(Z, Add(K(1), X))), M(K(2), M(Z, X))), "(z * (1 + x)) - (z * x)", "SubstractionOfEqualsElements", "SubstractionOfEqualsElements"),
+            (Add(M(K(2), M(Y, Add(A, B))), M(K(2), M(Y, Add(X, Z)))), "(y * (a + b)) + (y * (x + z))", "AdditionOfEqualsElements", "AdditionOfEqualsElements"),
+        })
+        {
+            (Expression result, ExpressionTransformEvent[] events) = Traced(source);
+            Assert.IsTrue(StrictlyEqual(S(source), result), "tracing changed the result of " + Text(source));
+            long[] treatments = TreatmentsOf(events, coefficient);
+            Assert.AreEqual(1, treatments.Length, $"{Text(source)}: one treatment of {coefficient}");
+            long id = treatments[0];
+            ExpressionTransformEvent enter = events.Single(e => e.Kind == ExpressionTransformEventKind.TransformEnter && e.OperationId == id);
+            Assert.AreEqual(outerRule, enter.Rule?.Method.Name, "the requesting rule is the outer factoring");
+            ExpressionTransformEvent applied = events.Single(e => e.Kind == ExpressionTransformEventKind.RuleApplied && e.OperationId == id);
+            Assert.AreEqual(rule, applied.Rule?.Method.Name);
+            Assert.IsNotNull(applied.Output);
+            ExpressionTransformEvent exit = events.Single(e => e.Kind == ExpressionTransformEventKind.TransformExit && e.OperationId == id);
+            Assert.AreEqual(ExpressionTransformOutcome.RuleApplied, exit.Outcome);
+            Assert.IsTrue(enter.Sequence < applied.Sequence && applied.Sequence < exit.Sequence);
+            Assert.IsTrue(events.Any(e => e.OperationId == enter.ParentOperationId && e.Kind == ExpressionTransformEventKind.TransformEnter), "nested under an open treatment");
+        }
+
+        // P3-B: the comparisons of the rule simplify the sum candidates in treatments nested under the extraction.
+        (_, ExpressionTransformEvent[] sumEvents) = Traced(Add(M(K(2), M(Y, Add(A, B))), M(K(2), M(Y, Add(X, Z)))));
+        long sumId = TreatmentsOf(sumEvents, "(y * (a + b)) + (y * (x + z))")[0];
+        ExpressionTransformEvent sumEnter = sumEvents.Single(e => e.Kind == ExpressionTransformEventKind.TransformEnter && e.OperationId == sumId);
+        ExpressionTransformEvent sumExit = sumEvents.Single(e => e.Kind == ExpressionTransformEventKind.TransformExit && e.OperationId == sumId);
+        foreach (ExpressionTransformEvent inside in sumEvents.Where(e => e.Sequence > sumEnter.Sequence && e.Sequence < sumExit.Sequence))
+        {
+            Assert.IsTrue(inside.OperationId == sumId || inside.Depth > sumEnter.Depth, $"{inside.Kind} of treatment {inside.OperationId} escapes the extraction");
+        }
+
+        // Three nested levels: each extraction treatment is opened while the previous one runs its rule.
+        ParameterExpression f1 = Expression.Parameter(typeof(double), "f1"), f2 = Expression.Parameter(typeof(double), "f2"), f3 = Expression.Parameter(typeof(double), "f3");
+        Expression Nested(string tail) => M(f1, M(f2, M(f3, Add(K(1), Expression.Parameter(typeof(double), tail)))));
+        (Expression nestedResult, ExpressionTransformEvent[] nestedEvents) = Traced(Add(M(K(2), Nested("u")), M(K(2), Nested("v"))));
+        Assert.AreEqual("2 * (f1 * (f2 * (f3 * (2 + (u + v)))))", Text(nestedResult));
+        long level1 = TreatmentsOf(nestedEvents, "(f1 * (f2 * (f3 * (1 + u)))) + (f1 * (f2 * (f3 * (1 + v))))").Single();
+        long level2 = TreatmentsOf(nestedEvents, "(f2 * (f3 * (1 + u))) + (f2 * (f3 * (1 + v)))").Single();
+        long level3 = TreatmentsOf(nestedEvents, "(f3 * (1 + u)) + (f3 * (1 + v))").Single();
+        Assert.AreEqual(level1, nestedEvents.Single(e => e.Kind == ExpressionTransformEventKind.TransformEnter && e.OperationId == level2).ParentOperationId);
+        Assert.AreEqual(level2, nestedEvents.Single(e => e.Kind == ExpressionTransformEventKind.TransformEnter && e.OperationId == level3).ParentOperationId);
+    }
+
+    /// <summary>
+    /// Review R1: a rule that finds no common factor closes its treatment unchanged (declined; at the detailed level a rejection
+    /// event names the rule); the result, the counters, the user calls and the work of a simplification are the same traced and
+    /// untraced.
+    /// </summary>
+    [TestMethod]
+    public void Trace_RecordsRefusalsAndChangesNothing()
+    {
+        Expression refused = Add(M(K(2), M(A, Add(K(1), X))), M(K(2), M(B, Add(K(1), Y))));
+        (_, ExpressionTransformEvent[] events) = Traced(refused, ExpressionTraceDetail.Detailed);
+        long id = TreatmentsOf(events, "(a * (1 + x)) + (b * (1 + y))").First();
+        Assert.IsFalse(events.Any(e => e.Kind == ExpressionTransformEventKind.RuleApplied && e.OperationId == id));
+        Assert.IsTrue(events.Any(e => e.Kind == ExpressionTransformEventKind.RuleRejected && e.OperationId == id && e.Rule?.Method.Name == "AdditionOfEqualsElements" && e.Rejection == ExpressionRuleRejection.Declined));
+        Assert.AreEqual(ExpressionTransformOutcome.Unchanged, events.Single(e => e.Kind == ExpressionTransformEventKind.TransformExit && e.OperationId == id).Outcome);
+
+        foreach (Expression source in new[]
+        {
+            refused,
+            Sub(M(K(2), M(Z, Add(K(1), Carrier(new CountingEquality())))), M(K(2), M(Z, Carrier(new CountingEquality())))),
+            Add(M(K(2), M(Y, M(Z, Add(K(1), A)))), M(K(2), M(Y, M(Z, Add(K(1), B))))),
+        })
+        {
+            CountingEquality.Calls = 0;
+            SimplificationMetadataStatistics untraced = Count(() => S(source));
+            Expression plain = S(source);
+            int untracedCalls = CountingEquality.Calls;
+            CountingEquality.Calls = 0;
+            SimplificationMetadataStatistics traced = Count(() => Traced(source));
+            Expression tracedResult = Traced(source).Result;
+            Assert.IsTrue(StrictlyEqual(plain, tracedResult), Text(source));
+            Assert.AreEqual(untracedCalls, CountingEquality.Calls, "user calls");
+            Assert.AreEqual(untraced.CoefficientExtractionAttempts, traced.CoefficientExtractionAttempts);
+            Assert.AreEqual(untraced.CoefficientExtractions, traced.CoefficientExtractions);
+            Assert.AreEqual(untraced.CoefficientExtractionAdmissionVisits, traced.CoefficientExtractionAdmissionVisits);
+            Assert.AreEqual(untraced.ProbeComparisons, traced.ProbeComparisons);
+            Assert.AreEqual(untraced.ComparerSimplifications, traced.ComparerSimplifications);
+            Assert.AreEqual(MinimalBudget(source, transform: true), MinimalBudget(source, transform: true, traced: true), "transformation visits");
+            Assert.AreEqual(MinimalBudget(source, transform: false), MinimalBudget(source, transform: false, traced: true), "structural visits");
+        }
+    }
+
+    /// <summary>
+    /// Review R1: an exception leaving the rule (a budget refusal inside the extraction) is recorded as the failure of the extraction's
+    /// treatment, the trace stays usable, and the extraction depth is restored: the next simplification finishes as before.
+    /// </summary>
+    [TestMethod]
+    public void Trace_RecordsFailuresAndRestoresTheContext()
+    {
+        Expression source = Add(M(K(2), M(Y, Add(A, B))), M(K(2), M(Y, Add(X, Z))));
+        int budget = MinimalBudget(source, transform: true);
+        bool found = false;
+        for (int limit = budget - 1; limit > 0 && !found; limit--)
+        {
+            var collector = new ExpressionTraceCollector();
+            using (ExpressionTransformTracing.Begin(collector))
+            {
+                Assert.ThrowsExactly<ExpressionResourceLimitException>(() => new ExpressionSimplifier(ExpressionResourceLimits.Unlimited with { MaxTransformVisits = limit }).Simplify(source));
+            }
+
+            ExpressionTransformEvent[] events = collector.GetEvents();
+            long[] treatments = TreatmentsOf(events, "(y * (a + b)) + (y * (x + z))");
+            found = treatments.Any(id => events.Any(e => e.Kind == ExpressionTransformEventKind.TransformFailed && e.OperationId == id));
+        }
+
+        Assert.IsTrue(found, "no budget refuses inside the extraction");
+        Assert.AreEqual("2 * (y * (a + (b + (x + z))))", Text(Traced(source).Result));
+        Assert.AreEqual("2 * (y * (a + (b + (x + z))))", Text(S(source)));
+    }
+
+    /// <summary>Finds the smallest transformation (or structural) budget under which <paramref name="source"/> is simplified.</summary>
+    /// <param name="source">The source.</param>
+    /// <param name="transform">Whether the transformation budget is searched (otherwise the structural one).</param>
+    /// <param name="traced">Whether the simplification runs inside a tracing scope.</param>
+    /// <param name="disabled">Whether the extraction is switched off.</param>
+    /// <returns>The minimal budget.</returns>
+    private static int MinimalBudget(Expression source, bool transform, bool traced = false, bool disabled = false)
+    {
+        int low = 0, high = 1 << 24;
+        while (low + 1 < high)
+        {
+            int middle = (low + high) / 2;
+            ExpressionResourceLimits limits = transform ? ExpressionResourceLimits.Unlimited with { MaxTransformVisits = middle } : ExpressionResourceLimits.Unlimited with { MaxStructuralVisits = middle };
+            try
+            {
+                Run(() =>
+                {
+                    if (!traced) return new ExpressionSimplifier(limits).Simplify(source);
+                    using (ExpressionTransformTracing.Begin(new ExpressionTraceCollector()))
+                    {
+                        return new ExpressionSimplifier(limits).Simplify(source);
+                    }
+                });
+                high = middle;
+            }
+            catch (ExpressionResourceLimitException)
+            {
+                low = middle;
+            }
+        }
+
+        return high;
+
+        Expression Run(Func<Expression> action) => disabled ? Historical(action) : action();
+    }
+
+    /// <summary>
+    /// Review R2: the walk counts every node of the pair, descendants of a call included. A static call of a runtime method is crossed
+    /// and its arguments counted (<c>y * Sin(a + x)</c> is six nodes, not three); a call whose arguments exceed the bound, a conversion,
+    /// a conditional, an instance call and a member read refuse the pair; a DAG argument counts its occurrences.
+    /// </summary>
+    [TestMethod]
+    public void AdmissionWalk_CountsTheDescendantsOfCalls()
+    {
+        MethodInfo sin = typeof(Math).GetMethod(nameof(Math.Sin), [typeof(double)])!;
+        Assert.IsTrue(ExpressionSimplifier.HasFewExtractionNodes(M(Y, Expression.Call(sin, Add(A, X))), M(Y, Expression.Call(sin, Add(B, X))), out int visited));
+        Assert.AreEqual(12, visited);
+
+        Expression big = Enumerable.Range(0, 20).Aggregate((Expression)A, (sum, i) => Add(sum, Expression.Parameter(typeof(double), "g" + i)));
+        Assert.IsFalse(ExpressionSimplifier.HasFewExtractionNodes(M(Y, Expression.Call(sin, big)), M(Y, Expression.Call(sin, B)), out visited));
+        Assert.IsTrue(visited <= ExpressionSimplifier.ExtractionNodes + 1);
+
+        Expression dag = X;
+        for (int i = 0; i < 6; i++) dag = Add(dag, dag);
+        Assert.IsFalse(ExpressionSimplifier.HasFewExtractionNodes(M(Y, Expression.Call(sin, dag)), M(Y, B), out _), "a DAG argument counts its occurrences");
+
+        ParameterExpression i32 = Expression.Parameter(typeof(int), "i");
+        foreach (Expression composite in new Expression[]
+        {
+            Expression.Convert(i32, typeof(double)),
+            Expression.Condition(Expression.Constant(true), A, B),
+            Expression.Call(Expression.Constant(1.5), typeof(double).GetMethod(nameof(double.CompareTo), [typeof(double)])!, A) is var instance ? Expression.Convert(instance, typeof(double)) : A,
+            Expression.Property(Expression.Constant(new Holder()), nameof(Holder.Value)),
+        })
+        {
+            Assert.IsFalse(ExpressionSimplifier.HasFewExtractionNodes(M(Y, composite), M(Y, B), out _), composite.NodeType.ToString());
+        }
+
+        // End to end: a pair of calls within the bound is extracted, a pair of large arguments keeps the historical result.
+        Expression smallPair = Add(M(K(2), M(Y, Expression.Call(sin, Add(A, X)))), M(K(2), M(Y, Add(K(1), Expression.Call(sin, Add(A, X))))));
+        Assert.IsTrue(Count(() => S(smallPair)).CoefficientExtractions > 0);
+        Expression bigPair = Add(M(K(2), M(Y, Expression.Call(sin, big))), M(K(2), M(Y, Add(K(1), Expression.Call(sin, big)))));
+        Assert.AreEqual(0, Count(() => S(bigPair)).CoefficientExtractions);
+        Assert.IsTrue(StrictlyEqual(Historical(() => S(bigPair)), S(bigPair)));
+    }
+
+    /// <summary>A holder of a mutable field (a member read refused by the walk).</summary>
+    private sealed class Holder
+    {
+        /// <summary>Gets the value.</summary>
+        public double Value { get; set; } = 1;
+    }
+
+    /// <summary>
+    /// Review R3: the depth counts the levels of one factoring only. A simplification started while extractions run (a comparison of
+    /// the rule, a public or re-entrant call) is independent and starts with the whole depth, so its result does not depend on the
+    /// context: four nested levels give the same finished form at every depth, the public comparer gives the same answer and hash, and
+    /// the forms the comparison memos store are those of a fresh simplification.
+    /// </summary>
+    [TestMethod]
+    public void ExtractionDepth_DoesNotLeakIntoIndependentSimplifications()
+    {
+        ParameterExpression[] f = Enumerable.Range(1, 4).Select(i => Expression.Parameter(typeof(double), "f" + i)).ToArray();
+        ParameterExpression u = Expression.Parameter(typeof(double), "u"), v = Expression.Parameter(typeof(double), "v");
+        Expression Nested(ParameterExpression tail) => Enumerable.Range(0, 4).Reverse().Aggregate((Expression)Add(K(1), tail), (acc, i) => M(f[i], acc));
+        Expression deep = Add(M(K(2), Nested(u)), M(K(2), Nested(v)));
+        Expression independent = S(deep);
+        Assert.AreEqual("2 * (f1 * (f2 * (f3 * (f4 * (2 + (u + v))))))", Text(independent));
+        ExpressionComparer comparer = ExpressionComparer.Default;
+        Assert.IsTrue(comparer.Equals(deep, independent));
+        int hash = comparer.GetHashCode(deep);
+        foreach (int depth in new[] { 1, 3, ExpressionSimplifier.CoefficientExtractionDepth })
+        {
+            Assert.IsTrue(StrictlyEqual(independent, ExpressionSimplifier.RunAtCoefficientExtractionDepthForTesting(depth, () => S(deep))), $"public call at depth {depth}");
+            Assert.IsTrue(ExpressionSimplifier.RunAtCoefficientExtractionDepthForTesting(depth, () => comparer.Equals(deep, independent)), $"comparer at depth {depth}");
+            Assert.AreEqual(hash, ExpressionSimplifier.RunAtCoefficientExtractionDepthForTesting(depth, () => comparer.GetHashCode(deep)), $"hash at depth {depth}");
+            Assert.AreEqual(Text(HistoricalComparisonPolicy.Simplify(deep)), Text(ExpressionSimplifier.RunAtCoefficientExtractionDepthForTesting(depth, () => HistoricalComparisonPolicy.Simplify(deep))), $"historical policy at depth {depth}");
+        }
+
+        // A memoized candidate: the comparer's simplification of a structural copy reuses the form of the first one, in both orders
+        // of the contexts, and every form is the fresh one.
+        Expression copy = Add(M(K(2), Nested(u)), M(K(2), Nested(v)));
+        Assert.IsTrue(ExpressionSimplifier.RunAtCoefficientExtractionDepthForTesting(3, () => comparer.Equals(Add(deep, A), Add(copy, A))));
+        Assert.IsTrue(comparer.Equals(Add(deep, A), ExpressionSimplifier.RunAtCoefficientExtractionDepthForTesting(3, () => S(Add(copy, A)))));
+        Assert.IsTrue(ExpressionSimplifier.RunAtCoefficientExtractionDepthForTesting(3, () => comparer.Equals(Add(independent, A), Add(deep, A))));
+
+        // The depth is restored after a budget refusal inside an extraction.
+        var limited = new ExpressionSimplifier(ExpressionResourceLimits.Unlimited with { MaxTransformVisits = 40 });
+        Assert.ThrowsExactly<ExpressionResourceLimitException>(() => limited.Simplify(deep));
+        Assert.AreEqual(Text(independent), Text(S(deep)));
+        Assert.AreEqual(Text(independent), Text(ExpressionSimplifier.RunAtCoefficientExtractionDepthForTesting(2, () => S(deep))));
+    }
+
+    /// <summary>
+    /// Review R4: the admission walk is counted on the structural budget, exactly. On a pair the bound refuses (nothing else changes:
+    /// same result as the switched-off engine), the minimal structural budget is the switched-off engine's plus the admission visits;
+    /// the budget just below is refused cleanly and the instance remains usable.
+    /// </summary>
+    [TestMethod]
+    public void AdmissionWalk_IsChargedOnTheStructuralBudget()
+    {
+        Expression wideU = Enumerable.Range(0, 9).Aggregate((Expression)A, (sum, i) => Add(sum, Expression.Parameter(typeof(double), "u" + i)));
+        Expression wideV = Enumerable.Range(0, 9).Aggregate((Expression)B, (sum, i) => Add(sum, Expression.Parameter(typeof(double), "v" + i)));
+        Expression wide = Add(M(K(2), M(Y, wideU)), M(K(2), M(Y, wideV)));
+        Assert.IsTrue(StrictlyEqual(Historical(() => S(wide)), S(wide)));
+        int with = MinimalBudget(wide, transform: false);
+        int without = MinimalBudget(wide, transform: false, disabled: true);
+        long admission = Count(() => new ExpressionSimplifier(ExpressionResourceLimits.Unlimited with { MaxStructuralVisits = with }).Simplify(wide)).CoefficientExtractionAdmissionVisits;
+        Assert.IsTrue(admission > 0);
+        Assert.AreEqual(without + admission, with, "the walk is the only structural work added");
+        Assert.AreEqual(MinimalBudget(wide, transform: true, disabled: true), MinimalBudget(wide, transform: true), "no transformation visit on a refused pair");
+
+        var limited = new ExpressionSimplifier(ExpressionResourceLimits.Unlimited with { MaxStructuralVisits = with - 1 });
+        ExpressionResourceLimitException refusal = Assert.ThrowsExactly<ExpressionResourceLimitException>(() => limited.Simplify(wide));
+        Assert.AreEqual(ExpressionResourceLimitKind.StructuralWork, refusal.Kind);
+        Assert.IsTrue(StrictlyEqual(S(wide), new ExpressionSimplifier(ExpressionResourceLimits.Unlimited with { MaxStructuralVisits = with }).Simplify(wide)));
+
+        // An extracted pair adds one transformation visit per run of the rule, and its comparisons.
+        Expression extracted = Sub(M(K(2), M(Z, Add(K(1), X))), M(K(2), M(Z, X)));
+        Assert.IsTrue(MinimalBudget(extracted, transform: true) > 0);
     }
 }

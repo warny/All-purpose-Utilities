@@ -171,12 +171,20 @@ namespace Utils.Mathematics.Expressions
             // (a comparison inside a rule) is being transformed.
             bool callerWithinRefusedChain = WithinRefusedChain;
             WithinRefusedChain = false;
+
+            // Mission SIGN-P3 (review R3): an independent simplification (a comparison of a rule, a public call, a re-entrant call from
+            // user code) is not a level of the factoring that started it, so it starts with the whole extraction depth. Its result is
+            // then the form a fresh simplification gives, whatever extraction context reached it, which is what the comparison memos
+            // (keyed by the candidate only) store and reuse; the depth of the caller's factoring is restored afterwards.
+            int callerExtractionDepth = t_coefficientExtractionDepth;
+            t_coefficientExtractionDepth = 0;
             try
             {
                 return FoldNaNOperand(TransformCore(expression));
             }
             finally
             {
+                t_coefficientExtractionDepth = callerExtractionDepth;
                 WithinRefusedChain = callerWithinRefusedChain;
                 _lexicalScopeStack = callerScope;
                 if (diagnosticsActive) metricsScope.Dispose();

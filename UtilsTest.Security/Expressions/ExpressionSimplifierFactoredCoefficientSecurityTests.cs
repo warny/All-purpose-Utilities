@@ -118,6 +118,8 @@ public class ExpressionSimplifierFactoredCoefficientSecurityTests
             Pair(call, Expression.Add(K(1), X), Expression.Add(K(1), Y)),
             Expression.Add(Expression.Multiply(K(2), Expression.Multiply(Y, Expression.Add(K(1), X), operatorMethod)), Expression.Multiply(K(2), Expression.Multiply(Y, Expression.Add(K(1), A)))),
             Expression.Subtract(Expression.Multiply(K(2), Expression.Multiply(Z, Expression.Add(K(1), extension))), Expression.Multiply(K(2), Expression.Multiply(Z, extension))),
+            Pair(Y, Expression.Add(K(1), Expression.Call(callMethod, Expression.Add(A, X))), Expression.Add(K(1), Expression.Call(callMethod, Expression.Add(B, X)))),
+            Expression.Add(Expression.Multiply(K(2), Expression.Multiply(Y, call)), Expression.Multiply(K(2), Expression.Multiply(Y, Expression.Add(K(1), call)))),
         ];
 
         foreach (Expression source in sources)
@@ -172,7 +174,7 @@ public class ExpressionSimplifierFactoredCoefficientSecurityTests
     /// <summary>
     /// The admission walk is bounded whatever the shape: a product nested 100,000 levels deep, a left or right spine, and an additive or
     /// multiplicative DAG of 2^40 occurrences stop after at most <see cref="ExpressionSimplifier.ExtractionNodes"/> + 1 visits, on a
-    /// 64 KB stack, with no recursion; a pair within the bound is admitted with the exact count.
+    /// 256 KB stack (each visit checks the stack), with no recursion; a pair within the bound is admitted with the exact count.
     /// </summary>
     [TestMethod]
     public void AdmissionWalk_IsBoundedOnEveryShape()
@@ -210,7 +212,7 @@ public class ExpressionSimplifierFactoredCoefficientSecurityTests
             {
                 failure = exception;
             }
-        }, 64 * 1024);
+        }, 256 * 1024);
         thread.Start();
         Assert.IsTrue(thread.Join(TimeSpan.FromSeconds(60)), "timeout");
         Assert.IsNull(failure, failure?.ToString());
