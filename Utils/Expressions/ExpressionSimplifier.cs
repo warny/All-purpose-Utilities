@@ -1308,7 +1308,11 @@ namespace Utils.Mathematics.Expressions
         /// Simplifies <c>(-left) + right</c> to <c>0</c> when both operands are equal.
         /// Otherwise rewrites it as <c>right - left</c>.
         /// </summary>
-        /// <remarks>The rewritten difference reuses the forms simplified by the comparison: see <see cref="EqualsKeepingSimplifiedForms"/>.</remarks>
+        /// <remarks>
+        /// The rewritten difference reuses the forms simplified by the comparison: see <see cref="EqualsKeepingSimplifiedForms"/>. Since
+        /// mission FLATTEN-MULT (L-3) its finalization collects <c>left</c> first, its source position, so terms whose canonical keys
+        /// tie keep the source order instead of being reversed at every call (<see cref="TransformKeepingLeadingSubtrahend"/>).
+        /// </remarks>
         [ExpressionSignature(ExpressionType.Add)]
         protected Expression AdditionWithNegate(BinaryExpression e, [ExpressionSignature(ExpressionType.Negate)] UnaryExpression left, Expression right)
         {
@@ -3600,6 +3604,11 @@ namespace Utils.Mathematics.Expressions
         /// multiplicative canonicalization (stored for more than two inert factors).
         /// </param>
         /// <returns>The right-associated product of the factors in canonical order, the pinned ones last.</returns>
+        /// <remarks>
+        /// For the multiplicative canonicalization of the built-in type (<paramref name="record"/> <see langword="null"/>, no pinned
+        /// factor), the merges of factors of one base that the binary rule made at the tail of the product in the next calls are made
+        /// here, until none is left (mission FLATTEN-MULT, Q-R1, <see cref="MergeEqualBaseTail"/>).
+        /// </remarks>
         private Expression BuildCanonicalProduct(List<Expression> factors, bool? record)
         {
             // ETC R1b (C-06): a factor whose evaluation is observable keeps its place after the sorted inert factors.
@@ -3626,11 +3635,16 @@ namespace Utils.Mathematics.Expressions
             // are made now, until none is left; a merged power may hold constants or negations again, normalized the same way.
             if (record is null && pinned is null && StabilizesRebuiltForms)
             {
+                // Each round must remove a factor (a merged power that a rule distributes over a product could give as many back):
+                // the loop ends after at most as many rounds as there are factors.
+                int count = orderedFactors.Count;
                 while (MergeEqualBaseTail(orderedFactors, scopes))
                 {
                     if (NormalizeProductFactors(orderedFactors)) negated = !negated;
                     orderedFactors = ExpressionResourceBudget.ToSortedList(orderedFactors
                         .OrderBy(factor => GetCanonicalKey(factor, scopes, storeKeys)));
+                    if (orderedFactors.Count >= count) break;
+                    count = orderedFactors.Count;
                 }
             }
 
