@@ -1318,10 +1318,12 @@ namespace Utils.Mathematics.Expressions
             // Mission DUAL: the negation of a product with an admitted coefficient is added with the opposite coefficient.
             if (TryAddOppositeProduct(right, left.Operand, simplifiedRight, simplifiedOperand, out Expression? added)) return added;
 
+            // Mission FLATTEN-MULT (L-3): the difference keeps the negated term first, its source position, so terms whose keys
+            // tie keep the order of the source instead of being reversed at every call (TransformKeepingLeadingSubtrahend).
             BinaryExpression difference = Expression.Subtract(right, left.Operand);
             return simplifiedRight is null
                 ? TransformCore(difference)
-                : TransformCoreWithPreparedOperands(difference, simplifiedRight, simplifiedOperand!);
+                : TransformKeepingLeadingSubtrahend(difference, simplifiedRight, simplifiedOperand!);
         }
 
         /// <summary>
@@ -3034,7 +3036,9 @@ namespace Utils.Mathematics.Expressions
                     && CanCanonicalizeCommutativeBinary(binaryExpression)
                     && CanonicalizesOperator(binaryExpression))
                 {
-                    return CanonicalizeAdditiveExpression(binaryExpression.NodeType, parameters[0], parameters[1], binaryExpression.Type);
+                    return ConsumeLeadingSubtrahend(binaryExpression.NodeType, parameters[0], parameters[1])
+                        ? CanonicalizeAdditiveExpressionSubtrahendFirst(parameters[0], parameters[1], binaryExpression.Type)
+                        : CanonicalizeAdditiveExpression(binaryExpression.NodeType, parameters[0], parameters[1], binaryExpression.Type);
                 }
 
                 if (binaryExpression.NodeType == ExpressionType.Multiply
