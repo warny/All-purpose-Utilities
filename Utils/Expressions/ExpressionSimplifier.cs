@@ -601,7 +601,11 @@ namespace Utils.Mathematics.Expressions
                 return null;
             }
 
-            return FoldNaNOperand(TransformCore(e));
+            Expression prepared = FoldNaNOperand(TransformCore(e));
+
+            // Mission FLATTEN-MULT (L-3): the prepared operands of a marked difference are recorded (a field read otherwise).
+            if (t_leadingSubtrahend is { } mark) mark.Capture(e, prepared);
+            return prepared;
         }
 
         /// <summary>
@@ -1322,7 +1326,7 @@ namespace Utils.Mathematics.Expressions
             // tie keep the order of the source instead of being reversed at every call (TransformKeepingLeadingSubtrahend).
             BinaryExpression difference = Expression.Subtract(right, left.Operand);
             return simplifiedRight is null
-                ? TransformCore(difference)
+                ? TransformCoreKeepingLeadingSubtrahend(difference)
                 : TransformKeepingLeadingSubtrahend(difference, simplifiedRight, simplifiedOperand!);
         }
 
