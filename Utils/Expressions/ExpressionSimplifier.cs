@@ -3604,6 +3604,10 @@ namespace Utils.Mathematics.Expressions
             // Mission C3d: the negations and the constants of the inert factors are normalized as the next call normalized them.
             bool negated = StabilizesRebuiltForms && NormalizeProductFactors(factors);
 
+            // Mission FLATTEN-MULT (Q-R1): the factors of one base are merged as the binary rule of the next call merged them;
+            // the merged powers may hold constants or negations again, normalized the same way.
+            if (record is null && StabilizesRebuiltForms && MergeEqualBaseFactors(factors) && NormalizeProductFactors(factors)) negated = !negated;
+
             // Mission NAN: a floating-point product holding a NaN factor, explicit or produced by folding the constants
             // (0 * Infinity), is NaN; the factors the policy lets disappear go with it.
             if (TryAbsorbMultiplicativeNaN(factors, pinned, out Expression? absorbed)) return absorbed;
