@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed — `omy.Utils` (`ExpressionSimplifier` global multiplicative normalization, mission FLATTEN-MULT-GLOBAL)
+- The multiplicative chains of ordinary `double` products and quotients are normalized as a whole by a declarative
+  `[Flatten(Multiply, Divide)]` rule: every occurrence of a parameter is merged whatever its association, its distance or its side of
+  a quotient, integer powers of products, quotients, powers and negations are distributed, and the chain is rebuilt once as a product
+  of powers or a quotient of such products. `((a * b) * c) * (a * (b * c))`, `a * (b * (c * (a * (b * c))))` and `(a * b * c) ** 2`
+  all give `(a ** 2) * ((b ** 2) * (c ** 2))`; `(a * b) ** 2 * (a * c) ** 3` gives `(b ** 2) * ((c ** 3) * (a ** 5))`;
+  `((a * b) * (c / d)) / (e * (a / b))` gives `(c * (b ** 2)) / (d * e)`.
+- **Results change** in that domain: direct and inverted occurrences cancel (`(a * b) / (c * a)` gives `b / c`, `x / x` gives `1`;
+  the identities `x ** a * x ** b = x ** (a + b)` and `x ** 0 = 1` of the symbolic-equivalence contract, valid for a finite non-zero
+  `x`), a power of a product is distributed (`(a * b) ** 2` gives `(a ** 2) * (b ** 2)`), and the global factoring treats an
+  integer power of a parameter as a multiplicity of its base (`x ** 2 + x` gives `x * (1 + x)`). Only integer exponents up to `2 ** 53`
+  are distributed or merged (`((-2) * (-8)) ** 0.5` stays `4`, symbolic exponents are kept), leaves are parameters and finite
+  non-zero constants (inert atomic factors such as sums and calls are kept as they are), and a chain without a repeated parameter or a
+  power to distribute keeps its previous result (`(a / b) * c` still gives `c * (a / b)`). Other types, custom, checked and lifted
+  operators, integer and `decimal` divisions are unchanged; no user code runs and no observable evaluation is moved. A long product
+  with a repeated factor is much cheaper (a left comb of 258 factors whose ends repeat: 64 s → 2 ms); a product without global work
+  keeps its previous treatment and cost.
+- `PowerByZeroOrOne` finishes the reciprocal it builds (`(x ** -2) ** -2` gives `x ** 4` in one call). Internal switches
+  `MultiplicativeFlattenDisabled`, `MultiplicativeCancellationDisabled`, `PowerFactoringDisabled` (audits and tests).
+  `docs/expressions/SimplifierFlatten.md` §37.
+
 ### Fixed — `omy.Utils` (`ExpressionSimplifier` finishing of factored coefficients, mission SIGN-P3)
 - A binary factoring whose two coefficients are products sharing a further factor extracts that factor in the same call instead of
   leaving it to the next one: `2 * (z * (1 + x)) - 2 * (z * x)` gives `2 * z` (was `2 * ((0 - (z * x)) + (z * (1 + x)))`, then `2 * z`

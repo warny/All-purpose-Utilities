@@ -1,4 +1,4 @@
-﻿# ExpressionSimplifierAudit — S5 deep-audit campaigns
+# ExpressionSimplifierAudit — S5 deep-audit campaigns
 
 Reproducible campaigns behind the S5 deep audit of `ExpressionSimplifier`
 (`Utils/TODO-2026-11-04-s5-simplifier-deep-audit.md`). The project is not part of `Utils.sln`, is not packable and is not run by
@@ -112,6 +112,12 @@ Set `S5_P3_VARIANT` to run any campaign under a factored-coefficient variant of 
 
 Mission FLATTEN-MULT (`SimplifierFlatten.md` §36) adds two internal switches for the `reference` campaign: `S5_REFERENCE_SWITCH=LeadingSubtrahendOrderDisabled` (the collection order of `AdditionWithNegate` of `master` `49202e0a`, the free cycles of L-3) and `S5_REFERENCE_SWITCH=EqualBaseFactorMergeDisabled` (the canonical product without the tail merges of Q-R1; every difference is the historical second call, `F · fixed`). The families `scfactneg`, `dualfactored`, `p3call` and `p3calldag` measure the cost of both; `trace "(0 - x) + ((0 - y) + (z / w))"` and `trace "(y * x) / (3 / (x ^ 2))"` are the minimal reproductions.
 
+Mission FLATTEN-MULT-GLOBAL (`SimplifierFlatten.md` §37) adds three internal switches for the `reference` campaign:
+`S5_REFERENCE_SWITCH=MultiplicativeFlattenDisabled` (the global multiplicative normalization off: the engine of `master` `4c16f2ba`),
+`S5_REFERENCE_SWITCH=MultiplicativeCancellationDisabled` (direct and inverted occurrences kept apart, the alternative contract of §37.9)
+and `S5_REFERENCE_SWITCH=PowerFactoringDisabled` (integer powers atomic for the global factoring, §37.10). `trace "(a*b)^2*(a*c)^3"`,
+`trace "((a*b)*(c/d))/(e*(a/b))"` and `trace "x^2 + x"` show the three mechanisms; the left comb `x * p0 * ... * x` measures the cost of
+the levels the normalization removes (§37.12).
 Exit codes: `0` no anomaly, `1` anomalies found, `2` usage error, `3` harness failure, `5` a case exceeded `--timeout`, `6` the
 managed heap exceeded `--memory` (MB). On `5` and `6` the case is appended to `<campaign>-aborted.txt`; `run-audit.ps1` resumes
 the campaign after it (`--start`, `--resume`).

@@ -493,6 +493,14 @@ public class ExpressionSimplifierGlobalMultiplicativeTests
         Assert.AreEqual("1 / ((a ** 2) * (b ** 2))", Text(S(Pow(Mul(A, B), -2))));
         Assert.AreEqual(Text(Historical(Mul(Y, Pow(Y, 1E+300)))), Text(S(Mul(Y, Pow(Y, 1E+300)))));
 
+        // A fractional power inside a chain is a leaf of no shape of the normal form: the chain keeps the levels (never b ** 0).
+        Assert.IsTrue(StrictlyEqual(Historical(Mul(Mul(A, A), Pow(B, 0.5))), S(Mul(Mul(A, A), Pow(B, 0.5)))));
+        Assert.IsTrue(StrictlyEqual(Historical(Mul(Mul(A, A), Pow(Mul(A, B), 0.5))), S(Mul(Mul(A, A), Pow(Mul(A, B), 0.5)))));
+
+        // Two exponents of 2 ** 53 - 1 would merge into 2 ** 54 - 2, which a double does not hold: the chain keeps the levels.
+        Expression wide = Mul(Pow(Y, 9007199254740991), Mul(X, Pow(Y, 9007199254740991)));
+        Assert.IsTrue(StrictlyEqual(Historical(wide), S(wide)), Text(S(wide)));
+
         // 2 ** 53 - 1 + 1 is exact: merged; the source and the result agree at y = -1 (an even exponent).
         Expression exact = Mul(Y, Pow(Y, 9007199254740991));
         Assert.AreEqual("y ** 9007199254740992", Text(S(exact)));

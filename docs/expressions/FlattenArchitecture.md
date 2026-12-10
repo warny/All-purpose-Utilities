@@ -773,3 +773,24 @@ The order of the canonical terms compares an added product with a negative admit
 key derived in O(1) from the term's own key), which keeps the order, and the cost, the flatten paths had for subtracted chains. The
 extraction, the admission contract and the dispatcher are unchanged; `DualSignConventionDisabled` (thread-static, audits and
 tests) gives back the result of `master` `faad13a2`.
+
+## Global multiplicative normalization note (mission FLATTEN-MULT-GLOBAL)
+
+`SimplifierFlatten.md` §37 declares the second flatten group of the built-in simplifier, `[Flatten(Multiply, Divide)]`
+(`FlattenMultiplicativeChain`, two-parameter rule: a declined chain keeps its signature rules). The engine receives no knowledge of
+multiplications, powers or signs; two generic changes:
+
+- **The refused chain state is per group.** The flag `WithinRefusedChain` of the C3c note is now the group of the refused chain
+  (`_refusedChainGroup`): a node of another group, like a node of no group, is outside the refused chain (`TransformOutsideRefusedChain`
+  clears the state and, for the root of another group's chain, continues with its admission), so a sum inside a refused product, or a
+  product inside a refused sum, is still the boundary of its own chain. With one group the state is exactly the former flag. The
+  internal accessors are `RefusedChainState` (opaque, saved and restored by the entry points) and `RefusedChainStateOf(node)`;
+  `WithinRefusedChain` stays for the tests that check its restoration (setting it to `true` installs a group of no plan).
+  `FinishRefusedChain` is called for the boundary of a refused chain of any group.
+- **`TryExtractFlattenedChain` (internal).** Extracts the chain of any node with the very extraction of the rules (crossings,
+  inversions, operand order, every occurrence of a shared node, one structural visit per node), for a transformer of this assembly
+  that must read a chain it did not receive as a root: the simplifier reads the base of a power or the operand of a negation with it,
+  so the inversions are never computed outside the engine.
+
+No public API changes. Neither `Power` nor `Negate` is declared: a power is analyzed by the simplifier (base and exponent have
+different roles), a negation is a sign, never an inversion.

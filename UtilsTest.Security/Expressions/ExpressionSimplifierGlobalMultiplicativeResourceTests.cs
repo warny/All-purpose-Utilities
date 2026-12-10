@@ -317,6 +317,22 @@ public class ExpressionSimplifierGlobalMultiplicativeResourceTests
         }
     }
 
+    /// <summary>
+    /// The admission walk charges the structural budget: the admission of a chain of n leaves costs at least its 2n - 1 nodes, and a
+    /// structural budget below that is refused by the controlled exception.
+    /// </summary>
+    [TestMethod]
+    public void AdmissionWalk_ChargesTheBudget()
+    {
+        Expression chain = Comb(30);
+        long visits = AdmissionOfEveryNode(chain);
+        Assert.IsTrue(visits >= 2 * 32 - 1, $"{visits} structural visits for 63 nodes");
+        var simplifier = new ExpressionSimplifier(ExpressionResourceLimits.Unlimited);
+        Assert.ThrowsExactly<ExpressionResourceLimitException>(() => ExpressionResourceBudget.Run(
+            ExpressionResourceLimits.Unlimited with { MaxStructuralVisits = 20 }, simplifier, null, null, (simplifier, chain),
+            static state => state.simplifier.FlattenAdmission((BinaryExpression)state.chain)));
+    }
+
     /// <summary>Concurrent simplifications of normalized chains on one shared instance and on fresh instances agree with a sequential one.</summary>
     [TestMethod]
     public void ConcurrentSimplifications_Agree()
