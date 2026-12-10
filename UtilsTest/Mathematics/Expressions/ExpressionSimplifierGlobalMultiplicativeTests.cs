@@ -642,6 +642,27 @@ public class ExpressionSimplifierGlobalMultiplicativeTests
             }
         }
     }
+    /// <summary>
+    /// An atomic factor that the preparation turns into a zero, an infinity or a <c>NaN</c> (<c>x * (0 + 0)</c>, campaign of the review
+    /// of #740) is handed to the binary rules in the same call, as the next call did: <c>0</c>, never <c>0 * x</c>.
+    /// </summary>
+    [TestMethod]
+    public void SpecialConstantsOfAtomicFactors_AreFinishedInOneCall()
+    {
+        Expression zero = Add(K(0), K(0));
+        foreach ((Expression source, string expected) in new[]
+        {
+            (Mul(X, zero), "0"), (Div(zero, X), "0"), (Mul(zero, zero), "0"), (Div(Add(K(1), K(-1)), Div(X, Y)), "0"),
+        })
+        {
+            Expression once = S(source);
+            Assert.AreEqual(expected, Text(once), Text(source));
+            Assert.IsTrue(StrictlyEqual(once, S(once)), Text(once));
+        }
+
+        Expression infinite = S(Div(K(2), Expression.Subtract(X, X)));
+        Assert.IsTrue(StrictlyEqual(infinite, S(infinite)), Text(infinite));
+    }
     // ---------------------------------------------------------------- 16.6: structural equality
 
     /// <summary>

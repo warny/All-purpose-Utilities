@@ -389,7 +389,13 @@ public partial class ExpressionSimplifier
         }
 
         MergeAtomicFactors(form);
-        return BuildMultiplicativeNormalForm(form) ?? DeclineMultiplicativeChain();
+        Expression? built = BuildMultiplicativeNormalForm(form);
+        if (built is null) return DeclineMultiplicativeChain();
+
+        // A raw atomic factor prepared into a zero, an infinity or a NaN (x * (0 + 0) gives 0 * x): the rebuilt product is handed to the
+        // levels, whose binary rules apply the identities and the NaN policy of that constant, as the next call did. The admission refuses
+        // it (a special constant is never a leaf), so this never re-enters the rule; its operands are prepared already.
+        return form.HoldsSpecialConstant ? TransformCore(built) : built;
     }
 
     /// <summary>
@@ -837,6 +843,12 @@ public partial class ExpressionSimplifier
         public int PreparedAtomics;
 
         /// <summary>
+        /// Whether an atomic factor is a constant outside the admitted ones (a raw atomic factor prepared into a zero, an infinity or a
+        /// <c>NaN</c>: <c>x * (0 + 0)</c>): its identities and its <c>NaN</c> policy belong to the binary rules.
+        /// </summary>
+        public bool HoldsSpecialConstant;
+
+        /// <summary>
         /// The atomic factors (B4 and R6 of the review of #740), prepared, with the sums of their direct and inverted exponents; equal
         /// ones are merged by <see cref="MergeAtomicFactors"/>.
         /// </summary>
@@ -848,6 +860,7 @@ public partial class ExpressionSimplifier
         public void AddAtomic(Expression factor, long exponent)
         {
             if (exponent == 0) return;
+            HoldsSpecialConstant |= factor is ConstantExpression;
             Atomics.Add(exponent > 0 ? (factor, exponent, 0) : (factor, 0, -exponent));
         }
 
