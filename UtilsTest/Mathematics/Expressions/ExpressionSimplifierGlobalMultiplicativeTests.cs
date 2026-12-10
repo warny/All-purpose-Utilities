@@ -602,6 +602,46 @@ public class ExpressionSimplifierGlobalMultiplicativeTests
         }
     }
 
+    /// <summary>
+    /// R2 of the review of #740: an operation that may run user code (a constant whose conversion is user code, behind an inert carrier)
+    /// keeps the historical forms on every path of the normalization: the chains, the products of quotients, the distribution of powers,
+    /// the finishing of refused chains, the power and the quotient factoring. The same sources without the carrier are normalized.
+    /// </summary>
+    [TestMethod]
+    public void UserCodeReach_KeepsTheHistoricalFormsOnEveryPath()
+    {
+        Expression carrier = Expression.Call(typeof(Math).GetMethod(nameof(Math.Truncate), [typeof(double)])!,
+            Expression.Coalesce(Expression.TypeAs(Expression.Constant(new System.Numerics.BigInteger(5), typeof(object)), typeof(double?)), K(1)));
+        Expression[] sources =
+        [
+            Mul(Mul(A, B), Mul(C, A)),
+            Mul(Div(A, B), C),
+            Pow(Mul(A, B), 2),
+            Div(Expression.Subtract(B, K(0)), B),
+            Add(Pow(A, 2), A),
+            Add(Div(Mul(A, B), C), Div(Mul(A, D), C)),
+        ];
+        foreach (Expression source in sources)
+        {
+            Expression guarded = Add(source, carrier);
+            Assert.IsTrue(StrictlyEqual(AllSwitchedOff(guarded), S(guarded)), $"{Text(source)}: {Text(S(guarded))} against {Text(AllSwitchedOff(guarded))}");
+            Assert.IsFalse(StrictlyEqual(AllSwitchedOff(source), S(source)), $"{Text(source)} is normalized without user code");
+        }
+
+        // Simplifies with the normalization, the power factoring and the quotient factoring switched off.
+        static Expression AllSwitchedOff(Expression expression)
+        {
+            ExpressionSimplifier.MultiplicativeFlattenDisabled = ExpressionSimplifier.PowerFactoringDisabled = ExpressionSimplifier.QuotientFactoringDisabled = true;
+            try
+            {
+                return S(expression);
+            }
+            finally
+            {
+                ExpressionSimplifier.MultiplicativeFlattenDisabled = ExpressionSimplifier.PowerFactoringDisabled = ExpressionSimplifier.QuotientFactoringDisabled = false;
+            }
+        }
+    }
     // ---------------------------------------------------------------- 16.6: structural equality
 
     /// <summary>
