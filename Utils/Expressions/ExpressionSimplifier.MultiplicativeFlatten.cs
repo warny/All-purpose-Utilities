@@ -416,6 +416,19 @@ public partial class ExpressionSimplifier
     private Expression FinishRefusedMultiplicativeChain(Expression root, Expression result)
     {
         if (t_multiplicativeFlattenDisabled || root is not BinaryExpression { NodeType: ExpressionType.Multiply or ExpressionType.Divide }) return result;
+
+        // A unit left at the root by the levels ((∞ * x) / 1, the dividend of DivisionOfDivision when a special constant keeps the
+        // chain refused): t / 1 and t * 1 are exactly t in IEEE arithmetic (a NaN, an infinity and a signed zero included), and the
+        // next call's DivideWithZeroOrOne dropped the unit. Only the constant is dropped; t keeps its single evaluation and its place.
+        while (result is BinaryExpression unit && ReferenceEquals(unit.Type, typeof(double)) && IsOrdinaryBinaryArithmetic(unit)
+            && (unit.NodeType == ExpressionType.Divide && unit.Right is ConstantExpression { Value: 1.0 }
+                || unit.NodeType == ExpressionType.Multiply && (unit.Right is ConstantExpression { Value: 1.0 } ^ unit.Left is ConstantExpression { Value: 1.0 }))
+            // As the audited identities of R4: an operand that may run code of its own keeps its unit under the default (F(x) * 1, §8.3).
+            && (ExpressionEffectAnalysis.ChildEffects(unit) & (ExpressionEffects.Observable | ExpressionEffects.Allocates)) == 0)
+        {
+            result = unit.Right is ConstantExpression { Value: 1.0 } ? unit.Left : unit.Right;
+        }
+
         if (!IsCompositeMultiplicativeFactor(result) || WalkMultiplicativeTree(result, 1, null, null, MultiplicativeChainMaxLeaves, prepared: true, out _) == MultiplicativeWalk.Refused) return result;
         if (ExpressionResourceBudget.UserCodeReachable) return result;
 

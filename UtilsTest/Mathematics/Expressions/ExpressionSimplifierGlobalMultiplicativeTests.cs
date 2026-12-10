@@ -653,6 +653,8 @@ public class ExpressionSimplifierGlobalMultiplicativeTests
         foreach ((Expression source, string expected) in new[]
         {
             (Mul(X, zero), "0"), (Div(zero, X), "0"), (Mul(zero, zero), "0"), (Div(Add(K(1), K(-1)), Div(X, Y)), "0"),
+            // The unit DivisionOfDivision leaves at the boundary of a chain a special constant keeps refused: (∞ * x) / 1 is ∞ * x.
+            (Div(Div(K(1), K(0)), Div(K(1), X)), "Infinity * x"), (Div(Div(K(-1), K(0)), Div(K(1), X)), "-Infinity * x"),
         })
         {
             Expression once = S(source);
