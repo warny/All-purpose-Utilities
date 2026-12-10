@@ -729,6 +729,8 @@ public class ExpressionSimplifierGroupedQuotientChainTests
     [TestMethod]
     public void Work_IsLinear()
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         foreach (string grouped in new[] { "right", "balanced", "balancedMixed" })
         {
             long previous = 0;

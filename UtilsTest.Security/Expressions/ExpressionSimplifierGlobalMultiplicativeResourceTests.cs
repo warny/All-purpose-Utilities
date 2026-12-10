@@ -161,18 +161,39 @@ public class ExpressionSimplifierGlobalMultiplicativeResourceTests
 
         RunOnThread(() =>
         {
-            // Below the bound, a call at the bottom or at the top of a comb; above it, balanced products refused for their size.
-            foreach (Func<int, Expression> shape in new Func<int, Expression>[] { n => BottomCall(call, n), n => Comb(n, call) })
-            {
-                long small = AdmissionOfEveryNode(shape(400)), large = AdmissionOfEveryNode(shape(800));
-                Assert.IsTrue(large <= small * 26 / 10, $"400: {small} visits, 800: {large}");
-            }
+            // Below the bound, a call at the bottom of a comb: every node contains it, each is refused by one lookup.
+            long small = AdmissionOfEveryNode(BottomCall(call, 400)), large = AdmissionOfEveryNode(BottomCall(call, 800));
+            Assert.IsTrue(large <= small * 26 / 10, $"400: {small} visits, 800: {large}");
+
+            // A call at the top of a comb: only the root contains it, and since review R1 of #740 the product below it is an admissible
+            // chain. Inside the refused chain it is an inner node, refused above the inner bound (37.12), and the products the levels
+            // rebuild are walked again: limit L-15, quadratic walks (measured 12,372 visits at 100 factors, 64,622 at 200, 259,122 at 400,
+            // 0.5 s; the levels of master took 64 s at 258). Pinned at that order, never worse.
+            long topSmall = WalkVisits(Comb(100, call)), topLarge = WalkVisits(Comb(200, call));
+            Assert.IsTrue(topLarge <= topSmall * 55 / 10, $"100: {topSmall} walk visits, 200: {topLarge}");
 
             long balancedSmall = AdmissionOfEveryNode(Balanced(Leaves(1500), 0, 1502)), balancedLarge = AdmissionOfEveryNode(Balanced(Leaves(3000), 0, 3002));
             Assert.IsTrue(balancedLarge <= balancedSmall * 26 / 10, $"1500: {balancedSmall} visits, 3000: {balancedLarge}");
         }, 16 * 1024 * 1024, Timeout);
     }
 
+    /// <summary>The visits of the multiplicative walks of one unlimited simplification of <paramref name="tree"/>.</summary>
+    /// <param name="tree">The tree.</param>
+    /// <returns>The walk visits.</returns>
+    private static long WalkVisits(Expression tree)
+    {
+        var statistics = new FlattenAdmissionStatistics();
+        ExpressionSimplifier.AdmissionStatistics = statistics;
+        try
+        {
+            new ExpressionSimplifier(ExpressionResourceLimits.Unlimited).Simplify(tree);
+            return statistics.MultiplicativeWalkVisits;
+        }
+        finally
+        {
+            ExpressionSimplifier.AdmissionStatistics = null;
+        }
+    }
     /// <summary>
     /// Inside one operation, offers to the admission the root of <paramref name="tree"/>, then every multiplicative node below it in
     /// pre-order, as the level by level treatment of a refused root offers them, and returns the structural visits of all those

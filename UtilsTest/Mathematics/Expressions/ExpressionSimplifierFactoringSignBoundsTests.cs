@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
@@ -322,6 +322,8 @@ public class ExpressionSimplifierFactoringSignBoundsTests
     [DataRow("gen#3771")]
     public void FreeParameterCycles_AreStableWhenBound(string label)
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         Expression source = CycleSource(label);
         ExpressionSimplifier.LeadingSubtrahendOrderDisabled = true;
         try

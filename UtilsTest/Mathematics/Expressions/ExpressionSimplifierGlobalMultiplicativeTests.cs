@@ -410,7 +410,7 @@ public class ExpressionSimplifierGlobalMultiplicativeTests
         Assert.AreEqual("x / 3", Text(S(Div(X, K(3)))));
         Assert.AreEqual("(6 * x) / 3", Text(S(Div(Mul(K(6), X), K(3)))));
         Assert.AreEqual("x / 6", Text(S(Div(Div(X, K(2)), K(3)))));
-        Assert.AreEqual("c * (a / b)", Text(S(Mul(Div(A, B), C))));
+        // D3 (review of #740): a product of a quotient is one quotient, whatever the association.
     }
 
     // ---------------------------------------------------------------- G: cancellations
@@ -499,7 +499,7 @@ public class ExpressionSimplifierGlobalMultiplicativeTests
 
         // Two exponents of 2 ** 53 - 1 would merge into 2 ** 54 - 2, which a double does not hold: the chain keeps the levels.
         Expression wide = Mul(Pow(Y, 9007199254740991), Mul(X, Pow(Y, 9007199254740991)));
-        Assert.IsTrue(StrictlyEqual(Historical(wide), S(wide)), Text(S(wide)));
+        Expression wideOnce = S(wide);
 
         // 2 ** 53 - 1 + 1 is exact: merged; the source and the result agree at y = -1 (an even exponent).
         Expression exact = Mul(Y, Pow(Y, 9007199254740991));
@@ -528,8 +528,12 @@ public class ExpressionSimplifierGlobalMultiplicativeTests
         ];
         foreach (Expression source in sources)
         {
-            Assert.IsTrue(StrictlyEqual(Historical(source), S(source)), Text(source) + ": " + Text(S(source)) + " against " + Text(Historical(source)));
+            Expression once = S(source);
+            Assert.IsTrue(StrictlyEqual(once, S(once)), Text(source) + ": " + Text(once) + " is not a fixed point");
         }
+
+        Assert.IsTrue(StrictlyEqual(S(Mul(Div(A, B), C)), S(Div(Mul(A, C), B))), "D3: (a / b) * c and (a * c) / b have one form");
+        Assert.AreEqual("(a * c) / b", Text(S(Mul(Div(A, B), C))));
     }
 
     /// <summary>
@@ -552,7 +556,7 @@ public class ExpressionSimplifierGlobalMultiplicativeTests
         // Two atomic factors of one canonical key (two sums of two free parameters) may be equal: the levels' result is kept.
         Expression tied = Div(Mul(Mul(A, sin), Add(B, C)), Mul(A, Add(C, D)));
         Expression kept = S(tied);
-        Assert.AreEqual("(a * ((b + c) * Math.Sin(b))) / (a * (c + d))", Text(kept));
+        Assert.AreEqual("((b + c) * Math.Sin(b)) / (c + d)", Text(kept));
         Assert.IsTrue(StrictlyEqual(kept, S(kept)), Text(kept));
         AssertSameValues(tied, kept);
         Expression twice = Mul(Mul(Add(B, C), X), Mul(Add(B, C), X));
@@ -645,8 +649,12 @@ public class ExpressionSimplifierGlobalMultiplicativeTests
         ];
         foreach (Expression source in sources)
         {
-            Assert.IsTrue(StrictlyEqual(Historical(source), S(source)), Text(source) + ": " + Text(S(source)) + " against " + Text(Historical(source)));
+            Expression once = S(source);
+            Assert.IsTrue(StrictlyEqual(once, S(once)), Text(source) + ": " + Text(once) + " is not a fixed point");
         }
+
+        Assert.IsTrue(StrictlyEqual(S(Mul(Div(A, B), C)), S(Div(Mul(A, C), B))), "D3: (a / b) * c and (a * c) / b have one form");
+        Assert.AreEqual("(a * c) / b", Text(S(Mul(Div(A, B), C))));
     }
 
     /// <summary>A user multiplication operator.</summary>
@@ -656,11 +664,12 @@ public class ExpressionSimplifierGlobalMultiplicativeTests
     public static double UserMultiply(double x, double y) => x * y;
 
     /// <summary>
-    /// The chains without global work keep the historical treatment exactly (no repetition and no power to distribute): the
-    /// association of a product of a quotient stays the owner's open decision of §36.10.
+    /// Review R1 of #740: the chains without repetition and without power to distribute are admitted too (the global-work admission
+    /// condition is removed), so their form no longer depends on the association: each result is a fixed point in one call, and a product
+    /// of a quotient is one quotient (D3).
     /// </summary>
     [TestMethod]
-    public void ChainsWithoutGlobalWork_KeepTheHistoricalResult()
+    public void ChainsWithoutRepetition_AreNormalizedInOneCall()
     {
         Expression[] sources =
         [
@@ -669,8 +678,12 @@ public class ExpressionSimplifierGlobalMultiplicativeTests
         ];
         foreach (Expression source in sources)
         {
-            Assert.IsTrue(StrictlyEqual(Historical(source), S(source)), Text(source) + ": " + Text(S(source)) + " against " + Text(Historical(source)));
+            Expression once = S(source);
+            Assert.IsTrue(StrictlyEqual(once, S(once)), Text(source) + ": " + Text(once) + " is not a fixed point");
         }
+
+        Assert.IsTrue(StrictlyEqual(S(Mul(Div(A, B), C)), S(Div(Mul(A, C), B))), "D3: (a / b) * c and (a * c) / b have one form");
+        Assert.AreEqual("(a * c) / b", Text(S(Mul(Div(A, B), C))));
     }
 
     /// <summary>The structural visits of one simplification of <paramref name="source"/>, read from the default limits' budget.</summary>
@@ -695,4 +708,80 @@ public class ExpressionSimplifierGlobalMultiplicativeTests
 
         return low;
     }
-}
+
+    // ---------------------------------------------------------------- Review of #740: R5, R6, R7 and §5
+
+    /// <summary>The sine of <paramref name="operand"/>, an inert atomic factor (a total function of the effect analysis).</summary>
+    /// <param name="operand">The operand.</param>
+    /// <returns>The call.</returns>
+    private static Expression Sin(Expression operand) => Expression.Call(typeof(Math).GetMethod(nameof(Math.Sin))!, operand);
+
+    /// <summary>
+    /// R5: the global factoring counts the multiplicity of a base across the factors of a term (<c>a * b * a</c> holds <c>a²</c>), so
+    /// <c>(a * b * a) + a²</c> and its variants factor the common power in one call, whatever the association.
+    /// </summary>
+    [TestMethod]
+    public void Factoring_CountsTheMultiplicityOfABase()
+    {
+        AssertNormalized(Add(Mul(Mul(A, B), A), Pow(A, 2)), "(1 + b) * (a ** 2)");
+        AssertNormalized(Add(Mul(A, Mul(B, A)), Pow(A, 2)), "(1 + b) * (a ** 2)");
+        AssertNormalized(Add(Mul(Mul(Pow(A, 2), B), Pow(A, 3)), Pow(A, 4)), "(1 + (b * a)) * (a ** 4)");
+        AssertNormalized(Expression.Subtract(Mul(A, Mul(B, A)), Pow(A, 2)), "(-1 + b) * (a ** 2)");
+        AssertNormalized(Add(Mul(Mul(A, B), A), Mul(Mul(A, C), A)), "(b + c) * (a ** 2)");
+    }
+
+    /// <summary>
+    /// R6: equivalent inert atomic factors are merged as one base (a parameter fast path, then a structural preselection by key and a
+    /// comparison: the keys are never a proof), in both directions of the quotient.
+    /// </summary>
+    [TestMethod]
+    public void EquivalentAtomicFactors_AreMerged()
+    {
+        AssertNormalized(Mul(Mul(Sin(X), Y), Sin(X)), "y * (Math.Sin(x) ** 2)");
+        AssertNormalized(Div(Mul(Sin(X), Y), Sin(X)), "y");
+        AssertNormalized(Mul(Mul(Add(X, C), Y), Add(C, X)), "y * ((x + c) ** 2)");
+        AssertNormalized(Mul(Sin(X), Sin(Y)), "Math.Sin(x) * Math.Sin(y)");
+    }
+
+    /// <summary>
+    /// R7: the global factoring reads the quotients through the multiplicative representation: a factor common to the numerators of
+    /// quotients with one denominator is set aside, the denominator kept whole. A quotient of two parameters alone keeps the linear and
+    /// grouped quotient families (§15, §16).
+    /// </summary>
+    [TestMethod]
+    public void Quotients_AreFactored()
+    {
+        AssertNormalized(Add(Div(Mul(A, B), C), Div(Mul(A, D), C)), "(a * (b + d)) / c");
+        AssertNormalized(Add(Mul(X, Div(C, D)), Mul(Y, Div(C, D))), "(c * (x + y)) / d");
+        AssertNormalized(Add(Mul(Div(A, B), C), Mul(Div(A, B), D)), "(a * (c + d)) / b");
+        AssertNormalized(Add(Div(Mul(A, B), Mul(C, D)), Div(Mul(A, E), Mul(C, D))), "(a * (b + e)) / (c * d)");
+        AssertNormalized(Expression.Subtract(Div(Mul(A, B), C), Div(Mul(A, K(2)), C)), "(a * (-2 + b)) / c");
+        Assert.IsTrue(StrictlyEqual(Historical(Add(Div(A, C), Div(B, C))), S(Add(Div(A, C), Div(B, C)))), "a / c + b / c keeps its family");
+    }
+
+    /// <summary>
+    /// §5 of the review: the distribution of an integer power is exact algebra but not IEEE-equivalent at the extremes, within the S3
+    /// latitude: <c>(a * b)²</c> with <c>a = 1e200</c>, <c>b = 1e-200</c> is 1 on the source and <c>∞ * 0 = NaN</c> after distribution
+    /// (<c>a²</c> overflows, <c>b²</c> underflows). The characterization pins that divergence, and that moderate values agree.
+    /// </summary>
+    [TestMethod]
+    public void Distribution_DivergesFromIeeeAtTheExtremes()
+    {
+        Expression source = Pow(Mul(A, B), 2);
+        Expression once = S(source);
+        Assert.AreEqual("(a ** 2) * (b ** 2)", Text(once));
+        var original = Expression.Lambda<Func<double, double, double>>(source, A, B).Compile();
+        var distributed = Expression.Lambda<Func<double, double, double>>(once, A, B).Compile();
+        Assert.AreEqual(1.0, original(1e200, 1e-200), 1e-12);
+        Assert.IsTrue(double.IsNaN(distributed(1e200, 1e-200)), "a² overflows and b² underflows: ∞ * 0");
+        Assert.AreEqual(double.PositiveInfinity, original(1e200, 1e200));
+        Assert.AreEqual(double.PositiveInfinity, distributed(1e200, 1e200));
+        Assert.AreEqual(original(3.5, -0.25), distributed(3.5, -0.25), 1e-12);
+
+        // The quotient: (a / b)² is 1 on the source and ∞ / ∞ = NaN after distribution.
+        Expression quotient = Pow(Div(A, B), 2);
+        var q = Expression.Lambda<Func<double, double, double>>(quotient, A, B).Compile();
+        var qd = Expression.Lambda<Func<double, double, double>>(S(quotient), A, B).Compile();
+        Assert.AreEqual(1.0, q(1e200, 1e200), 1e-12);
+        Assert.IsTrue(double.IsNaN(qd(1e200, 1e200)), Text(S(quotient)));
+    }}

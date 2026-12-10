@@ -262,6 +262,8 @@ public class ExpressionSimplifierNegatedProductTests
     [TestMethod]
     public void QuotientSigns_DependOnTheNegationNode()
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         AssertOneCall(Div(W, Neg(Mul(K(2), X))), "-(w / (2 * x))");
         AssertOneCall(Div(W, Mul(K(-2), X)), "w / (-2 * x)");
         AssertOneCall(Neg(Div(W, Neg(Mul(K(2), X)))), "w / (2 * x)");

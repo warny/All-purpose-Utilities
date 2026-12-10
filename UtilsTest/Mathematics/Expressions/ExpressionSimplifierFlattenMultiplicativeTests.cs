@@ -149,6 +149,8 @@ public class ExpressionSimplifierFlattenMultiplicativeTests
     [TestMethod]
     public void MixedChains_PropagateTheInversion_InOneCall()
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         AssertOneCall(Mul(Mul(A, B), C), "a * (b * c)");
         AssertOneCall(Mul(Div(A, B), C), "c * (a / b)");
         AssertOneCall(Div(Mul(A, B), C), "(a * b) / c");
@@ -168,6 +170,8 @@ public class ExpressionSimplifierFlattenMultiplicativeTests
     [TestMethod]
     public void Coefficients_AreNormalizedWhateverTheirLevel()
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         AssertOneCall(Mul(Mul(K(2), X), K(3)), "6 * x");
         AssertOneCall(Mul(K(2), Mul(X, K(3))), "6 * x");
         AssertOneCall(Div(Mul(K(2), X), Mul(K(3), Y)), "(2 * x) / (3 * y)");
@@ -832,6 +836,8 @@ public class ExpressionSimplifierFlattenMultiplicativeTests
     [TestMethod]
     public void TailMergeComparisons_AreAttributedToTheMultiplication()
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         Expression Sum() => Add(X, Mul(Z, K(1)));
         Expression source = Div(Mul(Y, Sum()), Div(K(3), Pow(Sum(), K(2))));
         int Count(bool disabled, out Expression result)

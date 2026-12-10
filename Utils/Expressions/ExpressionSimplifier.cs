@@ -523,7 +523,38 @@ namespace Utils.Mathematics.Expressions
         /// </summary>
         /// <param name="node">The prepared node the gate refused.</param>
         /// <returns><see langword="true"/> under a non-default policy.</returns>
-        internal override bool AllowsAuditedRulesOutsideGate(Expression node) => !_usesHistoricalAdmission;
+        internal override bool AllowsAuditedRulesOutsideGate(Expression node) => !_usesHistoricalAdmission || IsUnitIdentityNode(node);
+
+        /// <summary>
+        /// Whether <paramref name="node"/> is <c>1 * s</c>, <c>s * 1</c>, <c>s / 1</c> or <c>s ** 1</c> (R4 of the review of #740): an ordinary
+        /// <see cref="double"/> or <see cref="float"/> operator whose other operand is the constant <c>1</c>. The audited identities of one
+        /// return <c>s</c> itself: they drop only the constant, keep the single evaluation of <c>s</c> at its place and cannot throw, so they
+        /// are admitted outside the effect gate under the historical admission too. Such a node appears when a normalization below it
+        /// cancels to <c>1</c> (<c>(x / x) * s</c>) while <c>s</c> is not inert; it was left as <c>1 * s</c> for the next call. The power
+        /// identity transforms <c>s</c> again (<see cref="PowerByZeroOrOne"/>), so it is admitted only when no user code is reachable. An
+        /// operand with an observable effect or an allocation (user code) stays refused, as the documented default requires.
+        /// </summary>
+        /// <param name="node">The prepared node the gate refused.</param>
+        /// <returns><see langword="true"/> for such an identity.</returns>
+        /// <remarks>By type tests and boxed values only; the built-in simplifier only (the audited rules are its own).</remarks>
+        private bool IsUnitIdentityNode(Expression node)
+        {
+            if (GetType() != typeof(ExpressionSimplifier) || ExpressionSimplifier.MultiplicativeFlattenDisabled) return false;
+            if (node is not BinaryExpression binary || !(ReferenceEquals(binary.Type, typeof(double)) || ReferenceEquals(binary.Type, typeof(float)))) return false;
+            static bool IsOne(Expression operand) => operand is ConstantExpression { Value: double d } ? d == 1 : operand is ConstantExpression { Value: float f } && f == 1;
+            bool unit = binary.NodeType switch
+            {
+                ExpressionType.Multiply => IsOne(binary.Left) ^ IsOne(binary.Right),
+                ExpressionType.Divide => IsOne(binary.Right) && binary.Left is not ConstantExpression,
+                ExpressionType.Power => IsOne(binary.Right) && binary.Left is not ConstantExpression,
+                _ => false,
+            };
+            if (!unit || !IsOrdinaryBinaryArithmetic(binary)) return false;
+            // The historical admission of the default keeps an operand that may run code of its own (an unannotated call, a getter, an
+            // invocation: SimplificationPolicies.md §8.3, F(x) * 1 is kept, entry C-08): only an operand that may throw or read state is admitted.
+            if ((ExpressionEffectAnalysis.ChildEffects(binary) & (ExpressionEffects.Observable | ExpressionEffects.Allocates)) != 0) return false;
+            return binary.NodeType != ExpressionType.Power || !ExpressionResourceBudget.UserCodeReachable;
+        }
 
         /// <summary>
         /// The rules audited for admission outside the effect gate: methods declared by <see cref="ExpressionSimplifier"/> itself,
@@ -2379,7 +2410,7 @@ namespace Utils.Mathematics.Expressions
             // that base (x ** 2 - x), which the global factoring of the next call factored: it is factored here, as the next call did.
             if (factoring == AdditiveFactoring.Monomials && !t_powerFactoringDisabled
                 && !IsOrdinaryAdditiveNode(leftCoefficient) && !IsOrdinaryAdditiveNode(rightCoefficient)
-                && (HoldsIndexedPower(leftCoefficient) || HoldsIndexedPower(rightCoefficient)))
+                && (HoldsIndexedPower(leftCoefficient) || HoldsIndexedPower(rightCoefficient) || HoldsExpandableQuotient(leftCoefficient) || HoldsExpandableQuotient(rightCoefficient)))
             {
                 factoring = AdditiveFactoring.CommonFactors;
             }
@@ -3572,6 +3603,10 @@ namespace Utils.Mathematics.Expressions
         /// </remarks>
         private Expression BuildCanonicalProduct(List<Expression> factors, bool? record)
         {
+            // Mission FLATTEN-MULT-GLOBAL (D3 and R7 of the review of #740): a product holding an ordinary double quotient is one quotient
+            // of the normal form, whoever builds it (a factoring, a rule), as the next call's multiplicative chain normalized it.
+            if (StabilizesRebuiltForms && TryNormalizeProductOfQuotients(factors) is { } normalized) return normalized;
+
             // ETC R1b (C-06): a factor whose evaluation is observable keeps its place after the sorted inert factors.
             List<Expression>? pinned = SplitPinnedTerms(factors, static factor => factor);
 

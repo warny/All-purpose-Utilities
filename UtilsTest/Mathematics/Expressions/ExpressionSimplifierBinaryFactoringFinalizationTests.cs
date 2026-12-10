@@ -254,7 +254,7 @@ public class ExpressionSimplifierBinaryFactoringFinalizationTests
         // Mission FLATTEN-MULT-GLOBAL (§37): x / (z * x) cancels into 1 / z, in one call, a fixed point; the historical forms below are
         // those of the engine of #739, the global multiplicative normalization switched off.
         Expression normalized = S(nested3002);
-        Assert.AreEqual("2 * (-2 + ((0 - z) + (1 / z)))", Text(normalized));
+        Assert.AreEqual("(2 / z) + (-2 * (2 + z))", Text(normalized));
         Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(normalized, S(normalized)), Text(normalized));
         AssertSameValues(nested3002, normalized);
         ExpressionSimplifier.MultiplicativeFlattenDisabled = true;
@@ -357,6 +357,8 @@ public class ExpressionSimplifierBinaryFactoringFinalizationTests
     [TestMethod]
     public void Gen1727_SubtractedQuotientGroup_IsMergedInOneCall()
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         Expression source = P(
             Sub(Sub(P(P(K(0.5), K(0)), K(3)), Sub(Q(X, Z), Sub(Expression.Call(CosMethod, K(3)), Q(X, Z)))), M(Expression.Negate(M(Y, Y)), Sub(X, X))),
             Q(Expression.Negate(Expression.Negate(K(-1))), M(Expression.Call(LogMethod, Sub(K(-2), K(10))), TrigonometricOne(K(0)))));
@@ -390,6 +392,8 @@ public class ExpressionSimplifierBinaryFactoringFinalizationTests
     [TestMethod]
     public void ElementaryFamilies_FactorAsTheNextCall()
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         AssertSecondCallInOne(
             Add(Add(Add(Q(Y, W), M(X, Q(Z, W))), Y), M(Y, Q(Z, W))),
             "y + ((y / w) + ((x * (z / w)) + (y * (z / w))))",

@@ -167,6 +167,8 @@ public class ExpressionSimplifierMultiplicativeSignTests
     [TestMethod]
     public void SignedQuotients_KeepTheRulePlacementOnMaster()
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         AssertOneCall(Neg(Div(Mul(K(2), X), Y)), "-((2 * x) / y)");
         AssertOneCall(Neg(Div(X, Mul(K(2), Y))), "-(x / (2 * y))");
         AssertOneCall(Div(Neg(X), Mul(K(2), Y)), "-(x / (2 * y))");
@@ -185,6 +187,8 @@ public class ExpressionSimplifierMultiplicativeSignTests
     [TestMethod]
     public void SubtractedQuotients_KeepTheirSubtractionOnMaster()
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         AssertOneCall(Sub(W, Div(Mul(K(2), X), Y)), "w + (0 - ((2 * x) / y))");
         AssertOneCall(Sub(W, Div(X, Mul(K(2), Y))), "w + (0 - (x / (2 * y)))");
         AssertOneCall(Sub(W, Mul(K(2), X)), "w + (-2 * x)");

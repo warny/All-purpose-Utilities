@@ -133,7 +133,7 @@ public class ExpressionSimplifierS5A05FinalizationTests
     public void Gen743_Control_IsUnchanged()
         => AssertFinalized(
             Parse("y - (((-1 * (x / y)) - ((x ** x) * (x / y))) - (((--1) / ((x + 2) * (-(10)))) - ((((-1 ** 2) - (Double.Log(y) + Double.Log(1E+300))) - z) - Double.Log(y))))"),
-            "-1 + (y + (z + ((1 / (-10 * (2 + x))) + (((1 + (x ** x)) * (x / y)) + Double.Log(1E+300 * (y ** 2))))))");
+            "-1 + (y + (z + ((0 - (1 / (10 * (2 + x)))) + ((x / y) + (((x ** (1 + x)) / y) + Double.Log(1E+300 * (y ** 2)))))))");
 
     /// <summary>
     /// The two residues PR B exposed, which took two calls until the C3c consistency fix (<c>SimplifierFlatten.md</c> §20, §21):
@@ -147,7 +147,7 @@ public class ExpressionSimplifierS5A05FinalizationTests
         (string Source, string Expected)[] cases =
         [
             ("(((x ** y) * (((-1 - z) - z) - z)) + ((3 / z) * (((-1 - z) - z) - z))) / (--1)",
-                "(-1 + (-3 * z)) * ((3 / z) + (x ** y))"),
+                "(3 * ((-1 + (-3 * z)) / z)) + ((-1 + (-3 * z)) * (x ** y))"),
             ("((-(1E+300)) + (-y)) - (((x * y) - (y * y)) - (3 + z))",
                 "-1E+300 + ((0 - y) + (z + (y * ((0 - x) + y))))"),
         ];

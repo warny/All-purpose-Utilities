@@ -174,6 +174,8 @@ public class ExpressionTransformTracingTests
     [TestMethod]
     public void RuleApplied_CarriesRuleInputAndOutput()
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         Expression product = Expression.Multiply(X, C(1));
         ExpressionTransformEvent[] events = Trace(() => new ExpressionSimplifier().Simplify(Expression.Add(product, C(0))));
 
@@ -458,6 +460,8 @@ public class ExpressionTransformTracingTests
     [TestMethod]
     public void CycleAnalyzer_BalancesRules()
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         ExpressionTransformEvent[] events = Trace(() => new ExpressionSimplifier().Simplify(Expression.Add(Expression.Multiply(X, C(1)), C(0))));
         ExpressionTraceCycleReport report = ExpressionTraceCycleAnalyzer.Analyze(events);
         ExpressionTraceRuleBalance balance = report.RuleBalances.Single(b => b.Rule.Name == "MultiplicationWithZeroOrOne");
@@ -512,6 +516,8 @@ public class ExpressionTransformTracingTests
     [TestMethod]
     public void DetailedLevel_ReportsCandidatesRejectionsAndScopes()
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         // x + x^2: not a linear chain, so the flatten rule of the simplifier declines it and the rules of the addition run
         // (x + 2, used here before that rule existed, is canonicalized by it without any declined rule).
         ParameterExpression v = Expression.Variable(typeof(double), "v");
@@ -685,6 +691,8 @@ public class ExpressionTransformTracingTests
     [TestMethod]
     public void Collector_IsBounded()
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         Expression e = Corpus()[2];
         ExpressionTransformEvent[] all = Trace(() => new ExpressionSimplifier().Simplify(e));
         Assert.IsTrue(all.Length > 20);
@@ -711,6 +719,8 @@ public class ExpressionTransformTracingTests
     [TestMethod]
     public void Export_TextAndJson()
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         ExpressionTransformEvent[] events = Trace(() => new ExpressionSimplifier().Simplify(Expression.Add(Expression.Multiply(X, C(1)), C(0))));
         string text = ExpressionTraceExporter.ToText(events);
         StringAssert.StartsWith(text, "Session ");

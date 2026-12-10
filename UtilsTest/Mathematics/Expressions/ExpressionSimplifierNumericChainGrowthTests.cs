@@ -772,6 +772,8 @@ public class ExpressionSimplifierNumericChainGrowthTests
     [DataRow("decimal", 8, 8)]
     public void NonInertChains_KeepTheirComparerWork(string head, int expected, int expectedDual)
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         var log = new List<string>();
         Expression source;
         if (head == "decimal")
@@ -816,6 +818,8 @@ public class ExpressionSimplifierNumericChainGrowthTests
     [TestMethod]
     public void TailSortedChain_ComparerWorkIsPolynomial()
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         int twelve = CountComparerSimplifications(TailSortedChain(12));
         int sixteen = CountComparerSimplifications(TailSortedChain(16));
 

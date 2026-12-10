@@ -391,7 +391,7 @@ public partial class ExpressionSimplifier
             // Mission C3d: a term the phase A analysis already decomposed is not decomposed again.
             int source = analyzed is null ? -1 : sources is null ? index : sources[index];
             (Expression term, bool isNegative) = terms[index];
-            monomials.Add(source >= 0 ? FactoringMonomial.FromAnalysis(analyzed!, source) : FactoringMonomial.Create(this, term, isNegative, type));
+            monomials.Add(source >= 0 ? FactoringMonomial.FromAnalysis(this, analyzed!, source) : FactoringMonomial.Create(this, term, isNegative, type));
         }
 
         var rejected = new HashSet<FactoringCandidate>();
@@ -403,17 +403,23 @@ public partial class ExpressionSimplifier
             if (best is null) break;
 
             var residues = new List<(Expression Term, bool IsNegative)>();
-            int first = -1;
+            int first = -1, holders = 0;
             bool allNegative = true;
             for (int index = 0; index < monomials.Count; index++)
             {
                 FactoringMonomial monomial = monomials[index];
                 if (!monomial.Holds(best, statistics)) continue;
                 if (first < 0) first = index;
+                holders++;
 
                 // A holder of the opposite coefficient keeps its residue with the opposite sign: (-c)*t is -(c*t) exactly.
                 bool isNegative = monomial.IsNegative ^ best.FlipsSign(monomial.NumericValue!);
-                residues.Add((monomial.Residue(best, type, ref one, this), isNegative));
+                Expression residue = monomial.Residue(best, type, ref one, this);
+
+                // R7 of the review of #740: a quotient holder may leave a sum (its atomic factor, (x * (1 + a)) / y by x / y); its terms
+                // are terms of the factored sum, as the collection of a coefficient gives them (never a sum of sums).
+                if (!t_multiplicativeFlattenDisabled && IsOrdinaryAdditiveNode(residue)) CollectAdditiveTerms(residues, residue, isNegative);
+                else residues.Add((residue, isNegative));
                 allNegative &= isNegative;
             }
 
@@ -421,7 +427,8 @@ public partial class ExpressionSimplifier
             // product of a sum of negations.
             if (allNegative)
             {
-                for (int index = 0; index < residues.Count; index++) residues[index] = (residues[index].Term, false);
+                // Every holder was subtracted: the residues are negated, each collected term flipped (all were true before R7).
+                for (int index = 0; index < residues.Count; index++) residues[index] = (residues[index].Term, !residues[index].IsNegative);
             }
 
             Expression sum = CanonicalizeAdditiveTerms(residues, type, recordMetadata: false, AdditiveFactoring.CommonFactors);
@@ -434,7 +441,8 @@ public partial class ExpressionSimplifier
             factoredIsNegative ^= allNegative;
 
             if (statistics is not null) statistics.CommonFactorings++;
-            var next = new List<FactoringMonomial>(monomials.Count - residues.Count + 1);
+            // The holders, not the residues: a holder may leave several collected terms (R7).
+            var next = new List<FactoringMonomial>(monomials.Count - holders + 1);
             for (int index = 0; index < monomials.Count; index++)
             {
                 if (index == first && factored is not null) next.Add(FactoringMonomial.Create(this, factored, factoredIsNegative, type));
@@ -465,20 +473,25 @@ public partial class ExpressionSimplifier
         {
             FactoringMonomial monomial = monomials[index];
             if (!monomial.IsMergeable) continue;
-            foreach (Expression factor in monomial.Factors)
+            Expression[] factors = monomial.Factors;
+            for (int position = 0; position < factors.Length; position++)
             {
+                Expression factor = factors[position];
+
                 // One structural visit per indexed factor: the rounds are bounded by the operation's budget.
                 ExpressionResourceBudget.ConsumeStructuralVisit();
                 if (statistics is not null) statistics.FactorComparisons++;
 
                 // Mission FLATTEN-MULT-GLOBAL (I3): an integer power of a parameter is indexed under its base, with its exponent, so
-                // x ** 3 and x ** 2 (or x) share the candidate x of the smallest exponent.
+                // x ** 3 and x ** 2 (or x) share the candidate x of the smallest exponent. R5 of the review of #740: the multiplicity of a
+                // base in a term is the sum over all its factors of that base (a * b * a holds a twice), counted at its first factor.
                 Expression key = factor;
                 long exponent = 1;
-                if (TryGetIndexedPower(factor, out ParameterExpression? powered, out long power))
+                if (IsMultiplicityBase(factor, out ParameterExpression? powered, out long power))
                 {
+                    if (monomial.HoldsBaseBefore(powered, position)) continue;
                     key = powered;
-                    exponent = power;
+                    exponent = monomial.MultiplicityOf(powered);
                 }
 
                 if (!symbolic.TryGetValue(key, out FactoringCandidate? candidate)) symbolic.Add(key, new FactoringCandidate(key, index, exponent));
@@ -594,7 +607,7 @@ public partial class ExpressionSimplifier
             return true;
         }
 
-        term = factors.Count == 1 ? factors[0] : BuildCanonicalProduct(factors, false);
+        term = factors.Count == 1 ? factors[0] : BuildFactorProduct(factors);
         return true;
     }
 
@@ -638,7 +651,8 @@ public partial class ExpressionSimplifier
         {
             var factors = new List<Expression>(4);
             AdditiveTermFamily family = AdditiveTermAnalysis.Decompose(owner, term, type, factors, out ConstantExpression? coefficient);
-            return Build(term, isNegative, family, coefficient, CollectionsMarshal.AsSpan(factors));
+            ReadOnlySpan<Expression> expanded = owner.ExpandQuotientFactors(factors, ref family);
+            return Build(term, isNegative, family, coefficient, expanded);
         }
 
         /// <summary>
@@ -648,10 +662,12 @@ public partial class ExpressionSimplifier
         /// <param name="analysis">The analysis of the canonicalized sum.</param>
         /// <param name="index">The index of the analyzed term.</param>
         /// <returns>The monomial.</returns>
-        public static FactoringMonomial FromAnalysis(AdditiveTermAnalysis analysis, int index)
+        public static FactoringMonomial FromAnalysis(ExpressionSimplifier owner, AdditiveTermAnalysis analysis, int index)
         {
             ref readonly AnalyzedAdditiveTerm term = ref analysis[index];
-            return Build(term.Expression, term.IsNegative, term.Family, term.Coefficient, analysis.GetFactors(index));
+            AdditiveTermFamily family = term.Family;
+            ReadOnlySpan<Expression> expanded = owner.ExpandQuotientFactors(analysis.GetFactors(index), ref family);
+            return Build(term.Expression, term.IsNegative, family, term.Coefficient, expanded);
         }
 
         /// <summary>Builds a monomial from the decomposition of its term.</summary>
@@ -680,6 +696,37 @@ public partial class ExpressionSimplifier
                 IsMergeable = mergeable,
                 IsConstant = constant && coefficient is not null && IsFiniteValue(coefficient.Value!),
             };
+        }
+
+        /// <summary>
+        /// Whether a factor before <paramref name="position"/> has the base <paramref name="base"/> (R5 of the review of #740): the
+        /// multiplicity of a base is counted once per term, at its first factor.
+        /// </summary>
+        /// <param name="base">A parameter.</param>
+        /// <param name="position">The index of a factor.</param>
+        /// <returns><see langword="true"/> when an earlier factor has that base.</returns>
+        public bool HoldsBaseBefore(ParameterExpression @base, int position)
+        {
+            for (int index = 0; index < position; index++)
+            {
+                if (IsMultiplicityBase(Factors[index], out ParameterExpression? other, out _) && FactorEqualityComparer.Instance.Equals(other, @base)) return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>The multiplicity of <paramref name="base"/> in this term: the sum of the exponents of its factors of that base.</summary>
+        /// <param name="base">A parameter.</param>
+        /// <returns>The multiplicity, at most twice <see cref="MultiplicativeMaxExponent"/> per factor count (no overflow).</returns>
+        public long MultiplicityOf(ParameterExpression @base)
+        {
+            long total = 0;
+            foreach (Expression factor in Factors)
+            {
+                if (IsMultiplicityBase(factor, out ParameterExpression? other, out long exponent) && FactorEqualityComparer.Instance.Equals(other, @base)) total += exponent;
+            }
+
+            return total;
         }
 
         /// <summary>Whether this term holds <paramref name="candidate"/>.</summary>
@@ -728,17 +775,33 @@ public partial class ExpressionSimplifier
             {
                 rest.AddRange(Factors);
             }
+            else if (candidate.Factor is ParameterExpression @base && IsMultiplicityBase(@base, out _, out _))
+            {
+                // I3 and R5: the multiplicity m of the candidate is removed from the factors of its base, in order (x ** k keeps
+                // x ** (k - m); a * a gives up both occurrences of a for m = 2), exact integers, m at most the term's multiplicity.
+                long remaining = candidate.MinExponent;
+                for (int index = 0; index < Factors.Length; index++)
+                {
+                    Expression factor = Factors[index];
+                    if (remaining > 0 && IsMultiplicityBase(factor, out ParameterExpression? powered, out long exponent) && FactorEqualityComparer.Instance.Equals(powered, @base))
+                    {
+                        long taken = Math.Min(remaining, exponent);
+                        remaining -= taken;
+                        if (exponent > taken) rest.Add(PowerOfParameter(powered, exponent - taken));
+                        continue;
+                    }
+
+                    rest.Add(factor);
+                }
+
+                if (Coefficient is not null) rest.Add(Coefficient);
+            }
             else
             {
                 int skip = IndexOf(candidate.Factor, null);
                 for (int index = 0; index < Factors.Length; index++)
                 {
                     if (index != skip) rest.Add(Factors[index]);
-                    else if (TryGetIndexedPower(Factors[index], out ParameterExpression? powered, out long exponent) && exponent > candidate.MinExponent)
-                    {
-                        // I3: x ** k keeps x ** (k - m) once the candidate x ** m is set aside (exact integers, m <= k).
-                        rest.Add(PowerOfParameter(powered, exponent - candidate.MinExponent));
-                    }
                 }
 
                 if (Coefficient is not null) rest.Add(Coefficient);
@@ -748,7 +811,7 @@ public partial class ExpressionSimplifier
             {
                 0 => one ??= Expression.Constant(Convert.ChangeType(1, type), type),
                 1 => rest[0],
-                _ => owner.BuildCanonicalProduct(rest, false),
+                _ => owner.BuildFactorProduct(rest),
             };
         }
     }
@@ -1193,8 +1256,29 @@ public partial class ExpressionSimplifier
         BinaryExpression { NodeType: ExpressionType.Power, Left: ParameterExpression power, Right: ConstantExpression exponent } node
             => ReferenceEquals(power.Type, type) && IsFactorableConstant(exponent, exponent.Type) && IsOrdinaryBinaryArithmetic(node) && ReferenceEquals(node.Type, type),
         MethodCallExpression call => ++calls <= 1 && IsFactorableCall(call, type),
+        // R7 of the review of #740: an ordinary double quotient of factorable products, its divisor not a zero constant, whose factors the
+        // global factoring reads with their orientation (ExpandQuotientFactors).
+        BinaryExpression { NodeType: ExpressionType.Divide } quotient => IsFactorableQuotient(quotient, type, ref calls),
         _ => false,
     };
+
+    /// <summary>Whether <paramref name="quotient"/> is a factorable quotient (see <see cref="IsFactorableFactor"/>), by type tests first.</summary>
+    /// <param name="quotient">The quotient.</param>
+    /// <param name="type">The type of the chain.</param>
+    /// <param name="calls">The number of calls met in the term so far (the products of the quotient count their own).</param>
+    /// <returns><see langword="true"/> for a factorable quotient.</returns>
+    private static bool IsFactorableQuotient(BinaryExpression quotient, Type type, ref int calls)
+    {
+        ExpressionResourceBudget.EnsureStack();
+        if (t_multiplicativeFlattenDisabled || t_quotientFactoringDisabled || !ReferenceEquals(type, typeof(double))) return false;
+        if (!IsFactorShape(quotient.Left) || !IsFactorShape(quotient.Right) || IsOrdinaryZeroConstant(quotient.Right)) return false;
+        // A quotient of two parameters is a linear quotient, the business of the linear and grouped quotient families (§15, §16).
+        if (quotient.Left is not BinaryExpression && quotient.Right is not BinaryExpression) return false;
+        if (quotient.Right is ConstantExpression) return false;
+        if (!IsOrdinaryBinaryArithmetic(quotient) || !ReferenceEquals(quotient.Type, type)) return false;
+        if (!IsFactorableProduct(quotient.Left, type) || !IsFactorableProduct(quotient.Right, type)) return false;
+        return true;
+    }
 
     /// <summary>
     /// Whether <paramref name="call"/> is a factorable call: a static call of a runtime method of <see cref="Math"/> or
