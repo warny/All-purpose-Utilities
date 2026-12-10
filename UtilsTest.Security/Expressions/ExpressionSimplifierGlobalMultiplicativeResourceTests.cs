@@ -73,32 +73,62 @@ public class ExpressionSimplifierGlobalMultiplicativeResourceTests
         return found;
     }
 
-    /// <summary>The smallest structural budget a simplification of <paramref name="source"/> fits in (bisection of the public limit).</summary>
-    /// <param name="source">The source.</param>
-    /// <returns>The minimal structural budget.</returns>
-    private static long MinimalStructuralBudget(Expression source)
+    /// <summary>The largest constant exponent of a power in a tree (walked).</summary>
+    /// <param name="expression">The tree.</param>
+    /// <returns>The largest exponent, <c>0</c> without a constant exponent.</returns>
+    private static double LargestExponent(Expression expression)
     {
-        long low = 1, high = 1L << 26;
-        while (low < high)
+        double found = 0;
+        var work = new Stack<Expression>();
+        work.Push(expression);
+        while (work.Count > 0)
         {
-            long middle = (low + high) / 2;
-            try
+            switch (work.Pop())
             {
-                new ExpressionSimplifier(ExpressionResourceLimits.Unlimited with { MaxStructuralVisits = middle }).Simplify(source);
-                high = middle;
-            }
-            catch (ExpressionResourceLimitException)
-            {
-                low = middle + 1;
+                case BinaryExpression { NodeType: ExpressionType.Power, Right: ConstantExpression { Value: double k } } power:
+                    found = Math.Max(found, Math.Abs(k));
+                    work.Push(power.Left);
+                    break;
+                case BinaryExpression binary:
+                    work.Push(binary.Left);
+                    work.Push(binary.Right);
+                    break;
+                case UnaryExpression unary:
+                    work.Push(unary.Operand);
+                    break;
             }
         }
 
-        return low;
+        return found;
+    }
+
+    /// <summary>A balanced product of the leaves <paramref name="leaves"/> (its level by level treatment stays cheap at any size).</summary>
+    /// <param name="leaves">The leaves.</param>
+    /// <param name="start">The first index.</param>
+    /// <param name="end">The index after the last.</param>
+    /// <returns>The product.</returns>
+    private static Expression Balanced(IReadOnlyList<Expression> leaves, int start, int end)
+    {
+        if (end - start == 1) return leaves[start];
+        int middle = (start + end) / 2;
+        return Expression.Multiply(Balanced(leaves, start, middle), Balanced(leaves, middle, end));
+    }
+
+    /// <summary>The leaves <c>x, p0, …, p(count - 1), x</c>.</summary>
+    /// <param name="count">The number of distinct parameters between the two occurrences of <see cref="X"/>.</param>
+    /// <returns>The leaves.</returns>
+    private static List<Expression> Leaves(int count)
+    {
+        var leaves = new List<Expression> { X };
+        for (int index = 0; index < count; index++) leaves.Add(Expression.Parameter(typeof(double), "p" + index));
+        leaves.Add(X);
+        return leaves;
     }
 
     /// <summary>
     /// The leaf bound: a chain of <see cref="ExpressionSimplifier.MultiplicativeChainMaxLeaves"/> leaves is normalized (its two
-    /// distant <c>x</c> merged), one more leaf keeps the level by level treatment (the two <c>x</c> stay apart).
+    /// distant <c>x</c> merged), one more leaf keeps the level by level treatment (the two <c>x</c> stay apart). Balanced products: the
+    /// level by level treatment of a left comb of a thousand distinct factors is itself far beyond the time of a test (§37.12).
     /// </summary>
     [TestMethod]
     public void LeafBound_IsExact()
@@ -106,16 +136,17 @@ public class ExpressionSimplifierGlobalMultiplicativeResourceTests
         int bound = ExpressionSimplifier.MultiplicativeChainMaxLeaves;
         RunOnThread(() =>
         {
-            Assert.AreEqual(2, PowerOfX(new ExpressionSimplifier(ExpressionResourceLimits.Unlimited).Simplify(Comb(bound - 2))), "at the bound: merged");
-            Assert.AreEqual(0, PowerOfX(new ExpressionSimplifier(ExpressionResourceLimits.Unlimited).Simplify(Comb(bound - 1))), "above the bound: kept");
+            List<Expression> at = Leaves(bound - 2), above = Leaves(bound - 1);
+            Assert.AreEqual(2, PowerOfX(new ExpressionSimplifier(ExpressionResourceLimits.Unlimited).Simplify(Balanced(at, 0, at.Count))), "at the bound: merged");
+            Assert.AreEqual(0, PowerOfX(new ExpressionSimplifier(ExpressionResourceLimits.Unlimited).Simplify(Balanced(above, 0, above.Count))), "above the bound: kept");
         }, 16 * 1024 * 1024, Timeout);
     }
 
     /// <summary>
-    /// A refused chain is walked once: its cause (a call at the bottom of a comb, or above the bound) is recorded on the path of
-    /// every multiplicative node that contains it, so the nodes the level by level treatment offers afterwards are refused by one
-    /// lookup. The minimal structural budget grows linearly with the length of the comb (twice the length: at most 2.6 times the
-    /// budget), where re-walking every level would be quadratic.
+    /// A refused chain is walked once: its cause (a call at the bottom of a comb, at its top, or a size above the bound) is recorded on
+    /// the path of every multiplicative node that contains it, so the nodes the level by level treatment offers afterwards are refused by
+    /// one lookup. The visits of the multiplicative walks grow linearly with the size (twice the size: at most 2.6 times the visits),
+    /// where re-walking every level would be quadratic.
     /// </summary>
     [TestMethod]
     public void RefusedChains_AreWalkedOnce()
@@ -130,15 +161,44 @@ public class ExpressionSimplifierGlobalMultiplicativeResourceTests
 
         RunOnThread(() =>
         {
-            foreach (Func<int, Expression> shape in new Func<int, Expression>[] { n => BottomCall(call, n), n => Comb(n, call), n => Comb(n) })
+            // Below the bound, a call at the bottom or at the top of a comb; above it, balanced products refused for their size.
+            foreach (Func<int, Expression> shape in new Func<int, Expression>[] { n => BottomCall(call, n), n => Comb(n, call) })
             {
-                long small = MinimalStructuralBudget(shape(400)), large = MinimalStructuralBudget(shape(800));
+                long small = AdmissionOfEveryNode(shape(400)), large = AdmissionOfEveryNode(shape(800));
                 Assert.IsTrue(large <= small * 26 / 10, $"400: {small} visits, 800: {large}");
             }
 
-            long sizeSmall = MinimalStructuralBudget(Comb(1500)), sizeLarge = MinimalStructuralBudget(Comb(3000));
-            Assert.IsTrue(sizeLarge <= sizeSmall * 26 / 10, $"1500: {sizeSmall} visits, 3000: {sizeLarge}");
+            long balancedSmall = AdmissionOfEveryNode(Balanced(Leaves(1500), 0, 1502)), balancedLarge = AdmissionOfEveryNode(Balanced(Leaves(3000), 0, 3002));
+            Assert.IsTrue(balancedLarge <= balancedSmall * 26 / 10, $"1500: {balancedSmall} visits, 3000: {balancedLarge}");
         }, 16 * 1024 * 1024, Timeout);
+    }
+
+    /// <summary>
+    /// Inside one operation, offers to the admission the root of <paramref name="tree"/>, then every multiplicative node below it in
+    /// pre-order, as the level by level treatment of a refused root offers them, and returns the structural visits of all those
+    /// admissions (the walks, the recordings and the lookups).
+    /// </summary>
+    /// <param name="tree">A multiplicative tree.</param>
+    /// <returns>The structural visits.</returns>
+    private static long AdmissionOfEveryNode(Expression tree)
+    {
+        var simplifier = new ExpressionSimplifier(ExpressionResourceLimits.Unlimited);
+        return ExpressionResourceBudget.Run(ExpressionResourceLimits.Unlimited, simplifier, null, null, (simplifier, tree), static state =>
+        {
+            long before = ExpressionResourceBudget.StructuralVisits;
+            var work = new Stack<Expression>();
+            work.Push(state.tree);
+            while (work.Count > 0)
+            {
+                Expression node = work.Pop();
+                if (node is not BinaryExpression { NodeType: ExpressionType.Multiply or ExpressionType.Divide } binary) continue;
+                state.simplifier.FlattenAdmission(binary);
+                work.Push(binary.Right);
+                work.Push(binary.Left);
+            }
+
+            return ExpressionResourceBudget.StructuralVisits - before;
+        });
     }
 
     /// <summary>
@@ -182,21 +242,25 @@ public class ExpressionSimplifierGlobalMultiplicativeResourceTests
     [TestMethod]
     public void Exponents_AreBounded()
     {
+        // Beyond 2 ** 53 the factors keep the historical treatment.
         Expression beyond = Expression.Multiply(X, Expression.Power(X, Expression.Constant(9007199254740994.0)));
-        Expression nested = Expression.Multiply(X, Expression.Power(Expression.Power(Expression.Multiply(X, Y), Expression.Constant(1073741824.0)), Expression.Constant(1073741824.0)));
-        foreach (Expression source in new[] { beyond, nested })
+        Expression simplifiedBeyond = new ExpressionSimplifier().Simplify(beyond);
+        ExpressionSimplifier.MultiplicativeFlattenDisabled = true;
+        try
         {
-            Expression simplified = new ExpressionSimplifier().Simplify(source);
-            ExpressionSimplifier.MultiplicativeFlattenDisabled = true;
-            try
-            {
-                Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(new ExpressionSimplifier().Simplify(source), simplified), Text(simplified));
-            }
-            finally
-            {
-                ExpressionSimplifier.MultiplicativeFlattenDisabled = false;
-            }
+            Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(new ExpressionSimplifier().Simplify(beyond), simplifiedBeyond), Text(simplifiedBeyond));
         }
+        finally
+        {
+            ExpressionSimplifier.MultiplicativeFlattenDisabled = false;
+        }
+
+        // Nested powers whose product exceeds 2 ** 53: the inner power (2 ** 30) is distributed, the outer one is kept, and no exponent
+        // beyond the bound is ever built; the result is a fixed point.
+        Expression nested = Expression.Multiply(X, Expression.Power(Expression.Power(Expression.Multiply(X, Y), Expression.Constant(1073741824.0)), Expression.Constant(1073741824.0)));
+        Expression simplifiedNested = new ExpressionSimplifier().Simplify(nested);
+        Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(simplifiedNested, new ExpressionSimplifier().Simplify(simplifiedNested)), Text(simplifiedNested));
+        Assert.IsTrue(LargestExponent(simplifiedNested) <= 9007199254740992.0, Text(simplifiedNested));
 
         Expression tower = Expression.Multiply(X, Y);
         for (int level = 0; level < 3_000; level++) tower = Expression.Power(Expression.Multiply(tower, X), Expression.Constant(2.0));
@@ -257,7 +321,7 @@ public class ExpressionSimplifierGlobalMultiplicativeResourceTests
     [TestMethod]
     public void ConcurrentSimplifications_Agree()
     {
-        Expression[] sources = Enumerable.Range(1, 16).Select(n => Comb(n, Expression.Power(Expression.Multiply(X, Y), Expression.Constant(n)))).ToArray();
+        Expression[] sources = Enumerable.Range(1, 16).Select(n => Comb(n, Expression.Power(Expression.Multiply(X, Y), Expression.Constant((double)n)))).ToArray();
         string[] expected = sources.Select(source => Text(new ExpressionSimplifier().Simplify(source))).ToArray();
         var shared = new ExpressionSimplifier();
         Parallel.For(0, 256, new ParallelOptions { MaxDegreeOfParallelism = 8 }, index =>

@@ -91,7 +91,7 @@ public class ExpressionSimplifierS5A05FinalizationTests
     public void Gen2430_ReassociationOverACall_IsFinalizedInOneCall()
         => AssertFinalized(
             Parse("((-2 + 2) - (-z)) - ((-(-x)) - ((Double.Tan(x) + (z / (1 / z))) - ((z * y) + ((1 - z) * y))))"),
-            "(0 - x) + ((0 - y) + (z + ((z ** 2) + Double.Tan(x))))");
+            "(0 - x) + ((0 - y) + ((z * (1 + z)) + Double.Tan(x)))");
 
     /// <summary><c>gen#3191</c>: a reassociation over <c>Log</c> and <c>Sin</c> constant calls (two calls on the base).</summary>
     [TestMethod]
@@ -149,7 +149,7 @@ public class ExpressionSimplifierS5A05FinalizationTests
             ("(((x ** y) * (((-1 - z) - z) - z)) + ((3 / z) * (((-1 - z) - z) - z))) / (--1)",
                 "(-1 + (-3 * z)) * ((3 / z) + (x ** y))"),
             ("((-(1E+300)) + (-y)) - (((x * y) - (y * y)) - (3 + z))",
-                "-1E+300 + (z + ((0 - (y * (1 + x))) + (y ** 2)))"),
+                "-1E+300 + ((0 - y) + (z + (y * ((0 - x) + y))))"),
         ];
         foreach ((string source, string expected) in cases)
         {

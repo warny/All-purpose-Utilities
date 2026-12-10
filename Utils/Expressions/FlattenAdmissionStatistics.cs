@@ -179,6 +179,9 @@ internal sealed class FlattenAdmissionStatistics
     /// <summary>The number of nodes the multiplicative walks recorded as refused.</summary>
     public long MultiplicativeRecordedRefusals;
 
+    /// <summary>The number of nodes examined by the multiplicative admission walks (one structural visit each).</summary>
+    public long MultiplicativeWalkVisits;
+
     /// <summary>The number of admitted multiplicative chains whose normalization declined (a constant overflow), left to the levels.</summary>
     public long MultiplicativeDeclined;
 

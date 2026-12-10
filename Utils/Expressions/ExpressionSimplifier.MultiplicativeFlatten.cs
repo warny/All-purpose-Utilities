@@ -28,6 +28,13 @@ public partial class ExpressionSimplifier
     /// </summary>
     internal const long MultiplicativeMaxExponent = 1L << 53;
 
+    /// <summary>
+    /// The largest number of leaf occurrences of a multiplicative chain admitted inside a refused multiplicative chain (a crossed
+    /// operand, or a product a level of the refused chain rebuilt): such a chain is an inner node whose boundary is finished anyway,
+    /// so only small inner chains are walked and normalized at their level (§37.12).
+    /// </summary>
+    internal const int MultiplicativeInnerChainMaxLeaves = 64;
+
     /// <summary>Backing field of <see cref="MultiplicativeFlattenDisabled"/>.</summary>
     [ThreadStatic]
     private static bool t_multiplicativeFlattenDisabled;
@@ -60,6 +67,50 @@ public partial class ExpressionSimplifier
     {
         get => t_multiplicativeCancellationDisabled;
         set => t_multiplicativeCancellationDisabled = value;
+    }
+
+    /// <summary>Backing field of <see cref="PowerFactoringDisabled"/>.</summary>
+    [ThreadStatic]
+    private static bool t_powerFactoringDisabled;
+
+    /// <summary>
+    /// Gets or sets, for this thread, whether the global factoring keeps an integer power of a parameter as an atomic factor (the
+    /// engine before mission FLATTEN-MULT-GLOBAL, I3): <c>a ** 3 + a ** 2</c> then has no common factor. By default the power is a
+    /// multiplicity of its base, so <c>a ** 3 + a ** 2</c> gives <c>(a ** 2) * (1 + a)</c> (§37.10). Audits and tests only;
+    /// <see langword="false"/> by default.
+    /// </summary>
+    internal static bool PowerFactoringDisabled
+    {
+        get => t_powerFactoringDisabled;
+        set => t_powerFactoringDisabled = value;
+    }
+
+    /// <summary>
+    /// Whether the factoring indexes <paramref name="factor"/> under its base (mission FLATTEN-MULT-GLOBAL, I3): an ordinary
+    /// <see cref="double"/> power of a parameter by an integer constant of at least <c>2</c> (and at most
+    /// <see cref="MultiplicativeMaxExponent"/>), the factors of the normal form. By type tests and boxed values only.
+    /// </summary>
+    /// <param name="factor">A factor of a monomial.</param>
+    /// <param name="parameter">Receives its base.</param>
+    /// <param name="exponent">Receives its exponent.</param>
+    /// <returns><see langword="true"/> for such a power, while <see cref="PowerFactoringDisabled"/> is off.</returns>
+    private static bool TryGetIndexedPower(Expression factor, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ParameterExpression? parameter, out long exponent)
+    {
+        parameter = null;
+        exponent = 0;
+        if (t_powerFactoringDisabled
+            || factor is not BinaryExpression { NodeType: ExpressionType.Power, Left: ParameterExpression powered, Right: ConstantExpression constant } power
+            || !ReferenceEquals(power.Type, typeof(double))
+            || !IsOrdinaryBinaryArithmetic(power)
+            || !TryGetIntegerExponent(constant, out long value)
+            || value < 2)
+        {
+            return false;
+        }
+
+        parameter = powered;
+        exponent = value;
+        return true;
     }
 
     /// <summary>The factor <c>parameter ** exponent</c> of a normal form: the parameter itself for <c>1</c>.</summary>
@@ -111,6 +162,54 @@ public partial class ExpressionSimplifier
         return BuildMultiplicativeNormalForm(form) ?? DeclineMultiplicativeChain();
     }
 
+    /// <summary>
+    /// The boundary finishing of a refused multiplicative chain (§37.11): when the level by level result of the chain is an admissible
+    /// tree with global work, which the raw admission could not see (<c>(y - 0) / y</c> is refused for its difference, its levels give
+    /// <c>y / y</c>; <c>(z * (2 + 1)) / (z * (2 + 1))</c> gives <c>(3 * z) / (3 * z)</c>), it is normalized at once, as the next
+    /// call's admission normalized it.
+    /// </summary>
+    /// <param name="root">The raw root of the refused chain (any node: only a multiplicative root is finished).</param>
+    /// <param name="result">Its level by level result.</param>
+    /// <returns>The normalized result, or <paramref name="result"/>.</returns>
+    /// <remarks>
+    /// The result is the end of the levels: its leaves are prepared, so nothing is prepared again; the walk is the admission's own
+    /// (<see cref="WalkMultiplicativeTree"/>, no refusal recorded: the result is not a node of the source), the normalization the rule's.
+    /// Only at the boundary of the chain (<see cref="ExpressionTransformer.FinishRefusedChain"/>), never on an inner node, whose result
+    /// an enclosing level collects again.
+    /// </remarks>
+    private Expression FinishRefusedMultiplicativeChain(Expression root, Expression result)
+    {
+        if (t_multiplicativeFlattenDisabled || root is not BinaryExpression { NodeType: ExpressionType.Multiply or ExpressionType.Divide }) return result;
+        if (!IsCompositeMultiplicativeFactor(result) || WalkMultiplicativeTree(result, 1, null, null, allowAtomic: true, MultiplicativeChainMaxLeaves) != MultiplicativeWalk.Admitted) return result;
+
+        var form = new MultiplicativeNormalForm();
+        if (!AccumulateMultiplicativeFactor(result, 1, form) || !HasDistinctAtomics(form)) return result;
+        return BuildMultiplicativeNormalForm(form) ?? result;
+    }
+
+    /// <summary>
+    /// Whether the atomic factors of <paramref name="form"/> have pairwise different canonical keys: atomic factors are never compared
+    /// nor merged (no comparer call, so no user code), so two of them that may be equal would be left side by side for the binary rule
+    /// of the next call to merge; such a tree is kept as the levels built it. Keys are structural (S4) and are computed only when two
+    /// atomic factors at least are present.
+    /// </summary>
+    /// <param name="form">The analyzed tree.</param>
+    /// <returns><see langword="true"/> when no two atomic factors share a key.</returns>
+    private bool HasDistinctAtomics(MultiplicativeNormalForm form)
+    {
+        if (form.Atomics.Count < 2) return true;
+        ParameterExpression[][] scopes = CaptureLexicalScopeSnapshot();
+        var keys = new List<ExpressionCanonicalOrder.KeyNode>(form.Atomics.Count);
+        foreach ((Expression atomic, _) in form.Atomics) keys.Add(GetCanonicalKey(atomic, scopes, record: false));
+        keys.Sort(static (x, y) => x.CompareTo(y));
+        for (int i = 1; i < keys.Count; i++)
+        {
+            if (keys[i - 1].CompareTo(keys[i]) == 0) return false;
+        }
+
+        return true;
+    }
+
     /// <summary>Counts a declined multiplicative normalization and returns <see langword="null"/>.</summary>
     /// <returns><see langword="null"/>.</returns>
     private static Expression? DeclineMultiplicativeChain()
@@ -146,7 +245,7 @@ public partial class ExpressionSimplifier
         if (!IsCompositeMultiplicativeFactor(left) || !IsAdmissibleMultiplicativeTree(left, exponent)) return null;
 
         var form = new MultiplicativeNormalForm();
-        if (!AccumulateMultiplicativeFactor(left, exponent, form)) return null;
+        if (!AccumulateMultiplicativeFactor(left, exponent, form) || !HasDistinctAtomics(form)) return null;
         if (t_admissionStatistics is { } statistics) statistics.MultiplicativeDistributions++;
         return BuildMultiplicativeNormalForm(form);
     }
@@ -179,6 +278,13 @@ public partial class ExpressionSimplifier
 
         FlattenAdmissionStatistics? statistics = t_admissionStatistics;
         if (statistics is not null) statistics.MultiplicativeAdmissions++;
+
+        // A node inside a refused multiplicative chain (a crossed operand, or a product a level rebuilt) is an inner node of that chain,
+        // whose boundary is finished once the levels are done (FinishRefusedMultiplicativeChain). Walking every product the levels
+        // rebuild in full would cost the size of the chain per level (quadratic, §37.12): such a node is only admitted up to
+        // MultiplicativeInnerChainMaxLeaves leaves, so a small inner chain ((-y) / (-y)) is still normalized at its level.
+        int maxLeaves = RefusedChainState is null ? MultiplicativeChainMaxLeaves : MultiplicativeInnerChainMaxLeaves;
+
         ExpressionResourceBudget.Session? session = ExpressionResourceBudget.ActiveSession;
         if (session?.FlattenMultiplicativeRefusals is { } refusals && refusals.Contains(root))
         {
@@ -188,7 +294,7 @@ public partial class ExpressionSimplifier
             return ExpressionRuleRejection.ChainNotAdmitted;
         }
 
-        if (WalkMultiplicativeTree(root, 1, session, statistics) == MultiplicativeWalk.Admitted)
+        if (WalkMultiplicativeTree(root, 1, session, statistics, allowAtomic: false, maxLeaves) == MultiplicativeWalk.Admitted)
         {
             if (statistics is not null) statistics.MultiplicativeAccepted++;
             return ExpressionRuleRejection.None;
@@ -221,7 +327,7 @@ public partial class ExpressionSimplifier
     /// <param name="tree">A raw or prepared factor tree.</param>
     /// <param name="exponent">The exponent the tree is raised to (its magnitude is propagated).</param>
     /// <returns><see langword="true"/> when the tree is admissible.</returns>
-    private bool IsAdmissibleMultiplicativeTree(Expression tree, long exponent) => WalkMultiplicativeTree(tree, exponent, null, null) != MultiplicativeWalk.Refused;
+    private bool IsAdmissibleMultiplicativeTree(Expression tree, long exponent) => WalkMultiplicativeTree(tree, exponent, null, null, allowAtomic: true, MultiplicativeChainMaxLeaves) != MultiplicativeWalk.Refused;
 
     /// <summary>
     /// Walks a factor tree and tells whether it is admissible for the multiplicative normalization: every inner node an ordinary
@@ -236,7 +342,7 @@ public partial class ExpressionSimplifier
     /// <param name="statistics">The opt-in counters of the thread, or <see langword="null"/>.</param>
     /// <returns>
     /// <see cref="MultiplicativeWalk.Admitted"/> when the tree is admissible and its normal form does global work (a parameter
-    /// occurs twice, or a power has a composite base or an exponent other than a positive integer);
+    /// occurs twice, or a power has a composite base or an exponent other than an integer of at least <c>2</c>);
     /// <see cref="MultiplicativeWalk.NoGlobalWork"/> when it is admissible without such work; otherwise
     /// <see cref="MultiplicativeWalk.Refused"/>.
     /// </returns>
@@ -254,8 +360,9 @@ public partial class ExpressionSimplifier
     /// given: each is refused by one lookup when the level by level treatment offers it.
     /// </para>
     /// </remarks>
-    private MultiplicativeWalk WalkMultiplicativeTree(Expression tree, long exponent, ExpressionResourceBudget.Session? session, FlattenAdmissionStatistics? statistics)
+    private MultiplicativeWalk WalkMultiplicativeTree(Expression tree, long exponent, ExpressionResourceBudget.Session? session, FlattenAdmissionStatistics? statistics, bool allowAtomic, int maxLeaves)
     {
+        // Each node with its propagated exponent and its depth.
         var work = new Stack<(Expression Node, long Exponent, int Depth)>();
         // The composite nodes from the root to the node being examined, with the number of leaves met when each was entered.
         var path = new List<(Expression Node, int LeavesAtEntry)>();
@@ -269,6 +376,7 @@ public partial class ExpressionSimplifier
         {
             (Expression node, long nodeExponent, int depth) = work.Pop();
             ExpressionResourceBudget.ConsumeStructuralVisit();
+            if (statistics is not null) statistics.MultiplicativeWalkVisits++;
             if (path.Count > depth) path.RemoveRange(depth, path.Count - depth);
 
             bool leaf = node switch
@@ -281,9 +389,10 @@ public partial class ExpressionSimplifier
             switch (node)
             {
                 case ParameterExpression or ConstantExpression when leaf:
-                    if (++leaves > MultiplicativeChainMaxLeaves)
+                    if (++leaves > maxLeaves)
                     {
-                        RecordMultiplicativeRefusals(path, leaves, bySize: true, session, statistics);
+                        // Only the refusals of the full bound are facts about the node: the reduced bound of an inner node records nothing.
+                        if (maxLeaves == MultiplicativeChainMaxLeaves) RecordMultiplicativeRefusals(path, leaves, bySize: true, session, statistics);
                         return MultiplicativeWalk.Refused;
                     }
 
@@ -316,6 +425,14 @@ public partial class ExpressionSimplifier
                     work.Push((power.Left, nodeExponent * magnitude, depth + 1));
                     continue;
                 }
+            }
+
+            // B4: in a prepared tree, one inert factor of another shape (a sum, a call, a power of a symbolic exponent) is kept as an
+            // atomic factor, so it never keeps the other factors from being merged; it is never compared, merged or prepared again.
+            if (allowAtomic && IsInertAtomicFactor(node))
+            {
+                if (++leaves > maxLeaves) return MultiplicativeWalk.Refused;
+                continue;
             }
 
             // A local cause (a leaf, an operator, an exponent): every multiplicative node of the path contains it.
@@ -368,6 +485,19 @@ public partial class ExpressionSimplifier
     /// <returns><see langword="true"/> when it is crossed.</returns>
     private bool IsCrossedMultiplicativeNode(BinaryExpression binary)
         => ReferenceEquals(binary.Type, typeof(double)) && CanFlattenThrough(binary) && IsOrdinaryBinaryArithmetic(binary);
+
+    /// <summary>
+    /// Whether <paramref name="factor"/>, a prepared factor of no other shape of the normal form, may be kept as its atomic factor (B4):
+    /// a framework node (an extension node is never read, ETC R4) whose evaluation the effect analysis proves inert, so that moving it
+    /// among the other factors, raising it to an integer power or dropping it when its exponent cancels changes no observable evaluation.
+    /// </summary>
+    /// <param name="factor">The factor.</param>
+    /// <returns><see langword="true"/> for an inert atomic factor.</returns>
+    private static bool IsInertAtomicFactor(Expression factor)
+        => factor is not (ConstantExpression or ParameterExpression)
+            && !ExpressionOpacity.IsOpaque(factor)
+            && ReferenceEquals(factor.Type, typeof(double))
+            && ExpressionEffectAnalysis.IsInert(ExpressionEffectAnalysis.Analyze(factor));
 
     /// <summary>Whether <paramref name="constant"/> is a finite non-zero boxed <see cref="double"/> of type <see cref="double"/>.</summary>
     /// <param name="constant">A leaf.</param>
@@ -430,6 +560,9 @@ public partial class ExpressionSimplifier
 
         /// <summary>Whether the chain is negated (an odd number of negations raised to odd exponents).</summary>
         public bool Negated;
+
+        /// <summary>The atomic factors of a prepared tree (B4, at most one), with their signed exponents: never merged.</summary>
+        public readonly List<(Expression Factor, long Exponent)> Atomics = [];
 
         /// <summary>Adds <paramref name="exponent"/> to the exponent of <paramref name="parameter"/>.</summary>
         /// <param name="parameter">The parameter.</param>
@@ -522,6 +655,13 @@ public partial class ExpressionSimplifier
                 }
             }
 
+            // B4: the atomic factor of a prepared tree, admitted by the walk (WalkMultiplicativeTree); a raw chain holds none.
+            if (IsInertAtomicFactor(node))
+            {
+                form.Atomics.Add((node, nodeExponent));
+                continue;
+            }
+
             return false;
         }
 
@@ -574,6 +714,15 @@ public partial class ExpressionSimplifier
 
             if (up > 0) numerator.Add(PowerOfParameter(parameter, up));
             if (down > 0) denominator.Add(PowerOfParameter(parameter, down));
+        }
+
+        foreach ((Expression atomic, long exponent) in form.Atomics)
+        {
+            // An exponent 0 drops the inert factor (x ** 0 = 1); a negative one places it in the denominator.
+            if (exponent == 0) continue;
+            long magnitude = Math.Abs(exponent);
+            Expression factor = magnitude == 1 ? atomic : Expression.Power(atomic, Expression.Constant((double)magnitude));
+            (exponent > 0 ? numerator : denominator).Add(factor);
         }
 
         if (numerator.Count == 0 && denominator.Count == 0)

@@ -470,8 +470,19 @@ public partial class ExpressionSimplifier
                 // One structural visit per indexed factor: the rounds are bounded by the operation's budget.
                 ExpressionResourceBudget.ConsumeStructuralVisit();
                 if (statistics is not null) statistics.FactorComparisons++;
-                if (!symbolic.TryGetValue(factor, out FactoringCandidate? candidate)) symbolic.Add(factor, new FactoringCandidate(factor, index));
-                else candidate.Count(index);
+
+                // Mission FLATTEN-MULT-GLOBAL (I3): an integer power of a parameter is indexed under its base, with its exponent, so
+                // x ** 3 and x ** 2 (or x) share the candidate x of the smallest exponent.
+                Expression key = factor;
+                long exponent = 1;
+                if (TryGetIndexedPower(factor, out ParameterExpression? powered, out long power))
+                {
+                    key = powered;
+                    exponent = power;
+                }
+
+                if (!symbolic.TryGetValue(key, out FactoringCandidate? candidate)) symbolic.Add(key, new FactoringCandidate(key, index, exponent));
+                else candidate.CountFactor(index, exponent);
             }
 
             // Coefficients are indexed by their magnitude: c and -c are one candidate (see FactoringCandidate.FactoredValue).
@@ -547,7 +558,7 @@ public partial class ExpressionSimplifier
         isNegative = false;
         var factors = new List<Expression>(4);
         object? coefficient = candidate.FactoredValue;
-        if (!candidate.IsNumeric) factors.Add(candidate.Factor);
+        if (!candidate.IsNumeric) factors.Add(candidate.FactoredFactor);
 
         if (sum is ConstantExpression constant)
         {
@@ -681,8 +692,11 @@ public partial class ExpressionSimplifier
             return IndexOf(candidate.Factor, statistics) >= 0;
         }
 
-        /// <summary>The index of the first factor structurally equal to <paramref name="factor"/>, or <c>-1</c>.</summary>
-        /// <param name="factor">A factor.</param>
+        /// <summary>
+        /// The index of the first factor structurally equal to <paramref name="factor"/>, or, since mission FLATTEN-MULT-GLOBAL (I3), the
+        /// first integer power of it when it is a parameter (<see cref="TryGetIndexedPower"/>, the key of such a power); <c>-1</c> when none.
+        /// </summary>
+        /// <param name="factor">A factor (the key of a candidate).</param>
         /// <param name="statistics">The opt-in counters of the thread, or <see langword="null"/>.</param>
         /// <returns>The index.</returns>
         private int IndexOf(Expression factor, FlattenAdmissionStatistics? statistics)
@@ -691,7 +705,8 @@ public partial class ExpressionSimplifier
             for (int index = 0; index < Factors.Length; index++)
             {
                 if (statistics is not null) statistics.FactorComparisons++;
-                if (FactorEqualityComparer.Instance.Equals(Factors[index], factor)) return index;
+                Expression candidate = TryGetIndexedPower(Factors[index], out ParameterExpression? powered, out _) ? powered : Factors[index];
+                if (FactorEqualityComparer.Instance.Equals(candidate, factor)) return index;
             }
 
             return -1;
@@ -719,6 +734,11 @@ public partial class ExpressionSimplifier
                 for (int index = 0; index < Factors.Length; index++)
                 {
                     if (index != skip) rest.Add(Factors[index]);
+                    else if (TryGetIndexedPower(Factors[index], out ParameterExpression? powered, out long exponent) && exponent > candidate.MinExponent)
+                    {
+                        // I3: x ** k keeps x ** (k - m) once the candidate x ** m is set aside (exact integers, m <= k).
+                        rest.Add(PowerOfParameter(powered, exponent - candidate.MinExponent));
+                    }
                 }
 
                 if (Coefficient is not null) rest.Add(Coefficient);
@@ -751,11 +771,35 @@ public partial class ExpressionSimplifier
         /// <summary>Initializes a factor candidate met in the term at <paramref name="term"/>.</summary>
         /// <param name="factor">The factor.</param>
         /// <param name="term">The index of the term.</param>
-        public FactoringCandidate(Expression factor, int term)
+        /// <param name="exponent">
+        /// The exponent of the factor in that term: <c>1</c>, or the exponent of an integer power of the parameter
+        /// <paramref name="factor"/> (mission FLATTEN-MULT-GLOBAL, I3).
+        /// </param>
+        public FactoringCandidate(Expression factor, int term, long exponent = 1)
         {
             Factor = factor;
             Terms = 1;
             _lastTerm = term;
+            MinExponent = exponent;
+        }
+
+        /// <summary>
+        /// The smallest exponent of the factor among its holders (mission FLATTEN-MULT-GLOBAL, I3): the multiplicity factored out,
+        /// <c>1</c> for any factor that is not a parameter held as an integer power.
+        /// </summary>
+        public long MinExponent { get; private set; }
+
+        /// <summary>The factor set aside by the factoring: <see cref="Factor"/>, raised to <see cref="MinExponent"/> when it exceeds <c>1</c>.</summary>
+        public Expression FactoredFactor => MinExponent > 1 ? PowerOfParameter((ParameterExpression)Factor, MinExponent) : Factor;
+
+        /// <summary>Counts the term at <paramref name="term"/>, once, holding the factor with <paramref name="exponent"/>.</summary>
+        /// <param name="term">The index of a term holding the candidate.</param>
+        /// <param name="exponent">The exponent of the factor in that term.</param>
+        public void CountFactor(int term, long exponent)
+        {
+            if (term == _lastTerm) return;
+            MinExponent = Math.Min(MinExponent, exponent);
+            Count(term);
         }
 
         /// <summary>Initializes a coefficient candidate met in the term at <paramref name="term"/>.</summary>
@@ -826,7 +870,7 @@ public partial class ExpressionSimplifier
         /// <param name="scopes">The lexical scope snapshot.</param>
         /// <returns>The key.</returns>
         public ExpressionCanonicalOrder.KeyNode KeyOf(ParameterExpression[][] scopes)
-            => _key ??= GetCanonicalKey(IsNumeric && !Equals(Value, Magnitude) ? Expression.Constant(Magnitude, Factor.Type) : Factor, scopes, record: false);
+            => _key ??= GetCanonicalKey(IsNumeric && !Equals(Value, Magnitude) ? Expression.Constant(Magnitude, Factor.Type) : FactoredFactor, scopes, record: false);
 
         /// <inheritdoc/>
         public bool Equals(FactoringCandidate? other)
@@ -1263,9 +1307,8 @@ public partial class ExpressionSimplifier
     {
         if (GetType() != typeof(ExpressionSimplifier) || t_factorableChainsDisabled || t_refusedChainFinishingDisabled || ExpressionResourceBudget.ActiveSession is null) return result;
 
-        // Mission FLATTEN-MULT-GLOBAL: a refused multiplicative chain is a boundary too, but the finishing is that of additive chains
-        // (the only refused roots it was ever called for).
-        if (AsCrossedAdditiveNode(root) is null) return result;
+        // Mission FLATTEN-MULT-GLOBAL: a refused multiplicative chain is finished by the multiplicative normalization of its result.
+        if (AsCrossedAdditiveNode(root) is null) return FinishRefusedMultiplicativeChain(root, result);
 
         FlattenAdmissionStatistics? statistics = t_admissionStatistics;
         for (int round = 0; ; round++)

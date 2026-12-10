@@ -1260,7 +1260,10 @@ namespace Utils.Mathematics.Expressions
             if (exponent == 0) return CanDropOperand(left) ? Expression.Constant(Convert.ChangeType(1, right.Type)) : null;
             if (exponent == 1) return TransformCore(left);
             if (exponent == -1) return TransformCore(Expression.Divide(Expression.Constant(Convert.ChangeType(1, left.Type)), left));
-            if (exponent < 0) return Expression.Divide(Expression.Constant(Convert.ChangeType(1, left.Type)), TransformCore(Expression.Power(left, Expression.Constant(-exponent))));
+            // Mission FLATTEN-MULT-GLOBAL (§37.11): the reciprocal is finished as the division rules finish theirs (FinishDivision), so a
+            // positive power that the transformation turned into a quotient (x ** -2 ** -2, (y / z) ** -2) gives one quotient in the
+            // same call instead of 1 / (1 / ...), which only the next call resolved.
+            if (exponent < 0) return FinishDivision(Expression.Constant(Convert.ChangeType(1, left.Type)), TransformCore(Expression.Power(left, Expression.Constant(-exponent))));
             return null;
         }
 

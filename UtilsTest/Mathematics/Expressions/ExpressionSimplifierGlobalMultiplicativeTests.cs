@@ -476,25 +476,53 @@ public class ExpressionSimplifierGlobalMultiplicativeTests
     }
 
     /// <summary>
-    /// Leaves outside the domain keep the historical treatment: a zero, an infinite or a <c>NaN</c> constant (the identities and
-    /// the <c>NaN</c> policy of the levels), a call, a sum, a conversion.
+    /// A zero, an infinite or a <c>NaN</c> constant keeps the historical treatment (the identities and the <c>NaN</c> policy of the
+    /// levels decide), even at the boundary: it is never taken for an atomic factor (<c>x / (x / 0)</c> stays, never <c>0</c>).
     /// </summary>
     [TestMethod]
-    public void NonAdmissibleLeaves_KeepTheHistoricalTreatment()
+    public void NonFiniteAndZeroConstants_KeepTheHistoricalTreatment()
     {
         Expression[] sources =
         [
             Mul(Mul(A, K(0)), A),
             Mul(Mul(A, K(double.PositiveInfinity)), A),
             Mul(Mul(A, K(double.NaN)), A),
-            Mul(Mul(A, Expression.Call(typeof(Math).GetMethod(nameof(Math.Sin), [typeof(double)])!, B)), A),
-            Mul(Mul(A, Add(B, C)), A),
-            Mul(Mul(A, Expression.Convert(Expression.Parameter(typeof(int), "i"), typeof(double))), A),
+            Div(X, Div(X, K(0))),
+            Div(Mul(X, Div(Y, K(0))), X),
         ];
         foreach (Expression source in sources)
         {
             Assert.IsTrue(StrictlyEqual(Historical(source), S(source)), Text(source) + ": " + Text(S(source)) + " against " + Text(Historical(source)));
         }
+    }
+
+    /// <summary>
+    /// B4: an inert factor of another shape (a call, a sum, a conversion) is an atomic factor of the boundary finishing: it never keeps
+    /// the parameters around it from being merged, and it is itself never merged nor compared; two atomic factors that may be equal
+    /// (equal canonical keys) keep the levels' result.
+    /// </summary>
+    [TestMethod]
+    public void AtomicFactors_DoNotBlockTheMerges()
+    {
+        Expression sin = Expression.Call(typeof(Math).GetMethod(nameof(Math.Sin), [typeof(double)])!, B);
+        AssertNormalized(Mul(Mul(A, sin), A), "(a ** 2) * Math.Sin(b)");
+        AssertNormalized(Mul(Mul(A, Add(B, C)), A), "(b + c) * (a ** 2)");
+        Expression quotient = Div(Mul(Mul(A, sin), Add(B, C)), Mul(A, Add(C, K(2))));
+        Expression cancelled = S(quotient);
+        Assert.AreEqual(0, ExponentOf(cancelled, A), Text(cancelled));
+        Assert.IsTrue(StrictlyEqual(cancelled, S(cancelled)), Text(cancelled));
+        AssertSameValues(quotient, cancelled);
+
+        // Two atomic factors of one canonical key (two sums of two free parameters) may be equal: the levels' result is kept.
+        Expression tied = Div(Mul(Mul(A, sin), Add(B, C)), Mul(A, Add(C, D)));
+        Expression kept = S(tied);
+        Assert.AreEqual("(a * ((b + c) * Math.Sin(b))) / (a * (c + d))", Text(kept));
+        Assert.IsTrue(StrictlyEqual(kept, S(kept)), Text(kept));
+        AssertSameValues(tied, kept);
+        Expression twice = Mul(Mul(Add(B, C), X), Mul(Add(B, C), X));
+        Expression once = S(twice);
+        Assert.IsTrue(StrictlyEqual(once, S(once)), Text(once));
+        AssertSameValues(twice, once);
     }
 
     // ---------------------------------------------------------------- 16.5: user code and effects
