@@ -223,22 +223,49 @@ public class ExpressionSimplifierFlattenMultiplicativeTests
             Mul(Mul(X, Y), Y), Mul(Mul(X, Pow(X, K(2))), Y), Mul(Pow(X, K(2)), Mul(Y, Pow(X, K(3)))), Mul(Mul(X, Y), Mul(X, Y)),
             Mul(Mul(X, X), Mul(Z, X)), Div(Mul(Y, X), Div(K(3), Pow(X, K(2)))), Div(Mul(X, Y), Div(K(3), Pow(X, K(2)))),
         ];
+
+        // The engine of #739 (the global multiplicative normalization of mission FLATTEN-MULT-GLOBAL switched off): the tail merge
+        // reaches exactly the historical fixed point.
+        ExpressionSimplifier.MultiplicativeFlattenDisabled = true;
+        try
+        {
+            foreach (Expression source in sources)
+            {
+                foreach (Expression input in new[] { source, Expression.Lambda(source, Parameters) })
+                {
+                    Expression once = S(input);
+                    Expression expected = HistoricalFixedPoint(input);
+                    Assert.IsTrue(StrictlyEqual(expected, once), Text(input) + " gave " + Text(once) + " instead of " + Text(expected));
+                    Assert.IsTrue(StrictlyEqual(once, S(once)), "not a fixed point: " + Text(once));
+                    AssertSameValues(source, once);
+                }
+            }
+
+            // The forms themselves: merged at the tail, kept elsewhere.
+            Assert.AreEqual("x * (y ** 2)", Text(S(Mul(Mul(X, Y), Y))));
+            Assert.AreEqual("z * (x ** 3)", Text(S(Mul(Mul(X, X), Mul(Z, X)))));
+            Assert.AreEqual("x * (x * y)", Text(S(Mul(X, Mul(X, Y)))));
+        }
+        finally
+        {
+            ExpressionSimplifier.MultiplicativeFlattenDisabled = false;
+        }
+
+        // Mission FLATTEN-MULT-GLOBAL: every occurrence of a base is merged wherever it is, in one call (free and bound).
         foreach (Expression source in sources)
         {
             foreach (Expression input in new[] { source, Expression.Lambda(source, Parameters) })
             {
                 Expression once = S(input);
-                Expression expected = HistoricalFixedPoint(input);
-                Assert.IsTrue(StrictlyEqual(expected, once), Text(input) + " gave " + Text(once) + " instead of " + Text(expected));
                 Assert.IsTrue(StrictlyEqual(once, S(once)), "not a fixed point: " + Text(once));
                 AssertSameValues(source, once);
             }
         }
 
-        // The forms themselves: merged at the tail, kept elsewhere.
         Assert.AreEqual("x * (y ** 2)", Text(S(Mul(Mul(X, Y), Y))));
         Assert.AreEqual("z * (x ** 3)", Text(S(Mul(Mul(X, X), Mul(Z, X)))));
-        Assert.AreEqual("x * (x * y)", Text(S(Mul(X, Mul(X, Y)))));
+        Assert.AreEqual("y * (x ** 2)", Text(S(Mul(X, Mul(X, Y)))));
+        Assert.AreEqual("y * (x ** 2)", Text(S(Mul(X, Mul(Y, X)))));
     }
 
     /// <summary>
@@ -251,12 +278,26 @@ public class ExpressionSimplifierFlattenMultiplicativeTests
         AssertOneCall(Div(Mul(Y, X), Div(K(3), Pow(X, K(2)))), "(y * (x ** 3)) / 3");
         AssertOneCall(Div(Mul(Y, X), Div(Div(K(3), X), X)), "(y * (x ** 3)) / 3");
 
-        // The other association: the canonical order puts y between x and x ** 2, the historical fixed point, never merged.
-        AssertOneCall(Div(Mul(X, Y), Div(K(3), Pow(X, K(2)))), "(x * (y * (x ** 2))) / 3");
-        // A product of a quotient keeps the quotient as a factor (the limit of §36: no rule writes it as one quotient).
-        AssertOneCall(Mul(X, Div(Mul(Y, X), Div(K(3), Pow(X, K(2))))), "x * ((y * (x ** 3)) / 3)");
+        // Mission FLATTEN-MULT-GLOBAL: the other association gives the same normal form (on the engine of #739 the canonical order put
+        // y between x and x ** 2, the historical fixed point, never merged), and the product of a quotient whose chain merges a
+        // base is one quotient.
+        AssertOneCall(Div(Mul(X, Y), Div(K(3), Pow(X, K(2)))), "(y * (x ** 3)) / 3");
+        AssertOneCall(Mul(X, Div(Mul(Y, X), Div(K(3), Pow(X, K(2))))), "(y * (x ** 4)) / 3");
+
+        ExpressionSimplifier.MultiplicativeFlattenDisabled = true;
+        try
+        {
+            AssertOneCall(Div(Mul(X, Y), Div(K(3), Pow(X, K(2)))), "(x * (y * (x ** 2))) / 3");
+            // A product of a quotient keeps the quotient as a factor (the limit of §36: no rule writes it as one quotient).
+            AssertOneCall(Mul(X, Div(Mul(Y, X), Div(K(3), Pow(X, K(2))))), "x * ((y * (x ** 3)) / 3)");
+        }
+        finally
+        {
+            ExpressionSimplifier.MultiplicativeFlattenDisabled = false;
+        }
 
         ExpressionSimplifier.EqualBaseFactorMergeDisabled = true;
+        ExpressionSimplifier.MultiplicativeFlattenDisabled = true;
         try
         {
             Expression historical = S(Div(Mul(Y, X), Div(Div(K(3), X), X)));
@@ -265,6 +306,7 @@ public class ExpressionSimplifierFlattenMultiplicativeTests
         finally
         {
             ExpressionSimplifier.EqualBaseFactorMergeDisabled = false;
+            ExpressionSimplifier.MultiplicativeFlattenDisabled = false;
         }
     }
 
@@ -387,8 +429,21 @@ public class ExpressionSimplifierFlattenMultiplicativeTests
     public void EqualBases_SharedNodes_KeepTheirMultiplicity()
     {
         Expression shared = Mul(X, Y);
-        AssertOneCall(Mul(shared, shared), "(x * y) ** 2");
-        AssertOneCall(Mul(shared, Mul(shared, Y)), "x * (y * (x * (y ** 2)))");
+
+        // Mission FLATTEN-MULT-GLOBAL: every occurrence of the shared node is counted once per path, so x and y keep their multiplicity.
+        AssertOneCall(Mul(shared, shared), "(x ** 2) * (y ** 2)");
+        AssertOneCall(Mul(shared, Mul(shared, Y)), "(x ** 2) * (y ** 3)");
+
+        ExpressionSimplifier.MultiplicativeFlattenDisabled = true;
+        try
+        {
+            AssertOneCall(Mul(shared, shared), "(x * y) ** 2");
+            AssertOneCall(Mul(shared, Mul(shared, Y)), "x * (y * (x * (y ** 2)))");
+        }
+        finally
+        {
+            ExpressionSimplifier.MultiplicativeFlattenDisabled = false;
+        }
     }
 
     /// <summary>

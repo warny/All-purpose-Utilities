@@ -144,6 +144,8 @@ public sealed class ExpressionTransformationRuleInventoryTests
         "Utils.Mathematics.Expressions.ExpressionSimplifier.ACoshConversionMath(System.Linq.Expressions.Expression,System.Linq.Expressions.Expression[])|Call:System.Double.Acosh",
         "Utils.Mathematics.Expressions.ExpressionSimplifier.ASinhConversionMath(System.Linq.Expressions.Expression,System.Linq.Expressions.Expression[])|Call:System.Double.Asinh",
         "Utils.Mathematics.Expressions.ExpressionSimplifier.ATanhConversionMath(System.Linq.Expressions.Expression,System.Linq.Expressions.Expression[])|Call:System.Double.Atanh",
+        // Mission FLATTEN-MULT-GLOBAL (docs/expressions/SimplifierFlatten.md §37): the distribution of an integer power over a product.
+        "Utils.Mathematics.Expressions.ExpressionSimplifier.PowerOfMultiplicativeChain(System.Linq.Expressions.BinaryExpression,System.Linq.Expressions.Expression,System.Linq.Expressions.ConstantExpression)|Node:Power",
     ];
 
     /// <summary>Compares the reflected rule inventory with the explicitly reviewed snapshot.</summary>

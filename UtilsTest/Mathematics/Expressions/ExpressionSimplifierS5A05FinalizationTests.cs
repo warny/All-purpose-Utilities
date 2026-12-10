@@ -107,12 +107,26 @@ public class ExpressionSimplifierS5A05FinalizationTests
             Parse("((--2) / (1 / (--2))) / ((x * (y + -1)) + (x * (y + -1)))"),
             "4 / (2 * (x * (-1 + y)))");
 
-    /// <summary><c>gen#459</c>: nested reassociations over an infinite constant and a call (four calls on the base).</summary>
+    /// <summary>
+    /// <c>gen#459</c>: nested reassociations over an infinite constant and a call (four calls on the base). Since mission
+    /// FLATTEN-MULT-GLOBAL (§37) the quotient <c>(-y) / (-y)</c> cancels into <c>1</c>, so the factor <c>y</c> the nested divisions
+    /// moved to both sides is gone; the historical result stays under the switch.
+    /// </summary>
     [TestMethod]
     public void Gen459_NestedReassociations_AreFinalizedInOneCall()
-        => AssertFinalized(
-            Parse("(((((z ** -2) ** z) * ((Double.Sin(1) ** 2) + (Double.Cos(1) ** 2))) + ((z + y) * ((Double.Sin(1) ** 2) + (Double.Cos(1) ** 2)))) / ((-y) / (-y))) / (((-1 / 0) - ((x + 2) - (((-1 ** y) ** y) - -1))) - ((-2 - (y - (1 - x))) + (Double.Sin(y) + (y / z))))"),
-            "(y * (z + (y + ((1 / (z ** 2)) ** z)))) / (y * (-Infinity + (y + ((0 - (y / z)) + (((-1 ** y) ** y) + (0 - Double.Sin(y)))))))");
+    {
+        Expression source = Parse("(((((z ** -2) ** z) * ((Double.Sin(1) ** 2) + (Double.Cos(1) ** 2))) + ((z + y) * ((Double.Sin(1) ** 2) + (Double.Cos(1) ** 2)))) / ((-y) / (-y))) / (((-1 / 0) - ((x + 2) - (((-1 ** y) ** y) - -1))) - ((-2 - (y - (1 - x))) + (Double.Sin(y) + (y / z))))");
+        AssertFinalized(source, "(z + (y + ((1 / (z ** 2)) ** z))) / (-Infinity + (y + ((0 - (y / z)) + (((-1 ** y) ** y) + (0 - Double.Sin(y))))))");
+        ExpressionSimplifier.MultiplicativeFlattenDisabled = true;
+        try
+        {
+            AssertFinalized(source, "(y * (z + (y + ((1 / (z ** 2)) ** z)))) / (y * (-Infinity + (y + ((0 - (y / z)) + (((-1 ** y) ** y) + (0 - Double.Sin(y)))))))");
+        }
+        finally
+        {
+            ExpressionSimplifier.MultiplicativeFlattenDisabled = false;
+        }
+    }
 
     /// <summary><c>gen#743</c>: the control case S5A-10 already fixed (one call on the base); PR B folds its <c>-(10)</c>.</summary>
     [TestMethod]

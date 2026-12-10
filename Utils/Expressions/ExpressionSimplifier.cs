@@ -169,8 +169,8 @@ namespace Utils.Mathematics.Expressions
 
             // Mission C3c: the root of this operation is the boundary of its chain, whatever chain of the caller's operation
             // (a comparison inside a rule) is being transformed.
-            bool callerWithinRefusedChain = WithinRefusedChain;
-            WithinRefusedChain = false;
+            object? callerRefusedChain = RefusedChainState;
+            RefusedChainState = null;
 
             // Mission SIGN-P3 (review R3): an independent simplification (a comparison of a rule, a public call, a re-entrant call from
             // user code) is not a level of the factoring that started it, so it starts with the whole extraction depth. Its result is
@@ -190,7 +190,7 @@ namespace Utils.Mathematics.Expressions
             {
                 if (callerExtractionDepth > 0) t_extractionAlternation--;
                 t_coefficientExtractionDepth = callerExtractionDepth;
-                WithinRefusedChain = callerWithinRefusedChain;
+                RefusedChainState = callerRefusedChain;
                 _lexicalScopeStack = callerScope;
                 if (diagnosticsActive) metricsScope.Dispose();
             }

@@ -160,6 +160,31 @@ internal sealed class FlattenAdmissionStatistics
     /// <summary>The number of ordinary product nodes expanded by the multiplicative factor collection (<c>CollectMultiplicativeFactors</c>), one structural visit each.</summary>
     public long CollectedProducts;
 
+    /// <summary>
+    /// The number of multiplicative chain roots (<c>Multiply</c>/<c>Divide</c>) offered to the multiplicative admission (mission
+    /// FLATTEN-MULT-GLOBAL, docs/expressions/SimplifierFlatten.md §37). Counted apart from <see cref="Admissions"/>, which keeps
+    /// counting the additive roots only.
+    /// </summary>
+    public long MultiplicativeAdmissions;
+
+    /// <summary>The number of multiplicative chain roots admitted.</summary>
+    public long MultiplicativeAccepted;
+
+    /// <summary>The number of multiplicative chain roots refused by a walk.</summary>
+    public long MultiplicativeRefused;
+
+    /// <summary>The number of multiplicative chain roots refused by one lookup in the table of known multiplicative refusals.</summary>
+    public long MultiplicativeKnownRefusals;
+
+    /// <summary>The number of nodes the multiplicative walks recorded as refused.</summary>
+    public long MultiplicativeRecordedRefusals;
+
+    /// <summary>The number of admitted multiplicative chains whose normalization declined (a constant overflow), left to the levels.</summary>
+    public long MultiplicativeDeclined;
+
+    /// <summary>The number of powers distributed by the multiplicative normalization (a power of a product, of a quotient or of a power).</summary>
+    public long MultiplicativeDistributions;
+
     /// <summary>The number of grouped quotient chain roots admitted (docs/expressions/SimplifierFlatten.md §16).</summary>
     public long GroupedQuotient;
 

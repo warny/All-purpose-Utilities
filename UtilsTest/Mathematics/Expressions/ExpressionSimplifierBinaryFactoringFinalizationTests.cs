@@ -250,6 +250,29 @@ public class ExpressionSimplifierBinaryFactoringFinalizationTests
         Expression nested3002 = Sub(
             M(Q(Q(X, Z), Q(X, K(-1))), Sub(Sub(Sub(X, X), K(0)), K(2))),
             M(Sub(Sub(Sub(Z, Z), K(2)), Z), Sub(Sub(Sub(X, X), K(0)), K(2))));
+
+        // Mission FLATTEN-MULT-GLOBAL (§37): x / (z * x) cancels into 1 / z, in one call, a fixed point; the historical forms below are
+        // those of the engine of #739, the global multiplicative normalization switched off.
+        Expression normalized = S(nested3002);
+        Assert.AreEqual("2 * (-2 + ((0 - z) + (1 / z)))", Text(normalized));
+        Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(normalized, S(normalized)), Text(normalized));
+        AssertSameValues(nested3002, normalized);
+        ExpressionSimplifier.MultiplicativeFlattenDisabled = true;
+        try
+        {
+            AssertNested3674AndNested3002(nested3674, nested3002);
+        }
+        finally
+        {
+            ExpressionSimplifier.MultiplicativeFlattenDisabled = false;
+        }
+    }
+
+    /// <summary>The historical assertions of <see cref="Nested3674AndNested3002_AreFixedPointsOnMaster_AndFactorTheirCoefficient"/>.</summary>
+    /// <param name="nested3674">The source of nested#3674.</param>
+    /// <param name="nested3002">The source of nested#3002.</param>
+    private static void AssertNested3674AndNested3002(Expression nested3674, Expression nested3002)
+    {
         HistoricalSignConvention.Run(() =>
         {
             foreach (Expression source in new[] { nested3674, nested3002 })
@@ -296,6 +319,27 @@ public class ExpressionSimplifierBinaryFactoringFinalizationTests
             Sub(
                 Sub(Sub(Sub(Add(K(-1), K(-2)), P(K(-2), K(3))), Sub(K(-2), Y)), Q(Z, Z)),
                 Sub(Add(M(X, TrigonometricOne(Z)), M(Q(Z, Z), TrigonometricOne(Z))), K(0.5))));
+
+        // Mission FLATTEN-MULT-GLOBAL (§37): z / z cancels into 1, so the quotient group disappears in one call; the binary finishing of
+        // the group is checked below on the engine of #739, the global multiplicative normalization switched off.
+        Expression normalized = S(source);
+        Assert.AreEqual("-5.5 + x", Text(normalized));
+        Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(normalized, S(normalized)), Text(normalized));
+        ExpressionSimplifier.MultiplicativeFlattenDisabled = true;
+        try
+        {
+            AssertGen947(source);
+        }
+        finally
+        {
+            ExpressionSimplifier.MultiplicativeFlattenDisabled = false;
+        }
+    }
+
+    /// <summary>The historical assertions of <see cref="Gen947_QuotientGroup_IsMergedThenFactoredInOneCall"/>.</summary>
+    /// <param name="source">The source of gen#947.</param>
+    private static void AssertGen947(Expression source)
+    {
         AssertSecondCallInOne(
             source,
             "-7.5 + ((0 - y) + (x + (((z / z) + (z / z)) + (y * (z / z)))))",

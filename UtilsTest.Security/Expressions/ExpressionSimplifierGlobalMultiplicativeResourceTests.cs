@@ -1,0 +1,270 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Linq.Expressions;
+using System.Threading.Tasks;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Utils.Expressions;
+using Utils.Mathematics.Expressions;
+using static UtilsTest.Security.Expressions.ExpressionResourceTestTrees;
+
+namespace UtilsTest.Security.Expressions;
+
+/// <summary>
+/// Resource invariants of mission FLATTEN-MULT-GLOBAL (<c>docs/expressions/SimplifierFlatten.md</c> §37): the multiplicative admission
+/// is bounded by its leaf limit and stays linear on refused chains (known refusals), shared nodes and nested powers cannot make it or
+/// the normalization exponential, exponents are bounded, a budget refusal leaves no state behind, deep inputs end with a result or a
+/// controlled refusal on a 256 KiB stack, and concurrent simplifications agree.
+/// </summary>
+[TestClass]
+public class ExpressionSimplifierGlobalMultiplicativeResourceTests
+{
+    /// <summary>The stack size of the worker threads.</summary>
+    private const int SmallStack = 256 * 1024;
+
+    /// <summary>The maximum duration of a worker thread.</summary>
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(120);
+
+    private static readonly ParameterExpression X = Expression.Parameter(typeof(double), "x");
+    private static readonly ParameterExpression Y = Expression.Parameter(typeof(double), "y");
+
+    /// <summary>Formats with the engine's safe formatter.</summary>
+    /// <param name="expression">The expression.</param>
+    /// <returns>The text.</returns>
+    private static string Text(Expression expression) => ExpressionTraceFormatter.Format(expression);
+
+    /// <summary>A left comb of <paramref name="count"/> distinct parameters between two occurrences of <see cref="X"/>.</summary>
+    /// <param name="count">The number of parameters between the two occurrences.</param>
+    /// <param name="last">The last factor, or <see langword="null"/> for none.</param>
+    /// <returns>The product.</returns>
+    private static Expression Comb(int count, Expression? last = null)
+    {
+        Expression product = X;
+        for (int index = 0; index < count; index++) product = Expression.Multiply(product, Expression.Parameter(typeof(double), "p" + index));
+        product = Expression.Multiply(product, X);
+        return last is null ? product : Expression.Multiply(product, last);
+    }
+
+    /// <summary>The largest exponent of a power of <see cref="X"/> in a tree (walked: the formatter truncates deep trees).</summary>
+    /// <param name="expression">The tree.</param>
+    /// <returns>The exponent, <c>0</c> when no power of <see cref="X"/> occurs.</returns>
+    private static double PowerOfX(Expression expression)
+    {
+        double found = 0;
+        var work = new Stack<Expression>();
+        work.Push(expression);
+        while (work.Count > 0)
+        {
+            switch (work.Pop())
+            {
+                case BinaryExpression { NodeType: ExpressionType.Power, Left: ParameterExpression p, Right: ConstantExpression { Value: double k } } when ReferenceEquals(p, X):
+                    found = Math.Max(found, k);
+                    break;
+                case BinaryExpression binary:
+                    work.Push(binary.Left);
+                    work.Push(binary.Right);
+                    break;
+                case UnaryExpression unary:
+                    work.Push(unary.Operand);
+                    break;
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>The smallest structural budget a simplification of <paramref name="source"/> fits in (bisection of the public limit).</summary>
+    /// <param name="source">The source.</param>
+    /// <returns>The minimal structural budget.</returns>
+    private static long MinimalStructuralBudget(Expression source)
+    {
+        long low = 1, high = 1L << 26;
+        while (low < high)
+        {
+            long middle = (low + high) / 2;
+            try
+            {
+                new ExpressionSimplifier(ExpressionResourceLimits.Unlimited with { MaxStructuralVisits = middle }).Simplify(source);
+                high = middle;
+            }
+            catch (ExpressionResourceLimitException)
+            {
+                low = middle + 1;
+            }
+        }
+
+        return low;
+    }
+
+    /// <summary>
+    /// The leaf bound: a chain of <see cref="ExpressionSimplifier.MultiplicativeChainMaxLeaves"/> leaves is normalized (its two
+    /// distant <c>x</c> merged), one more leaf keeps the level by level treatment (the two <c>x</c> stay apart).
+    /// </summary>
+    [TestMethod]
+    public void LeafBound_IsExact()
+    {
+        int bound = ExpressionSimplifier.MultiplicativeChainMaxLeaves;
+        RunOnThread(() =>
+        {
+            Assert.AreEqual(2, PowerOfX(new ExpressionSimplifier(ExpressionResourceLimits.Unlimited).Simplify(Comb(bound - 2))), "at the bound: merged");
+            Assert.AreEqual(0, PowerOfX(new ExpressionSimplifier(ExpressionResourceLimits.Unlimited).Simplify(Comb(bound - 1))), "above the bound: kept");
+        }, 16 * 1024 * 1024, Timeout);
+    }
+
+    /// <summary>
+    /// A refused chain is walked once: its cause (a call at the bottom of a comb, or above the bound) is recorded on the path of
+    /// every multiplicative node that contains it, so the nodes the level by level treatment offers afterwards are refused by one
+    /// lookup. The minimal structural budget grows linearly with the length of the comb (twice the length: at most 2.6 times the
+    /// budget), where re-walking every level would be quadratic.
+    /// </summary>
+    [TestMethod]
+    public void RefusedChains_AreWalkedOnce()
+    {
+        Expression call = Expression.Call(typeof(Math).GetMethod(nameof(Math.Sin), [typeof(double)])!, Y);
+        static Expression BottomCall(Expression call, int count)
+        {
+            Expression product = Expression.Multiply(call, X);
+            for (int index = 0; index < count; index++) product = Expression.Multiply(product, Expression.Parameter(typeof(double), "p" + index));
+            return Expression.Multiply(product, X);
+        }
+
+        RunOnThread(() =>
+        {
+            foreach (Func<int, Expression> shape in new Func<int, Expression>[] { n => BottomCall(call, n), n => Comb(n, call), n => Comb(n) })
+            {
+                long small = MinimalStructuralBudget(shape(400)), large = MinimalStructuralBudget(shape(800));
+                Assert.IsTrue(large <= small * 26 / 10, $"400: {small} visits, 800: {large}");
+            }
+
+            long sizeSmall = MinimalStructuralBudget(Comb(1500)), sizeLarge = MinimalStructuralBudget(Comb(3000));
+            Assert.IsTrue(sizeLarge <= sizeSmall * 26 / 10, $"1500: {sizeSmall} visits, 3000: {sizeLarge}");
+        }, 16 * 1024 * 1024, Timeout);
+    }
+
+    /// <summary>
+    /// A DAG of squared products (<c>s(k+1) = s(k) * s(k)</c>): below the leaf bound every path is counted (x and y keep their
+    /// multiplicity, <c>2 ** k</c>); above it, the walk stops at the bound and records the shared nodes proven too large, so the
+    /// admission costs a number of visits independent of the number of paths, and the simplification ends with the historical
+    /// result or a controlled refusal under the default limits.
+    /// </summary>
+    [TestMethod]
+    public void SharedProducts_AreBounded()
+    {
+        static Expression Squares(int levels)
+        {
+            Expression node = Expression.Multiply(X, Y);
+            for (int level = 0; level < levels; level++) node = Expression.Multiply(node, node);
+            return node;
+        }
+
+        Expression small = new ExpressionSimplifier().Simplify(Squares(8));
+        Assert.AreEqual("(x ** 256) * (y ** 256)", Text(small));
+
+        RunOnThread(() =>
+        {
+            foreach (int levels in new[] { 9, 12, 20, 40 })
+            {
+                try
+                {
+                    Assert.IsNotNull(new ExpressionSimplifier().Simplify(Squares(levels)));
+                }
+                catch (ExpressionResourceLimitException)
+                {
+                }
+            }
+        }, SmallStack, Timeout);
+    }
+
+    /// <summary>
+    /// The exponents stay exact integers: a power beyond <c>2 ** 53</c>, or nested powers whose product exceeds it, keep the historical
+    /// treatment, and a deep tower of squared products ends with a result or a controlled refusal on a small stack.
+    /// </summary>
+    [TestMethod]
+    public void Exponents_AreBounded()
+    {
+        Expression beyond = Expression.Multiply(X, Expression.Power(X, Expression.Constant(9007199254740994.0)));
+        Expression nested = Expression.Multiply(X, Expression.Power(Expression.Power(Expression.Multiply(X, Y), Expression.Constant(1073741824.0)), Expression.Constant(1073741824.0)));
+        foreach (Expression source in new[] { beyond, nested })
+        {
+            Expression simplified = new ExpressionSimplifier().Simplify(source);
+            ExpressionSimplifier.MultiplicativeFlattenDisabled = true;
+            try
+            {
+                Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(new ExpressionSimplifier().Simplify(source), simplified), Text(simplified));
+            }
+            finally
+            {
+                ExpressionSimplifier.MultiplicativeFlattenDisabled = false;
+            }
+        }
+
+        Expression tower = Expression.Multiply(X, Y);
+        for (int level = 0; level < 3_000; level++) tower = Expression.Power(Expression.Multiply(tower, X), Expression.Constant(2.0));
+        RunOnThread(() =>
+        {
+            try
+            {
+                Assert.IsNotNull(new ExpressionSimplifier(ExpressionResourceLimits.Unlimited).Simplify(tower));
+            }
+            catch (ExpressionResourceLimitException)
+            {
+            }
+            catch (InsufficientExecutionStackException)
+            {
+            }
+        }, SmallStack, Timeout);
+    }
+
+    /// <summary>
+    /// A refusal raised inside the multiplicative admission or the normalization (structural or transformation budget) is the
+    /// controlled refusal and leaves nothing behind: no refused chain state, no open operation, and the next simplification on the
+    /// thread gives the result of a fresh one.
+    /// </summary>
+    [TestMethod]
+    public void BudgetRefusals_LeaveNothingBehind()
+    {
+        Expression source = Expression.Add(
+            Expression.Multiply(Expression.Power(Expression.Multiply(X, Y), Expression.Constant(2.0)), Expression.Divide(X, Y)),
+            Expression.Multiply(Expression.Multiply(X, Expression.Call(typeof(Math).GetMethod(nameof(Math.Sin), [typeof(double)])!, Y)), X));
+        string expected = Text(new ExpressionSimplifier().Simplify(source));
+        foreach (bool structural in new[] { true, false })
+        {
+            int refusals = 0;
+            for (long budget = 1; budget < 2_000; budget++)
+            {
+                ExpressionResourceLimits limits = structural
+                    ? ExpressionResourceLimits.Default with { MaxStructuralVisits = budget }
+                    : ExpressionResourceLimits.Default with { MaxTransformVisits = budget };
+                try
+                {
+                    Assert.AreEqual(expected, Text(new ExpressionSimplifier(limits).Simplify(source)), $"budget {budget}: partial result");
+                    break;
+                }
+                catch (ExpressionResourceLimitException)
+                {
+                    refusals++;
+                    Assert.IsFalse(ExpressionTransformer.WithinRefusedChain, "a refusal leaves the refused chain state cleared");
+                    Assert.AreEqual(0, ExpressionResourceBudget.OperationDepth);
+                    Assert.AreEqual(expected, Text(new ExpressionSimplifier().Simplify(source)), $"after a refusal at {budget}");
+                }
+            }
+
+            Assert.IsTrue(refusals > 0, structural ? "structural budget never refused" : "transformation budget never refused");
+        }
+    }
+
+    /// <summary>Concurrent simplifications of normalized chains on one shared instance and on fresh instances agree with a sequential one.</summary>
+    [TestMethod]
+    public void ConcurrentSimplifications_Agree()
+    {
+        Expression[] sources = Enumerable.Range(1, 16).Select(n => Comb(n, Expression.Power(Expression.Multiply(X, Y), Expression.Constant(n)))).ToArray();
+        string[] expected = sources.Select(source => Text(new ExpressionSimplifier().Simplify(source))).ToArray();
+        var shared = new ExpressionSimplifier();
+        Parallel.For(0, 256, new ParallelOptions { MaxDegreeOfParallelism = 8 }, index =>
+        {
+            int i = index % sources.Length;
+            ExpressionSimplifier simplifier = index % 2 == 0 ? shared : new ExpressionSimplifier();
+            Assert.AreEqual(expected[i], Text(simplifier.Simplify(sources[i])));
+        });
+    }
+}

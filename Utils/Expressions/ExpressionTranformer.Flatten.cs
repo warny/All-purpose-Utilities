@@ -846,71 +846,135 @@ public abstract partial class ExpressionTransformer
     private static PendingChainChild _pendingChainChild;
 
     /// <summary>
-    /// Whether the innermost node being transformed on this thread is a refused chain root or a node reached from one (a
-    /// crossed operand, or a node built by one of its rules) without crossing a node of no flatten group (mission C3c): such a
-    /// root is not the boundary of its chain, so <see cref="FinishRefusedChain"/> is not called for it. Set by
-    /// <see cref="TransformRefusedChainBoundary"/>, cleared by <see cref="TransformOutsideRefusedChain"/> for the operands of
-    /// any other node (a call, a product, a lambda), and cleared by a simplifier for each operation it opens, so that a nested
-    /// operation never inherits it. Per thread, like <see cref="_pendingChainChild"/>; restored in <c>finally</c>.
+    /// The group of the refused chain the innermost node being transformed on this thread belongs to, when that node is a
+    /// refused chain root or a node reached from one (a crossed operand, or a node built by one of its rules) without crossing a
+    /// node of another group or of no group (mission C3c): such a root is not the boundary of its chain, so
+    /// <see cref="FinishRefusedChain"/> is not called for it. <see langword="null"/> outside any refused chain. Set by
+    /// <see cref="TransformRefusedChainBoundary"/>, cleared by <see cref="TransformOutsideRefusedChain"/> for any node that does
+    /// not belong to that group (a call, a lambda, a node of no group, or, since mission FLATTEN-MULT-GLOBAL, a node of another
+    /// group: a product inside a sum, a sum inside a product), and cleared by a simplifier for each operation it opens, so that a
+    /// nested operation never inherits it. Per thread, like <see cref="_pendingChainChild"/>; restored in <c>finally</c>.
     /// </summary>
+    /// <remarks>
+    /// Before mission FLATTEN-MULT-GLOBAL this was a flag: the only transformer with a boundary finishing had one group, so a node
+    /// of another group could not occur. With two groups the flag would have made the factor sums of a refused product, or the
+    /// product terms of a refused sum, look like inner nodes of the other group's chain. With a single group the state is the
+    /// flag it replaces (a non-null group is that group).
+    /// </remarks>
     [ThreadStatic]
-    private static bool _withinRefusedChain;
+    private static FlattenGroup? _refusedChainGroup;
 
     /// <summary>
-    /// Gets or sets <see cref="_withinRefusedChain"/>: the entry points of an operation save it, clear it and restore it.
+    /// Gets or sets the refused chain state of this thread (<see cref="_refusedChainGroup"/>), as an opaque value: the entry points
+    /// of an operation save it, clear it (<see langword="null"/>) and restore it; a finishing that runs levels of a refused chain
+    /// again sets it to the group of that chain (<see cref="RefusedChainStateOf"/>).
+    /// </summary>
+    internal static object? RefusedChainState
+    {
+        get => _refusedChainGroup;
+        set => _refusedChainGroup = (FlattenGroup?)value;
+    }
+
+    /// <summary>
+    /// A group of no plan, the state <see cref="WithinRefusedChain"/> installs when it is set without a chain: every real group
+    /// differs from it, so every chain root met under it is the boundary of its own chain.
+    /// </summary>
+    private static readonly FlattenGroup UnknownRefusedChainGroup = new(-1, ExpressionType.Extension, null, [], [], []);
+
+    /// <summary>
+    /// Gets whether a refused chain is being transformed on this thread (<see cref="_refusedChainGroup"/> is set), or sets that
+    /// state without naming a chain (<see langword="true"/> installs a group of no plan) or clears it: the flag of mission C3c,
+    /// kept for the tests that check its restoration. The engine and the simplifier use <see cref="RefusedChainState"/>.
     /// </summary>
     internal static bool WithinRefusedChain
     {
-        get => _withinRefusedChain;
-        set => _withinRefusedChain = value;
+        get => _refusedChainGroup is not null;
+        set => _refusedChainGroup = value ? _refusedChainGroup ?? UnknownRefusedChainGroup : null;
+    }
+
+    /// <summary>
+    /// Gets the refused chain state that marks the nodes of the chain rooted at <paramref name="node"/> as inner nodes of a
+    /// refused chain (see <see cref="RefusedChainState"/>): its group, or <see langword="null"/> when it roots no chain.
+    /// </summary>
+    /// <param name="node">The root of a chain of this transformer's plan.</param>
+    /// <returns>The state to install.</returns>
+    internal object? RefusedChainStateOf(Expression node) => FlattenGroupOf(node, out _);
+
+    /// <summary>
+    /// Extracts the chain rooted at <paramref name="node"/>, as the engine extracts it for the flatten rules of its group (the same
+    /// crossings, inversions and operand order, every occurrence of a shared node kept), for a transformer of this assembly that
+    /// must read the chain of a node it did not receive as a chain root (mission FLATTEN-MULT-GLOBAL: the base of a power). Generic:
+    /// it applies the declarations only.
+    /// </summary>
+    /// <param name="node">A node of the tree, raw or prepared.</param>
+    /// <param name="terms">The terms of the chain, in operand order; empty when <paramref name="node"/> roots no chain.</param>
+    /// <returns><see langword="true"/> when <paramref name="node"/> roots a chain of a group of the plan.</returns>
+    /// <exception cref="ExpressionResourceLimitException">The structural budget is exhausted (one visit per node examined).</exception>
+    internal bool TryExtractFlattenedChain(Expression node, out FlattenedTerm[] terms)
+    {
+        if (FlattenGroupOf(node, out FlattenOperator? root) is not FlattenGroup group)
+        {
+            terms = [];
+            return false;
+        }
+
+        terms = FlattenedChain.Extract(this, node, root!, group, keepProvenance: false).Terms;
+        return true;
     }
 
     /// <summary>
     /// Transforms the refused root <paramref name="e"/> of a chain that no node of its group is transforming: historically,
-    /// with <see cref="_withinRefusedChain"/> set, so that its crossed operands and the nodes its rules build are not boundaries,
-    /// then <see cref="FinishRefusedChain"/> on its result.
+    /// with <see cref="_refusedChainGroup"/> set to its group, so that its crossed operands and the nodes its rules build are not
+    /// boundaries, then <see cref="FinishRefusedChain"/> on its result.
     /// </summary>
     /// <param name="e">The refused root.</param>
+    /// <param name="group">The group of its chain.</param>
     /// <param name="trace">The tracing state of the operation, or <see langword="null"/>.</param>
     /// <param name="prepared">The node rebuilt by the traversal.</param>
     /// <param name="boundary">Whether the node was a transformation boundary.</param>
     /// <returns>The result of the root.</returns>
-    private Expression TransformRefusedChainBoundary(Expression e, ExpressionTraceSession? trace, out Expression prepared, out bool boundary)
+    private Expression TransformRefusedChainBoundary(Expression e, FlattenGroup group, ExpressionTraceSession? trace, out Expression prepared, out bool boundary)
     {
         Expression result;
-        _withinRefusedChain = true;
+        FlattenGroup? previous = _refusedChainGroup;
+        _refusedChainGroup = group;
         try
         {
             result = TransformHistorically(e, trace, out prepared, out boundary);
         }
         finally
         {
-            _withinRefusedChain = false;
+            _refusedChainGroup = previous;
         }
 
         return FinishRefusedChain(e, result);
     }
 
     /// <summary>
-    /// Transforms a node of no flatten group reached inside a refused chain (a term, or a node a rule built): historically,
-    /// with <see cref="_withinRefusedChain"/> cleared, so that a chain below it (an argument, a factor) is the boundary of its
-    /// own chain.
+    /// Transforms a node reached inside a refused chain that does not belong to that chain's group (a term of no group, a node a
+    /// rule built, or the root of a chain of another group): with <see cref="_refusedChainGroup"/> cleared, so that a chain at or
+    /// below it (an argument, a factor) is the boundary of its own chain.
     /// </summary>
     /// <param name="e">The node.</param>
+    /// <param name="group">The group of the chain <paramref name="e"/> roots, or <see langword="null"/> for a node of no group.</param>
+    /// <param name="root">The descriptor of <paramref name="e"/> when <paramref name="group"/> is set.</param>
     /// <param name="trace">The tracing state of the operation, or <see langword="null"/>.</param>
     /// <param name="prepared">The node rebuilt by the traversal.</param>
     /// <param name="boundary">Whether the node was a transformation boundary.</param>
     /// <returns>The result of the node.</returns>
-    private Expression TransformOutsideRefusedChain(Expression e, ExpressionTraceSession? trace, out Expression prepared, out bool boundary)
+    private Expression TransformOutsideRefusedChain(Expression e, FlattenGroup? group, FlattenOperator? root, ExpressionTraceSession? trace, out Expression prepared, out bool boundary)
     {
-        _withinRefusedChain = false;
+        FlattenGroup? previous = _refusedChainGroup;
+        _refusedChainGroup = null;
         try
         {
-            return TransformHistorically(e, trace, out prepared, out boundary);
+            return group is null
+                ? TransformHistorically(e, trace, out prepared, out boundary)
+                : TransformChainRoot(e, group, root!, trace, out prepared, out boundary);
         }
         finally
         {
-            _withinRefusedChain = true;
+            _refusedChainGroup = previous;
         }
     }
 
@@ -956,11 +1020,33 @@ public abstract partial class ExpressionTransformer
         if (FlattenGroupOf(e, out FlattenOperator? root) is not FlattenGroup group)
         {
             // Mission C3c: a chain below this node is the boundary of its own chain (one thread-static read otherwise).
-            return _withinRefusedChain
-                ? TransformOutsideRefusedChain(e, trace, out prepared, out boundary)
+            return _refusedChainGroup is not null
+                ? TransformOutsideRefusedChain(e, null, null, trace, out prepared, out boundary)
                 : TransformHistorically(e, trace, out prepared, out boundary);
         }
 
+        // Mission FLATTEN-MULT-GLOBAL: the root of a chain of another group than the refused chain being transformed is outside it.
+        if (_refusedChainGroup is { } refusedGroup && !ReferenceEquals(refusedGroup, group))
+        {
+            return TransformOutsideRefusedChain(e, group, root, trace, out prepared, out boundary);
+        }
+
+        return TransformChainRoot(e, group, root!, trace, out prepared, out boundary);
+    }
+
+    /// <summary>
+    /// The part of <see cref="TransformWithFlatten"/> for the root of a chain of <paramref name="group"/> that continues no declined
+    /// chain: the admission, the extraction and the rules, or the historical path of a refused chain.
+    /// </summary>
+    /// <param name="e">The root.</param>
+    /// <param name="group">Its group.</param>
+    /// <param name="root">Its descriptor.</param>
+    /// <param name="trace">The tracing state of the operation, or <see langword="null"/>.</param>
+    /// <param name="prepared">The node rebuilt by the traversal, or <paramref name="e"/> when a flatten rule applied.</param>
+    /// <param name="boundary">Whether the node was a transformation boundary.</param>
+    /// <returns>The result of the node.</returns>
+    private Expression TransformChainRoot(Expression e, FlattenGroup group, FlattenOperator root, ExpressionTraceSession? trace, out Expression prepared, out bool boundary)
+    {
         // The admission of the chain, on the raw root: by default the effect gate (inert operands make the whole chain inert);
         // a transformer of this assembly may decide by itself which chains its rules treat (see FlattenAdmission). Flatten
         // rules are never audited, so a refusal leaves the node to the historical path (where audited signature rules may
@@ -974,12 +1060,12 @@ public abstract partial class ExpressionTransformer
             }
 
             // Mission C3c: the boundary of a refused chain is finished once its whole historical treatment is done.
-            return _withinRefusedChain
+            return _refusedChainGroup is not null
                 ? TransformHistorically(e, trace, out prepared, out boundary)
-                : TransformRefusedChainBoundary(e, trace, out prepared, out boundary);
+                : TransformRefusedChainBoundary(e, group, trace, out prepared, out boundary);
         }
 
-        FlattenedChain chain = FlattenedChain.Extract(this, e, root!, group, keepProvenance: false);
+        FlattenedChain chain = FlattenedChain.Extract(this, e, root, group, keepProvenance: false);
         if (trace is { Detailed: true }) trace.ChainFlattened(e);
 
         // The node is processed here: one transformation visit, before any rule runs (the historical fallback counts its own).

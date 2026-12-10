@@ -668,6 +668,14 @@ internal static class ExpressionResourceBudget
         public ExpressionNodeSet? FlattenGroupedRefusals;
 
         /// <summary>
+        /// The multiplicative nodes (<c>Multiply</c>/<c>Divide</c>) whose chain the multiplicative admission of the built-in simplifier
+        /// proved refused during the running operation chain (mission FLATTEN-MULT-GLOBAL,
+        /// <c>ExpressionSimplifier.MultiplicativeFlattenAdmission</c>): the ancestors of a refusing node, whose own walk would meet
+        /// it. The decision is a function of the immutable node alone. Same lifetime as <see cref="FlattenRefusals"/>.
+        /// </summary>
+        public ExpressionNodeSet? FlattenMultiplicativeRefusals;
+
+        /// <summary>
         /// The root of the spine chain the admission of the running operation admitted last, which the flatten rule invoked right
         /// after it on the same root consumes (mission C3b, <c>ExpressionSimplifier.IsSpineChain</c>). It belongs to one public
         /// operation: <see cref="Enter"/> detaches it, so a nested operation neither reads nor consumes its caller's root, and
@@ -885,6 +893,7 @@ internal static class ExpressionResourceBudget
                 FlattenAnchoredRefusals = null;
                 FlattenSpineRefusals = null;
                 FlattenGroupedRefusals = null;
+                FlattenMultiplicativeRefusals = null;
                 SimplificationMetadata = null;
                 AdmittedSpineRoot = null;
                 AdmittedFactorableRoot = null;

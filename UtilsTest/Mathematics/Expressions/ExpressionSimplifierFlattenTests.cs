@@ -456,7 +456,25 @@ public class ExpressionSimplifierFlattenTests
             ("uint: u2 + u1/u0", Add(U[2], Expression.Divide(U[1], U[0]))),
         };
 
-        foreach ((string label, Expression source) in cases) AssertDeclined(label, source);
+        // Mission FLATTEN-MULT-GLOBAL (docs/expressions/SimplifierFlatten.md §37): the quotient a/a is a multiplicative chain whose two
+        // occurrences of a cancel, so a/a + b differs from the level by level result of a derived simplifier (which has no
+        // multiplicative group); with the global multiplicative normalization switched off it is declined as before.
+        ExpressionSimplifier.MultiplicativeFlattenDisabled = true;
+        try
+        {
+            foreach ((string label, Expression source) in cases) AssertDeclined(label, source);
+        }
+        finally
+        {
+            ExpressionSimplifier.MultiplicativeFlattenDisabled = false;
+        }
+
+        foreach ((string label, Expression source) in cases)
+        {
+            if (label != "a/a + b") AssertDeclined(label, source);
+        }
+
+        Assert.AreEqual("1 + d1", ExpressionTraceFormatter.Format(new ExpressionSimplifier().Simplify(Add(Q(0, 0), D[1]))));
     }
 
     /// <summary>A user division operator.</summary>

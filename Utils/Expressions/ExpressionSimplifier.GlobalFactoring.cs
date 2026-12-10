@@ -1263,6 +1263,10 @@ public partial class ExpressionSimplifier
     {
         if (GetType() != typeof(ExpressionSimplifier) || t_factorableChainsDisabled || t_refusedChainFinishingDisabled || ExpressionResourceBudget.ActiveSession is null) return result;
 
+        // Mission FLATTEN-MULT-GLOBAL: a refused multiplicative chain is a boundary too, but the finishing is that of additive chains
+        // (the only refused roots it was ever called for).
+        if (AsCrossedAdditiveNode(root) is null) return result;
+
         FlattenAdmissionStatistics? statistics = t_admissionStatistics;
         for (int round = 0; ; round++)
         {
@@ -1397,15 +1401,15 @@ public partial class ExpressionSimplifier
             statistics.SuffixPrefixLevels += start;
         }
 
-        bool callerWithinRefusedChain = WithinRefusedChain;
-        WithinRefusedChain = true;
+        object? callerRefusedChain = RefusedChainState;
+        RefusedChainState = RefusedChainStateOf(chain);
         try
         {
             return RunPrefixLevels(spine, start, factored, dispatcher);
         }
         finally
         {
-            WithinRefusedChain = callerWithinRefusedChain;
+            RefusedChainState = callerRefusedChain;
         }
     }
 

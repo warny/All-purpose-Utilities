@@ -262,9 +262,23 @@ public class ExpressionSimplifierFactoringSignConsistencyTests
     {
         ParameterExpression w = Expression.Parameter(typeof(double), "w");
         Expression source = Add(Mul(Expression.Divide(Y, Y), w), Mul(Add(Y, Add(Mul(B, Z), Mul(K(11), X))), w));
-        Expression once = S(source);
-        Assert.AreEqual("w * (y + ((y / y) + ((11 * x) + (b * z))))", Text(once));
-        Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(once, S(once)));
+
+        // Mission FLATTEN-MULT-GLOBAL (§37): y / y cancels into 1 before the factoring; the quotient term of the K mechanism is checked
+        // on the engine of #739, the global multiplicative normalization switched off.
+        Expression normalized = S(source);
+        Assert.AreEqual("w * (1 + (y + ((11 * x) + (b * z))))", Text(normalized));
+        Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(normalized, S(normalized)));
+        ExpressionSimplifier.MultiplicativeFlattenDisabled = true;
+        try
+        {
+            Expression once = S(source);
+            Assert.AreEqual("w * (y + ((y / y) + ((11 * x) + (b * z))))", Text(once));
+            Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(once, S(once)));
+        }
+        finally
+        {
+            ExpressionSimplifier.MultiplicativeFlattenDisabled = false;
+        }
     }
 
     /// <summary>
