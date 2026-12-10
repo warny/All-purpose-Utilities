@@ -113,6 +113,31 @@ public partial class ExpressionSimplifier
         return true;
     }
 
+    /// <summary>
+    /// Whether the monomial <paramref name="term"/> holds an integer power of a parameter the factoring indexes under its base
+    /// (<see cref="TryGetIndexedPower"/>): the power itself, or a factor of an ordinary product, its right spine walked up to
+    /// <see cref="EqualBaseMergeMaxFactors"/> factors (a canonical product is right-associated).
+    /// </summary>
+    /// <param name="term">A prepared monomial.</param>
+    /// <returns><see langword="true"/> when it holds such a power.</returns>
+    private static bool HoldsIndexedPower(Expression term)
+    {
+        Expression current = term;
+        for (int factors = 0; factors < EqualBaseMergeMaxFactors; factors++)
+        {
+            if (current is BinaryExpression { NodeType: ExpressionType.Multiply } product && IsOrdinaryBinaryArithmetic(product))
+            {
+                if (TryGetIndexedPower(product.Left, out _, out _)) return true;
+                current = product.Right;
+                continue;
+            }
+
+            return TryGetIndexedPower(current, out _, out _);
+        }
+
+        return false;
+    }
+
     /// <summary>The factor <c>parameter ** exponent</c> of a normal form: the parameter itself for <c>1</c>.</summary>
     /// <param name="parameter">The parameter.</param>
     /// <param name="exponent">A positive exponent.</param>

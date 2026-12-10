@@ -2375,6 +2375,15 @@ namespace Utils.Mathematics.Expressions
             // A coefficient of parameters and constants only has no common factor to find: only its monomials are merged.
             AdditiveFactoring factoring = added && hasProducts ? AdditiveFactoring.CommonFactors : AdditiveFactoring.Monomials;
 
+            // Mission FLATTEN-MULT-GLOBAL (I3, §37.10): a coefficient of two monomials holding an integer power of a parameter may share
+            // that base (x ** 2 - x), which the global factoring of the next call factored: it is factored here, as the next call did.
+            if (factoring == AdditiveFactoring.Monomials && !t_powerFactoringDisabled
+                && !IsOrdinaryAdditiveNode(leftCoefficient) && !IsOrdinaryAdditiveNode(rightCoefficient)
+                && (HoldsIndexedPower(leftCoefficient) || HoldsIndexedPower(rightCoefficient)))
+            {
+                factoring = AdditiveFactoring.CommonFactors;
+            }
+
             var terms = new List<(Expression Term, bool IsNegative)>(4);
             CollectAdditiveTerms(terms, leftCoefficient, false);
             CollectAdditiveTerms(terms, rightCoefficient, nodeType == ExpressionType.Subtract);
@@ -2401,7 +2410,8 @@ namespace Utils.Mathematics.Expressions
                     terms[index] = (negated, false);
                 }
 
-                return BuildNegation(CanonicalizeAdditiveTerms(terms, type, recordMetadata: false));
+                // The factoring of a subtracted coefficient stays the monomials one, but for a power the next call factored (I3).
+                return BuildNegation(CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, added ? AdditiveFactoring.Monomials : factoring));
             }
 
             return CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, factoring);

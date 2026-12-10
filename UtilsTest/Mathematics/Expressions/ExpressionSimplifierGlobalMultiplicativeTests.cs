@@ -445,6 +445,34 @@ public class ExpressionSimplifierGlobalMultiplicativeTests
         }
     }
 
+    // ---------------------------------------------------------------- I: global factoring of powers
+
+    /// <summary>
+    /// I2 and I3 (§37.10): an integer power of a parameter is a multiplicity of its base for the factoring, whether the sum is factored
+    /// as a whole chain or by the binary rule of a level (gen#3062: the factored coefficient <c>x ** 2 - x</c> of
+    /// <c>2 * x ** 2 - 2 * x</c> took a second call), each in one call; <see cref="ExpressionSimplifier.PowerFactoringDisabled"/> gives
+    /// the previous forms.
+    /// </summary>
+    [TestMethod]
+    public void PowerFactoring_IsConsistentLevelByLevelAndGlobally()
+    {
+        AssertNormalized(Add(Pow(Mul(A, B), 2), Mul(A, C)), "a * (c + (a * (b ** 2)))");
+        AssertNormalized(Add(Pow(A, 3), Pow(A, 2)), "(1 + a) * (a ** 2)");
+        AssertNormalized(Add(Mul(Pow(A, 4), B), Mul(Pow(A, 2), C)), "(c + (b * (a ** 2))) * (a ** 2)");
+        AssertNormalized(Expression.Subtract(Mul(Div(X, Div(K(1), X)), K(2)), Mul(X, K(2))), "2 * (x * (-1 + x))");
+        AssertNormalized(Expression.Subtract(Mul(K(2), Pow(X, 2)), Mul(K(2), X)), "x * (-2 + (2 * x))");
+
+        ExpressionSimplifier.PowerFactoringDisabled = true;
+        try
+        {
+            Assert.AreEqual("(a ** 2) + (a ** 3)", Text(S(Add(Pow(A, 3), Pow(A, 2)))));
+        }
+        finally
+        {
+            ExpressionSimplifier.PowerFactoringDisabled = false;
+        }
+    }
+
     // ---------------------------------------------------------------- 16.4: adversarial numeric cases
 
     /// <summary>
