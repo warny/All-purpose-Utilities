@@ -365,6 +365,14 @@ public partial class ExpressionSimplifier
     /// <param name="exponent">The exponent the tree is raised to.</param>
     /// <param name="session">The session whose table receives the known refusals, or <see langword="null"/> to record nothing.</param>
     /// <param name="statistics">The opt-in counters of the thread, or <see langword="null"/>.</param>
+    /// <param name="allowAtomic">
+    /// Whether inert factors of another shape are kept as atomic factors (a prepared tree, B4); <see langword="false"/> for the raw
+    /// admission, which refuses them.
+    /// </param>
+    /// <param name="maxLeaves">
+    /// The leaf bound of the walk: <see cref="MultiplicativeChainMaxLeaves"/>, or <see cref="MultiplicativeInnerChainMaxLeaves"/> for an
+    /// inner node of a refused chain (a size refusal under that reduced bound records nothing).
+    /// </param>
     /// <returns>
     /// <see cref="MultiplicativeWalk.Admitted"/> when the tree is admissible and its normal form does global work (a parameter
     /// occurs twice, or a power has a composite base or an exponent other than an integer of at least <c>2</c>);
