@@ -345,11 +345,17 @@ public class ExpressionTransformerSubFlattenCacheTests
             Assert.IsTrue(p.ProductsRetained);
             first = Render(p.Extract(product)!);
             second = Render(p.Extract(product)!);
+
+            // A group the rule does not declare (its own additive group here) is never retained.
+            Expression sum = Expression.Add(A, Expression.Add(B, C));
+            p.Extract(sum);
+            p.Extract(sum);
         };
         FlattenCacheStatistics withCache = Count(() => caching.Transform(sum));
         Assert.AreEqual(first, second);
         Assert.AreEqual("Multiply:a Multiply:b Multiply:c", first);
         Assert.AreEqual(1, withCache.CacheHits, "the second extraction is reused");
+        Assert.AreEqual(2, withCache.CacheRequests, "only the declared group goes through the cache");
         Assert.AreEqual(1, withCache.CacheStores);
         Assert.IsTrue(caching.RetainedInProducts.Count > 0 && caching.RetainedInProducts.All(static retained => !retained), "outside the rule, nothing is retained");
 
@@ -533,15 +539,38 @@ public class ExpressionTransformerSubFlattenCacheTests
         Expression sum = Expression.Add(product, C);
         var outer = new Caching();
         bool innerSaw = true, outerAfter = false;
+        long innerHits = -1;
         outer.InsideSum = (p, _) =>
         {
             p.Extract(product);
             var inner = new NotCaching { InsideSum = (q, _) => innerSaw = q.ProductsRetained };
             ExpressionResourceBudget.Run(ExpressionResourceLimits.Default, inner, sum, null, (inner, sum), static state => state.inner.Transform(state.sum));
+
+            // An independent operation of the same plan creates a cache of its own: the caller's entry is not found there.
+            var twin = new Caching
+            {
+                InsideSum = (q, _) =>
+                {
+                    var statistics = new FlattenCacheStatistics();
+                    ExpressionTransformer.CacheStatistics = statistics;
+                    try
+                    {
+                        q.Extract(product);
+                    }
+                    finally
+                    {
+                        ExpressionTransformer.CacheStatistics = null;
+                    }
+
+                    innerHits = statistics.CacheHits;
+                },
+            };
+            ExpressionResourceBudget.Run(ExpressionResourceLimits.Default, twin, sum, null, (twin, sum), static state => state.twin.Transform(state.sum));
             outerAfter = p.ProductsRetained;
         };
         outer.Transform(sum);
         Assert.IsFalse(innerSaw, "an independent operation never reads its caller's cache");
+        Assert.AreEqual(0, innerHits, "an independent operation of the same plan starts with an empty cache");
         Assert.IsTrue(outerAfter, "the caller's scope survives the nested operation");
 
         var throwing = new Caching { InsideSum = static (_, _) => throw new InvalidProgramException("inside the rule") };
