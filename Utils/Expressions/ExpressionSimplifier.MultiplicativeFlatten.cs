@@ -224,7 +224,9 @@ public partial class ExpressionSimplifier
         bool quotient = false;
         foreach (Expression factor in factors)
         {
-            quotient |= factor is BinaryExpression { NodeType: ExpressionType.Divide } divide && ReferenceEquals(divide.Type, typeof(double)) && IsCrossedMultiplicativeNode(divide);
+            Expression bare = factor is UnaryExpression { NodeType: ExpressionType.Negate, Operand: BinaryExpression { NodeType: ExpressionType.Divide } negated } negation
+                && IsOrdinaryUnaryNegate(negation) ? negated : factor;
+            quotient |= bare is BinaryExpression { NodeType: ExpressionType.Divide } divide && ReferenceEquals(divide.Type, typeof(double)) && IsCrossedMultiplicativeNode(divide);
         }
 
         if (!quotient) return null;
@@ -238,6 +240,24 @@ public partial class ExpressionSimplifier
 
         var form = new MultiplicativeNormalForm();
         if (!AccumulateMultiplicativeFactor(product, 1, form, prepared: true) || !MergeAtomicFactors(form)) return null;
+        return BuildMultiplicativeNormalForm(form);
+    }
+
+    /// <summary>
+    /// The normal form of <paramref name="tree"/>, a prepared <see cref="double"/> product or quotient built by a rule (mission
+    /// FLATTEN-SUBCACHE): the form the next call's multiplicative chain gives it, when it is admissible (the admission's walk on prepared
+    /// leaves, no user code reachable); nothing is prepared again.
+    /// </summary>
+    /// <param name="tree">The prepared tree.</param>
+    /// <returns>The normal form, or <see langword="null"/> when the tree is not an admissible chain or its analysis declines.</returns>
+    private Expression? TryNormalizeMultiplicativeTree(Expression tree)
+    {
+        if (t_multiplicativeFlattenDisabled || !ReferenceEquals(tree.Type, typeof(double)) || !IsCompositeMultiplicativeFactor(tree)) return null;
+        if (WalkMultiplicativeTree(tree, 1, null, null, MultiplicativeChainMaxLeaves, prepared: true, out _) == MultiplicativeWalk.Refused) return null;
+        if (ExpressionResourceBudget.UserCodeReachable) return null;
+
+        var form = new MultiplicativeNormalForm();
+        if (!AccumulateMultiplicativeFactor(tree, 1, form, prepared: true) || !MergeAtomicFactors(form) || form.HoldsSpecialConstant) return null;
         return BuildMultiplicativeNormalForm(form);
     }
 
@@ -1253,6 +1273,7 @@ public partial class ExpressionSimplifier
     /// </remarks>
     private Expression? BuildMultiplicativeNormalForm(MultiplicativeNormalForm form)
     {
+        MergeParameterPowers(form);
         double direct = form.DirectCoefficient;
         double inverse = form.InverseCoefficient;
         if (double.IsNaN(direct) || direct == 0 || double.IsNaN(inverse) || inverse == 0) return null;
@@ -1304,6 +1325,36 @@ public partial class ExpressionSimplifier
         Expression result = denominator.Count == 0 ? dividend : Expression.Divide(dividend, BuildCanonicalProduct(denominator, record: false));
         if (outerCoefficient) result = Expression.Multiply(Expression.Constant(direct), result);
         return negated ? BuildOrientedNegation(result) : result;
+    }
+
+    /// <summary>
+    /// Mission FLATTEN-SUBCACHE (multi-pass gen#1554, nested#2106): an atomic power <c>p ** e</c> of a parameter <c>p</c> the chain also
+    /// holds as <c>p ** k</c> on the same side, its exponent <c>e</c> symbolic, fractional or beyond <see cref="MultiplicativeMaxExponent"/>
+    /// (so never merged by the analysis), is merged as the next call's binary rule merged the two adjacent factors
+    /// (<see cref="MultiplicationOfEqualsElements(BinaryExpression, Expression, Expression)"/>: <c>p ** (k + e)</c>, the exponent sum and the
+    /// power finished by the rules from their prepared operands, never prepared again). Only an atomic power of exponent <c>1</c> in the
+    /// numerator and a parameter of the numerator alone are merged; the quotients keep their factors apart, as the binary rules did.
+    /// </summary>
+    /// <param name="form">The analyzed chain.</param>
+    private void MergeParameterPowers(MultiplicativeNormalForm form)
+    {
+        if (form.Atomics.Count == 0 || form.Bases.Count == 0 || !StabilizesRebuiltForms) return;
+        for (int i = 0; i < form.Atomics.Count; i++)
+        {
+            (Expression factor, long up, long down) = form.Atomics[i];
+            if (up != 1 || down != 0) continue;
+            if (factor is not BinaryExpression { NodeType: ExpressionType.Power, Left: ParameterExpression parameter } power
+                || !ReferenceEquals(power.Type, typeof(double)) || !IsOrdinaryBinaryArithmetic(power)) continue;
+            if (!form.Index.TryGetValue(parameter, out int slot)) continue;
+            long exponent = form.DirectExponents[slot];
+            if (exponent <= 0 || form.InverseExponents[slot] != 0) continue;
+
+            BinaryExpression sum = Expression.Add(Expression.Constant((double)exponent), power.Right);
+            Expression merged = TransformCoreWithPreparedOperands(sum, sum.Left, power.Right);
+            BinaryExpression raised = Expression.Power(parameter, merged);
+            form.Atomics[i] = (TransformCoreWithPreparedOperands(raised, parameter, merged), 1, 0);
+            form.DirectExponents[slot] = 0;
+        }
     }
 
     /// <summary>The exponents of a factor in the numerator and the denominator: their net when the occurrences cancel (§37.9).</summary>

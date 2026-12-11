@@ -2307,11 +2307,16 @@ namespace Utils.Mathematics.Expressions
             }
 
             BinaryExpression product = Expression.Multiply(coefficient, factor);
-            return coefficient is ConstantExpression constant
+            if (coefficient is ConstantExpression constant
                 && (NumericValueEquals(constant.Value, 0) || NumericValueEquals(constant.Value, 1) || NumericValueEquals(constant.Value, -1))
-                && MultiplicationWithZeroOrOne(product, constant, factor) is Expression identity
-                ? identity
-                : product;
+                && MultiplicationWithZeroOrOne(product, constant, factor) is Expression identity)
+            {
+                return identity;
+            }
+
+            // Mission FLATTEN-SUBCACHE (multi-pass nested#2638): a constant times a quotient (t + t gave 2 * (1 / (x ** 2))) is the normal
+            // form the next call's multiplicative chain gives it (2 / (x ** 2)), as BuildCanonicalProduct gives it to the other products.
+            return StabilizesRebuiltForms && TryNormalizeProductOfQuotients([coefficient, factor]) is { } normalized ? normalized : product;
         }
 
         /// <summary>
@@ -2418,6 +2423,15 @@ namespace Utils.Mathematics.Expressions
             var terms = new List<(Expression Term, bool IsNegative)>(4);
             CollectAdditiveTerms(terms, leftCoefficient, false);
             CollectAdditiveTerms(terms, rightCoefficient, nodeType == ExpressionType.Subtract);
+
+            // Mission FLATTEN-SUBCACHE (multi-pass nested#3519): a small coefficient whose terms hold an integer power of a parameter or an
+            // expandable quotient (2.5 + y + (y ** 2) / x) is factored as the global factoring of the next call factored it, whatever the
+            // shape of the two coefficients; past the bound of the K finishing it keeps the monomials, as before.
+            if (factoring == AdditiveFactoring.Monomials && !t_powerFactoringDisabled && !t_multiplicativeFlattenDisabled
+                && terms.Count <= FinishedCoefficientTerms && terms.Exists(static term => HoldsIndexedPower(term.Term) || HoldsExpandableQuotient(term.Term)))
+            {
+                factoring = AdditiveFactoring.CommonFactors;
+            }
 
             // A coefficient whose terms are all subtracted, a negative constant counting as one, is negated as a whole, the sign
             // the levels and the global factoring give such a group (-2*d - x*d gives -(d * (2 + x)), not d * (-2 + (0 - x))).
@@ -2841,7 +2855,11 @@ namespace Utils.Mathematics.Expressions
         private Expression FinishDivision(Expression dividend, Expression divisor)
         {
             BinaryExpression division = Expression.Divide(dividend, divisor);
-            return FinishesRebuilt(dividend, divisor) ? TransformCoreWithPreparedOperands(division, dividend, divisor) : division;
+            if (!FinishesRebuilt(dividend, divisor)) return division;
+
+            // Mission FLATTEN-SUBCACHE (multi-pass nested#2498): a division of products and quotients (the reciprocal of a distributed
+            // power) is the normal form the next call's multiplicative chain gives it; otherwise the rules finish it as before.
+            return TryNormalizeMultiplicativeTree(division) ?? TransformCoreWithPreparedOperands(division, dividend, divisor);
         }
 
         /// <summary>

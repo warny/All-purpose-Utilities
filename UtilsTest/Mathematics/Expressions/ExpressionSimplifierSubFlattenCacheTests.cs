@@ -272,4 +272,45 @@ public class ExpressionSimplifierSubFlattenCacheTests
             Expression actual = new ExpressionSimplifier().Simplify(guarded);
             Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(historical, actual), $"{Text(product)}: {Text(actual)} against {Text(historical)}");
         }
+    }
+
+    /// <summary>The power <c>left ** right</c> of two expressions.</summary>
+    /// <param name="left">The base.</param>
+    /// <param name="right">The exponent.</param>
+    /// <returns>The power.</returns>
+    private static Expression Raise(Expression left, Expression right) => Expression.Power(left, right);
+
+    /// <summary>A <see cref="double"/> constant.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The constant.</returns>
+    private static ConstantExpression K(double value) => Expression.Constant(value);
+
+    /// <summary>
+    /// The multi-pass cases of the convergence corpus new against <c>master</c> after the review of #740 that this mission fixes (§38):
+    /// one call gives the fixed point the second call gave. gen#1554 and nested#2106 (an atomic power merged with its parameter base),
+    /// nested#1755 (a negated quotient factor), nested#2498 (the reciprocal of a distributed power), nested#2638 and nested#3683 (a
+    /// constant times a quotient), nested#3519 (a subtracted coefficient holding a power and a quotient).
+    /// </summary>
+    [TestMethod]
+    public void FormerMultiPassCases_TakeOneCall()
+    {
+        ParameterExpression x = X, y = Y, z = Expression.Parameter(typeof(double), "z");
+        Expression powers = Raise(K(-1), x) is var p1 ? Add(p1, Raise(x, x)) : x;
+        Expression constant = Add(Raise(K(1), K(1E300)), Raise(K(0.5), K(-1)));
+        (string Name, Expression Source, string Expected)[] cases =
+        [
+            ("gen#1554", Mul(z, Expression.Subtract(Expression.Subtract(Raise(x, x), Raise(x, x)), Raise(z, Add(K(1E300), x)))), "-(z ** (1E+300 + x))"),
+            ("nested#1755", Expression.Subtract(Mul(K(1), powers), Mul(Add(Raise(K(-2), K(0)), Raise(y, K(-1))), powers)), "-(((-1 ** x) + (x ** x)) / y)"),
+            ("nested#2106", Div(Mul(Mul(y, K(2)), K(1)), Div(K(1), Add(Raise(y, K(1E300)), Raise(y, K(1E300))))), "4 * (y ** 1E+300)"),
+            ("nested#2498", Raise(Div(Div(y, K(1)), Div(z, K(0.5))), K(-2)), "(z ** 2) / (0.25 * (y ** 2))"),
+            ("nested#2638", Add(Raise(Raise(Raise(x, K(-1)), K(1)), K(2)), Raise(Raise(Raise(x, K(-1)), K(1)), K(2))), "2 / (x ** 2)"),
+            ("nested#3519", Expression.Subtract(Mul(Expression.Subtract(Expression.Subtract(Expression.Subtract(K(-2), K(0.5)), K(0)), y), constant), Mul(Div(Div(y, K(1)), Div(x, y)), constant)), "-(3 * (2.5 + (y * (1 + (y / x)))))"),
+            ("nested#3683", Add(Raise(Div(Div(K(-1), y), z), Add(Raise(K(-2), K(1)), Raise(K(-2), K(2)))), Raise(Div(Div(K(-1), y), z), K(2))), "2 / ((y ** 2) * (z ** 2))"),
+        ];
+        foreach ((string name, Expression source, string expected) in cases)
+        {
+            Expression once = new ExpressionSimplifier().Simplify(source);
+            Assert.AreEqual(expected, Text(once), name);
+            Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(once, new ExpressionSimplifier().Simplify(once)), name + ": not a fixed point");
+        }
     }}
