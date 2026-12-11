@@ -164,4 +164,49 @@ public class ExpressionSimplifierSubFlattenCacheTests
             Assert.IsTrue(statistics.MultiplicityQueries <= statistics.MonomialAnalyses, $"{name}: {statistics.MultiplicityQueries} queries for {statistics.MonomialAnalyses} analyses");
         }
     }
-}
+
+    /// <summary>Simplifies <paramref name="source"/> and returns its admission counters.</summary>
+    /// <param name="source">The source.</param>
+    /// <param name="result">Receives the result.</param>
+    /// <returns>The counters.</returns>
+    private static FlattenAdmissionStatistics Counted(Expression source, out Expression result)
+    {
+        var statistics = new FlattenAdmissionStatistics();
+        ExpressionSimplifier.AdmissionStatistics = statistics;
+        try
+        {
+            result = new ExpressionSimplifier().Simplify(source);
+        }
+        finally
+        {
+            ExpressionSimplifier.AdmissionStatistics = null;
+        }
+
+        return statistics;
+    }
+
+    /// <summary>
+    /// R8: the atomic factors are not compared pair by pair. Distinct sums of distinct parameters (their canonical keys are equal, the
+    /// keys not telling free parameters apart) are told apart by the set of their parameters: no key and no comparison; two equal
+    /// distant factors are merged; a collision of key and parameters (<c>a + 2b</c> and <c>b + 2a</c>) costs a comparison and is not
+    /// merged.
+    /// </summary>
+    [TestMethod]
+    public void AtomicFactors_AreNotComparedPairByPair()
+    {
+        ParameterExpression[] xs = Enumerable.Range(0, 24).Select(i => Expression.Parameter(typeof(double), "x" + i)).ToArray();
+        Expression distinct = xs.Select(x => (Expression)Add(x, Expression.Constant(1.0))).Aggregate(Mul);
+        FlattenAdmissionStatistics none = Counted(distinct, out Expression kept);
+        Assert.AreEqual(0, none.AtomicStructuralComparisons, Text(kept));
+        Assert.AreEqual(0, none.AtomicKeyComparisons);
+
+        Expression equal = Mul(Mul(Add(X, C), xs.Take(10).Aggregate((Expression)Y, Mul)), Add(C, X));
+        FlattenAdmissionStatistics merged = Counted(equal, out Expression result);
+        StringAssert.Contains(Text(result), "** 2", "the distant equal factors are merged");
+        Assert.IsTrue(merged.AtomicStructuralComparisons >= 1);
+
+        Expression collision = Mul(Add(A, Mul(Expression.Constant(2.0), B)), Add(B, Mul(Expression.Constant(2.0), A)));
+        FlattenAdmissionStatistics compared = Counted(collision, out Expression both);
+        Assert.IsFalse(Text(both).Contains("** 2", StringComparison.Ordinal), Text(both));
+        Assert.IsTrue(compared.AtomicStructuralComparisons >= 1, "a collision is decided by the comparison");
+    }}

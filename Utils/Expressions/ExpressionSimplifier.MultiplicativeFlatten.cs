@@ -439,63 +439,213 @@ public partial class ExpressionSimplifier
     }
 
     /// <summary>
-    /// Merges the atomic factors of <paramref name="form"/> that are equal (R6 of the review of #740): two atomic factors are candidates
-    /// when their canonical keys are equal (a necessary condition, never a proof), and are merged only when the comparison of the binary
-    /// rule (<see cref="MultiplicationBasesEqual"/>, <see cref="ExpressionComparer.RuleCandidatesEqual"/>) proves them equal; their
-    /// exponents then add, by orientation, as the exponents of a parameter do.
+    /// Merges the atomic factors of <paramref name="form"/> that are equal (R6 of the review of #740): two atomic factors are merged only
+    /// when the comparison of the binary rule (<see cref="MultiplicationBasesEqual"/>, <see cref="ExpressionComparer.RuleCandidatesEqual"/>)
+    /// proves them equal; their exponents then add, by orientation, as the exponents of a parameter do.
     /// </summary>
     /// <param name="form">The analyzed chain.</param>
     /// <returns>
-    /// <see langword="false"/> when two atomic factors share a key but could not be compared (user code reachable in the operation, the
-    /// decision of PR #732): they would stay side by side for the next call's binary rule to merge, so a caller that can still keep the
-    /// levels' result does so.
+    /// <see langword="false"/> when two candidates could not be compared (user code reachable in the operation, the decision of PR #732)
+    /// or their merged exponent would exceed <see cref="MultiplicativeMaxExponent"/>: they stay side by side, and a caller that can still
+    /// keep the levels' result does so.
     /// </returns>
     /// <remarks>
-    /// Keys are computed only when two atomic factors at least are present; the comparisons only between candidates of one key, so a
-    /// chain of distinct atomic factors runs no comparison. Keys and comparisons consume the structural budget.
+    /// <para>
+    /// <b>Preselection (R8 of mission FLATTEN-SUBCACHE).</b> The candidates are found without comparing every pair: the atomic factors are
+    /// sorted by canonical key (<c>n log n</c> key comparisons) and only the runs of equal keys are examined; within a run, the factors are
+    /// partitioned by the set of parameters they hold (<see cref="AtomicParameterSignature"/>), since the canonical keys do not tell two
+    /// free parameters apart (<c>Sin(x1)</c> and <c>Sin(x2)</c> share a key). Neither a key nor a signature is a proof: the comparison of
+    /// the rule decides, and a collision only costs a comparison. A factor whose signature cannot be read is compared with its whole run.
+    /// </para>
+    /// <para>
+    /// <b>Order.</b> A merged factor joins the first occurrence of its class, and the list is compacted once, in source order: the sort
+    /// only finds the candidates, it never orders the reconstruction. Keys, signatures and comparisons consume the structural budget.
+    /// </para>
     /// </remarks>
     private bool MergeAtomicFactors(MultiplicativeNormalForm form)
     {
         List<(Expression Factor, long Up, long Down)> atomics = form.Atomics;
-        if (atomics.Count < 2) return true;
+        int count = atomics.Count;
+        if (count < 2) return true;
 
-        ParameterExpression[][] scopes = CaptureLexicalScopeSnapshot();
-        var keys = new ExpressionCanonicalOrder.KeyNode[atomics.Count];
-        for (int i = 0; i < atomics.Count; i++) keys[i] = GetCanonicalKey(atomics[i].Factor, scopes, record: false);
+        FlattenAdmissionStatistics? statistics = t_admissionStatistics;
 
-        bool complete = true, guardRead = false;
-        for (int i = 0; i < atomics.Count; i++)
+        // First the signatures (one walk per factor): a factor alone in its signature class has no candidate, so it needs no key. An
+        // unknown signature is compatible with every class.
+        var signatures = new long[count];
+        var classSizes = new Dictionary<long, int>();
+        bool unknown = false;
+        for (int i = 0; i < count; i++)
         {
-            for (int j = i + 1; j < atomics.Count; j++)
+            long signature = AtomicParameterSignature(atomics[i].Factor);
+            signatures[i] = signature;
+            unknown |= signature == UnknownSignature;
+            classSizes[signature] = classSizes.TryGetValue(signature, out int size) ? size + 1 : 1;
+        }
+
+        // The candidates: every factor when a signature is unknown, otherwise the members of a class of two or more.
+        var candidates = new List<int>(count);
+        for (int i = 0; i < count; i++)
+        {
+            if (unknown || classSizes[signatures[i]] >= 2) candidates.Add(i);
+        }
+
+        if (candidates.Count < 2) return true;
+        ParameterExpression[][] scopes = CaptureLexicalScopeSnapshot();
+        var keys = new ExpressionCanonicalOrder.KeyNode[count];
+        foreach (int i in candidates) keys[i] = GetCanonicalKey(atomics[i].Factor, scopes, record: false);
+
+        // The candidates sorted by key, ties by index (a stable order whatever the sort).
+        int[] order = [.. candidates];
+        int CompareKeys(int x, int y)
+        {
+            if (statistics is not null) statistics.AtomicKeyComparisons++;
+            int compared = keys[x].CompareTo(keys[y]);
+            return compared != 0 ? compared : x.CompareTo(y);
+        }
+
+        try
+        {
+            Array.Sort(order, CompareKeys);
+        }
+        catch (InvalidOperationException exception) when (exception.InnerException is ExpressionResourceLimitException or InsufficientExecutionStackException)
+        {
+            // The framework's sort wraps a comparer exception: the resource failure is restored.
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception.InnerException).Throw();
+        }
+
+        // Each factor is merged into the first occurrence of its class (-1: it is a representative).
+        var mergedInto = new int[count];
+        Array.Fill(mergedInto, -1);
+        bool complete = true, guardRead = false, merged = false;
+        int candidateCount = order.Length;
+        for (int runStart = 0; runStart < candidateCount;)
+        {
+            int runEnd = runStart + 1;
+            while (runEnd < candidateCount)
             {
-                if (t_admissionStatistics is { } statistics) statistics.AtomicKeyComparisons++;
-                if (keys[i].CompareTo(keys[j]) != 0) continue;
-                if (t_admissionStatistics is { } structural) structural.AtomicStructuralComparisons++;
-                if (!guardRead)
-                {
-                    if (ExpressionResourceBudget.UserCodeReachable) return false;
-                    guardRead = true;
-                }
-
-                ExpressionResourceBudget.ConsumeStructuralVisit();
-                if (!MultiplicationBasesEqual(atomics[i].Factor, atomics[j].Factor)) continue;
-                long up = atomics[i].Up + atomics[j].Up, down = atomics[i].Down + atomics[j].Down;
-                if (up > MultiplicativeMaxExponent || down > MultiplicativeMaxExponent)
-                {
-                    complete = false;
-                    continue;
-                }
-
-                atomics[i] = (atomics[i].Factor, up, down);
-                atomics.RemoveAt(j);
-                for (int k = j; k < atomics.Count; k++) keys[k] = keys[k + 1];
-                j--;
+                if (statistics is not null) statistics.AtomicKeyComparisons++;
+                if (keys[order[runEnd]].CompareTo(keys[order[runStart]]) != 0) break;
+                runEnd++;
             }
+
+            if (runEnd - runStart >= 2)
+            {
+                // Within the run (indices increasing: the sort broke ties by index), each factor is compared with the earlier
+                // representatives of a compatible signature.
+                for (int k = runStart + 1; k < runEnd; k++)
+                {
+                    int j = order[k];
+                    for (int r = runStart; r < k; r++)
+                    {
+                        int i = order[r];
+                        if (mergedInto[i] >= 0) continue;
+                        if (signatures[i] != signatures[j] && signatures[i] != UnknownSignature && signatures[j] != UnknownSignature) continue;
+                        if (!guardRead)
+                        {
+                            if (ExpressionResourceBudget.UserCodeReachable) return false;
+                            guardRead = true;
+                        }
+
+                        ExpressionResourceBudget.ConsumeStructuralVisit();
+                        if (statistics is not null) statistics.AtomicStructuralComparisons++;
+                        if (!MultiplicationBasesEqual(atomics[i].Factor, atomics[j].Factor)) continue;
+                        long up = atomics[i].Up + atomics[j].Up, down = atomics[i].Down + atomics[j].Down;
+                        if (up > MultiplicativeMaxExponent || down > MultiplicativeMaxExponent)
+                        {
+                            complete = false;
+                            continue;
+                        }
+
+                        atomics[i] = (atomics[i].Factor, up, down);
+                        mergedInto[j] = i;
+                        merged = true;
+                        break;
+                    }
+                }
+            }
+
+            runStart = runEnd;
+        }
+
+        if (merged)
+        {
+            // One compaction, in source order.
+            int write = 0;
+            for (int read = 0; read < count; read++)
+            {
+                if (mergedInto[read] < 0) atomics[write++] = atomics[read];
+            }
+
+            atomics.RemoveRange(write, count - write);
         }
 
         return complete;
     }
 
+    /// <summary>The signature of an atomic factor whose parameters could not be read: compatible with every signature.</summary>
+    private const long UnknownSignature = long.MinValue;
+
+    /// <summary>The largest number of nodes <see cref="AtomicParameterSignature"/> walks before it gives up.</summary>
+    private const int AtomicSignatureMaxNodes = 256;
+
+    /// <summary>
+    /// The signature of the set of parameters <paramref name="factor"/> holds, for the preselection of <see cref="MergeAtomicFactors"/>
+    /// (R8): an order-independent combination of the distinct parameters met (by reference: the engine groups parameters by identity, never
+    /// by name). Two atomic factors the comparison proves equal hold the same parameters, so they have the same signature; the converse is
+    /// not assumed. Grouping only: the value is never an order.
+    /// </summary>
+    /// <param name="factor">A prepared inert atomic factor.</param>
+    /// <returns>The signature, or <see cref="UnknownSignature"/> when a node of another kind than the operators, calls, conditionals,
+    /// constants and parameters is met, or past <see cref="AtomicSignatureMaxNodes"/> nodes.</returns>
+    /// <remarks>Iterative, one structural visit per node; no member of an unknown node is read (type tests first, ETC R4).</remarks>
+    private static long AtomicParameterSignature(Expression factor)
+    {
+        var work = new Stack<Expression>();
+        work.Push(factor);
+        HashSet<ParameterExpression>? seen = null;
+        long signature = 0;
+        int nodes = 0;
+        while (work.Count > 0)
+        {
+            if (++nodes > AtomicSignatureMaxNodes) return UnknownSignature;
+            ExpressionResourceBudget.ConsumeStructuralVisit();
+            switch (work.Pop())
+            {
+                case ParameterExpression parameter:
+                    if ((seen ??= new HashSet<ParameterExpression>(ReferenceEqualityComparer.Instance)).Add(parameter))
+                    {
+                        // A mixed identity hash, summed: independent of the order of the parameters.
+                        ulong mixed = (ulong)System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(parameter) * 0x9E3779B97F4A7C15UL;
+                        signature += (long)(mixed ^ (mixed >> 29));
+                    }
+
+                    break;
+                case ConstantExpression:
+                    break;
+                case BinaryExpression binary:
+                    work.Push(binary.Right);
+                    work.Push(binary.Left);
+                    break;
+                case UnaryExpression { Operand: { } operand }:
+                    work.Push(operand);
+                    break;
+                case MethodCallExpression call:
+                    for (int i = call.Arguments.Count - 1; i >= 0; i--) work.Push(call.Arguments[i]);
+                    if (call.Object is { } instance) work.Push(instance);
+                    break;
+                case ConditionalExpression conditional:
+                    work.Push(conditional.IfFalse);
+                    work.Push(conditional.IfTrue);
+                    work.Push(conditional.Test);
+                    break;
+                default:
+                    return UnknownSignature;
+            }
+        }
+
+        return signature == UnknownSignature ? UnknownSignature + 1 : signature;
+    }
     /// <summary>Counts a declined multiplicative normalization and returns <see langword="null"/>.</summary>
     /// <returns><see langword="null"/>.</returns>
     private static Expression? DeclineMultiplicativeChain()
