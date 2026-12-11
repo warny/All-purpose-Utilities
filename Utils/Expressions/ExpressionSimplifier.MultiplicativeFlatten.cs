@@ -151,6 +151,7 @@ public partial class ExpressionSimplifier
         bool any = false;
         foreach (Expression factor in factors) any |= IsExpandableQuotient(factor);
         if (!any || ExpressionResourceBudget.UserCodeReachable) return factors;
+        if (t_admissionStatistics is { } statistics) statistics.QuotientExpansions++;
 
         var expanded = new List<Expression>(factors.Length + 2);
         var denominator = new List<Expression>(2);
@@ -467,7 +468,9 @@ public partial class ExpressionSimplifier
         {
             for (int j = i + 1; j < atomics.Count; j++)
             {
+                if (t_admissionStatistics is { } statistics) statistics.AtomicKeyComparisons++;
                 if (keys[i].CompareTo(keys[j]) != 0) continue;
+                if (t_admissionStatistics is { } structural) structural.AtomicStructuralComparisons++;
                 if (!guardRead)
                 {
                     if (ExpressionResourceBudget.UserCodeReachable) return false;

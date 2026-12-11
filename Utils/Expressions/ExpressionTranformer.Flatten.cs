@@ -692,6 +692,8 @@ public abstract partial class ExpressionTransformer
         {
             List<ChainEntry>? entries = keepProvenance ? [] : null;
             var terms = new List<FlattenedTerm>();
+            FlattenCacheStatistics? statistics = t_cacheStatistics;
+            if (statistics is not null) statistics.Extractions++;
             // Known: the node is the operand of a crossed OperandGroup operator, whose group was decided by this very operand, so
             // it belongs to the chain without walking its own prefix again.
             var work = new Stack<(Expression Node, bool Inverted, bool Known)>();
@@ -701,6 +703,7 @@ public abstract partial class ExpressionTransformer
             {
                 (Expression node, bool inverted, bool known) = work.Pop();
                 ExpressionResourceBudget.ConsumeStructuralVisit();
+                if (statistics is not null) statistics.ExtractedNodes++;
 
                 FlattenOperator? crossed = ReferenceEquals(node, root) ? rootOperator
                     : known ? transformer.DescribeFlattenOperator(node)
@@ -844,6 +847,20 @@ public abstract partial class ExpressionTransformer
     /// </summary>
     [ThreadStatic]
     private static PendingChainChild _pendingChainChild;
+
+    /// <summary>Backing field of <see cref="CacheStatistics"/>.</summary>
+    [ThreadStatic]
+    private static FlattenCacheStatistics? t_cacheStatistics;
+
+    /// <summary>
+    /// Gets or sets the opt-in counters of the generic extractions and of the sub-flatten cache on this thread (audits and tests;
+    /// mission FLATTEN-SUBCACHE). <see langword="null"/> by default: nothing is counted.
+    /// </summary>
+    internal static FlattenCacheStatistics? CacheStatistics
+    {
+        get => t_cacheStatistics;
+        set => t_cacheStatistics = value;
+    }
 
     /// <summary>
     /// The group of the refused chain the innermost node being transformed on this thread belongs to, when that node is a
@@ -1080,6 +1097,7 @@ public abstract partial class ExpressionTransformer
             // Every rule receives its own array: a declining rule that reorders or overwrites it never affects the next one.
             // The last rule can receive the engine's array itself, which nothing reads afterwards.
             FlattenedTerm[] terms = i == rules.Length - 1 ? chain.Terms : (FlattenedTerm[])chain.Terms.Clone();
+            if (t_cacheStatistics is { } copies && i != rules.Length - 1) copies.ArrayCopies++;
             Expression? result = InvokeFlattenRule(rule, e, terms, group);
             if (result is not null)
             {

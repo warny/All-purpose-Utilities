@@ -650,6 +650,7 @@ public partial class ExpressionSimplifier
         /// <returns>The monomial.</returns>
         public static FactoringMonomial Create(ExpressionSimplifier owner, Expression term, bool isNegative, Type type)
         {
+            if (t_admissionStatistics is { } statistics) statistics.MonomialAnalyses++;
             var factors = new List<Expression>(4);
             AdditiveTermFamily family = AdditiveTermAnalysis.Decompose(owner, term, type, factors, out ConstantExpression? coefficient);
             ReadOnlySpan<Expression> expanded = owner.ExpandQuotientFactors(factors, ref family);
@@ -666,6 +667,7 @@ public partial class ExpressionSimplifier
         /// <returns>The monomial.</returns>
         public static FactoringMonomial FromAnalysis(ExpressionSimplifier owner, AdditiveTermAnalysis analysis, int index)
         {
+            if (t_admissionStatistics is { } statistics) statistics.MonomialAnalyses++;
             ref readonly AnalyzedAdditiveTerm term = ref analysis[index];
             AdditiveTermFamily family = term.Family;
             ReadOnlySpan<Expression> expanded = owner.ExpandQuotientFactors(analysis.GetFactors(index), ref family);
@@ -709,6 +711,12 @@ public partial class ExpressionSimplifier
         /// <returns><see langword="true"/> when an earlier factor has that base.</returns>
         public bool HoldsBaseBefore(ParameterExpression @base, int position)
         {
+            if (t_admissionStatistics is { } statistics)
+            {
+                statistics.MultiplicityQueries++;
+                statistics.MultiplicityVisits += position;
+            }
+
             for (int index = 0; index < position; index++)
             {
                 if (IsMultiplicityBase(Factors[index], out ParameterExpression? other, out _) && FactorEqualityComparer.Instance.Equals(other, @base)) return true;
@@ -722,6 +730,12 @@ public partial class ExpressionSimplifier
         /// <returns>The multiplicity, at most twice <see cref="MultiplicativeMaxExponent"/> per factor count (no overflow).</returns>
         public long MultiplicityOf(ParameterExpression @base)
         {
+            if (t_admissionStatistics is { } statistics)
+            {
+                statistics.MultiplicityQueries++;
+                statistics.MultiplicityVisits += Factors.Length;
+            }
+
             long total = 0;
             foreach (Expression factor in Factors)
             {

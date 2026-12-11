@@ -236,6 +236,26 @@ internal sealed class FlattenAdmissionStatistics
     /// <summary>The number of admissions answered by the table of known refusals, without any walk.</summary>
     public long KnownRefusals;
 
+    /// <summary>Mission FLATTEN-SUBCACHE: the monomials the global factoring built (a decomposition, or a reused analysis).</summary>
+    public long MonomialAnalyses;
+
+    /// <summary>Mission FLATTEN-SUBCACHE: the monomials built from an analysis reused within a sub-flatten cache scope.</summary>
+    public long MonomialAnalysisReuses;
+
+    /// <summary>Mission FLATTEN-SUBCACHE: the multiplicity queries of the factoring (a base looked up in the factors of a monomial).</summary>
+    public long MultiplicityQueries;
+
+    /// <summary>Mission FLATTEN-SUBCACHE: the factors those queries examined.</summary>
+    public long MultiplicityVisits;
+
+    /// <summary>Mission FLATTEN-SUBCACHE: the factor lists of monomials expanded for their quotients (R7).</summary>
+    public long QuotientExpansions;
+
+    /// <summary>Mission FLATTEN-SUBCACHE (R8): the comparisons of canonical keys of atomic factors.</summary>
+    public long AtomicKeyComparisons;
+
+    /// <summary>Mission FLATTEN-SUBCACHE (R8): the comparisons of atomic factors whose keys are equal.</summary>
+    public long AtomicStructuralComparisons;
     /// <summary>The number of refusals per cause, indexed by <see cref="FlattenRefusalCause"/>.</summary>
     public long[] Causes = new long[(int)FlattenRefusalCause.KnownRefusal + 1];
 

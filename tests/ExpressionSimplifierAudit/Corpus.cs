@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -483,6 +483,16 @@ internal static class Families
         ("bfdag", "((x0/q + y1*s) + y2*s) + ... with s = (1 + z) shared (mission B: a shared sum factor)"),
         ("bfcalls", "x0/q + y1*(z/w) + Next() + y2*(z/w) + Next() + ... (mission B: observable calls, pinned last)"),
         ("bfgroup", "((y + x/z) + x/z) + ... + x/z (mission B: a group of identical quotients)"),
+        ("gfcommon", "(a*b*x1) + (a*b*x2) + ... (mission FLATTEN-SUBCACHE: n product terms sharing a*b)"),
+        ("gfdistinct", "x1*y1 + x2*y2 + ... (mission FLATTEN-SUBCACHE: product terms without a common factor)"),
+        ("gffactors", "a*x1*...*xn + a*y1*...*yn (mission FLATTEN-SUBCACHE: two terms of n factors sharing a)"),
+        ("gfpow", "(a*x1)**3 + (a*x2)**2 + (a*x3)**3 + ... (mission FLATTEN-SUBCACHE: powers of products sharing a)"),
+        ("gfquot", "(a*x1)/c + (a*x2)/c + ... (mission FLATTEN-SUBCACHE: quotients over one denominator sharing a)"),
+        ("gfatomic", "Sin(z)*x1 + Sin(z)*x2 + ... (mission FLATTEN-SUBCACHE: an atomic common factor)"),
+        ("gfdag", "s*x1 + s*x2 + ... with s = a*b shared (mission FLATTEN-SUBCACHE: a shared product factor)"),
+        ("atomdistinct", "Sin(x1) * Sin(x2) * ... (mission FLATTEN-SUBCACHE R8: distinct atomic factors)"),
+        ("atomequal", "Sin(z) * x1 * Sin(z) * x2 * ... (mission FLATTEN-SUBCACHE R8: equal atomic factors)"),
+        ("atomfar", "Sin(z) * x1 * ... * xn * Sin(z) (mission FLATTEN-SUBCACHE R8: two distant equal atomic factors)"),
         ("mdag", "s = x*y; s = s*s, n times (multiplicative DAG: n + 3 distinct nodes, 2^(n+2) - 1 occurrences; variant A)"),
         ("mdagtree", "the tree copy of mdag (no shared node; control of mdag, small n only)"),
         ("mdagq", "x0/q + mdag (a refused sum holding the DAG; variant B)"),
@@ -630,6 +640,18 @@ internal static class Families
             "bfdag" => Expression.Add(Expression.Constant(1.0), Z) is var shared ? LeftChain(Ys(n).Select(y => (Expression)Expression.Multiply(y, shared)).Prepend(Quotient(x, "q")), Expression.Add) : x,
             "bfcalls" => LeftChain(Ys(n).SelectMany(y => new Expression[] { Expression.Multiply(y, Expression.Divide(Z, W)), Expression.Call(typeof(EffectLeaves).GetMethod(nameof(EffectLeaves.Next))!) }).Prepend(Quotient(x, "q")), Expression.Add),
             "bfgroup" => LeftChain(Enumerable.Range(0, Math.Max(2, n)).Select(_ => (Expression)Expression.Divide(x, Z)).Prepend(Expression.Parameter(typeof(double), "y")), Expression.Add),
+            "gfcommon" => LeftChain(xs.Skip(1).DefaultIfEmpty(x).Select(v => (Expression)Expression.Multiply(Expression.Multiply(A, Expression.Parameter(typeof(double), "b")), v)), Expression.Add),
+            "gfdistinct" => LeftChain(xs.Skip(1).DefaultIfEmpty(x).Zip(Ys(n), (v, y) => (Expression)Expression.Multiply(v, y)), Expression.Add),
+            "gffactors" => Expression.Add(
+                xs.Skip(1).DefaultIfEmpty(x).Aggregate((Expression)A, (acc, v) => Expression.Multiply(acc, v)),
+                Ys(n).Aggregate((Expression)A, (acc, v) => Expression.Multiply(acc, v))),
+            "gfpow" => LeftChain(xs.Skip(1).DefaultIfEmpty(x).Select((v, i) => (Expression)Expression.Power(Expression.Multiply(A, v), Expression.Constant(i % 2 == 0 ? 3.0 : 2.0))), Expression.Add),
+            "gfquot" => LeftChain(xs.Skip(1).DefaultIfEmpty(x).Select(v => (Expression)Expression.Divide(Expression.Multiply(A, v), Expression.Parameter(typeof(double), "c"))), Expression.Add),
+            "gfatomic" => LeftChain(xs.Skip(1).DefaultIfEmpty(x).Select(v => (Expression)Expression.Multiply(Expression.Call(Sin, Z), v)), Expression.Add),
+            "gfdag" => Expression.Multiply(A, Expression.Parameter(typeof(double), "b")) is var gfShared ? LeftChain(xs.Skip(1).DefaultIfEmpty(x).Select(v => (Expression)Expression.Multiply(gfShared, v)), Expression.Add) : x,
+            "atomdistinct" => LeftChain(xs.Select(v => (Expression)Expression.Call(Sin, v)), Expression.Multiply),
+            "atomequal" => LeftChain(xs.SelectMany(v => new Expression[] { Expression.Call(Sin, Z), v }), Expression.Multiply),
+            "atomfar" => LeftChain(xs.Cast<Expression>().Prepend(Expression.Call(Sin, Z)).Append(Expression.Call(Sin, Z)), Expression.Multiply),
             "mdag" => MulDag(n, typeof(double), shared: true),
             "mdagtree" => MulDag(n, typeof(double), shared: false),
             "mdagq" => Expression.Add(Quotient(x, "q"), MulDag(n, typeof(double), shared: true)),
@@ -706,6 +728,9 @@ internal static class Families
 
     /// <summary>The parameter <c>z</c> of the mission B families.</summary>
     private static readonly ParameterExpression Z = Expression.Parameter(typeof(double), "z");
+
+    /// <summary>The parameter <c>a</c> of the mission FLATTEN-SUBCACHE families.</summary>
+    private static readonly ParameterExpression A = Expression.Parameter(typeof(double), "a");
 
     /// <summary>The parameter <c>w</c> of the mission B families.</summary>
     private static readonly ParameterExpression W = Expression.Parameter(typeof(double), "w");
