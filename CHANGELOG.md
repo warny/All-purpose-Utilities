@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added — `omy.Utils` (`ExpressionTransformer` sub-flatten cache, mission FLATTEN-SUBCACHE)
+- `CacheSubFlattenAttribute`: a `[Flatten]` rule may declare, by its direct operation, a flatten group whose extractions it wants kept
+  while it runs (`[CacheSubFlatten(ExpressionType.Multiply)]`). The extractions of that group are kept by node identity for the operation
+  and reused; the cache is lazy, bounded (4,096 extractions, 65,536 terms), detached by every nested public operation and dropped when the
+  declaring rule ends. Invalid declarations (orphan, static, inverse or unary operation, unknown or own group, repeated) fail the
+  construction of the transformer. A reused extraction is charged one structural visit per term; a retained array is never handed to a
+  rule. `docs/expressions/FlattenArchitecture.md`.
+
+### Changed — `omy.Utils` (`ExpressionSimplifier`, consolidation of #740, mission FLATTEN-SUBCACHE)
+- The additive rule retains the multiplicative extractions of its terms; the global factoring builds one analysis per term (factors,
+  keys and base multiplicities in one pass) instead of walking the factors per base and per round (`a*x1*...*xn + a*y1*...*yn`: −87 %
+  structural work at 128 factors).
+- Atomic factors are grouped by the parameters they hold, then by canonical key, before any comparison (a product of 64 distinct
+  `Sin(xi)`: no comparison instead of 679,056).
+- A vanishing or `NaN` coefficient after an atomic factor was prepared (`(a + b) * (1E-300 * 1E-300)`) is finished in the same call
+  without preparing it again; a regrouping of constants is seen by the user-code guard.
+- Seven cases that took two calls since the review of #740 take one (`2 * (1 / (x ** 2))` gives `2 / (x ** 2)`, the reciprocal of a
+  distributed power, `z * z ** (1E+300 + x)`, a factored coefficient holding a power and a quotient); a raw call times a long product
+  is treated in linear time (L-15). Not stable after one call on the convergence corpus: 94 on `master`, 53 now.
+  `docs/expressions/SimplifierFlatten.md` §38.
+
 ### Changed — `omy.Utils` (`ExpressionSimplifier` global multiplicative normalization, mission FLATTEN-MULT-GLOBAL)
 - The multiplicative chains of ordinary `double` products and quotients are normalized as a whole by a declarative
   `[Flatten(Multiply, Divide)]` rule: every occurrence of a parameter is merged whatever its association, its distance or its side of

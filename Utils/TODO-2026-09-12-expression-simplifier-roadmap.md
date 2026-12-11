@@ -5706,3 +5706,13 @@ factoring: integer powers are multiplicities (`x ** 2 + x` gives `x * (1 + x)`; 
 coefficient too. Not stable after one call 94 → 86 free and bound (2 new: extreme coefficients), 0 cycle, `effects` identical, S5A-09
 resolved. SIGN-QC re-evaluated: `scfactneg` unchanged (an additive mechanism), 3 new multi-pass cases under QC: not integrated. Open:
 quotients as factors of the factoring, pure products without global work (cost of the levels), the owner decisions of §37.17.
+### Sub-flatten cache and consolidation of #740, mission FLATTEN-SUBCACHE (2026-12-11)
+
+Same branch and PR (#740); record `docs/expressions/SimplifierFlatten.md` §38, `FlattenArchitecture.md` "Sub-flatten cache". Engine:
+`[CacheSubFlatten(op)]` declares the groups a flatten rule wants retained; one central extraction access, a lazy and bounded cache per
+operation and plan, retained arrays never handed to rules, opaque consumer annotations. Simplifier: the additive rule retains the
+products; one analysis per factored term (R9); atomic factors grouped by parameters then keys (R8); partial merges and late special
+coefficients finished without a second preparation (R10, R11); constant regroupings guarded (R12); seven multi-pass cases fixed, L-15
+fixed. Not stable after one call 60 → 53 (94 on `master`), 0 cycle, cache transparent on the 70,975 cases. Open: L-16 (a raw call at the
+bottom of a right-associated product is exponential level by level, on `master` too), L-17 (four multi-pass cases), L-18 (`p3calldag`
+under unlimited budgets).

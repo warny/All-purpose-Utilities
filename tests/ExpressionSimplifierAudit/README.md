@@ -118,6 +118,14 @@ Mission FLATTEN-MULT-GLOBAL (`SimplifierFlatten.md` §37) adds three internal sw
 and `S5_REFERENCE_SWITCH=PowerFactoringDisabled` (integer powers atomic for the global factoring, §37.10). `trace "(a*b)^2*(a*c)^3"`,
 `trace "((a*b)*(c/d))/(e*(a/b))"` and `trace "x^2 + x"` show the three mechanisms; the left comb `x * p0 * ... * x` measures the cost of
 the levels the normalization removes (§37.12).
+Mission FLATTEN-SUBCACHE (`SimplifierFlatten.md` §38) adds `S5_SWITCHES`, a comma-separated list of internal static `bool` switches of
+`ExpressionSimplifier` or `ExpressionTransformer` set on the worker thread of every campaign (`S5_SWITCHES=SubFlattenCacheDisabled`
+compares the engine without its sub-flatten cache; an unknown name fails the run), the `cache` counters of `profile` (the generic
+extractions and the sub-flatten cache, internal `FlattenCacheStatistics`) next to the factoring counters of `admission`
+(`MonomialAnalyses`, `MultiplicityQueries`, `AtomicKeyComparisons`...), and the families `gfcommon`, `gfdistinct`, `gffactors`, `gfpow`,
+`gfquot`, `gfatomic`, `gfdag` (sums of products for the global factoring), `atomdistinct`, `atomequal`, `atomfar` (atomic factors, R8)
+and `topcall` (a raw call times a long product, L-15). `atomequal` and the second call of `topcall` grow exponentially on `master` as
+well (a raw call at the bottom of a right-associated product, treated level by level): bound their profiles with a hard time limit.
 Exit codes: `0` no anomaly, `1` anomalies found, `2` usage error, `3` harness failure, `5` a case exceeded `--timeout`, `6` the
 managed heap exceeded `--memory` (MB). On `5` and `6` the case is appended to `<campaign>-aborted.txt`; `run-audit.ps1` resumes
 the campaign after it (`--start`, `--resume`).
