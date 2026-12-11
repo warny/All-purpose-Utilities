@@ -676,6 +676,14 @@ internal static class ExpressionResourceBudget
         public ExpressionNodeSet? FlattenMultiplicativeRefusals;
 
         /// <summary>
+        /// The raw multiplicative nodes a refused root's admission walk proved admissible (mission FLATTEN-SUBCACHE, L-15): their whole
+        /// subtree was walked without a refusal before the walk met the cause of the root's refusal elsewhere. Inside the refused chain
+        /// such a node is a raw operand, not a product a level rebuilt, so it is admitted with the full bound and normalized at once.
+        /// The decision is a function of the immutable node alone. Same lifetime as <see cref="FlattenRefusals"/>.
+        /// </summary>
+        public ExpressionNodeSet? FlattenMultiplicativeAdmissible;
+
+        /// <summary>
         /// The root of the spine chain the admission of the running operation admitted last, which the flatten rule invoked right
         /// after it on the same root consumes (mission C3b, <c>ExpressionSimplifier.IsSpineChain</c>). It belongs to one public
         /// operation: <see cref="Enter"/> detaches it, so a nested operation neither reads nor consumes its caller's root, and
@@ -905,6 +913,7 @@ internal static class ExpressionResourceBudget
                 FlattenSpineRefusals = null;
                 FlattenGroupedRefusals = null;
                 FlattenMultiplicativeRefusals = null;
+                FlattenMultiplicativeAdmissible = null;
                 SimplificationMetadata = null;
                 SubFlattenCache = null;
                 AdmittedSpineRoot = null;

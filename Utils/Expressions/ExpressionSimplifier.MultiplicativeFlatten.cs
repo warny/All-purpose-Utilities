@@ -786,9 +786,12 @@ public partial class ExpressionSimplifier
         // whose boundary is finished once the levels are done (FinishRefusedMultiplicativeChain). Walking every product the levels
         // rebuild in full would cost the size of the chain per level (quadratic, §37.12): such a node is only admitted up to
         // MultiplicativeInnerChainMaxLeaves leaves, so a small inner chain ((-y) / (-y)) is still normalized at its level.
-        int maxLeaves = RefusedChainState is null ? MultiplicativeChainMaxLeaves : MultiplicativeInnerChainMaxLeaves;
-
         ExpressionResourceBudget.Session? session = ExpressionResourceBudget.ActiveSession;
+
+        // L-15 (mission FLATTEN-SUBCACHE): a raw operand the refused root's walk proved admissible keeps the full bound.
+        int maxLeaves = RefusedChainState is null || session?.FlattenMultiplicativeAdmissible?.Contains(root) == true
+            ? MultiplicativeChainMaxLeaves
+            : MultiplicativeInnerChainMaxLeaves;
         if (session?.FlattenMultiplicativeRefusals is { } refusals && refusals.Contains(root))
         {
             // The lookup replaces a walk of at least one node: it is counted as one.
@@ -887,12 +890,27 @@ public partial class ExpressionSimplifier
         restructures = false;
         HashSet<ParameterExpression>? parameters = null;
         int constants = 0;
+
+        // L-15: the multiplicative nodes whose subtree this raw walk completed without a refusal (recorded only if the walk then refuses).
+        List<Expression>? completed = null;
+        bool recordsCompleted = session is not null && !prepared && maxLeaves == MultiplicativeChainMaxLeaves;
         while (work.Count > 0)
         {
             (Expression node, long nodeExponent, int depth) = work.Pop();
             ExpressionResourceBudget.ConsumeStructuralVisit();
             if (statistics is not null) statistics.MultiplicativeWalkVisits++;
-            if (path.Count > depth) path.RemoveRange(depth, path.Count - depth);
+            if (path.Count > depth)
+            {
+                if (recordsCompleted)
+                {
+                    for (int i = depth; i < path.Count; i++)
+                    {
+                        if (path[i].Node is BinaryExpression { NodeType: ExpressionType.Multiply or ExpressionType.Divide }) (completed ??= []).Add(path[i].Node);
+                    }
+                }
+
+                path.RemoveRange(depth, path.Count - depth);
+            }
 
             bool leaf = node switch
             {
@@ -952,8 +970,15 @@ public partial class ExpressionSimplifier
                         break;
                     }
 
-                    // A local cause (a leaf, an operator, an exponent): every multiplicative node of the path contains it.
+                    // A local cause (a leaf, an operator, an exponent): every multiplicative node of the path contains it, and every
+                    // subtree completed before it is a raw operand proved admissible (L-15).
                     RecordMultiplicativeRefusals(path, leaves, bySize: false, session, statistics);
+                    if (completed is not null && session is not null)
+                    {
+                        ExpressionNodeSet admissible = session.FlattenMultiplicativeAdmissible ??= new ExpressionNodeSet();
+                        foreach (Expression subtree in completed) admissible.Add(subtree);
+                    }
+
                     return MultiplicativeWalk.Refused;
             }
 
