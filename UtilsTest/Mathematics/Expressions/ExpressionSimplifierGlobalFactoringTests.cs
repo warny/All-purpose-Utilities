@@ -218,12 +218,27 @@ public class ExpressionSimplifierGlobalFactoringTests
         foreach ((int x, int y) in new[] { (3, -4), (int.MaxValue, 7), (-12345, 678) }) Assert.AreEqual(before(x, y), after(x, y));
     }
 
-    /// <summary>A power stays one indivisible factor: <c>x²</c> and <c>x</c> are not merged nor factored (§7).</summary>
+    /// <summary>
+    /// An integer power of a parameter is a multiplicity of its base (mission FLATTEN-MULT-GLOBAL, I3, §37.10): <c>x²</c> and <c>x</c>
+    /// share the factor <c>x</c>, factored with the smallest exponent; before the mission (the switch) the power stayed one indivisible
+    /// factor (§7).
+    /// </summary>
     [TestMethod]
     public void Powers_AreIndivisible()
     {
-        AssertForm(Expression.Add(Pow(X, 2), Mul(X, Y)), "((x * y) + (x ** 2))");
-        AssertForm(Expression.Add(Pow(X, 2), X), "(x + (x ** 2))");
+        AssertForm(Expression.Add(Pow(X, 2), Mul(X, Y)), "(x * (x + y))");
+        AssertForm(Expression.Add(Pow(X, 2), X), "(x * (1 + x))");
+        AssertForm(Expression.Add(Pow(X, 3), Mul(Pow(X, 2), Y)), "((x + y) * (x ** 2))");
+        ExpressionSimplifier.PowerFactoringDisabled = true;
+        try
+        {
+            AssertForm(Expression.Add(Pow(X, 2), Mul(X, Y)), "((x * y) + (x ** 2))");
+            AssertForm(Expression.Add(Pow(X, 2), X), "(x + (x ** 2))");
+        }
+        finally
+        {
+            ExpressionSimplifier.PowerFactoringDisabled = false;
+        }
     }
 
     /// <summary>The mixed chain of the mission (§2.3): no variable is chosen by its name, the factor <c>x</c> is the shared one.</summary>
@@ -232,7 +247,9 @@ public class ExpressionSimplifierGlobalFactoringTests
     {
         Expression source = LeftSum([Pow(X, 2), Mul(K(2), X), Mul(A, X), X, K(15), A, Mul(K(3), Call(Cos, X)), Mul(K(5), Call(Sin, X))]);
         (Expression result, FlattenAdmissionStatistics statistics) = Measure(source);
-        Assert.AreEqual("(15 + (a + ((3 * Cos(x)) + ((5 * Sin(x)) + ((x * (3 + a)) + (x ** 2))))))", Text(result));
+
+        // Mission FLATTEN-MULT-GLOBAL (I3): x ** 2 holds the factor x too, so it joins the factored sum.
+        Assert.AreEqual("(15 + (a + ((3 * Cos(x)) + ((5 * Sin(x)) + (x * (3 + (x + a)))))))", Text(result));
         AssertSameValues(source, result);
         Assert.AreEqual(1, statistics.Factorable, "the whole chain is admitted at its root");
         Assert.AreEqual(1, statistics.FactorableChains);
@@ -522,6 +539,8 @@ public class ExpressionSimplifierGlobalFactoringTests
     [TestMethod]
     public void AdmittedFactorableRoot_BelongsToItsOperation()
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         Expression tree = Expression.Add(Mul(A, X), Mul(B, X));
         Expression other = Expression.Add(Mul(A, Y), Mul(B, Y));
         var simplifier = new ExpressionSimplifier();

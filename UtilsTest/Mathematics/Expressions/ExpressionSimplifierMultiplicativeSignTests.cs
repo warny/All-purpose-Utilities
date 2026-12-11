@@ -167,6 +167,8 @@ public class ExpressionSimplifierMultiplicativeSignTests
     [TestMethod]
     public void SignedQuotients_KeepTheRulePlacementOnMaster()
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         AssertOneCall(Neg(Div(Mul(K(2), X), Y)), "-((2 * x) / y)");
         AssertOneCall(Neg(Div(X, Mul(K(2), Y))), "-(x / (2 * y))");
         AssertOneCall(Div(Neg(X), Mul(K(2), Y)), "-(x / (2 * y))");
@@ -185,6 +187,8 @@ public class ExpressionSimplifierMultiplicativeSignTests
     [TestMethod]
     public void SubtractedQuotients_KeepTheirSubtractionOnMaster()
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         AssertOneCall(Sub(W, Div(Mul(K(2), X), Y)), "w + (0 - ((2 * x) / y))");
         AssertOneCall(Sub(W, Div(X, Mul(K(2), Y))), "w + (0 - (x / (2 * y)))");
         AssertOneCall(Sub(W, Mul(K(2), X)), "w + (-2 * x)");
@@ -250,7 +254,7 @@ public class ExpressionSimplifierMultiplicativeSignTests
         Expression source = Div(Mul(Y, X), Div(K(3), Pow(X, K(2))));
 
         // master 49202e0a: free, two calls; bound, an unmerged fixed point.
-        WithSwitch(value => ExpressionSimplifier.EqualBaseFactorMergeDisabled = value, () =>
+        WithSwitch(value => ExpressionSimplifier.EqualBaseFactorMergeDisabled = ExpressionSimplifier.MultiplicativeFlattenDisabled = value, () =>
         {
             Expression once = S(source);
             Assert.AreEqual("(y * (x * (x ** 2))) / 3", Text(once), "historical first call");
@@ -265,16 +269,30 @@ public class ExpressionSimplifierMultiplicativeSignTests
             Assert.IsTrue(StrictlyEqual(unmerged, S(unmerged)), "bound form not a fixed point: " + Text(unmerged));
         });
 
-        // The correction: free, one call to the historical fixed point; bound, the historical fixed point unchanged.
-        Expression free = S(source);
-        Assert.AreEqual("(y * (x ** 3)) / 3", Text(free), "first call");
-        Assert.IsTrue(StrictlyEqual(free, S(free)), "not a fixed point: " + Text(free));
-        AssertSameValues(source, free, allowS3: true);
+        // The correction of #739 (FLATTEN-MULT): free, one call to the historical fixed point; bound, the historical fixed point unchanged.
+        WithSwitch(value => ExpressionSimplifier.MultiplicativeFlattenDisabled = value, () =>
+        {
+            Expression free = S(source);
+            Assert.AreEqual("(y * (x ** 3)) / 3", Text(free), "first call");
+            Assert.IsTrue(StrictlyEqual(free, S(free)), "not a fixed point: " + Text(free));
+            AssertSameValues(source, free, allowS3: true);
 
-        Expression bound = S(Bind(source));
-        Assert.AreEqual("(x * (y * (x ** 2))) / 3", Text(Body(bound)), "bound call");
-        Assert.IsTrue(StrictlyEqual(bound, S(bound)), "bound form not a fixed point: " + Text(bound));
-        AssertSameValues(source, bound);
+            Expression bound = S(Bind(source));
+            Assert.AreEqual("(x * (y * (x ** 2))) / 3", Text(Body(bound)), "bound call");
+            Assert.IsTrue(StrictlyEqual(bound, S(bound)), "bound form not a fixed point: " + Text(bound));
+            AssertSameValues(source, bound);
+        });
+
+        // Mission FLATTEN-MULT-GLOBAL (§37): the global normalization merges the three occurrences of x, free and bound alike.
+        Expression normalized = S(source);
+        Assert.AreEqual("(y * (x ** 3)) / 3", Text(normalized), "first call");
+        Assert.IsTrue(StrictlyEqual(normalized, S(normalized)), "not a fixed point: " + Text(normalized));
+        AssertSameValues(source, normalized, allowS3: true);
+
+        Expression boundNormalized = S(Bind(source));
+        StringAssert.Contains(Text(Body(boundNormalized)), "x ** 3", "bound call");
+        Assert.IsTrue(StrictlyEqual(boundNormalized, S(boundNormalized)), "bound form not a fixed point: " + Text(boundNormalized));
+        AssertSameValues(source, boundNormalized, allowS3: true);
     }
 
     /// <summary>Runs <paramref name="action"/> with an internal switch of the engine set, and clears it afterwards.</summary>

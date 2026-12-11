@@ -1,8 +1,9 @@
 # Flatten rule of `ExpressionSimplifier` (PR B)
 
-Status: first n-ary treatment of the simplifier, restricted to the *linear additive chains*; §11 describes the shared metadata of mission C3a, §12 the term analysis and the spine chains of mission C3b, §13 the global factoring of mission C3c, §14 the stabilization of mission C3d, §15 the trigonometric rule and the linear quotient chains, §16 the grouped quotient chains, §24 the resource bounds of multiplicative DAGs, §25 the audit of the partial sign normalization, §26 the consistency of the finalization and orientation of factorings (K/N/F). Built on the infrastructure of
-[FlattenArchitecture.md](FlattenArchitecture.md) (PR A, `a9ec71ac`). No multiplicative chain, no division, no C3, no change to
-`ExpressionDerivation<T>` or `ExpressionIntegration<T>`.
+Status: first n-ary treatment of the simplifier, restricted to the *linear additive chains*; §11 describes the shared metadata of mission C3a, §12 the term analysis and the spine chains of mission C3b, §13 the global factoring of mission C3c, §14 the stabilization of mission C3d, §15 the trigonometric rule and the linear quotient chains, §16 the grouped quotient chains, §24 the resource bounds of multiplicative DAGs, §25 the audit of the partial sign normalization, §26 the consistency of the finalization and orientation of factorings (K/N/F), §37 the global multiplicative normalization (mission
+FLATTEN-MULT-GLOBAL: the second flatten group, `[Flatten(Multiply, Divide)]`). Built on the infrastructure of
+[FlattenArchitecture.md](FlattenArchitecture.md) (PR A, `a9ec71ac`). No change to `ExpressionDerivation<T>` or
+`ExpressionIntegration<T>`.
 
 ## 1. Purpose
 
@@ -7779,3 +7780,604 @@ configurations; the reference campaign of `EqualBaseFactorMergeDisabled` still c
 `converge`, 7 `terminate`, 1 `effects`). Complexity (72 points, sequential, idle machine): visits and comparer simplifications identical
 to `master` on every point, allocations −0.06 % to +0.69 %, points above 100 ms within ±3 % but `f3pair` n = 64 (+9.6 %, +0.3 % in the
 previous run with identical work: noise).
+
+## 37. Global multiplicative normalization (mission FLATTEN-MULT-GLOBAL)
+
+Mission FLATTEN-MULT-GLOBAL removes the structural dependencies of the recognition of multiplicative factors: on `master`
+`4c16f2ba` (PR #739) two occurrences of a parameter were merged only when the binary rule `MultiplicationOfEqualsElements` met them
+as the two operands of one node, or when the tail merge of Q-R1 (§36.4) brought them to the tail of a canonical product; a power of a
+product was an atomic factor; a quotient cancelled nothing. Base `master` `4c16f2ba` (tree identical to the last head `7e711ccf` of
+#739, production commit `64aa1b09` included), branch `feature/expression-global-multiplicative-flatten`.
+
+**The difference with §36.** PR #739 made the engine reach its *historical* fixed point faster (the merges of the next calls, made in
+the same call, and nothing more: the first, wider variant was rejected for gen#345). This mission changes the fixed point itself, in a
+delimited domain: every occurrence of a parameter is recognized whatever its association, its distance, its side of a quotient or the
+integer power that encloses it, and the chain converges to a product of powers or a quotient of such products.
+
+### 37.1 Architecture
+
+```text
+Flatten engine (ExpressionTranformer.Flatten.cs, generic, declarative)
+    [Flatten(Multiply, Divide)]: extraction, inversions (a / (b / c) gives *a /b *c), budgets, provenance
+    refused chain state per group (37.2), TryExtractFlattenedChain (internal, generic)
+
+Multiplicative normalization (ExpressionSimplifier.MultiplicativeFlatten.cs)
+    MultiplicativeFlattenAdmission    raw tree, before any preparation (37.3)
+    FlattenMultiplicativeChain        the rule: analysis of the oriented terms
+    AccumulateMultiplicativeFactor    propagation of exponents and inversions (37.5)
+    MultiplicativeNormalForm          one exponent pair per parameter, two coefficients, a sign (37.4)
+    BuildMultiplicativeNormalForm     one reconstruction (37.7)
+    PowerOfMultiplicativeChain        the same normalization for a power outside an admitted chain
+
+Consumers
+    the additive chains (their product and quotient terms are normalized when they are prepared)
+    FactorCommonFactors (GlobalFactoring.cs): integer powers of a parameter are multiplicities of their base (37.10)
+```
+
+No `ExpressionType.Power` and no `Negate` is declared in the multiplicative group: a power is analyzed by the normalization (its base
+and its exponent have different roles), a negation is a sign, never an inversion. The Flatten engine receives no knowledge of
+multiplications, coefficients, signs or powers; the decisions are the simplifier's.
+
+### 37.2 Two flatten groups: the refused chain state
+
+Until this mission the simplifier had one flatten group, so the boundary finishing of mission C3c (`FinishRefusedChain`) could mark
+"inside a refused chain" with a flag. With a multiplicative group a product inside a refused sum (or a sum inside a refused product) is
+the root of a chain of another group: the flag would have made it an inner node of the sum, so a sum below it would no longer be the
+boundary of its own chain. The flag is now the group of the refused chain (`_refusedChainGroup`): a node of another group, like a node
+of no group, is outside (`TransformOutsideRefusedChain`, which now continues to the root of that group's chain). With a single group
+the state is exactly the former flag; `WithinRefusedChain` is kept for the tests that check its restoration. `FinishRefusedChain` is
+called for the boundary of a refused multiplicative chain too, and returns its result unchanged (only additive roots are finished).
+`TryExtractFlattenedChain` extracts the chain of a node the engine did not hand over as a root (the base of a power, the operand of a
+negation) with the very extraction of the rules: the inversions are never computed by the simplifier.
+
+### 37.3 Admission
+
+`FlattenAdmission` dispatches the `Multiply` and `Divide` roots to `MultiplicativeFlattenAdmission` (the additive counters are not
+touched). On the raw tree, before any preparation, by type tests and framework properties only, one structural visit per node:
+
+- the root is of type `double` (the only type of `Expression.Power`; `float` and the integral types keep the levels, integer and
+  `decimal` divisions are never reassociated);
+- every inner node is an ordinary `double` `Multiply` or `Divide` the engine crosses (`CanFlattenThrough` and
+  `IsOrdinaryBinaryArithmetic`: no custom, checked or lifted operator), an ordinary negation, or an ordinary power whose exponent is an
+  integer constant of magnitude at most `2^53`;
+- every leaf is a `double` parameter, a finite non-zero `double` constant (zeros, infinities and `NaN` keep the identities and the
+  `NaN` policy of the levels) or an inert atomic factor (§37.20, R6);
+- at most `MultiplicativeChainMaxLeaves` = 1,024 leaf occurrences, every occurrence of a shared node counted;
+- every propagated exponent (the product of the exponents of the powers above a leaf) of magnitude at most `2^53`;
+- ~~**global work**~~ (removed by review R1, §37.20): every admissible chain is normalized, with or without repetition, so the form of
+  a product never depends on its association and `(a / b) * c` gives `(a * c) / b` (D3). The guard of user code runs only when the
+  walk saw a restructuring (a repetition, a quotient, a negation, a power or an atomic factor): a product of distinct parameters is
+  rebuilt as the historical canonical product.
+
+**Known refusals.** A local cause (a leaf, an operator, an exponent) is inherited by every multiplicative node that contains it: the
+walk records the multiplicative nodes of its path in the operation's table (`Session.FlattenMultiplicativeRefusals`), so each node the
+levels offer afterwards is refused by one lookup. A refusal for the size records the nodes of the path proven to hold more than the
+bound; a refusal for the magnitude of a propagated exponent depends on the powers above, so it records nothing. A chain without global
+work no longer exists (R1). The admission of a refused chain is therefore linear in its size.
+
+### 37.4 Intermediate representation
+
+`MultiplicativeNormalForm` (private, mutable, one per analysis): the parameters in the order of their first occurrence, grouped by
+reference (never by name: two parameters named `a` are two bases, `ReferenceEqualityComparer`), each with the sum of the exponents of
+its direct occurrences and the sum of the magnitudes of its inverted ones; the product of the direct constants and the product of the
+inverted constants, each raised to its exponent (`double.Pow`, as `PowerOfConstants` folds); the sign. No new `Expression` type, no
+public type. A factor `a` is `a ** 1`, `1 / a ** 3` is `a` with an inverted exponent `3`. `FlattenedTerm` is used as is (its
+`Operation` gives the orientation, its order the source order).
+
+### 37.5 Propagation of exponents and inversions
+
+`AccumulateMultiplicativeFactor` walks each term with a signed exponent (iterative, one structural visit per node, no product ever
+built): a product gives its exponent to both operands; a crossed product or quotient inside a power or a negation is extracted by the
+engine (`TryExtractFlattenedChain`) and each inverted term receives the opposite exponent; a power multiplies the exponent by its own
+(`((a * b) ** 2) ** 3` gives `a` and `b` the exponent `6` directly, without building `(a ** 2) * (b ** 2)` or its cube); a negation
+negates the chain when the exponent is odd. Every exponent and every merged sum is checked against `2^53`, so the arithmetic of the
+exponents is exact integer arithmetic.
+
+### 37.6 Domain of the transformations of powers
+
+| Transformation | Admitted | Why |
+|---|---|---|
+| `(a * b) ** n`, `(a / b) ** n`, `n` integer constant, `2 <= |n| <= 2^53` | yes | an integer power of a product is the product of the powers for every real base; the differences are the rounding and the intermediate overflow or underflow of a reassociation (S3 latitude) |
+| `(a ** m) ** n`, `m` and `n` integer constants, `|m * n| <= 2^53` | yes | `(a ** m) ** n = a ** (m n)` for integers and every real `a` |
+| `(-a) ** n`, `n` integer | yes, the sign follows the parity | `(-a) ** 2 = a ** 2`, `(-a) ** 3 = -(a ** 3)` |
+| `x ** 0` inside a chain | yes, the factor is dropped | the identity `x ** 0 = 1` the levels apply (`PowerByZeroOrOne`) |
+| negative integer exponent | yes, the factor is inverted | `x ** -n = 1 / x ** n`, the rewrite of `PowerByZeroOrOne` |
+| fractional exponent (`((-2) * (-8)) ** 0.5`) | **no** | `((-2) ** 0.5) * ((-8) ** 0.5)` is `NaN` where the source is `4`: a power of unknown sign is never distributed |
+| symbolic exponent (`(a * b) ** x`, `(a ** m) ** n`) | **no** | the parity and the integrality are unknown; and `(a * b) ** f()` would evaluate `f` twice |
+| integer exponent beyond `2^53` (`y * (y ** 1E+300)`) | **no** | `1 + 1E+300` rounds to `1E+300`: the merge of gen#345 (§36.4) would change the sign at `y = -1` |
+| non-finite or zero constant | **no** | the identities and the `NaN` policy of the levels decide |
+
+A large exact exponent costs as little as a small one: `(a * b) ** 1000000` gives `(a ** 1000000) * (b ** 1000000)` with the same
+visits as the square (the exponent is a number, never a repetition of factors).
+
+### 37.7 Reconstruction
+
+Once, from the normal form: the numerator is the canonical product (`BuildCanonicalProduct`, the canonical order of every product of
+the engine) of the direct coefficient and of the parameters of positive net exponent (`a` for `1`, `a ** n` otherwise), the
+denominator the canonical product of the inverted coefficient and of the parameters of negative net exponent; the parameters of net
+exponent `0` cancel (37.9); a coefficient `1` is dropped and `-1` becomes the sign, on either side; the sign is placed outside by
+`BuildOrientedNegation`. The coefficient of a quotient of symbolic factors stays outside it, `c * (n / d)`, the monomial the additive
+grouping and factoring read (`2 * ((x ** 2) / y)`, never `(2 * (x ** 2)) / y`, where the coefficient would hide in the dividend: the
+first variant of the branch did so and lost the cancellation `q + (-2 * (x / y)) + 2 * (x / y)`). Constants never cross the bar
+(`x / 3` is never `0.333... * x`); a chain without any parameter left folds to the quotient of its coefficients. **One orientation
+only:** a power of a product is distributed, and no rule rebuilds a power of a product from a product of powers
+(`MultiplicationOfEqualsElements` builds `(a * b) ** 2` from `(a * b) * (a * b)` in a refused chain, then transforms the power, which
+`PowerOfMultiplicativeChain` distributes), so the two forms cannot cycle. The rebuilt chain holds only parameters, admitted constants
+integer powers of parameters and atomic factors: the next call admits it again and gives the same form. Since the review (D3,
+§37.20), every product holding an ordinary `double` quotient that a rule or a factoring builds goes through the same normal form
+(`TryNormalizeProductOfQuotients`, called by `BuildCanonicalProduct`), so `x * (1 / z)` is `x / z` whoever builds it.
+
+### 37.8 Powers outside a chain
+
+`PowerOfMultiplicativeChain` (`[ExpressionSignature(ExpressionType.Power)]`, private, last of the power rules of the plan) applies the
+same analysis and reconstruction to a power whose prepared base is a composite admissible tree and whose exponent is an integer
+constant of at least `2`, so a power at the root (`(a * b) ** 2`), under a sum or in an argument is distributed without an enclosing
+product. `0`, `1` and the negative exponents are rewritten first by `PowerByZeroOrOne` (a negative one into the reciprocal of the
+positive power, which this rule then distributes: `(a * b) ** -2` gives `1 / ((a ** 2) * (b ** 2))`).
+
+### 37.9 Cancellations (decision D1: accepted)
+
+Direct and inverted occurrences of a parameter cancel: `(a * b) / (c * a)` gives `b / c`, `(a ** 3) / (a ** 2)` gives `a`, `a / a`
+gives `1`. This is the composition of identities the "Symbolic-equivalence contract" (S3) already lists and the binary rules already
+apply (`x ** a * x ** b = x ** (a + b)` then `x ** 0 = 1`: `x * x ** -1` gave `1` on `master`), valid for a finite non-zero `x`:
+`x / x` is `NaN` for `x = 0`, `1` after the cancellation, the kind of difference of `x * 0 -> 0`. On `master` a quotient cancelled
+nothing (`x / x` stayed), so this is a change of results the owner must validate. The internal switch
+`MultiplicativeCancellationDisabled` keeps the two sides apart (each side still merged: `(a * b) / (a * c)`, `(a ** 3) / (a ** 2)`),
+a fixed point as well; it is the alternative contract. **D1 (review of #740): accepted** as part of S3, the switch staying an internal
+comparison instrument. Preconditions: an ordinary `double` chain, the cancelled occurrences being one parameter or two equivalent inert
+atomic factors (§37.20, R6); a `NaN`, zero or infinite constant keeps the identities and the `NaN` policy of the levels (the chain is
+not admitted); no user code is reachable.
+
+### 37.10 Global factoring: integer powers are multiplicities
+
+`FactorCommonFactors` indexed every factor as an atomic expression, so `a ** 2` shared nothing with `a`. An ordinary `double` power of
+a parameter by an integer constant of at least `2` (`TryGetIndexedPower`) is now indexed under its base with its exponent; a candidate
+keeps the smallest exponent of its holders (`MinExponent`), is factored as `a ** m` (`FactoredFactor`) and leaves `a ** (k - m)` in a
+holder of exponent `k`. Two holders of one exponent give exactly the former factoring (`a ** 2` was the candidate), and the tie order of
+the candidates reads the key of the factored factor, as before. Switch `PowerFactoringDisabled` (the engine before this change).
+
+### 37.11 What the raw admission cannot see: the finishings
+
+Two families need the prepared form, which the raw admission does not have (B3: the decision is made before any preparation, and no
+operand is prepared twice):
+
+- **The boundary of a refused chain.** `(y - 0) / y` is refused (a difference is not a leaf), and its levels give `y / y`;
+  `(z * (2 + 1)) / (z * (2 + 1))` gives `(3 * z) / (3 * z)`. `FinishRefusedChain`, called once at the boundary of the refused
+  multiplicative chain (never on an inner node), walks the result with the admission's walk and normalizes it
+  (`FinishRefusedMultiplicativeChain`): the leaves are the levels' results, nothing is prepared again.
+- **Atomic factors (B4).** In such a prepared result, and in the prepared base of a power, an inert factor of no other shape (a sum, a
+  call, a power of a symbolic exponent: `IsInertAtomicFactor`, effect analysis, extension nodes never read) is an atomic factor: it keeps
+  its place in the normal form, never blocks the merges around it (`((y - z) * (-2 / x)) * (1 / x)` gives
+  `-2 * (((0 - z) + y) / (x ** 2))` in one call), and is never prepared again. Constants and parameters are never
+  atomic (a zero, an infinity or a `NaN` keeps the levels: `x / (x / 0)` stays, the first variant of the branch took the `0` for an atomic
+  factor and cancelled `x`). Since the review (R6, §37.20), two equivalent atomic factors are merged into one base with the sum of
+  their exponents (`MergeAtomicFactors`): the canonical keys only preselect the pairs, the comparison of the engine decides.
+- **The reciprocal of `PowerByZeroOrOne`.** `x ** -n` was rewritten into `1 / TransformCore(x ** n)`, the division not transformed; with
+  the distribution of powers the positive power can become a quotient (`(x ** -2) ** -2` gave `1 / (1 / (x ** 4))`), which only the next
+  call resolved. The reciprocal is now finished like the divisions of `DivisionOfDivision` (`FinishDivision`, built-in type and inert
+  finite operands): `x ** 4` in one call, `(y / z) ** -2` gives `(z ** 2) / (y ** 2)`.
+
+### 37.12 Resources
+
+- **Admission.** One structural visit per node, every occurrence of a shared node counted up to `MultiplicativeChainMaxLeaves` = 1,024
+  leaves; exponents bounded by `2^53` (checked before every multiplication or sum). Known refusals (37.3) make the admission of a refused
+  chain linear: the walks, recordings and lookups of a root and of every multiplicative node below it grow by at most 2.6 when the size
+  doubles (`RefusedChains_AreWalkedOnce`, a call at the bottom or at the top of a comb of 400 and 800 factors, balanced products of 1,500
+  and 3,000 leaves refused for their size).
+- **Inner nodes of a refused chain.** The levels of a refused chain rebuild products (canonical products, rule results), which are new
+  nodes, absent from the table of refusals: walking each in full would cost the size of the chain per level. Inside a refused
+  multiplicative chain an inner node is admitted up to `MultiplicativeInnerChainMaxLeaves` = 64 leaves (a size refusal under that reduced
+  bound records nothing), so a small inner chain (`(-y) / (-y)`) is still normalized at its level and the cost per level is bounded.
+- **DAGs.** A DAG of squared products (`s(k+1) = s(k) * s(k)`) keeps its multiplicity below the bound (`k = 8`: `(x ** 256) * (y ** 256)`)
+  and is refused at the bound above it, the shared nodes proven too large recorded once; the simplification then ends with the historical
+  result or the controlled refusal of the default limits (`SharedProducts_AreBounded`, `k` up to 40).
+- **Exponents.** A propagated exponent is a number, never a repetition: `(a * b) ** 1000000` costs the visits of the square. Beyond `2^53`
+  the chain is refused, and no exponent beyond the bound is ever built (`Exponents_AreBounded`); a tower of 3,000 squared products ends
+  with a result or a controlled refusal on a 256 KiB stack (every walk is iterative).
+- **State.** A budget refusal inside the admission, the analysis or a finishing leaves no refused chain state and no open operation
+  (`BudgetRefusals_LeaveNothingBehind`); the normal form is a local of one analysis, the refusal table lives in the operation's session
+  (`Session.FlattenMultiplicativeRefusals`, dropped by the outermost exit), so concurrent simplifications agree
+  (`ConcurrentSimplifications_Agree`).
+- **A pathology of the levels, removed in the domain.** A left comb `x * p0 * … * p(n-1) * x` of distinct parameters costs, level by level
+  on the engine of #739, 1.2 s at 66 leaves, 4.1 s at 130 and 64 s at 258 (`Unlimited`, Release): each level canonicalizes and probes the
+  whole product. The normalization treats it in 1 to 2 ms up to 1,024 leaves. Above the bound the historical cost is back: the bound is a
+  guard of the normalization, the cost above it is the one of `master` (measured on `master` itself in the same terms).
+
+### 37.13 Tests
+
+- `ExpressionSimplifierGlobalMultiplicativeTests` (Unit, `S5-Audit`): the founding examples of the brief (§2.1 to §2.5), associations
+  (combs, balanced and twelve seeded random trees of one sequence, free and bound: one form per binding), permutations, distant factors at
+  sizes 1 to 128 (31/32/33 included), the distributions of the brief, negations and parity, coefficients on their side (no `0.333 * x`),
+  cancellations and their switch, the numeric domain (`((-2) * (-8)) ** 0.5`, fractional and symbolic exponents, `x ** 0`, negative
+  exponents, `y * (y ** 1E+300)`, `2^53` exactly, `(a * b) ** 1000000` at the cost of the square), zero and non-finite constants, atomic
+  factors and their key guard, user calls never distributed nor merged with the evaluation counts of the source, parameters grouped by
+  identity (two parameters named `a` are two bases, a shared DAG node counted once per path, bound parameters), other types and
+  operators (`int` with integral division, `float`, `decimal`, `int?`, checked, custom operator) and the chains without global work, all
+  equal to the engine of #739.
+- `ExpressionSimplifierGlobalMultiplicativeResourceTests` (Security): leaf bound, linear admission of refused chains, shared products,
+  exponent bounds and deep towers on a small stack, budget refusals leaving nothing behind, concurrency.
+- Updated characterizations, each keeping its historical assertions under `MultiplicativeFlattenDisabled` (or `PowerFactoringDisabled`):
+  the equal-base merges of §36 (`x * (x * y)` now `y * (x ** 2)`, S5A-09 resolved), the shared DAG multiplicity (`(x ** 2) * (y ** 2)`),
+  the Q-R1 cases (bound and free now merged), the tail-merge resource tests (they test the merge of refused chains), the quotient chains
+  `a/a + b`, gen#947, gen#459, nested#3002 (`x / (z * x)` cancels), the K test with `y / y`, the dual convention's non-admitted power (now
+  `(2 * x) ** 0.5`: the square is distributed into an admitted coefficient), S5A-07 (the nested powers of products are one chain: 167
+  visits against 557 for `0 + t`, the excess kept on the engine of #739), the plan and inventory snapshots (the new rule last of the power
+  rules, absent from the plan of a derived simplifier), and the power factoring (`x ** 2 + x * y` now `x * (x + y)`).
+
+### 37.14 Reference forms (phase A6, free parameters, one call)
+
+Every row is a fixed point after one call on both engines (the `master` column is `4c16f2ba`, the branch column the final head).
+
+| Source | `master` | Branch |
+|---|---|---|
+| `((a*b)*c)*(a*(b*c))` | `(a * (b * c)) ** 2` | `(a ** 2) * ((b ** 2) * (c ** 2))` |
+| `a*(b*(c*(a*(b*c))))` | `a * (b * (c * (a * (b * c))))` | `(a ** 2) * ((b ** 2) * (c ** 2))` |
+| `(a*(b*c))*(c*(b*a))` | `a * (b * (c * (c * (b * a))))` | `(a ** 2) * ((b ** 2) * (c ** 2))` |
+| `((a*b)*c)*((d*a)*e)` | `a * (b * (c * (d * (a * e))))` | `b * (c * (d * (e * (a ** 2))))` |
+| `a*(a*b)`, `(a*b)*a`, `a*(b*a)` | `a * (a * b)`, `a * (b * a)`, `a * (b * a)` | `b * (a ** 2)` (all three) |
+| `x*(y*(x^2))` | `x * (y * (x ** 2))` | `y * (x ** 3)` |
+| `(a*b)^2` | `(a * b) ** 2` | `(a ** 2) * (b ** 2)` |
+| `(a*b)^2*(a*c)^3` | `((a * b) ** 2) * ((a * c) ** 3)` | `(b ** 2) * ((c ** 3) * (a ** 5))` |
+| `((a*b)^2)^3`, `((a/b)^2)^3` | unchanged | `(a ** 6) * (b ** 6)`, `(a ** 6) / (b ** 6)` |
+| `((a^2)*(b^3))^4` | unchanged | `(a ** 8) * (b ** 12)` |
+| `(a/b)*c`, `(a*c)/b` | `c * (a / b)`, `(a * c) / b` | unchanged (no global work, §36.10 open) |
+| `(a/b)/(c/d)`, `a/(b/c)`, `a/((b/c)/d)` | `(a * d) / (b * c)`, `(a * c) / b`, `(a * (c * d)) / b` | unchanged |
+| `(a*b)/(c*a)`, `(a/b)*(b/c)` | unchanged | `b / c`, `a / c` |
+| `((a*b)*(c/d))/(e*(a/b))` | `(a * (b * (c / d))) / (e * (a / b))` | `(c * (b ** 2)) / (d * e)` |
+| `((a*b)^3*(a*c)^2)/(b^2)` | `(((a * c) ** 2) * ((a * b) ** 3)) / (b ** 2)` | `b * ((c ** 2) * (a ** 5))` |
+| `(a/b)^3*(b^2)`, `((a*b)/c)^2*c` | unchanged | `(a ** 3) / b`, `((a ** 2) * (b ** 2)) / c` |
+| `((-2)*(-8))^0.5`, `(a*b)^x`, `(a^m)^n` | `4`, unchanged, unchanged | the same (never distributed) |
+| `(0-a)^2`, `(0-a)^3` | `(-a) ** 2`, `(-a) ** 3` | `a ** 2`, `-(a ** 3)` |
+| `(a*b)^(0-2)` | `1 / ((a * b) ** 2)` | `1 / ((a ** 2) * (b ** 2))` |
+| `(2*x)^2`, `((2*x)/(3*y))^2`, `((2*x)^2)*((3*x)^3)` | unchanged | `4 * (x ** 2)`, `4 * ((x ** 2) / (9 * (y ** 2)))`, `108 * (x ** 5)` |
+| `x/3`, `(6*x)/3`, `(x/2)/3` | `x / 3`, `(6 * x) / 3`, `x / 6` | unchanged |
+| `x/x`, `(a*b)/(a*b)`, `(y-0)/y` | `x / x`, `(a * b) / (a * b)`, `y / y` | `1` |
+| `(x^-2)^-2` | `1 / ((1 / (x ** 2)) ** 2)` | `x ** 4` |
+| `((y-z)*(-2/x))*(1/x)` | `((0 - z) + y) * ((-2 / x) * (1 / x))` | `-2 * (((0 - z) + y) / (x ** 2))` |
+| `(a*(b+c))*a` | `a * (a * (b + c))` | `(b + c) * (a ** 2)` |
+| `(a*b)^2+a*c` | `(a * c) + ((a * b) ** 2)` | `a * (c + (a * (b ** 2)))` |
+| `(a*b)^3+(a*c)^2` | `((a * c) ** 2) + ((a * b) ** 3)` | `((a * (b ** 3)) + (c ** 2)) * (a ** 2)` |
+| `(a^2)*b+a*c`, `a^3+a^2`, `x^2+x` | unfactored | `a * (c + (b * a))`, `(1 + a) * (a ** 2)`, `x * (1 + x)` |
+| `(a*b)*c+(a*c)*d`, `5*w-2*(x/y)+2*(x/y)` | `a * (c * (b + d))`, `5 * w` | unchanged |
+| `(a*b)/c+(a*d)/c`, `((a*b)/c)^2+(a*b)/c` | unfactored | unfactored (quotients stay atomic for the factoring, 37.17) |
+
+### 37.15 Campaigns (before the review; the figures after it are in 37.20)
+
+Corpus of 70,925 `converge` cases (seeds 4,000, nested 4,000, seven types), production budgets, record by record against `run-base`
+(`master` `4c16f2ba`, campaigned fresh on this machine; identical to the last campaign of #739):
+
+| Indicator | `master` `4c16f2ba` | Core (`3c3ab509`) | + finishings, atomic factors, power factoring (`be8234c7`) | Final (`3860d668`) |
+|---|---:|---:|---:|---:|
+| Semantic defects (`diff` `VALUE` records) | 1 | 1 (same record) | 1 (same record) | 1 (same record) |
+| Cycles, free / bound | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Not stable after one call, free | 94 | 131 | 87 | **86** |
+| Not stable after one call, bound | 94 | 131 | 87 | **86** |
+| New multi-pass cases (free) | — | 37 | 3 | 2 (gen#3378, gen#503: coefficients `1E+300 * 1E+300`, 37.17) |
+| Removed multi-pass cases (free / bound) | — | 0 | 10 / 10 | 10 / 10 |
+| First results changed (`converge`, reference campaign) | — | — | — | 2,075 of 70,925 (2,065 new fixed points, 9 the historical second call, 1 not a fixed point: gen#3411) |
+| Differences of user calls (`effects`: values, exceptions, evaluation logs) | 0 | 0 | 0 | 0 (3,999 `same`, the pre-existing `VALUE` seed) |
+| `effects` / `terminate` corpora, new results not fixed points | — | — | — | 8 / 1 (a cancelled `x / x` leaves `1 * s`, `t / 1` or `t ** 1` where the effect gate keeps the parent's identity rules from running; 37.17) |
+| Unexpected exceptions (`error@1`) | 2 | 2 | 2 | 2 (the same) |
+| Resource refusals (`terminate`) | 0 | 0 | 0 | 0 |
+| `NaN` configurations (mathematical, trust, aggressive): not stable free | 94 | — | — | 86 each |
+| `signs`, `comparer` (0 violation) | — | — | — | identical (the comparer only checks more hashes) |
+
+`canon` gains independence of the association: the products of `{x, x, y}` have one form instead of three (free) and one instead of
+two (bound), all `y * (x ** 2)`; `{x*y, y*z, 2}` keeps two free forms (ties of free parameters, as for every product of distinct
+parameters) and merges `y`. `s3` records the new cancellation explicitly: `x / x` (`double`) is now `1`, with 16 `ieee` differences
+(`x = 0`: `NaN` against `1`) and 64 `extreme` ones (`x` infinite or `NaN`), the price of the decision of 37.9.
+
+The removed multi-pass families are the `… / 1` left by `DivisionOfDivision` around powers of calls (7), whose powers the
+normalization now finishes, and three additive residues. `diff` (double): `same` 348 → 325, `extreme` 185 → 209: the cancellations and
+reassociations move values only at the extreme magnitudes and at zero (S3 latitude, classified by the oracle; no oracle changed).
+
+### 37.16 SIGN-QC and `scfactneg` (phases A7 and K)
+
+The candidate of §35 (`exp/qc-variants`, four commits) cherry-picks without conflict on `master` and on the branch.
+
+| `measure scfactneg n --unlimited` | n = 8 | n = 16 | n = 32 | n = 64 |
+|---|---:|---:|---:|---:|
+| `master`, QC off (visits) | 496 | 1,560 | 5,224 | 18,696 |
+| `master`, QC on (visits) | 487 | 2,435 | 14,843 | 97,906 |
+| branch, QC off (visits) | 496 | 1,560 | 5,224 | 18,696 |
+| branch, QC on (visits) | 487 | 2,435 | 14,843 | 97,906 |
+| result size at n = 64 (off / on) | | | | 257 / 381 (factoring lost under QC on both) |
+
+The figures of §35.7 and §36.7 are reproduced exactly, and the branch changes none of them: `scfactneg` is an additive family
+(`x0/q + -(2*x1 + 2*y1) + …`) whose products (`2 * x1`) and quotient (`x0 / q`) do no global work, so the multiplicative normalization
+never runs on it. The cause established by §36.7 stands and is independent of the multiplicative representation: QC absorbs each
+negated group `-(2 * (x + y))` at its own level as `-2 * (x + y)`, so every level meets two products of coefficient `-2` and factors
+them through `AdditionOfEqualsElements`, rebuilding a factor sum that grows by one group per level; the growth of the visits is a
+consequence of that representation (the rebuilt sums are walked and compared at each level) and the loss of factoring at n = 64 a
+parallel consequence (the absorbed groups no longer form one factorable chain). QC on the branch: 3 new cases not stable after one
+call (nested#233, nested#3138, nested#437: the finalization of a quotient whose coefficient QC moves to the denominator,
+`(2 * (x ** 2)) / -0.5`), 0 cycle. **QC is not integrated**: its transformations stay necessary for L-11, its domain on quotients
+interacts with the coefficients of the normal form, and `scfactneg` is unchanged; the next QC attempt starts from the absorption of
+negated groups (absorb only where the enclosing chain is canonicalized once, or before the binary factoring). L-11 stays open; L-12 is
+out of scope (no dependency).
+
+### 37.17 Limits and decisions for the owner (updated by the review, §37.20)
+
+- **Cancellations (37.9)** change results at `x = 0`, infinite or `NaN` (`x / x` gives `1`): accepted (D1).
+- **Power factoring (37.10)** changes the canonical form of polynomials (`x ** 2 + x` gives `x * (1 + x)`, `3 * x ** 2 + 2 * x + 1` gives
+  `1 + (x * (2 + (3 * x)))`): consistent with the factoring of products the engine already made (`x * y + x` gives `x * (1 + y)`), but a
+  visible change. Accepted (D2).
+- **The association of a product of a quotient**: decided (D3), `(a / b) * c` and `(a * c) / b` give `(a * c) / b`; a numeric
+  coefficient stays outside the quotient (`2 * (x / y)`), the convention of the additive grouping.
+- **Quotients in the factoring** (R7, §37.20): a common factor of numerators over one denominator is factored
+  (`(a * b) / c + (a * d) / c` gives `(a * (b + d)) / c`). Still not factored: `((a * b) / c) ** 2 + (a * b) / c` (the inverted
+  multiplicities are not read as powers of one quotient), and `a / c + b / c`, which keeps the linear quotient family (§15).
+- **Symbolic and fractional exponents** are never merged by the normalization (they keep the adjacent merge of
+  `MultiplicationOfEqualsElements`): `(a ** x) * b * (a ** x)` keeps its two powers.
+- **Atomic factors**: merged when equivalent (R6, §37.20): `(x + c) * y * (c + x)` gives `y * ((x + c) ** 2)`.
+- **Extreme constants** (R3, §37.20): an infinite coefficient no longer declines; only a `NaN` or zero coefficient does. gen#503 takes
+  one call.
+- **The pathology of long products without global work** (37.12): removed by R1 (§37.20).
+- **The leaf bound** (1,024) and the inner bound (64) are guards, not measured optima.
+
+
+### 37.18 Mutations (brief §16.8)
+
+Each mutation applied alone to the final head, the targeted Unit classes (`ExpressionSimplifierGlobalMultiplicativeTests`,
+`ExpressionSimplifierFlattenMultiplicativeTests`, `ExpressionSimplifierGlobalFactoringTests`, `ExpressionSimplifierDeepAuditTests`) and
+the Security class of the mission run against it (`E:\projets\gm\mutations.ps1`, outside the repository).
+
+| Mutation | Detected by |
+|---|---|
+| no global merge (every occurrence a base of its own) | Unit 15, Security 2 |
+| no distribution (the power rule never applies) | Unit 6 |
+| exponent not propagated through a power | Unit 15 |
+| nested exponents added instead of multiplied | Unit 14 |
+| quotient inside a power not inverted | Unit 4 |
+| inversion of the root terms forgotten | Unit 8 |
+| bases merged by name | Unit 1 (`Parameters_AreGroupedByIdentity`) |
+| DAG multiplicity lost (each node analyzed once) | Unit 22, Security 3 |
+| non-inert atomic factor accepted | Unit 1 |
+| refusal bypassed (chains without global work admitted) | Unit 4, Security 2 |
+| power factoring residue keeps the full power | Unit 5 |
+| no cancellation of inverted occurrences | Unit 6 |
+| fractional exponent admitted | Unit 1 (added after the first run: `a * a * b ** 0.5`) |
+| budget not charged by the admission walk | Security 1 (added after the first run: `AdmissionWalk_ChargesTheBudget`) |
+| zero constant admitted as a leaf | not observable: a zero coefficient makes the normalization decline (`BuildMultiplicativeNormalForm`), the guard by construction |
+| merged exponent bound removed | not observable on the tested shapes: beyond `2^53` the historical tail merge rounds the same sum (`y ** a * y ** a`), so the result is the historical one; the bound keeps the normal form exact, it does not change a result the levels give |
+
+Not mutated: the double inversions (computed by the engine and covered by its own tests, `ExpressionTransformerFlattenTests`), the
+merge "at the tail only" (it is the engine of #739, kept under `MultiplicativeFlattenDisabled` and pinned by
+`EqualBases_GiveTheHistoricalFixedPointInOneCall`), the user-code guard (no user code is reachable from an admitted leaf).
+
+### 37.19 Performance
+
+Complexity points (`measure <family> <n> --unlimited`, one process per point), `master` against the final head, families
+`scfactneg`, `dualfactored`, `dualquot`, `p3call`, `p1extra`, `scneg`, `negmul`, `negdiv`, `neg`, `e`, `o`, `k`, `p`, `B`, `knfpos`,
+`f3pair`, sizes 8 to 64: **visits and result sizes identical on all 62 points** (`p3call` n = 32 exceeds the memory limit of the harness
+on both, as since SIGN-P3). These families hold no multiplicative chain with global work; their cost is the cost of the admission
+walks and of the refusal lookups, below the noise of the timings (the branch's points were measured while other campaigns ran, so the
+timings are not reported as a comparison). The gains are on the multiplicative families themselves (37.12: the comb with repeated ends,
+64 s → 2 ms at 258 factors; S5A-07's nested powers, 557 → 167 visits). No production budget was changed.
+
+### 37.20 Review of #740: decisions and corrections
+
+**Decisions.** D1 (cancellations, 37.9), D2 (power factoring, 37.10) and D3 (`(a / b) * c` gives `(a * c) / b`) are accepted; the
+distribution of integer powers is kept; SIGN-QC is not integrated. The switches stay internal comparison instruments.
+
+**Corrections.**
+
+- **R1, admission without global work.** The global-work condition of 37.3 is removed: every admissible chain is normalized, so the form
+  of a product no longer depends on its association. The user-code guard is read only when the walk saw a restructuring (a repetition,
+  a quotient, a negation, a power, an atomic factor). The 66 s pathology of 37.12 disappears for admissible chains.
+- **R2, user code.** `UserCodeReachable` is read by the admission, the boundary finishing (`FinishRefusedMultiplicativeChain`), the power
+  rule (`PowerOfMultiplicativeChain`), the normal form of rebuilt products (`TryNormalizeProductOfQuotients`) and the indexed powers and
+  quotients of the factoring (`TryGetIndexedPower`, `IsMultiplicityBase`). `UserCodeReach_KeepsTheHistoricalFormsOnEveryPath` checks
+  each path against the engine with every switch off.
+- **R3, extreme coefficients.** Only a `NaN` or zero coefficient declines the normal form; an infinite one is kept. gen#3378 and
+  gen#503 are fixed points after one call.
+- **R4, units.** The audited identities `1 * s`, `s / 1`, `s ** 1` run outside the effect gate when `s` may throw or read state but is
+  not observable (`IsUnitIdentityNode`); the boundary of a refused chain drops such a unit at its root. An operand that may run code of
+  its own keeps its unit under the default (`F(x) * 1` stays, SimplificationPolicies.md §8.3, entry C-08).
+- **R5, multiplicities.** The global factoring counts the multiplicity of a base across the factors of a term: `(a * b * a) + a ** 2`
+  gives `(1 + b) * (a ** 2)`, `(a ** 2 * b * a ** 3) + a ** 4` gives `(1 + (b * a)) * (a ** 4)`.
+- **R6, atomic factors.** Equivalent inert atomic factors are merged (`MergeAtomicFactors`: a parameter fast path, then canonical keys
+  as a preselection and the comparison of the engine as the proof): `(x + c) * y * (c + x)` gives `y * ((x + c) ** 2)`,
+  `(Sin(x) * y) / Sin(x)` gives `y`. A raw call stays a refusal of the raw admission (its signature rules read it); it is atomic in
+  prepared forms only.
+- **R7, quotients in the factoring.** A quotient whose operands are factorable products is read through the multiplicative
+  representation (`ExpandQuotientFactors`): `(a * b) / c + (a * d) / c` gives `(a * (b + d)) / c`, `x * (c / d) + y * (c / d)` gives
+  `(c * (x + y)) / d`. A quotient of two parameters keeps the linear and grouped families (`a / c + b / c` is unchanged), and a
+  constant divisor keeps its quotient whole. Switch `QuotientFactoringDisabled`.
+- **D3 everywhere.** `BuildCanonicalProduct` gives a product holding an ordinary `double` quotient the normal form
+  (`TryNormalizeProductOfQuotients`), whoever builds it; a numeric coefficient stays outside the quotient (`2 * (x / y)`).
+- **Found by the campaigns.** An atomic factor prepared into a zero, an infinity or a `NaN` (`x * (0 + 0)`) is handed to the binary
+  rules in the same call (155 cases had `0 * x` after one call); the capacity of the monomial list after a factoring counts the holders,
+  not the collected residues (an `ArgumentOutOfRangeException` on nested K extractions).
+- **§5, IEEE.** `Distribution_DivergesFromIeeeAtTheExtremes` pins the divergence of the distribution at the extremes, within S3:
+  `(a * b) ** 2` with `a = 1e200`, `b = 1e-200` is `1` on the source and `NaN` after distribution (`∞ * 0`); `(a / b) ** 2` with
+  `a = b = 1e200` is `1` and `NaN` (`∞ / ∞`).
+
+**Campaigns** (70,925 `converge` cases, same corpus and machine as 37.15):
+
+| Indicator | `master` `4c16f2ba` | #740 before the review | After the review |
+|---|---:|---:|---:|
+| Not stable after one call, free / bound | 94 / 94 | 86 / 86 | **60 / 60** |
+| Cycles | 0 | 0 | 0 |
+| `NaN` configurations and permissive policy: not stable | 94 | 86 | 60 each |
+| Unexpected exceptions (`error@1`) | 2 | 2 | 2 (the same) |
+| `effects` (user calls: values, exceptions, logs) | 3,999 `same` | 3,999 `same` | 3,999 `same` (the pre-existing `VALUE` seed) |
+| `comparer` violations | 0 | 0 | 0 |
+| `diff` (double): `same` / `extreme` | 348 / 185 | 319 / 215 | 302 / 231 |
+| First results changed (reference campaign, `converge`) | — | 2,075 | 7,134 (7,073 new fixed points, 33 the historical second call, 28 not fixed points) |
+
+The 60 residues: 19 are the `(±∞ * a) / 1` of `DivisionOfDivision` below the root of a chain (21 on `master`), 17 the additive and power residues
+(`AdditionOfEqualsElements`, `MultiplicationOfEqualsElements`) that `master` already had, and 24 new ones, mostly additive coefficients the K finishing leaves
+unordered around a call (`2 * ((1 + Sin(2 * x)) + y)`, the same with the normalization switched off) and quotients rebuilt by the levels
+of a refused chain (`2 * (1 / (x ** 2))`).
+
+**Complexity points** (`measure --unlimited`, the families of 37.19): every comparable point keeps its result and needs as many or
+fewer visits (`dualquot` 64: 260,343 → 85,603; `e` 64: 181,064 → 97,734; `negmul` and `negdiv`: one rule application for the whole
+chain). `p3call` 32 still exceeds the memory of the harness, and `p3calldag` 32 does not end (`p3calldag` 16: 322,503 visits, identical
+with the normalization switched off): both as on `master`.
+
+**Limit L-15.** A refused chain whose refusal is only at its top (a raw call times a long product) keeps its product as an inner node,
+refused above the inner bound (37.12), and the levels walk the products they rebuild again: quadratic walks, 259,122 visits and 0.5 s at
+400 factors (the levels of `master` took 64 s at 258). `RefusedChains_AreWalkedOnce` pins that order.
+
+**Not rerun.** The mutation campaign of 37.18 replaces texts of the code before the review; it was not updated.
+
+## 38. Sub-flatten cache and consolidation of #740 (mission FLATTEN-SUBCACHE)
+
+Branch `feature/expression-global-multiplicative-flatten`, from `208c9c5d` (review of #740) and `ec280a3b` (a missing XML `<param>`
+that failed the source gates). Base `master` `4c16f2ba`.
+
+### 38.1 Audit (phase A)
+
+- **Plan.** The flatten groups are built by `BuildFlattenGroups` (one group per declared couple, its unary operators and rules); the
+  operator index (`BuildFlattenOperatorIndex`) and `FlattenGroupOf`/`CrossingOperator` decide crossings from the declarations alone and
+  `CanFlattenThrough`, a function of the node and of the transformer type (so of its plan). A dependency between groups needs the groups
+  first: the sub-flatten declarations are resolved after the groups are built.
+- **Extractions.** Three callers of `FlattenedChain.Extract`: `TransformChainRoot` (without provenance; the last rule received the
+  engine's own array), `TryExtractFlattenedChain` (the internal extraction the multiplicative analysis reads) and
+  `RebuildFlattenedChainCore` (with provenance). All three now go through `GetOrExtractFlattenedChain`.
+- **Scopes.** `Session.Enter`/`Exit` already detach and restore the per-operation state of the simplifier (metadata table, admitted
+  roots); internal joins share it. The sub-flatten cache follows the same lifetime.
+- **Redundant work of the factoring.** `FindBestCandidate` called, for every factor that is a multiplicity of a base, `HoldsBaseBefore`
+  (the factors before it) and `MultiplicityOf` (all the factors), at every round: quadratic in the factors of a term and repeated per
+  round (`gffactors` 128: 98,051 factor visits for 3 terms). `MergeAtomicFactors` compared every pair of canonical keys, and the keys do
+  not tell free parameters apart: every pair of `Sin(xi)` was compared structurally (`atomdistinct` 64: 679,056 comparisons).
+- **Reference.** The counters (`MonomialAnalyses`, `MultiplicityQueries`/`Visits`, `QuotientExpansions`, `AtomicKeyComparisons`,
+  `AtomicStructuralComparisons`; engine: `FlattenCacheStatistics`) and the families `gf*`, `atom*`, `topcall` were added first and
+  measured on `208c9c5d` (run `sub-ref`).
+
+### 38.2 `CacheSubFlatten` (phases B to F)
+
+See `FlattenArchitecture.md`, "Sub-flatten cache". The built-in simplifier declares
+`[CacheSubFlatten(ExpressionType.Multiply)]` on `FlattenAdditiveChain`: the multiplicative extractions met while a sum is treated (its
+rule, or the levels of a refused sum) are kept by node identity and reused; a reuse costs one visit per term read. Transparency: with
+and without the cache (`S5_SWITCHES=SubFlattenCacheDisabled`), the 70,975 cases of the convergence corpus give the same first result and
+category (0 difference), and the campaigns the same figures.
+
+### 38.3 Multiplicative analyses reused by the factoring (phases G and H, R9)
+
+- **One analysis per term.** `FactoringAnalysis`: the family, coefficient and factors (`AdditiveTermAnalysis.Decompose`, then the
+  quotient expansion of R7), the key of each factor and the multiplicity of each base, built in one pass; `FindBestCandidate`, `Holds`
+  and `Residue` read it, so no factor list is walked per base or per round (`HoldsBaseBefore`, `MultiplicityOf` removed). The arrays are
+  allocated only when a factor needs them.
+- **Retention.** Inside a sub-flatten scope of the multiplicative group, the analysis is published as an annotation of the term node,
+  stamped with the simplifier, the type, the switches and the user-code reach, and reused for the same node under the same stamp only.
+  **Decision (to validate):** the analysis is computed on the node the factoring receives, prepared or rebuilt, by the same
+  decomposition (one source of truth), rather than translated from `MultiplicativeNormalForm` when the multiplicative rule rebuilds a
+  product: the translation would duplicate the decomposition (two representations of the same factors) for terms that the factoring
+  receives as new nodes anyway. Measured: every term the factoring analyses within a scope is a new node (the reuse counter stays at 0
+  on the families of §38.8); the gain of the phase is the single pass, the retention costs one dictionary entry per term, bounded.
+- **Inverse factors.** The quotient expansion still builds one marker `1 / d` per divisor (the candidates compare factors); it is now
+  built once per analysis, never per round or per candidate.
+
+### 38.4 Atomic factors (R8)
+
+`MergeAtomicFactors` groups the atomic factors before any comparison: first by the set of parameters they hold (an order-independent
+signature by identity; a factor whose signature cannot be read is compatible with all), then, inside a class of two or more, by sorting
+their canonical keys (`n log n`); only runs of equal keys are compared by the rule's comparison, which alone decides. A merged factor
+joins the first occurrence of its class and the list is compacted once, in source order. `atomdistinct` 64: 0 key and 0 structural
+comparison (679,056 before), structural visits −42 %.
+
+### 38.5 Partial results and late refusals (R10, R11)
+
+- **R10.** The result of `MergeAtomicFactors` is read: a partial merge (an exponent beyond the bound, user code reachable) declines the
+  chain before any preparation; once an atomic factor was prepared, the analysis is used as it is (the unmerged pair stays apart),
+  never declined into a second preparation.
+- **R11.** A coefficient that vanishes or becomes `NaN` (`(a + b) * (1E-300 * 1E-300)`), or an atomic factor prepared into a special
+  constant (`(a - a) * (b + c)`), is finished from the prepared parts: the special constants fold into one coefficient `c`, the rest is
+  rebuilt with the coefficient `1`, and the binary rules run on `c * rest` without preparing its operands again
+  (`TransformCoreWithPreparedNode`). Before any preparation such a chain is declined. Seven variants are fixed points after one call.
+
+### 38.6 User-code contract (R12)
+
+Two constants folded into one coefficient count as a regrouping for the guard of the admission (`((a * 2) * 3) * 4`, extreme or not):
+in an operation that may reach user code the historical form is kept. A consultation of the cache never replaces a check: the effect,
+user-code and budget checks run on every node, and a nested or re-entrant operation never sees its caller's cache.
+
+### 38.7 Convergence (phase L)
+
+The cases not stable after one call new against `master` after the review of #740 are 11 (the "24" of the previous report counted
+families, not cases). Classification (comparison with `master`, `517a4926`, `208c9c5d`, the new engine with and without the cache):
+
+| Case | Cause | Status |
+|---|---|---|
+| nested#2638, nested#3683 | a constant times a quotient built by a binary factoring (`2 * (1 / (x ** 2))`): the D3 normal form was not applied to that construction | fixed: `BuildFactoredProduct` |
+| nested#1755 | a negated quotient factor (`-(1 / y)`) not recognized as a quotient of the normal form | fixed |
+| nested#2498 | the reciprocal of a distributed power (`1 / (0.25 * (y² / z²))`), finished by the binary rules only | fixed: `FinishDivision` applies the normal form |
+| gen#1554, nested#2106 | an atomic power `p ** e` (symbolic or beyond `2^53`) next to its parameter base: R1 admitted the chain, the binary merge of the next call was lost | fixed: `MergeParameterPowers`, the binary rule's merge from prepared operands |
+| nested#3519 | a subtracted factored coefficient holding a power and a quotient, canonicalized as monomials only | fixed: the K coefficient is factored when it holds an indexed power or an expandable quotient |
+| gen#3666, gen#402 | the K finishing of a coefficient around a quotient or a call (`(1 + z + x*z) / z`, `(1.5 + 2x) + Cos(0.5)`) | open (L-17) |
+| nested#2586, nested#2763 | `1 / (q / ∞)`: the finishing of a division with a non-finite constant is left to the `NaN` policy of the next call | open (L-17), by design |
+
+Every introduced regression that the existing contracts allow is fixed; no general fixed-point loop, no limit raised, no policy widened.
+
+### 38.8 Performances (phase 19)
+
+Profiles (`profile <family> <n>`, unlimited budgets, one process per point, hard limit 180 s): `208c9c5d` (`ref`), the final engine
+without the cache (`off`) and with it (`on`). The results are identical on every comparable point; the timings were taken while other
+campaigns ran and are not compared, only the visits and allocations.
+
+| Family, n | Structural visits ref / off / on | MB ref / off / on | Other counters |
+|---|---:|---:|---|
+| `gffactors` 128 | 110,646 / 14,127 / 14,129 | 6.8 / 0.7 / 0.7 | multiplicity visits 98,051 → 514 |
+| `gfcommon` 128 | 16,595 / 15,579 / 15,706 | 1.0 / 1.0 / 1.1 | multiplicity visits 2,159 → 637 |
+| `gfpow` 128 | 1,869,015 / 1,844,571 / 1,844,951 | 79.8 / 87.4 / 85.7 | physical extractions 8,379 → 505 (7,874 reused) |
+| `atomdistinct` 64 | 11,208,145 / 6,541,743 / 6,541,743 | 239.8 / 212.0 / 212.0 | atomic comparisons 679,056 → 0 |
+| `dualquot` 32 | 463,196 / 463,196 / 458,856 | 71.3 / 71.5 / 70.2 | physical extractions 5,492 → 561 |
+| `f3pair` 128 | 6,633,800 / 6,633,800 / 6,634,053 | 464.7 / 532.0 / 459.6 | extractions 12,287 → 8,318 |
+| `scfactneg` 128 | 2,239,213 / 2,239,213 / 2,239,976 | 71.5 / 71.7 / 71.7 | identical results |
+| `scneg` 128 | 387,613 / 387,613 / 395,996 | 45.4 / 45.7 / 46.4 | the cache costs +2.2 % (lookups without reuse) |
+| `topcall` 400 (first call, default limits) | — | — | 3 ms (L-15 fixed) |
+
+The cache charges one structural visit per lookup and per term reused: where products are rarely extracted twice (`scneg`, `scalt`) it
+costs about 2 % of the visits; where they are (`dualquot`, `gfpow`, `f3pair`) it removes most physical extractions. The analyses of R9
+cost memory on the power families (`gfpow` +7 %, their tables), and save it where terms have many factors (`gffactors` −90 %).
+`scfactneg` (SIGN-QC, M4): unchanged.
+
+### 38.9 Limits L-15 to L-18 (phase M)
+
+- **L-15 fixed.** A raw operand that the refused root's admission walk proved admissible (its whole subtree walked without a refusal
+  before the walk met the cause elsewhere) keeps the full bound inside the refused chain and is normalized at once
+  (`Session.FlattenMultiplicativeAdmissible`): a raw call times a long product is linear (3 ms at 400 factors). The cache plays no part
+  in it (no additive consumer).
+- **L-16 (master).** A raw call at the bottom of a right-associated product (`x1 * (x2 * (… * ((x0 ** 2) * Sin(z))))`, the second call
+  of `topcall`, `atomequal`) is treated level by level in exponential time, `2^n` transformation visits, on `master` as well (2, 8, 44,
+  146 ms at n = 8 to 14 with the normalization off); the admission adds about a factor 7. A mission of its own.
+- **L-17.** The four open cases of §38.7.
+- **L-18 (`p3calldag`).** Its arguments are DAGs of `2^k` logical nodes; under the default limits n ≥ 16 is refused at once by the
+  node limit, under `Unlimited` the engine follows every occurrence (by design) and n = 32 does not end, with or without the
+  normalization.
+
+### 38.10 Tests and mutations
+
+- **Infrastructure** (`ExpressionTransformerSubFlattenCacheTests`): invalid declarations, inheritance, activation and laziness, the
+  declared group only, reuse, immutability against rules corrupting their array, provenance upgrade, DAG occurrences, charged reuse and
+  bounds, isolation (another plan, the same plan in a nested operation), exceptions, concurrency, reciprocal declarations and nested
+  activations.
+- **Simplifier** (`ExpressionSimplifierSubFlattenCacheTests`): transparency on the cases of the brief (free, bound, five policies), the
+  founding examples, one multiplicity table per analysis, R8 grouping, R10/R11 special coefficients, R12 regroupings, the seven former
+  multi-pass cases.
+- **Historical tests (20.2).** The 28 tests run under `HistoricalMultiplicativeScope` keep their assertions on the engine of #739;
+  default-engine counterparts were added for the contracts that still hold (tracing events and exports, bounded collector, linear work of
+  grouped quotient chains, comparer work of the tail-sorted chain); the others are result conventions covered on the default engine by
+  §37 and §38 tests.
+- **Mutations** (`E:/projets/gm/mutations2.ps1`, targeted Unit and Security classes): 29 mutants. Detected: M1, M3 to M7, M9, M11 to M14,
+  M17 to M20, M22, M24, C2, C5 to C8, and C1, C3, C4 after the tests were strengthened. Not detected, with the reason found: M16 (the
+  exponent bound of a merge: no test merges two exponents whose sum exceeds `2^53` through the parameter path), M21 (multiplicities
+  accumulated across factors: the normalization merges the occurrences of a base before the factoring reads them, so a term with two
+  factors of one base rarely reaches it), M23 (a partial merge declined before preparation: once the user-code guard runs at admission,
+  only an exponent overflow of two atomic factors reaches it), C9 (an analysis reused under another stamp: no analysis is reused on the
+  inputs measured, §38.3). They are not proven equivalent; they are left as limits of the test suite.
+
+### 38.11 Campaigns
+
+| Indicator | `master` `4c16f2ba` | `208c9c5d` | Final, without cache | Final |
+|---|---:|---:|---:|---:|
+| Not stable after one call, free / bound | 94 / 94 | 60 / 60 | 53 / 53 | **53 / 53** |
+| New multi-pass cases against `master` | — | 11 | 4 | 4 (L-17) |
+| Cycles | 0 | 0 | 0 | 0 |
+| `NaN` configurations, permissive policy | 94 | 60 | — | 53 each |
+| `effects`: `same` / `VALUE` | 3,999 / 1 | 3,999 / 1 | 3,999 / 1 | 3,999 / 1 |
+| `comparer` violations | 0 | 0 | 0 | 0 |
+| `terminate` | 66,270 normal | 66,270 normal | — | 66,270 normal |
+| Reference (normalization off): first results changed, not fixed points | — | 7,134, 28 | — | 7,178, 23 |

@@ -4,6 +4,55 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added — `omy.Utils` (`ExpressionTransformer` sub-flatten cache, mission FLATTEN-SUBCACHE)
+- `CacheSubFlattenAttribute`: a `[Flatten]` rule may declare, by its direct operation, a flatten group whose extractions it wants kept
+  while it runs (`[CacheSubFlatten(ExpressionType.Multiply)]`). The extractions of that group are kept by node identity for the operation
+  and reused; the cache is lazy, bounded (4,096 extractions, 65,536 terms), detached by every nested public operation and dropped when the
+  declaring rule ends. Invalid declarations (orphan, static, inverse or unary operation, unknown or own group, repeated) fail the
+  construction of the transformer. A reused extraction is charged one structural visit per term; a retained array is never handed to a
+  rule. `docs/expressions/FlattenArchitecture.md`.
+
+### Changed — `omy.Utils` (`ExpressionSimplifier`, consolidation of #740, mission FLATTEN-SUBCACHE)
+- The additive rule retains the multiplicative extractions of its terms; the global factoring builds one analysis per term (factors,
+  keys and base multiplicities in one pass) instead of walking the factors per base and per round (`a*x1*...*xn + a*y1*...*yn`: −87 %
+  structural work at 128 factors).
+- Atomic factors are grouped by the parameters they hold, then by canonical key, before any comparison (a product of 64 distinct
+  `Sin(xi)`: no comparison instead of 679,056).
+- A vanishing or `NaN` coefficient after an atomic factor was prepared (`(a + b) * (1E-300 * 1E-300)`) is finished in the same call
+  without preparing it again; a regrouping of constants is seen by the user-code guard.
+- Seven cases that took two calls since the review of #740 take one (`2 * (1 / (x ** 2))` gives `2 / (x ** 2)`, the reciprocal of a
+  distributed power, `z * z ** (1E+300 + x)`, a factored coefficient holding a power and a quotient); a raw call times a long product
+  is treated in linear time (L-15). Not stable after one call on the convergence corpus: 94 on `master`, 53 now.
+  `docs/expressions/SimplifierFlatten.md` §38.
+
+### Changed — `omy.Utils` (`ExpressionSimplifier` global multiplicative normalization, mission FLATTEN-MULT-GLOBAL)
+- The multiplicative chains of ordinary `double` products and quotients are normalized as a whole by a declarative
+  `[Flatten(Multiply, Divide)]` rule: every occurrence of a parameter is merged whatever its association, its distance or its side of
+  a quotient, integer powers of products, quotients, powers and negations are distributed, and the chain is rebuilt once as a product
+  of powers or a quotient of such products. `((a * b) * c) * (a * (b * c))`, `a * (b * (c * (a * (b * c))))` and `(a * b * c) ** 2`
+  all give `(a ** 2) * ((b ** 2) * (c ** 2))`; `(a * b) ** 2 * (a * c) ** 3` gives `(b ** 2) * ((c ** 3) * (a ** 5))`;
+  `((a * b) * (c / d)) / (e * (a / b))` gives `(c * (b ** 2)) / (d * e)`.
+- **Results change** in that domain: direct and inverted occurrences cancel (`(a * b) / (c * a)` gives `b / c`, `x / x` gives `1`;
+  the identities `x ** a * x ** b = x ** (a + b)` and `x ** 0 = 1` of the symbolic-equivalence contract, valid for a finite non-zero
+  `x`), a power of a product is distributed (`(a * b) ** 2` gives `(a ** 2) * (b ** 2)`), and the global factoring treats an
+  integer power of a parameter as a multiplicity of its base (`x ** 2 + x` gives `x * (1 + x)`). Only integer exponents up to `2 ** 53`
+  are distributed or merged (`((-2) * (-8)) ** 0.5` stays `4`, symbolic exponents are kept), leaves are parameters, finite
+  non-zero constants and inert atomic factors (sums, total math calls), equivalent atomic factors being merged
+  (`(x + c) * y * (c + x)` gives `y * ((x + c) ** 2)`). Every admissible chain is normalized, so a product of a quotient is one
+  quotient whatever its association (`(a / b) * c` gives `(a * c) / b`, was `c * (a / b)`; a numeric coefficient stays outside:
+  `x / (y / 2)` gives `2 * (x / y)`). The global factoring counts the multiplicity of a base across factors
+  (`(a * b * a) + a ** 2` gives `(1 + b) * (a ** 2)`) and factors the numerators of quotients over one denominator
+  (`(a * b) / c + (a * d) / c` gives `(a * (b + d)) / c`). Other types, custom, checked and lifted operators, integer and `decimal`
+  divisions are unchanged; no user code runs and no observable evaluation is moved (`F(x) * 1` with an unannotated `F` is still
+  kept by the default). Long products are much cheaper (a left comb of 258 factors: 64 s → a few ms).
+- The distribution of integer powers is exact algebra but not IEEE-equivalent at the extremes, within the symbolic-equivalence
+  contract: `(a * b) ** 2` with `a = 1e200`, `b = 1e-200` is `1` on the source and `NaN` after distribution.
+- `1 * s`, `s / 1` and `s ** 1` left by a normalization under a non-inert (but not observable) operand are finished in the same call.
+- `PowerByZeroOrOne` finishes the reciprocal it builds (`(x ** -2) ** -2` gives `x ** 4` in one call). Internal switches
+  `MultiplicativeFlattenDisabled`, `MultiplicativeCancellationDisabled`, `PowerFactoringDisabled`, `QuotientFactoringDisabled`
+  (audits and tests).
+  `docs/expressions/SimplifierFlatten.md` §37.
+
 ### Fixed — `omy.Utils` (`ExpressionSimplifier` finishing of factored coefficients, mission SIGN-P3)
 - A binary factoring whose two coefficients are products sharing a further factor extracts that factor in the same call instead of
   leaving it to the next one: `2 * (z * (1 + x)) - 2 * (z * x)` gives `2 * z` (was `2 * ((0 - (z * x)) + (z * (1 + x)))`, then `2 * z`

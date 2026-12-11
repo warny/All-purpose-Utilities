@@ -91,7 +91,7 @@ public class ExpressionSimplifierS5A05FinalizationTests
     public void Gen2430_ReassociationOverACall_IsFinalizedInOneCall()
         => AssertFinalized(
             Parse("((-2 + 2) - (-z)) - ((-(-x)) - ((Double.Tan(x) + (z / (1 / z))) - ((z * y) + ((1 - z) * y))))"),
-            "(0 - x) + ((0 - y) + (z + ((z ** 2) + Double.Tan(x))))");
+            "(0 - x) + ((0 - y) + ((z * (1 + z)) + Double.Tan(x)))");
 
     /// <summary><c>gen#3191</c>: a reassociation over <c>Log</c> and <c>Sin</c> constant calls (two calls on the base).</summary>
     [TestMethod]
@@ -107,19 +107,33 @@ public class ExpressionSimplifierS5A05FinalizationTests
             Parse("((--2) / (1 / (--2))) / ((x * (y + -1)) + (x * (y + -1)))"),
             "4 / (2 * (x * (-1 + y)))");
 
-    /// <summary><c>gen#459</c>: nested reassociations over an infinite constant and a call (four calls on the base).</summary>
+    /// <summary>
+    /// <c>gen#459</c>: nested reassociations over an infinite constant and a call (four calls on the base). Since mission
+    /// FLATTEN-MULT-GLOBAL (§37) the quotient <c>(-y) / (-y)</c> cancels into <c>1</c>, so the factor <c>y</c> the nested divisions
+    /// moved to both sides is gone; the historical result stays under the switch.
+    /// </summary>
     [TestMethod]
     public void Gen459_NestedReassociations_AreFinalizedInOneCall()
-        => AssertFinalized(
-            Parse("(((((z ** -2) ** z) * ((Double.Sin(1) ** 2) + (Double.Cos(1) ** 2))) + ((z + y) * ((Double.Sin(1) ** 2) + (Double.Cos(1) ** 2)))) / ((-y) / (-y))) / (((-1 / 0) - ((x + 2) - (((-1 ** y) ** y) - -1))) - ((-2 - (y - (1 - x))) + (Double.Sin(y) + (y / z))))"),
-            "(y * (z + (y + ((1 / (z ** 2)) ** z)))) / (y * (-Infinity + (y + ((0 - (y / z)) + (((-1 ** y) ** y) + (0 - Double.Sin(y)))))))");
+    {
+        Expression source = Parse("(((((z ** -2) ** z) * ((Double.Sin(1) ** 2) + (Double.Cos(1) ** 2))) + ((z + y) * ((Double.Sin(1) ** 2) + (Double.Cos(1) ** 2)))) / ((-y) / (-y))) / (((-1 / 0) - ((x + 2) - (((-1 ** y) ** y) - -1))) - ((-2 - (y - (1 - x))) + (Double.Sin(y) + (y / z))))");
+        AssertFinalized(source, "(z + (y + ((1 / (z ** 2)) ** z))) / (-Infinity + (y + ((0 - (y / z)) + (((-1 ** y) ** y) + (0 - Double.Sin(y))))))");
+        ExpressionSimplifier.MultiplicativeFlattenDisabled = true;
+        try
+        {
+            AssertFinalized(source, "(y * (z + (y + ((1 / (z ** 2)) ** z)))) / (y * (-Infinity + (y + ((0 - (y / z)) + (((-1 ** y) ** y) + (0 - Double.Sin(y)))))))");
+        }
+        finally
+        {
+            ExpressionSimplifier.MultiplicativeFlattenDisabled = false;
+        }
+    }
 
     /// <summary><c>gen#743</c>: the control case S5A-10 already fixed (one call on the base); PR B folds its <c>-(10)</c>.</summary>
     [TestMethod]
     public void Gen743_Control_IsUnchanged()
         => AssertFinalized(
             Parse("y - (((-1 * (x / y)) - ((x ** x) * (x / y))) - (((--1) / ((x + 2) * (-(10)))) - ((((-1 ** 2) - (Double.Log(y) + Double.Log(1E+300))) - z) - Double.Log(y))))"),
-            "-1 + (y + (z + ((1 / (-10 * (2 + x))) + (((1 + (x ** x)) * (x / y)) + Double.Log(1E+300 * (y ** 2))))))");
+            "-1 + (y + (z + ((0 - (1 / (10 * (2 + x)))) + ((x / y) + (((x ** (1 + x)) / y) + Double.Log(1E+300 * (y ** 2)))))))");
 
     /// <summary>
     /// The two residues PR B exposed, which took two calls until the C3c consistency fix (<c>SimplifierFlatten.md</c> §20, §21):
@@ -133,9 +147,9 @@ public class ExpressionSimplifierS5A05FinalizationTests
         (string Source, string Expected)[] cases =
         [
             ("(((x ** y) * (((-1 - z) - z) - z)) + ((3 / z) * (((-1 - z) - z) - z))) / (--1)",
-                "(-1 + (-3 * z)) * ((3 / z) + (x ** y))"),
+                "(3 * ((-1 + (-3 * z)) / z)) + ((-1 + (-3 * z)) * (x ** y))"),
             ("((-(1E+300)) + (-y)) - (((x * y) - (y * y)) - (3 + z))",
-                "-1E+300 + (z + ((0 - (y * (1 + x))) + (y ** 2)))"),
+                "-1E+300 + ((0 - y) + (z + (y * ((0 - x) + y))))"),
         ];
         foreach ((string source, string expected) in cases)
         {

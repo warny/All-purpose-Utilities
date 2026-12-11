@@ -5690,3 +5690,29 @@ rule and the tail merge share decomposition, comparison and merged power; R4 NaN
 as the next call kept them; R5 comparisons attributed to `Multiplication`, bounds 31/32/33, controlled refusals. Campaigns identical to
 the previous head, work counters identical to `master`. §36.12. Open: a declarative representation of direct and inverted factors
 (not demonstrated either way), then QC starting from `scfactneg`.
+
+### Global multiplicative normalization, mission FLATTEN-MULT-GLOBAL (2026-12-10)
+
+Branch `feature/expression-global-multiplicative-flatten`, base `4c16f2ba`; record `docs/expressions/SimplifierFlatten.md` §37. Second
+flatten group of the built-in simplifier, `[Flatten(Multiply, Divide)]`: ordinary `double` chains of parameters, finite non-zero
+constants, negations and integer powers are analyzed into one exponent pair per parameter (inversions read from the engine's
+extraction, exponents propagated through powers, exact integers up to `2^53`) and rebuilt once as a product of powers or a quotient,
+the coefficient outside a quotient. Integer powers of products, quotients, powers and negations are distributed (`PowerOfMultiplicativeChain`
+for a power outside a chain); direct and inverted occurrences cancel (owner decision, switch `MultiplicativeCancellationDisabled`);
+fractional and symbolic exponents are never distributed. Chains without global work keep the levels (`(a / b) * c` unchanged, §36.10
+still open). Refused chains: known refusals, a boundary finishing on the prepared result with inert atomic factors, inner nodes up to
+64 leaves. Engine: refused chain state per group, internal `TryExtractFlattenedChain`. `PowerByZeroOrOne` finishes its reciprocal. Global
+factoring: integer powers are multiplicities (`x ** 2 + x` gives `x * (1 + x)`; switch `PowerFactoringDisabled`), the binary factored
+coefficient too. Not stable after one call 94 → 86 free and bound (2 new: extreme coefficients), 0 cycle, `effects` identical, S5A-09
+resolved. SIGN-QC re-evaluated: `scfactneg` unchanged (an additive mechanism), 3 new multi-pass cases under QC: not integrated. Open:
+quotients as factors of the factoring, pure products without global work (cost of the levels), the owner decisions of §37.17.
+### Sub-flatten cache and consolidation of #740, mission FLATTEN-SUBCACHE (2026-12-11)
+
+Same branch and PR (#740); record `docs/expressions/SimplifierFlatten.md` §38, `FlattenArchitecture.md` "Sub-flatten cache". Engine:
+`[CacheSubFlatten(op)]` declares the groups a flatten rule wants retained; one central extraction access, a lazy and bounded cache per
+operation and plan, retained arrays never handed to rules, opaque consumer annotations. Simplifier: the additive rule retains the
+products; one analysis per factored term (R9); atomic factors grouped by parameters then keys (R8); partial merges and late special
+coefficients finished without a second preparation (R10, R11); constant regroupings guarded (R12); seven multi-pass cases fixed, L-15
+fixed. Not stable after one call 60 → 53 (94 on `master`), 0 cycle, cache transparent on the 70,975 cases. Open: L-16 (a raw call at the
+bottom of a right-associated product is exponential level by level, on `master` too), L-17 (four multi-pass cases), L-18 (`p3calldag`
+under unlimited budgets).

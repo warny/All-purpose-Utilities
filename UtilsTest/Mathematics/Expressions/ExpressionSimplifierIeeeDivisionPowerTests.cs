@@ -867,7 +867,7 @@ public class ExpressionSimplifierIeeeDivisionPowerTests
         Assert.AreEqual("((x * z) / y)", Simplify(Expression.Divide(x, Expression.Divide(y, z))).ToString());
         Assert.AreEqual("(x / (y * z))", Simplify(Expression.Divide(Expression.Divide(x, y), z)).ToString());
         Assert.AreEqual("((x * w) / (y * z))", Simplify(Expression.Divide(Expression.Divide(x, y), Expression.Divide(z, w))).ToString());
-        Assert.AreEqual("((2 * x) / y)", Simplify(Expression.Divide(x, Expression.Divide(y, Expression.Constant(2.0)))).ToString());
+        Assert.AreEqual("(2 * (x / y))", Simplify(Expression.Divide(x, Expression.Divide(y, Expression.Constant(2.0)))).ToString());
         Assert.AreEqual("(x / (2 * y))", Simplify(Expression.Divide(Expression.Divide(x, Expression.Constant(2.0)), y)).ToString());
     }
 

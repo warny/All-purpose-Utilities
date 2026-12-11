@@ -130,6 +130,13 @@ public abstract partial class ExpressionTransformer
         /// <summary>Gets the rules of the group, in declaration order.</summary>
         public TransformRule[] Rules { get; }
 
+        /// <summary>
+        /// Gets the groups the rules of this group declare with <see cref="CacheSubFlattenAttribute"/>, all rules together (mission
+        /// FLATTEN-SUBCACHE), or <see langword="null"/>: retained while a refused chain of this group is treated level by level
+        /// (<see cref="TransformRefusedChainBoundary"/>), the levels being that group's treatment of its chain. Set once with the plan.
+        /// </summary>
+        public FlattenGroup[]? SubFlattenGroups { get; set; }
+
         /// <summary>Gets the operation of a term reached by the given context.</summary>
         /// <param name="inverted">Whether the context is inverted; only possible when the group has an inverse operation.</param>
         /// <returns>The operation of the term.</returns>
@@ -241,7 +248,8 @@ public abstract partial class ExpressionTransformer
     {
         foreach (MethodInfo method in transformerType.GetMethods(Public | NonPublic | Static | FlattenHierarchy))
         {
-            if (method.IsDefined(typeof(FlattenAttribute), inherit: true) || method.IsDefined(typeof(FlattenUnaryAttribute), inherit: true))
+            if (method.IsDefined(typeof(FlattenAttribute), inherit: true) || method.IsDefined(typeof(FlattenUnaryAttribute), inherit: true)
+                || method.IsDefined(typeof(CacheSubFlattenAttribute), inherit: true))
             {
                 throw InvalidFlattenRule(transformerType, method, "a flatten rule must be an instance method");
             }
@@ -390,7 +398,92 @@ public abstract partial class ExpressionTransformer
             }
         }
 
-        return [.. groups.Select(static (g, index) => new FlattenGroup(index, g.Direct, g.Inverse, g.Own, g.Operand, [.. g.Rules]))];
+        FlattenGroup[] built = [.. groups.Select(static (g, index) => new FlattenGroup(index, g.Direct, g.Inverse, g.Own, g.Operand, [.. g.Rules]))];
+
+        // Mission FLATTEN-SUBCACHE: the sub-flatten declarations are resolved once every group is built, so that a declaration never
+        // depends on the order in which the methods were discovered.
+        for (int i = 0; i < methods.Count; i++) rules[i].SubFlattenGroups = ResolveSubFlattenGroups(transformerType, methods[i], rules[i], built);
+        foreach (FlattenGroup group in built)
+        {
+            FlattenGroup[] union = [.. group.Rules.SelectMany(static rule => rule.SubFlattenGroups ?? []).Distinct()];
+            if (union.Length != 0) group.SubFlattenGroups = union;
+        }
+
+        return built;
+    }
+
+    /// <summary>The reason given for a <see cref="CacheSubFlattenAttribute"/> on a method declaration without a <see cref="FlattenAttribute"/>.</summary>
+    private const string OrphanSubFlattenReason = "it is marked with CacheSubFlattenAttribute without a FlattenAttribute on the same declaration";
+
+    /// <summary>
+    /// Resolves the <see cref="CacheSubFlattenAttribute"/> declarations of a flatten rule (mission FLATTEN-SUBCACHE): those of the
+    /// override level that carries the effective <see cref="FlattenAttribute"/> (as <see cref="ReadFlattenUnaries"/> reads the unary
+    /// operators; a level that declares sub-flatten groups without a <see cref="FlattenAttribute"/> is rejected), each naming a group
+    /// of the plan by its direct operation.
+    /// </summary>
+    /// <param name="transformerType">The transformer type whose plan is being built.</param>
+    /// <param name="method">The rule method (its most derived override).</param>
+    /// <param name="rule">The rule built for it.</param>
+    /// <param name="groups">Every group of the plan.</param>
+    /// <returns>The groups, in declaration order of their operations' values, or <see langword="null"/> when none is declared.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// A declaration is orphaned, names an inverse or unary operation, an operation no group declares, the rule's own group, or a
+    /// group twice.
+    /// </exception>
+    private static FlattenGroup[]? ResolveSubFlattenGroups(Type transformerType, MethodInfo method, TransformRule rule, FlattenGroup[] groups)
+    {
+        CacheSubFlattenAttribute[]? effective = null;
+        for (MethodInfo? level = method; level is not null; level = ParentOverride(level))
+        {
+            CacheSubFlattenAttribute[] declared = [.. level.GetCustomAttributes<CacheSubFlattenAttribute>(inherit: false)];
+            if (level.IsDefined(typeof(FlattenAttribute), inherit: false))
+            {
+                effective ??= declared;
+            }
+            else if (declared.Length != 0)
+            {
+                throw InvalidFlattenRule(transformerType, level, OrphanSubFlattenReason);
+            }
+        }
+
+        if (effective is null || effective.Length == 0) return null;
+
+        // The metadata order of repeated attributes is not specified: the groups are ordered by operation value.
+        var resolved = new List<FlattenGroup>(effective.Length);
+        foreach (CacheSubFlattenAttribute declaration in effective.OrderBy(static attribute => (int)attribute.Operation))
+        {
+            ExpressionType operation = declaration.Operation;
+            FlattenGroup? target = null;
+            foreach (FlattenGroup group in groups)
+            {
+                if (group.Direct == operation) target = group;
+            }
+
+            if (target is null)
+            {
+                bool inverse = groups.Any(group => group.Inverse == operation);
+                bool unary = groups.Any(group => group.OwnUnaries.Contains(operation) || group.OperandUnaries.Contains(operation));
+                throw InvalidFlattenRule(transformerType, method, inverse
+                    ? $"CacheSubFlattenAttribute names '{operation}', the inverse operation of a flatten group; a group is named by its direct operation"
+                    : unary
+                        ? $"CacheSubFlattenAttribute names '{operation}', a unary operator of a flatten group; a group is named by its direct operation"
+                        : $"CacheSubFlattenAttribute names '{operation}', which is the direct operation of no flatten group of the transformer");
+            }
+
+            if (Array.IndexOf(target.Rules, rule) >= 0)
+            {
+                throw InvalidFlattenRule(transformerType, method, $"CacheSubFlattenAttribute names '{operation}', the rule's own group, whose chain it already receives");
+            }
+
+            if (resolved.Contains(target))
+            {
+                throw InvalidFlattenRule(transformerType, method, $"CacheSubFlattenAttribute names '{operation}' more than once");
+            }
+
+            resolved.Add(target);
+        }
+
+        return [.. resolved];
     }
 
     /// <summary>Creates the exception reported for a unary operator whose dispatch would be ambiguous.</summary>
@@ -672,7 +765,13 @@ public abstract partial class ExpressionTransformer
         /// <summary>Gets the root of the chain, as it appears in the raw tree.</summary>
         public Expression Source { get; }
 
-        /// <summary>Gets the terms, in operand order (the pristine copy kept by the engine).</summary>
+        /// <summary>Gets whether the chain was extracted with its provenance (it can then be rebuilt, <see cref="Rebuild"/>).</summary>
+        public bool HasProvenance => _entries is not null;
+
+        /// <summary>
+        /// Gets the terms, in operand order (the pristine copy kept by the engine). Never modified by the engine; a retained chain's
+        /// array is never handed to a rule (each rule receives a copy).
+        /// </summary>
         public FlattenedTerm[] Terms { get; }
 
         /// <summary>
@@ -692,6 +791,8 @@ public abstract partial class ExpressionTransformer
         {
             List<ChainEntry>? entries = keepProvenance ? [] : null;
             var terms = new List<FlattenedTerm>();
+            FlattenCacheStatistics? statistics = t_cacheStatistics;
+            if (statistics is not null) statistics.Extractions++;
             // Known: the node is the operand of a crossed OperandGroup operator, whose group was decided by this very operand, so
             // it belongs to the chain without walking its own prefix again.
             var work = new Stack<(Expression Node, bool Inverted, bool Known)>();
@@ -701,6 +802,7 @@ public abstract partial class ExpressionTransformer
             {
                 (Expression node, bool inverted, bool known) = work.Pop();
                 ExpressionResourceBudget.ConsumeStructuralVisit();
+                if (statistics is not null) statistics.ExtractedNodes++;
 
                 FlattenOperator? crossed = ReferenceEquals(node, root) ? rootOperator
                     : known ? transformer.DescribeFlattenOperator(node)
@@ -821,7 +923,7 @@ public abstract partial class ExpressionTransformer
             throw new ArgumentException("The expression is not the root of a chain of this transformer's flatten rules.", nameof(source));
         }
 
-        return FlattenedChain.Extract(this, source, root!, group, keepProvenance: true).Rebuild(operands);
+        return GetOrExtractFlattenedChain(source, root!, group, keepProvenance: true, out _).Rebuild(operands);
     }
 
     /// <summary>
@@ -845,72 +947,164 @@ public abstract partial class ExpressionTransformer
     [ThreadStatic]
     private static PendingChainChild _pendingChainChild;
 
-    /// <summary>
-    /// Whether the innermost node being transformed on this thread is a refused chain root or a node reached from one (a
-    /// crossed operand, or a node built by one of its rules) without crossing a node of no flatten group (mission C3c): such a
-    /// root is not the boundary of its chain, so <see cref="FinishRefusedChain"/> is not called for it. Set by
-    /// <see cref="TransformRefusedChainBoundary"/>, cleared by <see cref="TransformOutsideRefusedChain"/> for the operands of
-    /// any other node (a call, a product, a lambda), and cleared by a simplifier for each operation it opens, so that a nested
-    /// operation never inherits it. Per thread, like <see cref="_pendingChainChild"/>; restored in <c>finally</c>.
-    /// </summary>
+    /// <summary>Backing field of <see cref="CacheStatistics"/>.</summary>
     [ThreadStatic]
-    private static bool _withinRefusedChain;
+    private static FlattenCacheStatistics? t_cacheStatistics;
 
     /// <summary>
-    /// Gets or sets <see cref="_withinRefusedChain"/>: the entry points of an operation save it, clear it and restore it.
+    /// Gets or sets the opt-in counters of the generic extractions and of the sub-flatten cache on this thread (audits and tests;
+    /// mission FLATTEN-SUBCACHE). <see langword="null"/> by default: nothing is counted.
+    /// </summary>
+    internal static FlattenCacheStatistics? CacheStatistics
+    {
+        get => t_cacheStatistics;
+        set => t_cacheStatistics = value;
+    }
+
+    /// <summary>
+    /// The group of the refused chain the innermost node being transformed on this thread belongs to, when that node is a
+    /// refused chain root or a node reached from one (a crossed operand, or a node built by one of its rules) without crossing a
+    /// node of another group or of no group (mission C3c): such a root is not the boundary of its chain, so
+    /// <see cref="FinishRefusedChain"/> is not called for it. <see langword="null"/> outside any refused chain. Set by
+    /// <see cref="TransformRefusedChainBoundary"/>, cleared by <see cref="TransformOutsideRefusedChain"/> for any node that does
+    /// not belong to that group (a call, a lambda, a node of no group, or, since mission FLATTEN-MULT-GLOBAL, a node of another
+    /// group: a product inside a sum, a sum inside a product), and cleared by a simplifier for each operation it opens, so that a
+    /// nested operation never inherits it. Per thread, like <see cref="_pendingChainChild"/>; restored in <c>finally</c>.
+    /// </summary>
+    /// <remarks>
+    /// Before mission FLATTEN-MULT-GLOBAL this was a flag: the only transformer with a boundary finishing had one group, so a node
+    /// of another group could not occur. With two groups the flag would have made the factor sums of a refused product, or the
+    /// product terms of a refused sum, look like inner nodes of the other group's chain. With a single group the state is the
+    /// flag it replaces (a non-null group is that group).
+    /// </remarks>
+    [ThreadStatic]
+    private static FlattenGroup? _refusedChainGroup;
+
+    /// <summary>
+    /// Gets or sets the refused chain state of this thread (<see cref="_refusedChainGroup"/>), as an opaque value: the entry points
+    /// of an operation save it, clear it (<see langword="null"/>) and restore it; a finishing that runs levels of a refused chain
+    /// again sets it to the group of that chain (<see cref="RefusedChainStateOf"/>).
+    /// </summary>
+    internal static object? RefusedChainState
+    {
+        get => _refusedChainGroup;
+        set => _refusedChainGroup = (FlattenGroup?)value;
+    }
+
+    /// <summary>
+    /// A group of no plan, the state <see cref="WithinRefusedChain"/> installs when it is set without a chain: every real group
+    /// differs from it, so every chain root met under it is the boundary of its own chain.
+    /// </summary>
+    private static readonly FlattenGroup UnknownRefusedChainGroup = new(-1, ExpressionType.Extension, null, [], [], []);
+
+    /// <summary>
+    /// Gets whether a refused chain is being transformed on this thread (<see cref="_refusedChainGroup"/> is set), or sets that
+    /// state without naming a chain (<see langword="true"/> installs a group of no plan) or clears it: the flag of mission C3c,
+    /// kept for the tests that check its restoration. The engine and the simplifier use <see cref="RefusedChainState"/>.
     /// </summary>
     internal static bool WithinRefusedChain
     {
-        get => _withinRefusedChain;
-        set => _withinRefusedChain = value;
+        get => _refusedChainGroup is not null;
+        set => _refusedChainGroup = value ? _refusedChainGroup ?? UnknownRefusedChainGroup : null;
+    }
+
+    /// <summary>
+    /// Gets the refused chain state that marks the nodes of the chain rooted at <paramref name="node"/> as inner nodes of a
+    /// refused chain (see <see cref="RefusedChainState"/>): its group, or <see langword="null"/> when it roots no chain.
+    /// </summary>
+    /// <param name="node">The root of a chain of this transformer's plan.</param>
+    /// <returns>The state to install.</returns>
+    internal object? RefusedChainStateOf(Expression node) => FlattenGroupOf(node, out _);
+
+    /// <summary>
+    /// Extracts the chain rooted at <paramref name="node"/>, as the engine extracts it for the flatten rules of its group (the same
+    /// crossings, inversions and operand order, every occurrence of a shared node kept), for a transformer of this assembly that
+    /// must read the chain of a node it did not receive as a chain root (mission FLATTEN-MULT-GLOBAL: the base of a power). Generic:
+    /// it applies the declarations only.
+    /// </summary>
+    /// <param name="node">A node of the tree, raw or prepared.</param>
+    /// <param name="terms">
+    /// The terms of the chain, in operand order, read-only (mission FLATTEN-SUBCACHE: they may be the terms of an extraction retained by
+    /// an active sub-flatten scope, reused without walking the chain again); empty when <paramref name="node"/> roots no chain.
+    /// </param>
+    /// <returns><see langword="true"/> when <paramref name="node"/> roots a chain of a group of the plan.</returns>
+    /// <exception cref="ExpressionResourceLimitException">The structural budget is exhausted (one visit per node examined, or per term reused).</exception>
+    internal bool TryExtractFlattenedChain(Expression node, out ReadOnlySpan<FlattenedTerm> terms)
+    {
+        if (FlattenGroupOf(node, out FlattenOperator? root) is not FlattenGroup group)
+        {
+            terms = [];
+            return false;
+        }
+
+        terms = GetOrExtractFlattenedChain(node, root!, group, keepProvenance: false, out _).Terms;
+        return true;
     }
 
     /// <summary>
     /// Transforms the refused root <paramref name="e"/> of a chain that no node of its group is transforming: historically,
-    /// with <see cref="_withinRefusedChain"/> set, so that its crossed operands and the nodes its rules build are not boundaries,
-    /// then <see cref="FinishRefusedChain"/> on its result.
+    /// with <see cref="_refusedChainGroup"/> set to its group, so that its crossed operands and the nodes its rules build are not
+    /// boundaries, then <see cref="FinishRefusedChain"/> on its result.
     /// </summary>
     /// <param name="e">The refused root.</param>
+    /// <param name="group">The group of its chain.</param>
     /// <param name="trace">The tracing state of the operation, or <see langword="null"/>.</param>
     /// <param name="prepared">The node rebuilt by the traversal.</param>
     /// <param name="boundary">Whether the node was a transformation boundary.</param>
     /// <returns>The result of the root.</returns>
-    private Expression TransformRefusedChainBoundary(Expression e, ExpressionTraceSession? trace, out Expression prepared, out bool boundary)
+    private Expression TransformRefusedChainBoundary(Expression e, FlattenGroup group, ExpressionTraceSession? trace, out Expression prepared, out bool boundary)
     {
         Expression result;
-        _withinRefusedChain = true;
+        FlattenGroup? previous = _refusedChainGroup;
+        _refusedChainGroup = group;
+
+        // Mission FLATTEN-SUBCACHE: the groups the rules of this group declared are retained while its refused chain is treated level
+        // by level and finished, the same treatment of the same chain by other means (no scope when none is declared).
+        SubFlattenScope scope = group.SubFlattenGroups is { } kept ? EnterSubFlattenScope(kept) : default;
         try
         {
-            result = TransformHistorically(e, trace, out prepared, out boundary);
+            try
+            {
+                result = TransformHistorically(e, trace, out prepared, out boundary);
+            }
+            finally
+            {
+                _refusedChainGroup = previous;
+            }
+
+            return FinishRefusedChain(e, result);
         }
         finally
         {
-            _withinRefusedChain = false;
+            scope.Dispose();
         }
-
-        return FinishRefusedChain(e, result);
     }
 
     /// <summary>
-    /// Transforms a node of no flatten group reached inside a refused chain (a term, or a node a rule built): historically,
-    /// with <see cref="_withinRefusedChain"/> cleared, so that a chain below it (an argument, a factor) is the boundary of its
-    /// own chain.
+    /// Transforms a node reached inside a refused chain that does not belong to that chain's group (a term of no group, a node a
+    /// rule built, or the root of a chain of another group): with <see cref="_refusedChainGroup"/> cleared, so that a chain at or
+    /// below it (an argument, a factor) is the boundary of its own chain.
     /// </summary>
     /// <param name="e">The node.</param>
+    /// <param name="group">The group of the chain <paramref name="e"/> roots, or <see langword="null"/> for a node of no group.</param>
+    /// <param name="root">The descriptor of <paramref name="e"/> when <paramref name="group"/> is set.</param>
     /// <param name="trace">The tracing state of the operation, or <see langword="null"/>.</param>
     /// <param name="prepared">The node rebuilt by the traversal.</param>
     /// <param name="boundary">Whether the node was a transformation boundary.</param>
     /// <returns>The result of the node.</returns>
-    private Expression TransformOutsideRefusedChain(Expression e, ExpressionTraceSession? trace, out Expression prepared, out bool boundary)
+    private Expression TransformOutsideRefusedChain(Expression e, FlattenGroup? group, FlattenOperator? root, ExpressionTraceSession? trace, out Expression prepared, out bool boundary)
     {
-        _withinRefusedChain = false;
+        FlattenGroup? previous = _refusedChainGroup;
+        _refusedChainGroup = null;
         try
         {
-            return TransformHistorically(e, trace, out prepared, out boundary);
+            return group is null
+                ? TransformHistorically(e, trace, out prepared, out boundary)
+                : TransformChainRoot(e, group, root!, trace, out prepared, out boundary);
         }
         finally
         {
-            _withinRefusedChain = true;
+            _refusedChainGroup = previous;
         }
     }
 
@@ -956,11 +1150,33 @@ public abstract partial class ExpressionTransformer
         if (FlattenGroupOf(e, out FlattenOperator? root) is not FlattenGroup group)
         {
             // Mission C3c: a chain below this node is the boundary of its own chain (one thread-static read otherwise).
-            return _withinRefusedChain
-                ? TransformOutsideRefusedChain(e, trace, out prepared, out boundary)
+            return _refusedChainGroup is not null
+                ? TransformOutsideRefusedChain(e, null, null, trace, out prepared, out boundary)
                 : TransformHistorically(e, trace, out prepared, out boundary);
         }
 
+        // Mission FLATTEN-MULT-GLOBAL: the root of a chain of another group than the refused chain being transformed is outside it.
+        if (_refusedChainGroup is { } refusedGroup && !ReferenceEquals(refusedGroup, group))
+        {
+            return TransformOutsideRefusedChain(e, group, root, trace, out prepared, out boundary);
+        }
+
+        return TransformChainRoot(e, group, root!, trace, out prepared, out boundary);
+    }
+
+    /// <summary>
+    /// The part of <see cref="TransformWithFlatten"/> for the root of a chain of <paramref name="group"/> that continues no declined
+    /// chain: the admission, the extraction and the rules, or the historical path of a refused chain.
+    /// </summary>
+    /// <param name="e">The root.</param>
+    /// <param name="group">Its group.</param>
+    /// <param name="root">Its descriptor.</param>
+    /// <param name="trace">The tracing state of the operation, or <see langword="null"/>.</param>
+    /// <param name="prepared">The node rebuilt by the traversal, or <paramref name="e"/> when a flatten rule applied.</param>
+    /// <param name="boundary">Whether the node was a transformation boundary.</param>
+    /// <returns>The result of the node.</returns>
+    private Expression TransformChainRoot(Expression e, FlattenGroup group, FlattenOperator root, ExpressionTraceSession? trace, out Expression prepared, out bool boundary)
+    {
         // The admission of the chain, on the raw root: by default the effect gate (inert operands make the whole chain inert);
         // a transformer of this assembly may decide by itself which chains its rules treat (see FlattenAdmission). Flatten
         // rules are never audited, so a refusal leaves the node to the historical path (where audited signature rules may
@@ -974,12 +1190,12 @@ public abstract partial class ExpressionTransformer
             }
 
             // Mission C3c: the boundary of a refused chain is finished once its whole historical treatment is done.
-            return _withinRefusedChain
+            return _refusedChainGroup is not null
                 ? TransformHistorically(e, trace, out prepared, out boundary)
-                : TransformRefusedChainBoundary(e, trace, out prepared, out boundary);
+                : TransformRefusedChainBoundary(e, group, trace, out prepared, out boundary);
         }
 
-        FlattenedChain chain = FlattenedChain.Extract(this, e, root!, group, keepProvenance: false);
+        FlattenedChain chain = GetOrExtractFlattenedChain(e, root, group, keepProvenance: false, out bool retained);
         if (trace is { Detailed: true }) trace.ChainFlattened(e);
 
         // The node is processed here: one transformation visit, before any rule runs (the historical fallback counts its own).
@@ -992,9 +1208,23 @@ public abstract partial class ExpressionTransformer
             trace?.BeginRule(rule.Info);
 
             // Every rule receives its own array: a declining rule that reorders or overwrites it never affects the next one.
-            // The last rule can receive the engine's array itself, which nothing reads afterwards.
-            FlattenedTerm[] terms = i == rules.Length - 1 ? chain.Terms : (FlattenedTerm[])chain.Terms.Clone();
-            Expression? result = InvokeFlattenRule(rule, e, terms, group);
+            // The last rule can receive the engine's array itself, which nothing reads afterwards, unless a sub-flatten cache retains
+            // it (mission FLATTEN-SUBCACHE): a retained array is never handed to a rule.
+            bool copy = i != rules.Length - 1 || retained;
+            FlattenedTerm[] terms = copy ? (FlattenedTerm[])chain.Terms.Clone() : chain.Terms;
+            if (copy && t_cacheStatistics is { } copies) copies.ArrayCopies++;
+            Expression? result;
+            if (rule.SubFlattenGroups is { } kept)
+            {
+                // The groups the rule declared are retained while it runs, and released whatever its outcome.
+                using SubFlattenScope scope = EnterSubFlattenScope(kept);
+                result = InvokeFlattenRule(rule, e, terms, group);
+            }
+            else
+            {
+                result = InvokeFlattenRule(rule, e, terms, group);
+            }
+
             if (result is not null)
             {
                 trace?.RuleApplied(rule.Info, e, result);

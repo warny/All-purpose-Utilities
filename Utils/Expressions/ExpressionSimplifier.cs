@@ -169,8 +169,8 @@ namespace Utils.Mathematics.Expressions
 
             // Mission C3c: the root of this operation is the boundary of its chain, whatever chain of the caller's operation
             // (a comparison inside a rule) is being transformed.
-            bool callerWithinRefusedChain = WithinRefusedChain;
-            WithinRefusedChain = false;
+            object? callerRefusedChain = RefusedChainState;
+            RefusedChainState = null;
 
             // Mission SIGN-P3 (review R3): an independent simplification (a comparison of a rule, a public call, a re-entrant call from
             // user code) is not a level of the factoring that started it, so it starts with the whole extraction depth. Its result is
@@ -190,7 +190,7 @@ namespace Utils.Mathematics.Expressions
             {
                 if (callerExtractionDepth > 0) t_extractionAlternation--;
                 t_coefficientExtractionDepth = callerExtractionDepth;
-                WithinRefusedChain = callerWithinRefusedChain;
+                RefusedChainState = callerRefusedChain;
                 _lexicalScopeStack = callerScope;
                 if (diagnosticsActive) metricsScope.Dispose();
             }
@@ -523,7 +523,38 @@ namespace Utils.Mathematics.Expressions
         /// </summary>
         /// <param name="node">The prepared node the gate refused.</param>
         /// <returns><see langword="true"/> under a non-default policy.</returns>
-        internal override bool AllowsAuditedRulesOutsideGate(Expression node) => !_usesHistoricalAdmission;
+        internal override bool AllowsAuditedRulesOutsideGate(Expression node) => !_usesHistoricalAdmission || IsUnitIdentityNode(node);
+
+        /// <summary>
+        /// Whether <paramref name="node"/> is <c>1 * s</c>, <c>s * 1</c>, <c>s / 1</c> or <c>s ** 1</c> (R4 of the review of #740): an ordinary
+        /// <see cref="double"/> or <see cref="float"/> operator whose other operand is the constant <c>1</c>. The audited identities of one
+        /// return <c>s</c> itself: they drop only the constant, keep the single evaluation of <c>s</c> at its place and cannot throw, so they
+        /// are admitted outside the effect gate under the historical admission too. Such a node appears when a normalization below it
+        /// cancels to <c>1</c> (<c>(x / x) * s</c>) while <c>s</c> is not inert; it was left as <c>1 * s</c> for the next call. The power
+        /// identity transforms <c>s</c> again (<see cref="PowerByZeroOrOne"/>), so it is admitted only when no user code is reachable. An
+        /// operand with an observable effect or an allocation (user code) stays refused, as the documented default requires.
+        /// </summary>
+        /// <param name="node">The prepared node the gate refused.</param>
+        /// <returns><see langword="true"/> for such an identity.</returns>
+        /// <remarks>By type tests and boxed values only; the built-in simplifier only (the audited rules are its own).</remarks>
+        private bool IsUnitIdentityNode(Expression node)
+        {
+            if (GetType() != typeof(ExpressionSimplifier) || ExpressionSimplifier.MultiplicativeFlattenDisabled) return false;
+            if (node is not BinaryExpression binary || !(ReferenceEquals(binary.Type, typeof(double)) || ReferenceEquals(binary.Type, typeof(float)))) return false;
+            static bool IsOne(Expression operand) => operand is ConstantExpression { Value: double d } ? d == 1 : operand is ConstantExpression { Value: float f } && f == 1;
+            bool unit = binary.NodeType switch
+            {
+                ExpressionType.Multiply => IsOne(binary.Left) ^ IsOne(binary.Right),
+                ExpressionType.Divide => IsOne(binary.Right) && binary.Left is not ConstantExpression,
+                ExpressionType.Power => IsOne(binary.Right) && binary.Left is not ConstantExpression,
+                _ => false,
+            };
+            if (!unit || !IsOrdinaryBinaryArithmetic(binary)) return false;
+            // The historical admission of the default keeps an operand that may run code of its own (an unannotated call, a getter, an
+            // invocation: SimplificationPolicies.md §8.3, F(x) * 1 is kept, entry C-08): only an operand that may throw or read state is admitted.
+            if ((ExpressionEffectAnalysis.ChildEffects(binary) & (ExpressionEffects.Observable | ExpressionEffects.Allocates)) != 0) return false;
+            return binary.NodeType != ExpressionType.Power || !ExpressionResourceBudget.UserCodeReachable;
+        }
 
         /// <summary>
         /// The rules audited for admission outside the effect gate: methods declared by <see cref="ExpressionSimplifier"/> itself,
@@ -1260,7 +1291,10 @@ namespace Utils.Mathematics.Expressions
             if (exponent == 0) return CanDropOperand(left) ? Expression.Constant(Convert.ChangeType(1, right.Type)) : null;
             if (exponent == 1) return TransformCore(left);
             if (exponent == -1) return TransformCore(Expression.Divide(Expression.Constant(Convert.ChangeType(1, left.Type)), left));
-            if (exponent < 0) return Expression.Divide(Expression.Constant(Convert.ChangeType(1, left.Type)), TransformCore(Expression.Power(left, Expression.Constant(-exponent))));
+            // Mission FLATTEN-MULT-GLOBAL (§37.11): the reciprocal is finished as the division rules finish theirs (FinishDivision), so a
+            // positive power that the transformation turned into a quotient (x ** -2 ** -2, (y / z) ** -2) gives one quotient in the
+            // same call instead of 1 / (1 / ...), which only the next call resolved.
+            if (exponent < 0) return FinishDivision(Expression.Constant(Convert.ChangeType(1, left.Type)), TransformCore(Expression.Power(left, Expression.Constant(-exponent))));
             return null;
         }
 
@@ -2273,11 +2307,16 @@ namespace Utils.Mathematics.Expressions
             }
 
             BinaryExpression product = Expression.Multiply(coefficient, factor);
-            return coefficient is ConstantExpression constant
+            if (coefficient is ConstantExpression constant
                 && (NumericValueEquals(constant.Value, 0) || NumericValueEquals(constant.Value, 1) || NumericValueEquals(constant.Value, -1))
-                && MultiplicationWithZeroOrOne(product, constant, factor) is Expression identity
-                ? identity
-                : product;
+                && MultiplicationWithZeroOrOne(product, constant, factor) is Expression identity)
+            {
+                return identity;
+            }
+
+            // Mission FLATTEN-SUBCACHE (multi-pass nested#2638): a constant times a quotient (t + t gave 2 * (1 / (x ** 2))) is the normal
+            // form the next call's multiplicative chain gives it (2 / (x ** 2)), as BuildCanonicalProduct gives it to the other products.
+            return StabilizesRebuiltForms && TryNormalizeProductOfQuotients([coefficient, factor]) is { } normalized ? normalized : product;
         }
 
         /// <summary>
@@ -2372,9 +2411,27 @@ namespace Utils.Mathematics.Expressions
             // A coefficient of parameters and constants only has no common factor to find: only its monomials are merged.
             AdditiveFactoring factoring = added && hasProducts ? AdditiveFactoring.CommonFactors : AdditiveFactoring.Monomials;
 
+            // Mission FLATTEN-MULT-GLOBAL (I3, §37.10): a coefficient of two monomials holding an integer power of a parameter may share
+            // that base (x ** 2 - x), which the global factoring of the next call factored: it is factored here, as the next call did.
+            if (factoring == AdditiveFactoring.Monomials && !t_powerFactoringDisabled
+                && !IsOrdinaryAdditiveNode(leftCoefficient) && !IsOrdinaryAdditiveNode(rightCoefficient)
+                && (HoldsIndexedPower(leftCoefficient) || HoldsIndexedPower(rightCoefficient) || HoldsExpandableQuotient(leftCoefficient) || HoldsExpandableQuotient(rightCoefficient)))
+            {
+                factoring = AdditiveFactoring.CommonFactors;
+            }
+
             var terms = new List<(Expression Term, bool IsNegative)>(4);
             CollectAdditiveTerms(terms, leftCoefficient, false);
             CollectAdditiveTerms(terms, rightCoefficient, nodeType == ExpressionType.Subtract);
+
+            // Mission FLATTEN-SUBCACHE (multi-pass nested#3519): a small coefficient whose terms hold an integer power of a parameter or an
+            // expandable quotient (2.5 + y + (y ** 2) / x) is factored as the global factoring of the next call factored it, whatever the
+            // shape of the two coefficients; past the bound of the K finishing it keeps the monomials, as before.
+            if (factoring == AdditiveFactoring.Monomials && !t_powerFactoringDisabled && !t_multiplicativeFlattenDisabled
+                && terms.Count <= FinishedCoefficientTerms && terms.Exists(static term => HoldsIndexedPower(term.Term) || HoldsExpandableQuotient(term.Term)))
+            {
+                factoring = AdditiveFactoring.CommonFactors;
+            }
 
             // A coefficient whose terms are all subtracted, a negative constant counting as one, is negated as a whole, the sign
             // the levels and the global factoring give such a group (-2*d - x*d gives -(d * (2 + x)), not d * (-2 + (0 - x))).
@@ -2398,7 +2455,8 @@ namespace Utils.Mathematics.Expressions
                     terms[index] = (negated, false);
                 }
 
-                return BuildNegation(CanonicalizeAdditiveTerms(terms, type, recordMetadata: false));
+                // The factoring of a subtracted coefficient stays the monomials one, but for a power the next call factored (I3).
+                return BuildNegation(CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, added ? AdditiveFactoring.Monomials : factoring));
             }
 
             return CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, factoring);
@@ -2797,7 +2855,11 @@ namespace Utils.Mathematics.Expressions
         private Expression FinishDivision(Expression dividend, Expression divisor)
         {
             BinaryExpression division = Expression.Divide(dividend, divisor);
-            return FinishesRebuilt(dividend, divisor) ? TransformCoreWithPreparedOperands(division, dividend, divisor) : division;
+            if (!FinishesRebuilt(dividend, divisor)) return division;
+
+            // Mission FLATTEN-SUBCACHE (multi-pass nested#2498): a division of products and quotients (the reciprocal of a distributed
+            // power) is the normal form the next call's multiplicative chain gives it; otherwise the rules finish it as before.
+            return TryNormalizeMultiplicativeTree(division) ?? TransformCoreWithPreparedOperands(division, dividend, divisor);
         }
 
         /// <summary>
@@ -3559,6 +3621,10 @@ namespace Utils.Mathematics.Expressions
         /// </remarks>
         private Expression BuildCanonicalProduct(List<Expression> factors, bool? record)
         {
+            // Mission FLATTEN-MULT-GLOBAL (D3 and R7 of the review of #740): a product holding an ordinary double quotient is one quotient
+            // of the normal form, whoever builds it (a factoring, a rule), as the next call's multiplicative chain normalized it.
+            if (StabilizesRebuiltForms && TryNormalizeProductOfQuotients(factors) is { } normalized) return normalized;
+
             // ETC R1b (C-06): a factor whose evaluation is observable keeps its place after the sorted inert factors.
             List<Expression>? pinned = SplitPinnedTerms(factors, static factor => factor);
 

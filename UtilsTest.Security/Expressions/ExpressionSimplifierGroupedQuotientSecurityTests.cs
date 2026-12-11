@@ -179,6 +179,8 @@ public class ExpressionSimplifierGroupedQuotientSecurityTests
     [TestMethod]
     public void AdmittedChain_IsCounted_AndRefusedJustAboveEachLimit()
     {
+        // Mission FLATTEN-MULT-GLOBAL: the exact count of the grouped quotient family, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         Expression chain = RightGroup(63);
         (long transform, long structural) = Count(new ExpressionSimplifier(NoLimits), chain);
         Assert.AreEqual(3 * 64 + 2, transform);

@@ -186,7 +186,7 @@ public class ExpressionSimplifierDeepAuditTests
 
         // Binary floating-point field reassociation is unchanged (control).
         Assert.AreEqual("3 / y", Text(Simplify(Expression.Divide(C(1), Expression.Divide(Y, C(3))))));
-        Assert.AreEqual("(x * 3) / y", Text(Simplify(Expression.Divide(X, Expression.Divide(Y, C(3))))).Replace("3 * x", "x * 3"));
+        Assert.AreEqual("3 * (x / y)", Text(Simplify(Expression.Divide(X, Expression.Divide(Y, C(3))))));
         ParameterExpression f = Expression.Parameter(typeof(float), "f"), g = Expression.Parameter(typeof(float), "g");
         Assert.AreEqual("3f / g", Text(Simplify(Expression.Divide(Expression.Constant(1f), Expression.Divide(g, Expression.Constant(3f))))));
         Assert.AreNotEqual("f / (g / 3f)", Text(Simplify(Expression.Divide(f, Expression.Divide(g, Expression.Constant(3f))))));
@@ -500,9 +500,23 @@ public class ExpressionSimplifierDeepAuditTests
     {
         long plusZero = Visits(Nest(12, (acc, v) => Expression.Add(Expression.Multiply(acc, v), C(0))));
         long zeroPlus = Visits(Nest(12, (acc, v) => Expression.Add(C(0), Expression.Multiply(acc, v))));
-        long powerOne = Visits(Nest(12, (acc, v) => Expression.Power(Expression.Multiply(acc, v), C(1))));
+        Expression powers = Nest(12, (acc, v) => Expression.Power(Expression.Multiply(acc, v), C(1)));
+        long powerOne = Visits(powers);
         Assert.IsTrue(plusZero > zeroPlus * 5 / 4, $"t + 0: {plusZero} visits, 0 + t: {zeroPlus}");
-        Assert.IsTrue(powerOne > zeroPlus * 5 / 4, $"t ^ 1: {powerOne} visits, 0 + t: {zeroPlus}");
+
+        // Mission FLATTEN-MULT-GLOBAL (docs/expressions/SimplifierFlatten.md §37): the nested powers of products are one multiplicative
+        // chain, normalized at once without transforming any power again; the excess of PowerByZeroOrOne stays on the engine of #739.
+        Assert.IsTrue(powerOne < zeroPlus, $"t ^ 1: {powerOne} visits, 0 + t: {zeroPlus}");
+        ExpressionSimplifier.MultiplicativeFlattenDisabled = true;
+        try
+        {
+            long historicalPowerOne = Visits(powers);
+            Assert.IsTrue(historicalPowerOne > zeroPlus * 5 / 4, $"t ^ 1: {historicalPowerOne} visits on the engine of #739, 0 + t: {zeroPlus}");
+        }
+        finally
+        {
+            ExpressionSimplifier.MultiplicativeFlattenDisabled = false;
+        }
 
         Expression difference = Expression.Subtract(Expression.Subtract(X, Y), Z);
         string right = Text(Simplify(Expression.Lambda<Func<double, double, double, double>>(Expression.Add(difference, C(0)), X, Y, Z)));
@@ -664,7 +678,9 @@ public class ExpressionSimplifierDeepAuditTests
     /// </summary>
     /// <remarks>
     /// The additive half is fixed by mission C3c: the canonicalization merges the terms holding the same factors, so
-    /// <c>x + (x + y)</c> gives <c>y + 2 * x</c> at the first pass, a fixed point. The multiplicative half is unchanged.
+    /// <c>x + (x + y)</c> gives <c>y + 2 * x</c> at the first pass, a fixed point. The multiplicative half is fixed by mission
+    /// FLATTEN-MULT-GLOBAL (<c>docs/expressions/SimplifierFlatten.md</c> §37): the occurrences of a parameter are merged wherever they
+    /// are, so <c>x * (x * y)</c> gives <c>y * x^2</c> and the comparer identifies the two; the historical result stays under the switch.
     /// </remarks>
     [TestMethod]
     public void S5A09_EqualTermsGroupedButNotCombined()
@@ -676,8 +692,18 @@ public class ExpressionSimplifierDeepAuditTests
 
         var product = Expression.Lambda<Func<double, double, double>>(Expression.Multiply(X, Expression.Multiply(X, Y)), X, Y);
         var power = Expression.Lambda<Func<double, double, double>>(Expression.Multiply(Y, Expression.Power(X, C(2))), X, Y);
-        Assert.AreEqual("(x, y) => x * (x * y)", Text(Simplify(product)));
-        Assert.IsFalse(ExpressionComparer.Default.Equals(product, power));
+        Assert.AreEqual("(x, y) => y * (x ** 2)", Text(Simplify(product)));
+        Assert.IsTrue(ExpressionComparer.Default.Equals(product, power));
+
+        ExpressionSimplifier.MultiplicativeFlattenDisabled = true;
+        try
+        {
+            Assert.AreEqual("(x, y) => x * (x * y)", Text(Simplify(product)));
+        }
+        finally
+        {
+            ExpressionSimplifier.MultiplicativeFlattenDisabled = false;
+        }
     }
 
     /// <summary>

@@ -229,6 +229,8 @@ public class ExpressionSimplifierFactoredCoefficientTests
     [TestMethod]
     public void FactoredSums_AreFinishedInOneCall()
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         Expression a = Sub(Sub(Sub(Y, X), X), K(1000));
         Expression twoY = M(K(2), Y);
         AssertFinishedInOneCall(Add(M(a, twoY), M(Sub(K(1), a), twoY)), "2 * y");
@@ -579,6 +581,8 @@ public class ExpressionSimplifierFactoredCoefficientTests
     [TestMethod]
     public void FloatingPointTypes_ComputeTheBitsOfTheHistoricalFixedPoint()
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         foreach (Expression source in new[]
         {
             Sub(M(K(2), M(Z, Add(K(1), X))), M(K(2), M(Z, X))),
@@ -785,6 +789,8 @@ public class ExpressionSimplifierFactoredCoefficientTests
     [TestMethod]
     public void Extraction_PreparesNothingAgain()
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         foreach (Expression source in new[]
         {
             Sub(M(K(2), M(Z, Add(K(1), X))), M(K(2), M(Z, X))),
@@ -1203,6 +1209,8 @@ public class ExpressionSimplifierFactoredCoefficientTests
     [TestMethod]
     public void ExtractionDepth_DoesNotLeakIntoIndependentSimplifications()
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         ParameterExpression[] f = Enumerable.Range(1, 4).Select(i => Expression.Parameter(typeof(double), "f" + i)).ToArray();
         ParameterExpression u = Expression.Parameter(typeof(double), "u"), v = Expression.Parameter(typeof(double), "v");
         Expression Nested(ParameterExpression tail) => Enumerable.Range(0, 4).Reverse().Aggregate((Expression)Add(K(1), tail), (acc, i) => M(f[i], acc));

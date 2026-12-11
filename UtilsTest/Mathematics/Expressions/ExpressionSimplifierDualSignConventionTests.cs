@@ -583,9 +583,11 @@ public class ExpressionSimplifierDualSignConventionTests
         ParameterExpression p = Expression.Parameter(typeof(int?), "p"), r = Expression.Parameter(typeof(int?), "r");
         sources.Add(Sub(p, Mul(Expression.Constant(2, typeof(int?)), r)));
         sources.Add(Sub(i, Expression.MultiplyChecked(Expression.Constant(2), j)));
-        sources.Add(Sub(A, Mul(Expression.Divide(K(2), X), Y)));
-        sources.Add(Sub(A, Expression.Divide(Mul(K(2), X), Y)));
-        sources.Add(Sub(A, Expression.Power(Mul(K(2), X), K(2))));
+        // Mission FLATTEN-MULT-GLOBAL: (2 / x) * y and (2 * x) / y are now the admitted coefficients 2 * (y / x) and 2 * (x / y) (§37.7),
+        // no longer non-admitted ones.
+        // Mission FLATTEN-MULT-GLOBAL (§37): (2 * x) ** 2 is now distributed into the admitted coefficient 4 * (x ** 2), so the power
+        // that stays outside the convention is a fractional one, which is never distributed.
+        sources.Add(Sub(A, Expression.Power(Mul(K(2), X), K(0.5))));
         foreach (Expression source in sources)
         {
             Expression branch = S(source), reference = WithoutDual(source);

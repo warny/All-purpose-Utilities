@@ -773,3 +773,80 @@ The order of the canonical terms compares an added product with a negative admit
 key derived in O(1) from the term's own key), which keeps the order, and the cost, the flatten paths had for subtracted chains. The
 extraction, the admission contract and the dispatcher are unchanged; `DualSignConventionDisabled` (thread-static, audits and
 tests) gives back the result of `master` `faad13a2`.
+
+## Global multiplicative normalization note (mission FLATTEN-MULT-GLOBAL)
+
+`SimplifierFlatten.md` §37 declares the second flatten group of the built-in simplifier, `[Flatten(Multiply, Divide)]`
+(`FlattenMultiplicativeChain`, two-parameter rule: a declined chain keeps its signature rules). The engine receives no knowledge of
+multiplications, powers or signs; two generic changes:
+
+- **The refused chain state is per group.** The flag `WithinRefusedChain` of the C3c note is now the group of the refused chain
+  (`_refusedChainGroup`): a node of another group, like a node of no group, is outside the refused chain (`TransformOutsideRefusedChain`
+  clears the state and, for the root of another group's chain, continues with its admission), so a sum inside a refused product, or a
+  product inside a refused sum, is still the boundary of its own chain. With one group the state is exactly the former flag. The
+  internal accessors are `RefusedChainState` (opaque, saved and restored by the entry points) and `RefusedChainStateOf(node)`;
+  `WithinRefusedChain` stays for the tests that check its restoration (setting it to `true` installs a group of no plan).
+  `FinishRefusedChain` is called for the boundary of a refused chain of any group.
+- **`TryExtractFlattenedChain` (internal).** Extracts the chain of any node with the very extraction of the rules (crossings,
+  inversions, operand order, every occurrence of a shared node, one structural visit per node), for a transformer of this assembly
+  that must read a chain it did not receive as a root: the simplifier reads the base of a power or the operand of a negation with it,
+  so the inversions are never computed outside the engine.
+
+No public API changes. Neither `Power` nor `Negate` is declared: a power is analyzed by the simplifier (base and exponent have
+different roles), a negation is a sign, never an inversion.
+
+## Sub-flatten cache (mission FLATTEN-SUBCACHE, `CacheSubFlattenAttribute`)
+
+A flatten rule may declare the groups whose extractions it wants kept while it runs:
+
+```csharp
+[Flatten(ExpressionType.Add, ExpressionType.Subtract)]
+[CacheSubFlatten(ExpressionType.Multiply)]
+private Expression? FlattenAdditiveChain(Expression source, FlattenedTerm[] terms, FlattenRuleDispatcher dispatcher)
+```
+
+**Declaration.** `CacheSubFlattenAttribute(ExpressionType operation)` is repeatable and names a group by its **direct** operation, as
+the `FlattenAttribute` of that group declares it; the association of the direct and inverse operations is never repeated. It is
+resolved once every group of the plan is built (`ResolveSubFlattenGroups`), so the order in which the methods are discovered never
+matters. The plan is refused (an `InvalidOperationException` when the transformer is constructed) for a declaration on a method without
+`FlattenAttribute` at the same override level, on a static method, naming an inverse operation, a unary operator, an operation no group
+declares, the rule's own group (whose chain it already receives) or a group twice. Inheritance follows `FlattenUnaryAttribute`: the
+declarations of the level that carries the effective `FlattenAttribute` are the only ones read; an override without attributes keeps
+them, an override redeclaring `[Flatten]` without `[CacheSubFlatten]` has none, a level adding `[CacheSubFlatten]` alone is refused.
+A dependency is a retention, never an execution: reciprocal declarations (`Add` retaining `Multiply` and `Multiply` retaining `Add`)
+would only retain both groups while either rule runs, nothing is extracted because of them, so they are allowed; a dependency on the
+rule's own group is refused as useless.
+
+**Activation and lifetime.** The declared groups are retained while the rule runs (a `SubFlattenScope` disposed in a `finally`) and,
+since the levels of a refused chain are the same treatment of the same chain, while a refused chain of the rule's group is treated level
+by level and finished (`TransformRefusedChainBoundary`). A transformer of this assembly may also activate a group explicitly
+(`EnterSubFlattenScope(ExpressionType)`). The cache lives in the session of the public operation (`Session.SubFlattenCache`), created by
+the outermost activation of the plan and dropped when it ends; a nested activation of the same plan shares it (its entries stay until
+the outermost activation ends); every nested public operation detaches it in `Session.Enter` and restores it in `Session.Exit`, so an
+independent simplification, a comparison started by a rule or a re-entrant call from user code never read their caller's entries; a
+transformer of another plan joining the operation installs a cache of its own for its duration. Without any active declaration nothing
+is allocated, and no table is allocated before a first entry.
+
+**Keys and reuse.** An entry is keyed by the node's identity within one group of one plan (the plan holds the crossing rules,
+`CanFlattenThrough` included, so a cache never serves another transformer type). Every extraction goes through one access,
+`GetOrExtractFlattenedChain`: at a chain root, for the internal extraction (`TryExtractFlattenedChain`, now a read-only span) and for the
+reconstruction (`RebuildFlattenedChain`). An extraction with its provenance answers a simple request; a request for the provenance
+replaces a simple entry. A retained extraction is an analysis, never a transformation result nor an admission decision: every occurrence
+of a shared node is still a term (`p * p` keeps four terms), and every effect, user-code and budget check still runs on the node.
+
+**Immutability.** A retained terms array is never handed to a rule: every rule receives a copy when the extraction is retained (the path
+without cache keeps giving the engine's own array to the last rule). Internal consumers read the terms through a read-only span.
+
+**Budgets and bounds.** A reuse costs one structural visit for the lookup and one per term read, so a reused extraction of a DAG keeps the
+order of its occurrences and the protections against exponential inputs keep their effect; only the crossed nodes are not walked again.
+One cache retains at most 4,096 extractions, 65,536 terms in all and 4,096 consumer annotations; past a bound an extraction is still
+made and used, only not retained.
+
+**Consumer annotations.** A transformer of this assembly may associate an opaque object with a node in the cache of a group
+(`TryStoreSubFlattenAnnotation`, `TryGetSubFlattenAnnotation`); the engine never reads it and drops it with the cache. The built-in
+simplifier stores there the analysis of a factored term (see `SimplifierFlatten.md` §38).
+
+**Diagnostics.** Opt-in counters (`ExpressionTransformer.CacheStatistics`): physical extractions and their nodes, requests, hits, misses,
+stores, refusals, provenance requests and upgrades, scope activations, caches created, array copies, annotations. The trace events keep
+their meaning: `ChainFlattened` is reported for a chain root whether its extraction was physical or reused. The switch
+`ExpressionTransformer.SubFlattenCacheDisabled` (audits and tests) ignores every scope.
