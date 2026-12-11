@@ -643,6 +643,7 @@ public partial class ExpressionSimplifier
 
         /// <summary>Decomposes a term.</summary>
         /// <param name="owner">The simplifier whose factor collection is used.</param>
+        /// <param name="owner">The simplifier whose quotient expansion reads the factors (R7).</param>
         /// <param name="term">The term.</param>
         /// <param name="isNegative">Its sign.</param>
         /// <param name="type">The type of the chain.</param>
@@ -659,6 +660,7 @@ public partial class ExpressionSimplifier
         /// Builds the monomial of a term the analysis of phase A already decomposed (mission C3d): the same family, coefficient
         /// and factors as <see cref="Create"/>, which runs the same <see cref="AdditiveTermAnalysis.Decompose"/>.
         /// </summary>
+        /// <param name="owner">The simplifier whose quotient expansion reads the factors (R7).</param>
         /// <param name="analysis">The analysis of the canonicalized sum.</param>
         /// <param name="index">The index of the analyzed term.</param>
         /// <returns>The monomial.</returns>
