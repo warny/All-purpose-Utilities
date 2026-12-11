@@ -66,6 +66,9 @@ public class ExpressionTransformerSubFlattenCacheTests
         /// <summary>Whether the multiplicative group is retained now.</summary>
         public bool ProductsRetained => IsSubFlattenRetained(ExpressionType.Multiply);
 
+        /// <summary>Whether the additive group is retained now.</summary>
+        public bool SumsRetained => IsSubFlattenRetained(ExpressionType.Add);
+
         /// <summary>The multiplicative rule: records, runs <see cref="OnProduct"/>, declines.</summary>
         /// <param name="source">The root.</param>
         /// <param name="terms">The terms.</param>
@@ -109,6 +112,58 @@ public class ExpressionTransformerSubFlattenCacheTests
         /// <returns><see langword="null"/>.</returns>
         [Flatten(ExpressionType.Add, ExpressionType.Subtract)]
         private Expression? Sum(Expression source, FlattenedTerm[] terms) => RunInsideSum(terms);
+    }
+
+    /// <summary>
+    /// Reciprocal declarations: the additive rule retains the products, a second multiplicative rule retains the sums. A dependency is
+    /// a retention, never an execution: both are allowed.
+    /// </summary>
+    private sealed class Reciprocal : Probe
+    {
+        /// <summary>Whether the sums were retained while the second multiplicative rule ran.</summary>
+        public bool SumsRetainedInProduct { get; private set; }
+
+        /// <summary>The additive rule.</summary>
+        /// <param name="source">The root.</param>
+        /// <param name="terms">The terms.</param>
+        /// <returns><see langword="null"/>.</returns>
+        [Flatten(ExpressionType.Add, ExpressionType.Subtract)]
+        [CacheSubFlatten(ExpressionType.Multiply)]
+        private Expression? Sum(Expression source, FlattenedTerm[] terms) => RunInsideSum(terms);
+
+        /// <summary>A second rule of the multiplicative group, retaining the sums.</summary>
+        /// <param name="source">The root.</param>
+        /// <param name="terms">The terms.</param>
+        /// <returns><see langword="null"/>.</returns>
+        [Flatten(ExpressionType.Multiply, ExpressionType.Divide)]
+        [CacheSubFlatten(ExpressionType.Add)]
+        private Expression? ProductRetainingSums(Expression source, FlattenedTerm[] terms)
+        {
+            SumsRetainedInProduct |= SumsRetained;
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// D2: a nested activation of another group (a product rule retaining the sums, run while the sum rule prepares a term) retains it
+    /// for its own duration only: back in the sum rule, the sums are no longer retained and the products still are.
+    /// </summary>
+    [TestMethod]
+    public void NestedActivations_EndWithTheirScope()
+    {
+        Expression product = Expression.Multiply(A, B);
+        var probe = new Reciprocal();
+        bool sumsAfter = true, productsAfter = false;
+        probe.InsideSum = (p, _) =>
+        {
+            p.Prepare(product);
+            sumsAfter = p.SumsRetained;
+            productsAfter = p.ProductsRetained;
+        };
+        probe.Transform(Expression.Add(product, C));
+        Assert.IsTrue(probe.SumsRetainedInProduct, "the sums are retained while the product rule runs");
+        Assert.IsFalse(sumsAfter, "the nested activation ended with its scope");
+        Assert.IsTrue(productsAfter, "the enclosing activation is intact");
     }
 
     /// <summary>Runs <paramref name="action"/> with fresh engine counters and returns them.</summary>
