@@ -241,7 +241,8 @@ public abstract partial class ExpressionTransformer
     {
         foreach (MethodInfo method in transformerType.GetMethods(Public | NonPublic | Static | FlattenHierarchy))
         {
-            if (method.IsDefined(typeof(FlattenAttribute), inherit: true) || method.IsDefined(typeof(FlattenUnaryAttribute), inherit: true))
+            if (method.IsDefined(typeof(FlattenAttribute), inherit: true) || method.IsDefined(typeof(FlattenUnaryAttribute), inherit: true)
+                || method.IsDefined(typeof(CacheSubFlattenAttribute), inherit: true))
             {
                 throw InvalidFlattenRule(transformerType, method, "a flatten rule must be an instance method");
             }
@@ -390,7 +391,86 @@ public abstract partial class ExpressionTransformer
             }
         }
 
-        return [.. groups.Select(static (g, index) => new FlattenGroup(index, g.Direct, g.Inverse, g.Own, g.Operand, [.. g.Rules]))];
+        FlattenGroup[] built = [.. groups.Select(static (g, index) => new FlattenGroup(index, g.Direct, g.Inverse, g.Own, g.Operand, [.. g.Rules]))];
+
+        // Mission FLATTEN-SUBCACHE: the sub-flatten declarations are resolved once every group is built, so that a declaration never
+        // depends on the order in which the methods were discovered.
+        for (int i = 0; i < methods.Count; i++) rules[i].SubFlattenGroups = ResolveSubFlattenGroups(transformerType, methods[i], rules[i], built);
+        return built;
+    }
+
+    /// <summary>The reason given for a <see cref="CacheSubFlattenAttribute"/> on a method declaration without a <see cref="FlattenAttribute"/>.</summary>
+    private const string OrphanSubFlattenReason = "it is marked with CacheSubFlattenAttribute without a FlattenAttribute on the same declaration";
+
+    /// <summary>
+    /// Resolves the <see cref="CacheSubFlattenAttribute"/> declarations of a flatten rule (mission FLATTEN-SUBCACHE): those of the
+    /// override level that carries the effective <see cref="FlattenAttribute"/> (as <see cref="ReadFlattenUnaries"/> reads the unary
+    /// operators; a level that declares sub-flatten groups without a <see cref="FlattenAttribute"/> is rejected), each naming a group
+    /// of the plan by its direct operation.
+    /// </summary>
+    /// <param name="transformerType">The transformer type whose plan is being built.</param>
+    /// <param name="method">The rule method (its most derived override).</param>
+    /// <param name="rule">The rule built for it.</param>
+    /// <param name="groups">Every group of the plan.</param>
+    /// <returns>The groups, in declaration order of their operations' values, or <see langword="null"/> when none is declared.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// A declaration is orphaned, names an inverse or unary operation, an operation no group declares, the rule's own group, or a
+    /// group twice.
+    /// </exception>
+    private static FlattenGroup[]? ResolveSubFlattenGroups(Type transformerType, MethodInfo method, TransformRule rule, FlattenGroup[] groups)
+    {
+        CacheSubFlattenAttribute[]? effective = null;
+        for (MethodInfo? level = method; level is not null; level = ParentOverride(level))
+        {
+            CacheSubFlattenAttribute[] declared = [.. level.GetCustomAttributes<CacheSubFlattenAttribute>(inherit: false)];
+            if (level.IsDefined(typeof(FlattenAttribute), inherit: false))
+            {
+                effective ??= declared;
+            }
+            else if (declared.Length != 0)
+            {
+                throw InvalidFlattenRule(transformerType, level, OrphanSubFlattenReason);
+            }
+        }
+
+        if (effective is null || effective.Length == 0) return null;
+
+        // The metadata order of repeated attributes is not specified: the groups are ordered by operation value.
+        var resolved = new List<FlattenGroup>(effective.Length);
+        foreach (CacheSubFlattenAttribute declaration in effective.OrderBy(static attribute => (int)attribute.Operation))
+        {
+            ExpressionType operation = declaration.Operation;
+            FlattenGroup? target = null;
+            foreach (FlattenGroup group in groups)
+            {
+                if (group.Direct == operation) target = group;
+            }
+
+            if (target is null)
+            {
+                bool inverse = groups.Any(group => group.Inverse == operation);
+                bool unary = groups.Any(group => group.OwnUnaries.Contains(operation) || group.OperandUnaries.Contains(operation));
+                throw InvalidFlattenRule(transformerType, method, inverse
+                    ? $"CacheSubFlattenAttribute names '{operation}', the inverse operation of a flatten group; a group is named by its direct operation"
+                    : unary
+                        ? $"CacheSubFlattenAttribute names '{operation}', a unary operator of a flatten group; a group is named by its direct operation"
+                        : $"CacheSubFlattenAttribute names '{operation}', which is the direct operation of no flatten group of the transformer");
+            }
+
+            if (Array.IndexOf(target.Rules, rule) >= 0)
+            {
+                throw InvalidFlattenRule(transformerType, method, $"CacheSubFlattenAttribute names '{operation}', the rule's own group, whose chain it already receives");
+            }
+
+            if (resolved.Contains(target))
+            {
+                throw InvalidFlattenRule(transformerType, method, $"CacheSubFlattenAttribute names '{operation}' more than once");
+            }
+
+            resolved.Add(target);
+        }
+
+        return [.. resolved];
     }
 
     /// <summary>Creates the exception reported for a unary operator whose dispatch would be ambiguous.</summary>
@@ -672,7 +752,13 @@ public abstract partial class ExpressionTransformer
         /// <summary>Gets the root of the chain, as it appears in the raw tree.</summary>
         public Expression Source { get; }
 
-        /// <summary>Gets the terms, in operand order (the pristine copy kept by the engine).</summary>
+        /// <summary>Gets whether the chain was extracted with its provenance (it can then be rebuilt, <see cref="Rebuild"/>).</summary>
+        public bool HasProvenance => _entries is not null;
+
+        /// <summary>
+        /// Gets the terms, in operand order (the pristine copy kept by the engine). Never modified by the engine; a retained chain's
+        /// array is never handed to a rule (each rule receives a copy).
+        /// </summary>
         public FlattenedTerm[] Terms { get; }
 
         /// <summary>
@@ -824,7 +910,7 @@ public abstract partial class ExpressionTransformer
             throw new ArgumentException("The expression is not the root of a chain of this transformer's flatten rules.", nameof(source));
         }
 
-        return FlattenedChain.Extract(this, source, root!, group, keepProvenance: true).Rebuild(operands);
+        return GetOrExtractFlattenedChain(source, root!, group, keepProvenance: true, out _).Rebuild(operands);
     }
 
     /// <summary>
@@ -924,10 +1010,13 @@ public abstract partial class ExpressionTransformer
     /// it applies the declarations only.
     /// </summary>
     /// <param name="node">A node of the tree, raw or prepared.</param>
-    /// <param name="terms">The terms of the chain, in operand order; empty when <paramref name="node"/> roots no chain.</param>
+    /// <param name="terms">
+    /// The terms of the chain, in operand order, read-only (mission FLATTEN-SUBCACHE: they may be the terms of an extraction retained by
+    /// an active sub-flatten scope, reused without walking the chain again); empty when <paramref name="node"/> roots no chain.
+    /// </param>
     /// <returns><see langword="true"/> when <paramref name="node"/> roots a chain of a group of the plan.</returns>
-    /// <exception cref="ExpressionResourceLimitException">The structural budget is exhausted (one visit per node examined).</exception>
-    internal bool TryExtractFlattenedChain(Expression node, out FlattenedTerm[] terms)
+    /// <exception cref="ExpressionResourceLimitException">The structural budget is exhausted (one visit per node examined, or per term reused).</exception>
+    internal bool TryExtractFlattenedChain(Expression node, out ReadOnlySpan<FlattenedTerm> terms)
     {
         if (FlattenGroupOf(node, out FlattenOperator? root) is not FlattenGroup group)
         {
@@ -935,7 +1024,7 @@ public abstract partial class ExpressionTransformer
             return false;
         }
 
-        terms = FlattenedChain.Extract(this, node, root!, group, keepProvenance: false).Terms;
+        terms = GetOrExtractFlattenedChain(node, root!, group, keepProvenance: false, out _).Terms;
         return true;
     }
 
@@ -1082,7 +1171,7 @@ public abstract partial class ExpressionTransformer
                 : TransformRefusedChainBoundary(e, group, trace, out prepared, out boundary);
         }
 
-        FlattenedChain chain = FlattenedChain.Extract(this, e, root, group, keepProvenance: false);
+        FlattenedChain chain = GetOrExtractFlattenedChain(e, root, group, keepProvenance: false, out bool retained);
         if (trace is { Detailed: true }) trace.ChainFlattened(e);
 
         // The node is processed here: one transformation visit, before any rule runs (the historical fallback counts its own).
@@ -1095,10 +1184,23 @@ public abstract partial class ExpressionTransformer
             trace?.BeginRule(rule.Info);
 
             // Every rule receives its own array: a declining rule that reorders or overwrites it never affects the next one.
-            // The last rule can receive the engine's array itself, which nothing reads afterwards.
-            FlattenedTerm[] terms = i == rules.Length - 1 ? chain.Terms : (FlattenedTerm[])chain.Terms.Clone();
-            if (t_cacheStatistics is { } copies && i != rules.Length - 1) copies.ArrayCopies++;
-            Expression? result = InvokeFlattenRule(rule, e, terms, group);
+            // The last rule can receive the engine's array itself, which nothing reads afterwards, unless a sub-flatten cache retains
+            // it (mission FLATTEN-SUBCACHE): a retained array is never handed to a rule.
+            bool copy = i != rules.Length - 1 || retained;
+            FlattenedTerm[] terms = copy ? (FlattenedTerm[])chain.Terms.Clone() : chain.Terms;
+            if (copy && t_cacheStatistics is { } copies) copies.ArrayCopies++;
+            Expression? result;
+            if (rule.SubFlattenGroups is { } kept)
+            {
+                // The groups the rule declared are retained while it runs, and released whatever its outcome.
+                using SubFlattenScope scope = EnterSubFlattenScope(kept);
+                result = InvokeFlattenRule(rule, e, terms, group);
+            }
+            else
+            {
+                result = InvokeFlattenRule(rule, e, terms, group);
+            }
+
             if (result is not null)
             {
                 trace?.RuleApplied(rule.Info, e, result);

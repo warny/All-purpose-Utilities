@@ -70,6 +70,7 @@ public partial class ExpressionSimplifier
     /// </para>
     /// </remarks>
     [Flatten(ExpressionType.Add, ExpressionType.Subtract)]
+    [CacheSubFlatten(ExpressionType.Multiply)]
     private Expression? FlattenAdditiveChain(Expression source, FlattenedTerm[] terms, FlattenRuleDispatcher dispatcher)
     {
         // Mission C3b: the admission, which ran just before the extraction in the same operation, recognized a spine chain (its

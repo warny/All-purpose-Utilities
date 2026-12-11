@@ -954,7 +954,7 @@ public partial class ExpressionSimplifier
 
                 case BinaryExpression { NodeType: ExpressionType.Multiply or ExpressionType.Divide } binary when IsCrossedMultiplicativeNode(binary):
                 {
-                    if (!TryExtractFlattenedChain(binary, out FlattenedTerm[] terms)) return form.PreparedAtomics == 0 ? false : AddAsAtomic(form, node, nodeExponent);
+                    if (!TryExtractFlattenedChain(binary, out ReadOnlySpan<FlattenedTerm> terms)) return form.PreparedAtomics == 0 ? false : AddAsAtomic(form, node, nodeExponent);
 
                     // Pushed in reverse, so the terms are analyzed in source order (the first occurrences keep it).
                     for (int i = terms.Length - 1; i >= 0; i--)
