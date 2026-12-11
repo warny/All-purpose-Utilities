@@ -389,14 +389,58 @@ public partial class ExpressionSimplifier
             if (!AccumulateMultiplicativeFactor(term.Operand, term.Operation == ExpressionType.Divide ? -1 : 1, form, prepared: false)) return DeclineMultiplicativeChain();
         }
 
-        MergeAtomicFactors(form);
-        Expression? built = BuildMultiplicativeNormalForm(form);
-        if (built is null) return DeclineMultiplicativeChain();
+        // R10 (mission FLATTEN-SUBCACHE): the merge of the atomic factors is complete, or partial (two candidates left side by side: an
+        // exponent beyond the bound, or user code reachable). A partial analysis without any prepared factor is declined, the levels
+        // treating the chain from its raw operands as before; once an atomic factor is prepared, the analysis is used as it is (the
+        // unmerged pair stays apart, exactly as the levels would leave it), never declined into a second preparation.
+        bool complete = MergeAtomicFactors(form);
+        if (!complete && form.PreparedAtomics == 0) return DeclineMultiplicativeChain();
 
-        // A raw atomic factor prepared into a zero, an infinity or a NaN (x * (0 + 0) gives 0 * x): the rebuilt product is handed to the
-        // levels, whose binary rules apply the identities and the NaN policy of that constant, as the next call did. The admission refuses
-        // it (a special constant is never a leaf), so this never re-enters the rule; its operands are prepared already.
-        return form.HoldsSpecialConstant ? TransformCore(built) : built;
+        // R11: a coefficient that vanishes or becomes NaN (1E-300 * 1E-300), or a raw atomic factor prepared into a zero, an infinity or a
+        // NaN (x * (0 + 0)), leaves a product the binary rules must finish (their identities and the NaN policy). Before any preparation
+        // the chain is simply declined; after one, the product is finished from its prepared parts (FinishSpecialProduct), never prepared
+        // again.
+        if (form.HoldsSpecialConstant || HasSpecialCoefficient(form))
+        {
+            return form.PreparedAtomics > 0 ? FinishSpecialProduct(form) : DeclineMultiplicativeChain();
+        }
+
+        return BuildMultiplicativeNormalForm(form) ?? DeclineMultiplicativeChain();
+    }
+
+    /// <summary>Whether the coefficient of <paramref name="form"/> vanished or became <c>NaN</c> (an underflow, <c>0 * ∞</c>).</summary>
+    /// <param name="form">The analyzed chain.</param>
+    /// <returns><see langword="true"/> for such a coefficient, which <see cref="BuildMultiplicativeNormalForm"/> declines.</returns>
+    private static bool HasSpecialCoefficient(MultiplicativeNormalForm form)
+        => double.IsNaN(form.DirectCoefficient) || form.DirectCoefficient == 0 || double.IsNaN(form.InverseCoefficient) || form.InverseCoefficient == 0;
+
+    /// <summary>
+    /// R11 (mission FLATTEN-SUBCACHE): finishes a product whose analysis holds a special constant (a vanished or <c>NaN</c> coefficient, an
+    /// atomic factor prepared into a zero, an infinity or a <c>NaN</c>) once an atomic factor was prepared: the special constants and the
+    /// coefficient are folded into one constant <c>c</c> (IEEE arithmetic, as the constant folds of the levels), the rest of the chain is
+    /// rebuilt from its prepared parts with the coefficient <c>1</c>, and the binary rules run on <c>c * rest</c> without preparing its
+    /// operands again (<see cref="ExpressionTransformer.TransformCoreWithPreparedNode"/>): their identities and the <c>NaN</c> policy decide
+    /// (<c>0 * x</c> gives <c>0</c> for an inert <c>x</c>).
+    /// </summary>
+    /// <param name="form">The analyzed chain; its coefficient and special atomic factors are consumed.</param>
+    /// <returns>The finished product.</returns>
+    private Expression FinishSpecialProduct(MultiplicativeNormalForm form)
+    {
+        double value = form.DirectCoefficient / form.InverseCoefficient;
+        List<(Expression Factor, long Up, long Down)> atomics = form.Atomics;
+        for (int i = atomics.Count - 1; i >= 0; i--)
+        {
+            if (atomics[i].Factor is not ConstantExpression { Value: double constant }) continue;
+            value *= double.Pow(constant, atomics[i].Up);
+            value /= double.Pow(constant, atomics[i].Down);
+            atomics.RemoveAt(i);
+        }
+
+        form.DirectCoefficient = 1;
+        form.InverseCoefficient = 1;
+        Expression rest = BuildMultiplicativeNormalForm(form)!;
+        var product = Expression.Multiply(Expression.Constant(value), rest);
+        return TransformCoreWithPreparedNode(product, product);
     }
 
     /// <summary>
@@ -822,6 +866,7 @@ public partial class ExpressionSimplifier
         int leaves = 0;
         restructures = false;
         HashSet<ParameterExpression>? parameters = null;
+        int constants = 0;
         while (work.Count > 0)
         {
             (Expression node, long nodeExponent, int depth) = work.Pop();
@@ -844,6 +889,10 @@ public partial class ExpressionSimplifier
             {
                 case ParameterExpression or ConstantExpression when leaf:
                     if (node is ParameterExpression parameter && !(parameters ??= new HashSet<ParameterExpression>(ReferenceEqualityComparer.Instance)).Add(parameter)) restructures = true;
+
+                    // R12 (mission FLATTEN-SUBCACHE): two constants are folded into one coefficient, whose rounding depends on the
+                    // association (((a * c1) * c2) * c3): a regrouping the user-code guard must see, as a repeated parameter.
+                    if (node is ConstantExpression && ++constants >= 2) restructures = true;
                     break;
 
                 case BinaryExpression { NodeType: ExpressionType.Multiply or ExpressionType.Divide } binary when IsCrossedMultiplicativeNode(binary):

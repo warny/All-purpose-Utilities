@@ -209,4 +209,67 @@ public class ExpressionSimplifierSubFlattenCacheTests
         FlattenAdmissionStatistics compared = Counted(collision, out Expression both);
         Assert.IsFalse(Text(both).Contains("** 2", StringComparison.Ordinal), Text(both));
         Assert.IsTrue(compared.AtomicStructuralComparisons >= 1, "a collision is decided by the comparison");
+    }
+
+    /// <summary>
+    /// R10 and R11: a coefficient that vanishes or becomes <c>NaN</c> after an atomic factor was prepared, and an atomic factor prepared
+    /// into a special constant, are finished by the binary rules in the same call, without preparing the atomic factors again: one call
+    /// gives a fixed point computing the values of the source.
+    /// </summary>
+    [TestMethod]
+    public void SpecialCoefficients_AreFinishedInOneCall()
+    {
+        Expression tiny = Mul(Expression.Constant(1E-300), Expression.Constant(1E-300));
+        (string Name, Expression Source)[] cases =
+        [
+            ("(a+b)*(1E-300*1E-300)", Mul(Add(A, B), tiny)),
+            ("(a+b)*(c+d)*(1E-300*1E-300)", Mul(Mul(Add(A, B), Add(C, D)), tiny)),
+            ("((a+b)*(1E-300*1E-300))/c", Div(Mul(Add(A, B), tiny), C)),
+            ("((a+b)*(1E-300*1E-300))**2", Pow(Mul(Add(A, B), tiny), 2)),
+            ("(a+b)/(1E-300*1E-300)", Div(Add(A, B), tiny)),
+            ("(a-a)*(b+c)", Mul(Expression.Subtract(A, A), Add(B, C))),
+            ("(a+b)*(0*Infinity)", Mul(Add(A, B), Mul(Expression.Constant(0.0), Expression.Constant(double.PositiveInfinity)))),
+        ];
+        foreach ((string name, Expression source) in cases)
+        {
+            Expression once = new ExpressionSimplifier().Simplify(source);
+            Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(once, new ExpressionSimplifier().Simplify(once)), $"{name}: not a fixed point {Text(once)}");
+            AssertSameValues(source, once);
+        }
+
+        Assert.AreEqual("0", Text(new ExpressionSimplifier().Simplify(cases[0].Source)));
+    }
+
+    /// <summary>
+    /// R12: a product whose only regrouping is the folding of several constants (<c>((a * 2) * 3) * 4</c>, extreme or not) is also
+    /// guarded: in an operation that may reach user code it keeps the historical form, every switch of the mission off.
+    /// </summary>
+    [TestMethod]
+    public void ConstantRegroupings_AreGuarded()
+    {
+        Expression carrier = Expression.Call(typeof(Math).GetMethod(nameof(Math.Truncate), [typeof(double)])!,
+            Expression.Coalesce(Expression.TypeAs(Expression.Constant(new System.Numerics.BigInteger(5), typeof(object)), typeof(double?)), Expression.Constant(1.0)));
+        Expression[] products =
+        [
+            Mul(Mul(Mul(A, Expression.Constant(2.0)), Expression.Constant(3.0)), Expression.Constant(4.0)),
+            Mul(Mul(Mul(A, Expression.Constant(1E200)), B), Expression.Constant(1E200)),
+            Mul(Mul(Expression.Constant(0.1), A), Mul(Expression.Constant(0.2), Expression.Constant(0.3))),
+        ];
+        foreach (Expression product in products)
+        {
+            Expression guarded = Add(product, carrier);
+            ExpressionSimplifier.MultiplicativeFlattenDisabled = true;
+            Expression historical;
+            try
+            {
+                historical = new ExpressionSimplifier().Simplify(guarded);
+            }
+            finally
+            {
+                ExpressionSimplifier.MultiplicativeFlattenDisabled = false;
+            }
+
+            Expression actual = new ExpressionSimplifier().Simplify(guarded);
+            Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(historical, actual), $"{Text(product)}: {Text(actual)} against {Text(historical)}");
+        }
     }}
