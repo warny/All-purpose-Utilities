@@ -130,6 +130,13 @@ public abstract partial class ExpressionTransformer
         /// <summary>Gets the rules of the group, in declaration order.</summary>
         public TransformRule[] Rules { get; }
 
+        /// <summary>
+        /// Gets the groups the rules of this group declare with <see cref="CacheSubFlattenAttribute"/>, all rules together (mission
+        /// FLATTEN-SUBCACHE), or <see langword="null"/>: retained while a refused chain of this group is treated level by level
+        /// (<see cref="TransformRefusedChainBoundary"/>), the levels being that group's treatment of its chain. Set once with the plan.
+        /// </summary>
+        public FlattenGroup[]? SubFlattenGroups { get; set; }
+
         /// <summary>Gets the operation of a term reached by the given context.</summary>
         /// <param name="inverted">Whether the context is inverted; only possible when the group has an inverse operation.</param>
         /// <returns>The operation of the term.</returns>
@@ -396,6 +403,12 @@ public abstract partial class ExpressionTransformer
         // Mission FLATTEN-SUBCACHE: the sub-flatten declarations are resolved once every group is built, so that a declaration never
         // depends on the order in which the methods were discovered.
         for (int i = 0; i < methods.Count; i++) rules[i].SubFlattenGroups = ResolveSubFlattenGroups(transformerType, methods[i], rules[i], built);
+        foreach (FlattenGroup group in built)
+        {
+            FlattenGroup[] union = [.. group.Rules.SelectMany(static rule => rule.SubFlattenGroups ?? []).Distinct()];
+            if (union.Length != 0) group.SubFlattenGroups = union;
+        }
+
         return built;
     }
 
@@ -1044,16 +1057,27 @@ public abstract partial class ExpressionTransformer
         Expression result;
         FlattenGroup? previous = _refusedChainGroup;
         _refusedChainGroup = group;
+
+        // Mission FLATTEN-SUBCACHE: the groups the rules of this group declared are retained while its refused chain is treated level
+        // by level and finished, the same treatment of the same chain by other means (no scope when none is declared).
+        SubFlattenScope scope = group.SubFlattenGroups is { } kept ? EnterSubFlattenScope(kept) : default;
         try
         {
-            result = TransformHistorically(e, trace, out prepared, out boundary);
+            try
+            {
+                result = TransformHistorically(e, trace, out prepared, out boundary);
+            }
+            finally
+            {
+                _refusedChainGroup = previous;
+            }
+
+            return FinishRefusedChain(e, result);
         }
         finally
         {
-            _refusedChainGroup = previous;
+            scope.Dispose();
         }
-
-        return FinishRefusedChain(e, result);
     }
 
     /// <summary>

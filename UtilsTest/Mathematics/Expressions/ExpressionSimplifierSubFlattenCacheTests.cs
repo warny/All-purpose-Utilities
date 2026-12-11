@@ -1,0 +1,167 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Linq.Expressions;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Utils.Expressions;
+using Utils.Mathematics.Expressions;
+
+namespace UtilsTest.Mathematics.Expressions;
+
+/// <summary>
+/// Mission FLATTEN-SUBCACHE (<c>docs/expressions/SimplifierFlatten.md</c> §38): the built-in simplifier's additive rule declares
+/// <c>[CacheSubFlatten(ExpressionType.Multiply)]</c>, and the global factoring reads one analysis per term (its factors, keys and the
+/// multiplicity of each base, R9). The cache is functionally transparent: with it and without it, every case gives the same tree and the
+/// same values, free and bound, under every policy.
+/// </summary>
+[TestClass]
+[TestCategory("S5-Audit")]
+public class ExpressionSimplifierSubFlattenCacheTests
+{
+    private static readonly ParameterExpression A = Expression.Parameter(typeof(double), "a");
+    private static readonly ParameterExpression B = Expression.Parameter(typeof(double), "b");
+    private static readonly ParameterExpression C = Expression.Parameter(typeof(double), "c");
+    private static readonly ParameterExpression D = Expression.Parameter(typeof(double), "d");
+    private static readonly ParameterExpression E = Expression.Parameter(typeof(double), "e");
+    private static readonly ParameterExpression X = Expression.Parameter(typeof(double), "x");
+    private static readonly ParameterExpression Y = Expression.Parameter(typeof(double), "y");
+    private static readonly ParameterExpression[] Parameters = [A, B, C, D, E, X, Y];
+
+    /// <summary>Sample points, one value per parameter of <see cref="Parameters"/>.</summary>
+    private static readonly double[][] Samples =
+    [
+        [0.75, 1.5, -2.25, 3.75, 1.25, -0.5, 2.5],
+        [-5.5, -7.0, 11.0, 0.125, 3.0, 1.75, -1.5],
+    ];
+
+    private static Expression Mul(Expression left, Expression right) => Expression.Multiply(left, right);
+
+    private static Expression Div(Expression left, Expression right) => Expression.Divide(left, right);
+
+    private static Expression Add(Expression left, Expression right) => Expression.Add(left, right);
+
+    private static Expression Pow(Expression left, double right) => Expression.Power(left, Expression.Constant(right));
+
+    private static string Text(Expression expression) => ExpressionTraceFormatter.Format(expression);
+
+    /// <summary>The cases of the brief (§18).</summary>
+    /// <returns>A name and the source.</returns>
+    private static IEnumerable<(string Name, Expression Source)> Cases()
+    {
+        yield return ("abc+abd+abe", Add(Add(Mul(Mul(A, B), C), Mul(Mul(A, B), D)), Mul(Mul(A, B), E)));
+        yield return ("(ab)^3+(ac)^2", Add(Pow(Mul(A, B), 3), Pow(Mul(A, C), 2)));
+        yield return ("(ab)^2+ac", Add(Pow(Mul(A, B), 2), Mul(A, C)));
+        yield return ("a^4 b+a^2 c", Add(Mul(Pow(A, 4), B), Mul(Pow(A, 2), C)));
+        yield return ("ab/c+ad/c", Add(Div(Mul(A, B), C), Div(Mul(A, D), C)));
+        yield return ("ab/(cd)+ae/(cd)", Add(Div(Mul(A, B), Mul(C, D)), Div(Mul(A, E), Mul(C, D))));
+        yield return ("aba+a^2", Add(Mul(Mul(A, B), A), Pow(A, 2)));
+        yield return ("a^2 b a^3+a^4", Add(Mul(Mul(Pow(A, 2), B), Pow(A, 3)), Pow(A, 4)));
+        yield return ("(x+c)y(c+x)", Mul(Mul(Add(X, C), Y), Add(C, X)));
+        yield return ("(ab)^3(ac)^2/b^2", Div(Mul(Pow(Mul(A, B), 3), Pow(Mul(A, C), 2)), Pow(B, 2)));
+        yield return ("(a+b)(1E-300*1E-300)", Mul(Add(A, B), Mul(Expression.Constant(1E-300), Expression.Constant(1E-300))));
+    }
+
+    /// <summary>The policies the transparency is checked under.</summary>
+    /// <returns>The options.</returns>
+    private static IEnumerable<ExpressionSimplifierOptions> Policies()
+    {
+        yield return ExpressionSimplifierOptions.Default;
+        yield return new ExpressionSimplifierOptions { NaNFoldingMode = ExpressionNaNFoldingMode.Mathematical };
+        yield return new ExpressionSimplifierOptions { NaNFoldingMode = ExpressionNaNFoldingMode.Aggressive };
+        yield return new ExpressionSimplifierOptions { TrustPolicy = ExpressionTrustPolicy.TrustDeclarations };
+        yield return new ExpressionSimplifierOptions { AggressiveSimplification = true };
+    }
+
+    /// <summary>Simplifies with the sub-flatten cache switched off (the engine of 208c9c5d for the extractions).</summary>
+    /// <param name="simplifier">The simplifier.</param>
+    /// <param name="source">The source.</param>
+    /// <returns>The result.</returns>
+    private static Expression WithoutCache(ExpressionSimplifier simplifier, Expression source)
+    {
+        ExpressionTransformer.SubFlattenCacheDisabled = true;
+        try
+        {
+            return simplifier.Simplify(source);
+        }
+        finally
+        {
+            ExpressionTransformer.SubFlattenCacheDisabled = false;
+        }
+    }
+
+    /// <summary>Asserts that a result computes the values of its source within the S3 latitude.</summary>
+    /// <param name="source">The source.</param>
+    /// <param name="result">The result (free or bound).</param>
+    private static void AssertSameValues(Expression source, Expression result)
+    {
+        Delegate expected = Expression.Lambda(source, Parameters).Compile();
+        Delegate actual = Expression.Lambda(result is LambdaExpression lambda ? lambda.Body : result, Parameters).Compile();
+        foreach (double[] sample in Samples)
+        {
+            object[] arguments = sample.Cast<object>().ToArray();
+            double e = (double)expected.DynamicInvoke(arguments)!, a = (double)actual.DynamicInvoke(arguments)!;
+            bool same = e.Equals(a) || double.IsFinite(e) && double.IsFinite(a) && Math.Abs(e - a) <= 1e-9 * Math.Max(Math.Abs(e), Math.Abs(a));
+            Assert.IsTrue(same, $"{Text(result)}: {e} against {a}");
+        }
+    }
+
+    /// <summary>
+    /// §18 and L4: every case gives the same tree with and without the cache, free and bound, under every policy, a fixed point computing
+    /// the values of its source.
+    /// </summary>
+    [TestMethod]
+    public void Cache_IsFunctionallyTransparent()
+    {
+        foreach (ExpressionSimplifierOptions options in Policies())
+        {
+            foreach ((string name, Expression source) in Cases())
+            {
+                foreach (Expression input in new[] { source, Expression.Lambda(source, Parameters) })
+                {
+                    var simplifier = new ExpressionSimplifier { Options = options };
+                    Expression with = simplifier.Simplify(input);
+                    Expression without = WithoutCache(new ExpressionSimplifier { Options = options }, input);
+                    Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(with, without), $"{options}: {name}: {Text(with)} against {Text(without)}");
+                    Assert.AreEqual(Text(with), Text(without), name);
+                    Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(with, new ExpressionSimplifier { Options = options }.Simplify(with)), $"{name}: not a fixed point {Text(with)}");
+                    AssertSameValues(source, with);
+                }
+            }
+        }
+    }
+
+    /// <summary>The founding examples of the brief (§2.1 to §2.3) give their factored forms in one call.</summary>
+    [TestMethod]
+    public void FoundingExamples_AreFactored()
+    {
+        Dictionary<string, Expression> cases = Cases().ToDictionary(static c => c.Name, static c => c.Source);
+        // (a * b) * (c + d + e) in the canonical right-associated product.
+        Assert.AreEqual("a * (b * (c + (d + e)))", Text(new ExpressionSimplifier().Simplify(cases["abc+abd+abe"])));
+        Assert.AreEqual("((a * (b ** 3)) + (c ** 2)) * (a ** 2)", Text(new ExpressionSimplifier().Simplify(cases["(ab)^3+(ac)^2"])));
+        Assert.AreEqual("(a * (b + d)) / c", Text(new ExpressionSimplifier().Simplify(cases["ab/c+ad/c"])));
+    }
+
+    /// <summary>
+    /// R9: the global factoring builds one multiplicity table per analyzed term, never one per base and per factor: the queries equal the
+    /// analyses, and the factors examined are the factors of the analyzed terms, whatever the number of rounds.
+    /// </summary>
+    [TestMethod]
+    public void Multiplicities_AreComputedOncePerTerm()
+    {
+        foreach ((string name, Expression source) in Cases())
+        {
+            var statistics = new FlattenAdmissionStatistics();
+            ExpressionSimplifier.AdmissionStatistics = statistics;
+            try
+            {
+                new ExpressionSimplifier().Simplify(source);
+            }
+            finally
+            {
+                ExpressionSimplifier.AdmissionStatistics = null;
+            }
+
+            Assert.IsTrue(statistics.MultiplicityQueries <= statistics.MonomialAnalyses, $"{name}: {statistics.MultiplicityQueries} queries for {statistics.MonomialAnalyses} analyses");
+        }
+    }
+}

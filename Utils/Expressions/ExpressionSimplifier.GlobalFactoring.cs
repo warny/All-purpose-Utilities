@@ -485,13 +485,16 @@ public partial class ExpressionSimplifier
                 // Mission FLATTEN-MULT-GLOBAL (I3): an integer power of a parameter is indexed under its base, with its exponent, so
                 // x ** 3 and x ** 2 (or x) share the candidate x of the smallest exponent. R5 of the review of #740: the multiplicity of a
                 // base in a term is the sum over all its factors of that base (a * b * a holds a twice), counted at its first factor.
+                // Mission FLATTEN-SUBCACHE (R9): the multiplicity of each base is read from the analysis of the monomial, computed once.
                 Expression key = factor;
                 long exponent = 1;
-                if (IsMultiplicityBase(factor, out ParameterExpression? powered, out long power))
+                int slot = monomial.Analysis.SlotOf(position);
+                if (slot >= 0)
                 {
-                    if (monomial.HoldsBaseBefore(powered, position)) continue;
+                    (ParameterExpression powered, long multiplicity, int first) = monomial.Analysis.Bases[slot];
+                    if (first != position) continue;
                     key = powered;
-                    exponent = monomial.MultiplicityOf(powered);
+                    exponent = multiplicity;
                 }
 
                 if (!symbolic.TryGetValue(key, out FactoringCandidate? candidate)) symbolic.Add(key, new FactoringCandidate(key, index, exponent));
@@ -641,9 +644,17 @@ public partial class ExpressionSimplifier
         /// <summary>The constant node of <see cref="NumericValue"/>.</summary>
         public ConstantExpression? NumericConstant => IsConstant ? (ConstantExpression)Term : Coefficient;
 
-        /// <summary>Decomposes a term.</summary>
-        /// <param name="owner">The simplifier whose factor collection is used.</param>
-        /// <param name="owner">The simplifier whose quotient expansion reads the factors (R7).</param>
+        /// <summary>
+        /// The analysis of the term: its family, coefficient and factors, the key of each factor, and the multiplicity of each base (mission
+        /// FLATTEN-SUBCACHE). Immutable, possibly shared by the monomials of one term within a sub-flatten scope.
+        /// </summary>
+        public required FactoringAnalysis Analysis { get; init; }
+
+        /// <summary>
+        /// Decomposes a term, or reuses the analysis of the same node made earlier within the sub-flatten scope of the operation (mission
+        /// FLATTEN-SUBCACHE: <see cref="CacheSubFlattenAttribute"/> on <see cref="FlattenAdditiveChain"/>).
+        /// </summary>
+        /// <param name="owner">The simplifier whose factor collection and quotient expansion (R7) read the term.</param>
         /// <param name="term">The term.</param>
         /// <param name="isNegative">Its sign.</param>
         /// <param name="type">The type of the chain.</param>
@@ -651,15 +662,20 @@ public partial class ExpressionSimplifier
         public static FactoringMonomial Create(ExpressionSimplifier owner, Expression term, bool isNegative, Type type)
         {
             if (t_admissionStatistics is { } statistics) statistics.MonomialAnalyses++;
+            if (owner.TryReuseFactoringAnalysis(term, type) is { } kept) return From(term, isNegative, kept);
+
             var factors = new List<Expression>(4);
             AdditiveTermFamily family = AdditiveTermAnalysis.Decompose(owner, term, type, factors, out ConstantExpression? coefficient);
             ReadOnlySpan<Expression> expanded = owner.ExpandQuotientFactors(factors, ref family);
-            return Build(term, isNegative, family, coefficient, expanded);
+            FactoringAnalysis analysis = FactoringAnalysis.Build(family, coefficient, expanded);
+            owner.PublishFactoringAnalysis(term, type, analysis);
+            return From(term, isNegative, analysis);
         }
 
         /// <summary>
         /// Builds the monomial of a term the analysis of phase A already decomposed (mission C3d): the same family, coefficient
-        /// and factors as <see cref="Create"/>, which runs the same <see cref="AdditiveTermAnalysis.Decompose"/>.
+        /// and factors as <see cref="Create"/>, which runs the same <see cref="AdditiveTermAnalysis.Decompose"/>; an analysis of the same
+        /// node made earlier in the sub-flatten scope is reused.
         /// </summary>
         /// <param name="owner">The simplifier whose quotient expansion reads the factors (R7).</param>
         /// <param name="analysis">The analysis of the canonicalized sum.</param>
@@ -669,82 +685,31 @@ public partial class ExpressionSimplifier
         {
             if (t_admissionStatistics is { } statistics) statistics.MonomialAnalyses++;
             ref readonly AnalyzedAdditiveTerm term = ref analysis[index];
+            Type type = term.Expression.Type;
+            if (owner.TryReuseFactoringAnalysis(term.Expression, type) is { } kept) return From(term.Expression, term.IsNegative, kept);
+
             AdditiveTermFamily family = term.Family;
             ReadOnlySpan<Expression> expanded = owner.ExpandQuotientFactors(analysis.GetFactors(index), ref family);
-            return Build(term.Expression, term.IsNegative, family, term.Coefficient, expanded);
+            FactoringAnalysis built = FactoringAnalysis.Build(family, term.Coefficient, expanded);
+            owner.PublishFactoringAnalysis(term.Expression, type, built);
+            return From(term.Expression, term.IsNegative, built);
         }
 
-        /// <summary>Builds a monomial from the decomposition of its term.</summary>
+        /// <summary>Builds a monomial from the analysis of its term.</summary>
         /// <param name="term">The term.</param>
         /// <param name="isNegative">Its sign.</param>
-        /// <param name="family">The family of its factor part.</param>
-        /// <param name="coefficient">Its numeric coefficient, or <see langword="null"/>.</param>
-        /// <param name="factors">Its factors, the coefficient set aside.</param>
+        /// <param name="analysis">The analysis of the term.</param>
         /// <returns>The monomial.</returns>
-        private static FactoringMonomial Build(Expression term, bool isNegative, AdditiveTermFamily family, ConstantExpression? coefficient, ReadOnlySpan<Expression> factors)
+        private static FactoringMonomial From(Expression term, bool isNegative, FactoringAnalysis analysis) => new()
         {
-            bool mergeable = family is AdditiveTermFamily.Parameter or AdditiveTermFamily.Product or AdditiveTermFamily.Power or AdditiveTermFamily.Function
-                && (coefficient is null || IsFiniteValue(coefficient.Value!));
-            if (mergeable)
-            {
-                foreach (Expression factor in factors) mergeable &= IsMergeableFactor(factor);
-            }
-
-            bool constant = family == AdditiveTermFamily.Constant;
-            return new FactoringMonomial
-            {
-                Term = term,
-                IsNegative = isNegative,
-                Coefficient = coefficient,
-                Factors = mergeable ? factors.ToArray() : [],
-                IsMergeable = mergeable,
-                IsConstant = constant && coefficient is not null && IsFiniteValue(coefficient.Value!),
-            };
-        }
-
-        /// <summary>
-        /// Whether a factor before <paramref name="position"/> has the base <paramref name="base"/> (R5 of the review of #740): the
-        /// multiplicity of a base is counted once per term, at its first factor.
-        /// </summary>
-        /// <param name="base">A parameter.</param>
-        /// <param name="position">The index of a factor.</param>
-        /// <returns><see langword="true"/> when an earlier factor has that base.</returns>
-        public bool HoldsBaseBefore(ParameterExpression @base, int position)
-        {
-            if (t_admissionStatistics is { } statistics)
-            {
-                statistics.MultiplicityQueries++;
-                statistics.MultiplicityVisits += position;
-            }
-
-            for (int index = 0; index < position; index++)
-            {
-                if (IsMultiplicityBase(Factors[index], out ParameterExpression? other, out _) && FactorEqualityComparer.Instance.Equals(other, @base)) return true;
-            }
-
-            return false;
-        }
-
-        /// <summary>The multiplicity of <paramref name="base"/> in this term: the sum of the exponents of its factors of that base.</summary>
-        /// <param name="base">A parameter.</param>
-        /// <returns>The multiplicity, at most twice <see cref="MultiplicativeMaxExponent"/> per factor count (no overflow).</returns>
-        public long MultiplicityOf(ParameterExpression @base)
-        {
-            if (t_admissionStatistics is { } statistics)
-            {
-                statistics.MultiplicityQueries++;
-                statistics.MultiplicityVisits += Factors.Length;
-            }
-
-            long total = 0;
-            foreach (Expression factor in Factors)
-            {
-                if (IsMultiplicityBase(factor, out ParameterExpression? other, out long exponent) && FactorEqualityComparer.Instance.Equals(other, @base)) total += exponent;
-            }
-
-            return total;
-        }
-
+            Term = term,
+            IsNegative = isNegative,
+            Coefficient = analysis.Coefficient,
+            Factors = analysis.Mergeable ? analysis.Factors : [],
+            IsMergeable = analysis.Mergeable,
+            IsConstant = analysis.Family == AdditiveTermFamily.Constant && analysis.Coefficient is not null && IsFiniteValue(analysis.Coefficient.Value!),
+            Analysis = analysis,
+        };
         /// <summary>Whether this term holds <paramref name="candidate"/>.</summary>
         /// <param name="candidate">A candidate.</param>
         /// <param name="statistics">The opt-in counters of the thread, or <see langword="null"/>.</param>
@@ -768,8 +733,7 @@ public partial class ExpressionSimplifier
             for (int index = 0; index < Factors.Length; index++)
             {
                 if (statistics is not null) statistics.FactorComparisons++;
-                Expression candidate = TryGetIndexedPower(Factors[index], out ParameterExpression? powered, out _) ? powered : Factors[index];
-                if (FactorEqualityComparer.Instance.Equals(candidate, factor)) return index;
+                if (FactorEqualityComparer.Instance.Equals(Analysis.Keys[index], factor)) return index;
             }
 
             return -1;
@@ -799,8 +763,10 @@ public partial class ExpressionSimplifier
                 for (int index = 0; index < Factors.Length; index++)
                 {
                     Expression factor = Factors[index];
-                    if (remaining > 0 && IsMultiplicityBase(factor, out ParameterExpression? powered, out long exponent) && FactorEqualityComparer.Instance.Equals(powered, @base))
+                    int slot = Analysis.SlotOf(index);
+                    if (remaining > 0 && slot >= 0 && Analysis.Bases[slot].Base is var powered && FactorEqualityComparer.Instance.Equals(powered, @base))
                     {
+                        long exponent = Analysis.FactorExponents![index];
                         long taken = Math.Min(remaining, exponent);
                         remaining -= taken;
                         if (exponent > taken) rest.Add(PowerOfParameter(powered, exponent - taken));
@@ -830,6 +796,186 @@ public partial class ExpressionSimplifier
                 _ => owner.BuildFactorProduct(rest),
             };
         }
+    }
+
+    /// <summary>
+    /// The analysis of one additive term for the global factoring (mission FLATTEN-SUBCACHE): its family, coefficient and factors as
+    /// <see cref="AdditiveTermAnalysis.Decompose"/> and the quotient expansion (R7) give them, whether they may be factored, the key each
+    /// factor is indexed under (an integer power of a parameter under its base, <see cref="TryGetIndexedPower"/>), and the multiplicity of
+    /// each base across the factors (R5), computed in one pass (R9). Immutable: a reused analysis is shared, never modified.
+    /// </summary>
+    private sealed class FactoringAnalysis
+    {
+        /// <summary>The number of factors above which the bases of a term are found through a table rather than a linear search.</summary>
+        private const int BaseIndexThreshold = 8;
+
+        /// <summary>Gets the family of the term's factor part.</summary>
+        public required AdditiveTermFamily Family { get; init; }
+
+        /// <summary>Gets the numeric coefficient, or <see langword="null"/>.</summary>
+        public required ConstantExpression? Coefficient { get; init; }
+
+        /// <summary>Gets whether the factors may be factored (<see cref="IsMergeableMonomial"/>).</summary>
+        public required bool Mergeable { get; init; }
+
+        /// <summary>Gets the factors, the coefficient set aside (empty when not mergeable).</summary>
+        public required Expression[] Factors { get; init; }
+
+        /// <summary>Gets the key of each factor: the base of an integer power of a parameter, the factor itself otherwise.</summary>
+        public required Expression[] Keys { get; init; }
+
+        /// <summary>
+        /// Gets, for each factor, the index of its base in <see cref="Bases"/>, or <c>-1</c> when it is no multiplicity of a base;
+        /// <see langword="null"/> when no factor is (read through <see cref="SlotOf"/>).
+        /// </summary>
+        public required int[]? BaseSlots { get; init; }
+
+        /// <summary>Gets, for each factor of a base, its exponent (<c>0</c> for the others); <see langword="null"/> when no factor has a base.</summary>
+        public required long[]? FactorExponents { get; init; }
+
+        /// <summary>The index in <see cref="Bases"/> of the base of the factor at <paramref name="position"/>.</summary>
+        /// <param name="position">The index of a factor.</param>
+        /// <returns>The index, or <c>-1</c>.</returns>
+        public int SlotOf(int position) => BaseSlots is null ? -1 : BaseSlots[position];
+
+        /// <summary>Gets the bases, with their multiplicity in the term (the sum of their factors' exponents) and their first factor.</summary>
+        public required (ParameterExpression Base, long Multiplicity, int First)[] Bases { get; init; }
+
+        /// <summary>
+        /// The owner, type and switches the analysis was made under, when it is retained in a sub-flatten cache (see
+        /// <see cref="TryReuseFactoringAnalysis"/>), or <see langword="null"/>.
+        /// </summary>
+        public (ExpressionSimplifier Owner, Type Type, int Context)? Stamp { get; set; }
+
+        /// <summary>Builds the analysis of a decomposed term.</summary>
+        /// <param name="family">The family of its factor part.</param>
+        /// <param name="coefficient">Its numeric coefficient, or <see langword="null"/>.</param>
+        /// <param name="factors">Its factors, the coefficient set aside, quotients expanded.</param>
+        /// <returns>The analysis.</returns>
+        public static FactoringAnalysis Build(AdditiveTermFamily family, ConstantExpression? coefficient, ReadOnlySpan<Expression> factors)
+        {
+            bool mergeable = family is AdditiveTermFamily.Parameter or AdditiveTermFamily.Product or AdditiveTermFamily.Power or AdditiveTermFamily.Function
+                && (coefficient is null || IsFiniteValue(coefficient.Value!));
+            if (mergeable)
+            {
+                foreach (Expression factor in factors) mergeable &= IsMergeableFactor(factor);
+            }
+
+            if (!mergeable) return new FactoringAnalysis { Family = family, Coefficient = coefficient, Mergeable = false, Factors = [], Keys = [], BaseSlots = null, FactorExponents = null, Bases = [] };
+
+            // One pass over the factors (R9). The arrays are allocated only when needed: the keys when a factor is an indexed power, the
+            // slots and exponents when a factor is the multiplicity of a base; the bases are found by a linear search over the few bases
+            // of a short term, by a table past BaseIndexThreshold factors.
+            Expression[] kept = factors.ToArray();
+            Expression[]? keys = null;
+            int[]? slots = null;
+            long[]? exponents = null;
+            List<(ParameterExpression Base, long Multiplicity, int First)>? bases = null;
+            Dictionary<Expression, int>? index = kept.Length > BaseIndexThreshold ? new Dictionary<Expression, int>(FactorEqualityComparer.Instance) : null;
+            if (t_admissionStatistics is { } statistics)
+            {
+                statistics.MultiplicityQueries++;
+                statistics.MultiplicityVisits += kept.Length;
+            }
+
+            for (int position = 0; position < kept.Length; position++)
+            {
+                Expression factor = kept[position];
+                if (TryGetIndexedPower(factor, out ParameterExpression? indexed, out _))
+                {
+                    keys ??= (Expression[])kept.Clone();
+                    keys[position] = indexed;
+                }
+
+                if (!IsMultiplicityBase(factor, out ParameterExpression? powered, out long exponent)) continue;
+
+                if (slots is null)
+                {
+                    slots = new int[kept.Length];
+                    Array.Fill(slots, -1);
+                    exponents = new long[kept.Length];
+                    bases = [];
+                }
+
+                exponents![position] = exponent;
+                int slot = -1;
+                if (index is not null)
+                {
+                    if (!index.TryGetValue(powered, out slot)) slot = -1;
+                }
+                else
+                {
+                    for (int candidate = 0; candidate < bases!.Count && slot < 0; candidate++)
+                    {
+                        if (FactorEqualityComparer.Instance.Equals(bases[candidate].Base, powered)) slot = candidate;
+                    }
+                }
+
+                if (slot >= 0)
+                {
+                    bases![slot] = (bases[slot].Base, bases[slot].Multiplicity + exponent, bases[slot].First);
+                }
+                else
+                {
+                    slot = bases!.Count;
+                    index?.Add(powered, slot);
+                    bases.Add((powered, exponent, position));
+                }
+
+                slots[position] = slot;
+            }
+
+            return new FactoringAnalysis
+            {
+                Family = family,
+                Coefficient = coefficient,
+                Mergeable = true,
+                Factors = kept,
+                Keys = keys ?? kept,
+                BaseSlots = slots,
+                FactorExponents = exponents,
+                Bases = bases is null ? [] : [.. bases],
+            };
+        }
+    }
+
+    /// <summary>
+    /// The switches an analysis of the factoring depends on, as bits: the multiplicative normalization, the quotient factoring, the power
+    /// factoring, and the user-code reach of the operation (R2), which every multiplicity and expansion reads.
+    /// </summary>
+    /// <returns>The bits.</returns>
+    private static int FactoringAnalysisContext()
+        => (t_multiplicativeFlattenDisabled ? 1 : 0) | (t_quotientFactoringDisabled ? 2 : 0) | (t_powerFactoringDisabled ? 4 : 0)
+            | (ExpressionResourceBudget.UserCodeReachable ? 8 : 0);
+
+    /// <summary>
+    /// The analysis of <paramref name="term"/> made earlier within the sub-flatten scope of the operation (mission FLATTEN-SUBCACHE), when
+    /// it was made by this simplifier, for the same type, under the same switches and user-code reach: the analysis is a function of the
+    /// immutable node and of that context alone, so the monomial built from it is the one a new decomposition gives.
+    /// </summary>
+    /// <param name="term">The term, by identity (the prepared or rebuilt node the factoring receives).</param>
+    /// <param name="type">The type of the chain.</param>
+    /// <returns>The analysis, or <see langword="null"/>.</returns>
+    private FactoringAnalysis? TryReuseFactoringAnalysis(Expression term, Type type)
+    {
+        if (!TryGetSubFlattenAnnotation(ExpressionType.Multiply, term, out object? annotation) || annotation is not FactoringAnalysis { Stamp: { } stamp } analysis) return null;
+        if (!ReferenceEquals(stamp.Owner, this) || !ReferenceEquals(stamp.Type, type) || stamp.Context != FactoringAnalysisContext()) return null;
+        if (t_admissionStatistics is { } statistics) statistics.MonomialAnalysisReuses++;
+        return analysis;
+    }
+
+    /// <summary>
+    /// Retains <paramref name="analysis"/> for <paramref name="term"/> when the multiplicative group is retained by an active sub-flatten
+    /// scope (<see cref="CacheSubFlattenAttribute"/>); otherwise nothing is kept and nothing is read.
+    /// </summary>
+    /// <param name="term">The term, by identity.</param>
+    /// <param name="type">The type of the chain.</param>
+    /// <param name="analysis">Its analysis.</param>
+    private void PublishFactoringAnalysis(Expression term, Type type, FactoringAnalysis analysis)
+    {
+        if (!IsSubFlattenRetained(ExpressionType.Multiply)) return;
+        analysis.Stamp = (this, type, FactoringAnalysisContext());
+        TryStoreSubFlattenAnnotation(ExpressionType.Multiply, term, analysis);
     }
 
     /// <summary>
