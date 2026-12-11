@@ -715,6 +715,48 @@ public class ExpressionTransformTracingTests
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new ExpressionTraceCollector(0));
     }
 
+    /// <summary>
+    /// Mission FLATTEN-SUBCACHE (20.2): the contracts of <see cref="RuleApplied_CarriesRuleInputAndOutput"/>, <see cref="Export_TextAndJson"/>
+    /// and <see cref="Collector_IsBounded"/>, pinned on the engine of #739, hold on the default engine, where the multiplicative chain
+    /// rule replaces the binary identity: the rule event carries its input and output, the exit names it, the text and JSON exports
+    /// show it, and a bounded collector keeps the first or last events.
+    /// </summary>
+    [TestMethod]
+    public void TracingContracts_HoldOnTheDefaultEngine()
+    {
+        Expression product = Expression.Multiply(X, C(1));
+        ExpressionTransformEvent[] events = Trace(() => new ExpressionSimplifier().Simplify(Expression.Add(product, C(0))));
+        ExpressionTransformEvent applied = events.First(e => e.Kind == ExpressionTransformEventKind.RuleApplied && e.Rule!.Name == "FlattenMultiplicativeChain");
+        Assert.AreSame(X, applied.Output);
+        Assert.AreEqual(ExpressionType.Multiply, applied.NodeType);
+        Assert.AreEqual(typeof(ExpressionSimplifier), applied.Rule!.TransformerType);
+        ExpressionTransformEvent exit = events.Single(e => e.Kind == ExpressionTransformEventKind.TransformExit && e.OperationId == applied.OperationId);
+        Assert.AreEqual(ExpressionTransformOutcome.RuleApplied, exit.Outcome);
+        Assert.AreSame(applied.Rule, exit.Rule);
+        Assert.AreSame(product, exit.Input);
+
+        string text = ExpressionTraceExporter.ToText(events);
+        StringAssert.Contains(text, "RuleApplied FlattenMultiplicativeChain");
+        StringAssert.Contains(text, "Before: x * 1");
+        StringAssert.Contains(text, "After:  x");
+        using (JsonDocument json = JsonDocument.Parse(ExpressionTraceExporter.ToJson(events)))
+        {
+            Assert.AreEqual(events.Length, json.RootElement.GetArrayLength());
+        }
+
+        Expression e = Corpus()[2];
+        ExpressionTransformEvent[] all = Trace(() => new ExpressionSimplifier().Simplify(e));
+        Assert.IsTrue(all.Length > 10, $"{all.Length} events");
+        var first = new ExpressionTraceCollector(5, ExpressionTraceRetention.KeepFirst);
+        var last = new ExpressionTraceCollector(5, ExpressionTraceRetention.KeepLast);
+        using (ExpressionTransformTracing.Begin(first)) new ExpressionSimplifier().Simplify(e);
+        using (ExpressionTransformTracing.Begin(last)) new ExpressionSimplifier().Simplify(e);
+        Assert.AreEqual(all.Length, first.TotalEvents);
+        Assert.AreEqual(all.Length - 5, first.DroppedEvents);
+        CollectionAssert.AreEqual(Enumerable.Range(1, 5).Select(i => (long)i).ToArray(), first.GetEvents().Select(x => x.Sequence).ToArray());
+        CollectionAssert.AreEqual(Enumerable.Range(all.Length - 4, 5).Select(i => (long)i).ToArray(), last.GetEvents().Select(x => x.Sequence).ToArray());
+    }
+
     /// <summary>The text export nests the treatments and shows each rule with its input and output; the JSON export is valid.</summary>
     [TestMethod]
     public void Export_TextAndJson()

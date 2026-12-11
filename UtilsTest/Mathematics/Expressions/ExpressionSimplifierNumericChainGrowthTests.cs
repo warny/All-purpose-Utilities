@@ -829,6 +829,22 @@ public class ExpressionSimplifierNumericChainGrowthTests
     }
 
     /// <summary>
+    /// Mission FLATTEN-SUBCACHE (20.2): on the default engine, whose multiplicative normalization treats the products of the chain at
+    /// once, the comparer work of the tail-sorted chain is at most the bound <see cref="TailSortedChain_ComparerWorkIsPolynomial"/> pins
+    /// on the engine of #739, and does not grow faster.
+    /// </summary>
+    [TestMethod]
+    public void TailSortedChain_ComparerWorkIsPolynomial_OnTheDefaultEngine()
+    {
+        int twelve = CountComparerSimplifications(TailSortedChain(12));
+        int sixteen = CountComparerSimplifications(TailSortedChain(16));
+
+        Assert.IsTrue(twelve < 5_000, $"{twelve} comparer simplifications for 12 terms.");
+        Assert.IsTrue(sixteen < 10_000, $"{sixteen} comparer simplifications for 16 terms.");
+        Assert.IsTrue(sixteen <= 3 * twelve, $"{sixteen} comparer simplifications for 16 terms, {twelve} for 12.");
+    }
+
+    /// <summary>
     /// The integral chain benefits like the floating-point one: its operands are inert arithmetic (no integral division).
     /// </summary>
     [TestMethod]

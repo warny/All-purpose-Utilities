@@ -749,6 +749,33 @@ public class ExpressionSimplifierGroupedQuotientChainTests
     }
 
     /// <summary>
+    /// Mission FLATTEN-SUBCACHE (20.2): <see cref="Work_IsLinear"/> pins the exact counts of the engine of #739; on the default engine,
+    /// where the multiplicative chains of the quotients are normalized too, the work of a grouped chain stays linear (twice the size,
+    /// less than 2.8 times the visits) and its transformation visits stay those of the linear chain of the same signed terms.
+    /// </summary>
+    [TestMethod]
+    public void Work_IsLinear_OnTheDefaultEngine()
+    {
+        foreach (string grouped in new[] { "right", "balanced", "balancedMixed" })
+        {
+            long previousStructural = 0, previousTransform = 0;
+            foreach (int n in new[] { 32, 64, 128, 256 })
+            {
+                Expression source = Family(grouped, One(typeof(double)), Quotients(typeof(double), n, false));
+                (long transform, long structural) = Visits(source);
+                if (previousStructural > 0)
+                {
+                    Assert.IsTrue(structural < 2.8 * previousStructural, $"{grouped} {n}: {previousStructural} then {structural} structural visits");
+                    Assert.IsTrue(transform < 2.8 * previousTransform, $"{grouped} {n}: {previousTransform} then {transform} transformation visits");
+                }
+
+                previousStructural = structural;
+                previousTransform = transform;
+            }
+        }
+    }
+
+    /// <summary>
     /// The comparer, which simplifies both operands, finds a grouped chain equal to the linear chain of the same signed terms,
     /// with the same hash, and different from a chain that differs by one sign.
     /// </summary>
