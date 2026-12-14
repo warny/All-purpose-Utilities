@@ -2461,18 +2461,6 @@ namespace Utils.Mathematics.Expressions
             CollectAdditiveTerms(terms, leftCoefficient, false);
             CollectAdditiveTerms(terms, rightCoefficient, nodeType == ExpressionType.Subtract);
 
-            // Mission FLATTEN-SUBCACHE-FINAL (multi-pass gen#3666): a coefficient that is not a sum of added terms ((-1 - z) - x * z), once
-            // collected, of few atomic terms one of which is a product and none a quotient (a quotient term mixes the cancellations of the
-            // levels, RefusedChains_LoseNoHistoricalFinishing), is factored as the global factoring of the next call factored it
-            // (1 + z * (1 + x)), within the bound and the term shapes of the K finishing of an added coefficient.
-            if (factoring == AdditiveFactoring.Monomials && !added && !t_multiplicativeFlattenDisabled && !t_factoredCoefficientFinishingDisabled
-                && terms.Count <= FinishedCoefficientTerms && terms.TrueForAll(static term => IsAtomicCoefficientTerm(term.Term, AtomicTermDepth))
-                && terms.Exists(static term => term.Term is BinaryExpression { NodeType: ExpressionType.Multiply })
-                && !terms.Exists(static term => term.Term is BinaryExpression { NodeType: ExpressionType.Divide }))
-            {
-                factoring = AdditiveFactoring.CommonFactors;
-            }
-
             // Mission FLATTEN-SUBCACHE (multi-pass nested#3519): a small coefficient whose terms hold an integer power of a parameter or an
             // expandable quotient (2.5 + y + (y ** 2) / x) is factored as the global factoring of the next call factored it, whatever the
             // shape of the two coefficients; past the bound of the K finishing it keeps the monomials, as before.

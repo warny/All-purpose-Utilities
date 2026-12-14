@@ -467,9 +467,10 @@ public class ExpressionSimplifierSubFlattenCacheTests
     }
 
     /// <summary>
-    /// L-17 (mission FLATTEN-SUBCACHE-FINAL): the four cases that still took two calls against <c>master</c> take one. gen#3666 (a
-    /// subtracted factored coefficient holding a product), gen#402 (a coefficient holding a constant call), nested#2586 and nested#2763
-    /// (a negative power of a chain whose distributed coefficient overflows: its normal form at once).
+    /// L-17 (mission FLATTEN-SUBCACHE-FINAL): three of the four cases that still took two calls against <c>master</c> take one. gen#402 (a
+    /// coefficient holding a constant call), nested#2586 and nested#2763 (a negative power of a chain whose distributed coefficient
+    /// overflows: its normal form at once). gen#3666 stays open (§39): factoring its subtracted coefficient builds, at inner levels of other
+    /// chains (family p3grow), terms holding a sum that the K finishing refuses by contract (diff#3627).
     /// </summary>
     [TestMethod]
     public void LastMultiPassCases_TakeOneCall()
@@ -479,7 +480,7 @@ public class ExpressionSimplifierSubFlattenCacheTests
         Expression twiceNegated = Expression.Negate(Expression.Negate(z));
         (string Name, Expression Source, string Expected)[] cases =
         [
-            ("gen#3666", Div(Add(Mul(Expression.Negate(x), z), Add(Mul(Expression.Negate(x), z), Mul(K(2), Expression.Subtract(K(-1), z)))), Expression.Negate(z)), "2 * ((1 + (z * (1 + x))) / z)"),
+
             ("gen#402", Expression.Subtract(Mul(Mul(Expression.Subtract(x, Expression.Subtract(K(-2), Expression.Subtract(x, K(0.5)))), K(-1)), twiceNegated), Mul(cos, twiceNegated)), "-(z * (1.5 + ((2 * x) + Double.Cos(0.5))))"),
             ("nested#2586", Raise(Div(Div(K(-1), K(-1)), Div(K(1E300), z)), K(-2)), "Infinity / (z ** 2)"),
             ("nested#2763", Raise(Div(Div(K(1E300), K(-1)), Div(y, K(1))), K(-2)), "(y ** 2) / Infinity"),
