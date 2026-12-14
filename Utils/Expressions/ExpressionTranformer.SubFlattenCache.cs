@@ -6,7 +6,7 @@ namespace Utils.Expressions;
 
 /// <summary>
 /// The sub-flatten cache of <see cref="ExpressionTransformer"/> (mission FLATTEN-SUBCACHE, <see cref="CacheSubFlattenAttribute"/>): while
-/// a rule declaring a group runs (or a transformer of this assembly activates it explicitly), the extractions of that group's chains are
+/// a rule declaring a group runs (or a refused chain of its group is treated level by level), the extractions of that group's chains are
 /// kept by node identity and reused. Generic: the engine knows the groups, the extractions, the node identities, the scopes and the
 /// budgets, never an algebraic meaning (see
 /// <c>docs/expressions/FlattenArchitecture.md</c>).
@@ -184,22 +184,6 @@ public abstract partial class ExpressionTransformer
         if (t_cacheStatistics is { } statistics) statistics.ScopeActivations++;
         return new SubFlattenScope(session, cache, previous, groups);
     }
-
-    /// <summary>
-    /// Activates explicitly the retention of the group whose direct operation is <paramref name="directOperation"/>, for a treatment
-    /// of a transformer of this assembly that consumes that group's extractions outside a rule declaring it (the finishing of a refused
-    /// chain, for example). Nothing is activated when the plan declares no such group or no operation is running.
-    /// </summary>
-    /// <param name="directOperation">The direct operation of the group.</param>
-    /// <returns>The scope, to dispose in a <c>finally</c>.</returns>
-    internal SubFlattenScope EnterSubFlattenScope(ExpressionType directOperation)
-        => FindFlattenGroup(directOperation) is { } group ? EnterSubFlattenScope([group]) : default;
-
-    /// <summary>Gets the group of the plan whose direct operation is <paramref name="directOperation"/>.</summary>
-    /// <param name="directOperation">A direct operation.</param>
-    /// <returns>The group, or <see langword="null"/>.</returns>
-    private FlattenGroup? FindFlattenGroup(ExpressionType directOperation)
-        => _transformPlan.GetFlattenOperator(directOperation) is { Arity: 2, Group: { } group } && group.Direct == directOperation ? group : null;
 
     /// <summary>Gets the cache of the operation when it belongs to this plan and retains <paramref name="group"/>.</summary>
     /// <param name="group">A group of the plan.</param>

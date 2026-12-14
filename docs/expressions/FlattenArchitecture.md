@@ -819,8 +819,8 @@ rule's own group is refused as useless.
 
 **Activation and lifetime.** The declared groups are retained while the rule runs (a `SubFlattenScope` disposed in a `finally`) and,
 since the levels of a refused chain are the same treatment of the same chain, while a refused chain of the rule's group is treated level
-by level and finished (`TransformRefusedChainBoundary`). A transformer of this assembly may also activate a group explicitly
-(`EnterSubFlattenScope(ExpressionType)`). The cache lives in the session of the public operation (`Session.SubFlattenCache`), created by
+by level and finished (`TransformRefusedChainBoundary`). (An explicit activation entry point without any consumer was removed by mission
+FLATTEN-SUBCACHE-FINAL.) The cache lives in the session of the public operation (`Session.SubFlattenCache`), created by
 the outermost activation of the plan and dropped when it ends; a nested activation of the same plan shares it (its entries stay until
 the outermost activation ends); every nested public operation detaches it in `Session.Enter` and restores it in `Session.Exit`, so an
 independent simplification, a comparison started by a rule or a re-entrant call from user code never read their caller's entries; a
@@ -839,14 +839,14 @@ without cache keeps giving the engine's own array to the last rule). Internal co
 
 **Budgets and bounds.** A reuse costs one structural visit for the lookup and one per term read, so a reused extraction of a DAG keeps the
 order of its occurrences and the protections against exponential inputs keep their effect; only the crossed nodes are not walked again.
-One cache retains at most 4,096 extractions, 65,536 terms in all and 4,096 consumer annotations; past a bound an extraction is still
+One cache retains at most 4,096 extractions, 65,536 terms in all; past a bound an extraction is still
 made and used, only not retained.
 
-**Consumer annotations.** A transformer of this assembly may associate an opaque object with a node in the cache of a group
-(`TryStoreSubFlattenAnnotation`, `TryGetSubFlattenAnnotation`); the engine never reads it and drops it with the cache. The built-in
-simplifier stores there the analysis of a factored term (see `SimplifierFlatten.md` §38).
+**No business data.** The cache keeps extractions only. The opaque consumer annotations introduced with it (the built-in simplifier
+stored there the analyses of its factored terms) were removed by mission FLATTEN-SUBCACHE-FINAL (`SimplifierFlatten.md` §39): no
+analysis was ever reused by node identity, every term the factoring analyses being a new node; the analysis is kept by its monomial.
 
 **Diagnostics.** Opt-in counters (`ExpressionTransformer.CacheStatistics`): physical extractions and their nodes, requests, hits, misses,
-stores, refusals, provenance requests and upgrades, scope activations, caches created, array copies, annotations. The trace events keep
+stores, refusals, provenance requests and upgrades, scope activations, caches created, array copies. The trace events keep
 their meaning: `ChainFlattened` is reported for a chain root whether its extraction was physical or reused. The switch
 `ExpressionTransformer.SubFlattenCacheDisabled` (audits and tests) ignores every scope.
