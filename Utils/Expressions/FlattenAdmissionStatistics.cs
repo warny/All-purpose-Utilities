@@ -239,9 +239,6 @@ internal sealed class FlattenAdmissionStatistics
     /// <summary>Mission FLATTEN-SUBCACHE: the monomials the global factoring built (a decomposition, or a reused analysis).</summary>
     public long MonomialAnalyses;
 
-    /// <summary>Mission FLATTEN-SUBCACHE: the monomials built from an analysis reused within a sub-flatten cache scope.</summary>
-    public long MonomialAnalysisReuses;
-
     /// <summary>Mission FLATTEN-SUBCACHE: the multiplicity queries of the factoring (a base looked up in the factors of a monomial).</summary>
     public long MultiplicityQueries;
 

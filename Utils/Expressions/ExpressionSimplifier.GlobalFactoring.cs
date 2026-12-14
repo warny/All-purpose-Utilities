@@ -651,8 +651,8 @@ public partial class ExpressionSimplifier
         public required FactoringAnalysis Analysis { get; init; }
 
         /// <summary>
-        /// Decomposes a term, or reuses the analysis of the same node made earlier within the sub-flatten scope of the operation (mission
-        /// FLATTEN-SUBCACHE: <see cref="CacheSubFlattenAttribute"/> on <see cref="FlattenAdditiveChain"/>).
+        /// Decomposes a term into its analysis (mission FLATTEN-SUBCACHE, R9), kept by the monomial: an unchanged monomial is reused as it
+        /// is from one round of the factoring to the next.
         /// </summary>
         /// <param name="owner">The simplifier whose factor collection and quotient expansion (R7) read the term.</param>
         /// <param name="term">The term.</param>
@@ -662,20 +662,15 @@ public partial class ExpressionSimplifier
         public static FactoringMonomial Create(ExpressionSimplifier owner, Expression term, bool isNegative, Type type)
         {
             if (t_admissionStatistics is { } statistics) statistics.MonomialAnalyses++;
-            if (owner.TryReuseFactoringAnalysis(term, type) is { } kept) return From(term, isNegative, kept);
-
             var factors = new List<Expression>(4);
             AdditiveTermFamily family = AdditiveTermAnalysis.Decompose(owner, term, type, factors, out ConstantExpression? coefficient);
             ReadOnlySpan<Expression> expanded = owner.ExpandQuotientFactors(factors, ref family);
-            FactoringAnalysis analysis = FactoringAnalysis.Build(family, coefficient, expanded);
-            owner.PublishFactoringAnalysis(term, type, analysis);
-            return From(term, isNegative, analysis);
+            return From(term, isNegative, FactoringAnalysis.Build(family, coefficient, expanded));
         }
 
         /// <summary>
         /// Builds the monomial of a term the analysis of phase A already decomposed (mission C3d): the same family, coefficient
-        /// and factors as <see cref="Create"/>, which runs the same <see cref="AdditiveTermAnalysis.Decompose"/>; an analysis of the same
-        /// node made earlier in the sub-flatten scope is reused.
+        /// and factors as <see cref="Create"/>, which runs the same <see cref="AdditiveTermAnalysis.Decompose"/>.
         /// </summary>
         /// <param name="owner">The simplifier whose quotient expansion reads the factors (R7).</param>
         /// <param name="analysis">The analysis of the canonicalized sum.</param>
@@ -685,14 +680,9 @@ public partial class ExpressionSimplifier
         {
             if (t_admissionStatistics is { } statistics) statistics.MonomialAnalyses++;
             ref readonly AnalyzedAdditiveTerm term = ref analysis[index];
-            Type type = term.Expression.Type;
-            if (owner.TryReuseFactoringAnalysis(term.Expression, type) is { } kept) return From(term.Expression, term.IsNegative, kept);
-
             AdditiveTermFamily family = term.Family;
             ReadOnlySpan<Expression> expanded = owner.ExpandQuotientFactors(analysis.GetFactors(index), ref family);
-            FactoringAnalysis built = FactoringAnalysis.Build(family, term.Coefficient, expanded);
-            owner.PublishFactoringAnalysis(term.Expression, type, built);
-            return From(term.Expression, term.IsNegative, built);
+            return From(term.Expression, term.IsNegative, FactoringAnalysis.Build(family, term.Coefficient, expanded));
         }
 
         /// <summary>Builds a monomial from the analysis of its term.</summary>
@@ -802,7 +792,8 @@ public partial class ExpressionSimplifier
     /// The analysis of one additive term for the global factoring (mission FLATTEN-SUBCACHE): its family, coefficient and factors as
     /// <see cref="AdditiveTermAnalysis.Decompose"/> and the quotient expansion (R7) give them, whether they may be factored, the key each
     /// factor is indexed under (an integer power of a parameter under its base, <see cref="TryGetIndexedPower"/>), and the multiplicity of
-    /// each base across the factors (R5), computed in one pass (R9). Immutable: a reused analysis is shared, never modified.
+    /// each base across the factors (R5), computed in one pass (R9). Immutable; kept by its monomial alone (a mission FLATTEN-SUBCACHE
+    /// memo of analyses by node identity was removed: no analysis was ever reused, every analyzed term being a new node, §39).
     /// </summary>
     private sealed class FactoringAnalysis
     {
@@ -841,11 +832,6 @@ public partial class ExpressionSimplifier
         /// <summary>Gets the bases, with their multiplicity in the term (the sum of their factors' exponents) and their first factor.</summary>
         public required (ParameterExpression Base, long Multiplicity, int First)[] Bases { get; init; }
 
-        /// <summary>
-        /// The owner, type and switches the analysis was made under, when it is retained in a sub-flatten cache (see
-        /// <see cref="TryReuseFactoringAnalysis"/>), or <see langword="null"/>.
-        /// </summary>
-        public (ExpressionSimplifier Owner, Type Type, int Context)? Stamp { get; set; }
 
         /// <summary>Builds the analysis of a decomposed term.</summary>
         /// <param name="family">The family of its factor part.</param>
@@ -937,45 +923,6 @@ public partial class ExpressionSimplifier
                 Bases = bases is null ? [] : [.. bases],
             };
         }
-    }
-
-    /// <summary>
-    /// The switches an analysis of the factoring depends on, as bits: the multiplicative normalization, the quotient factoring, the power
-    /// factoring, and the user-code reach of the operation (R2), which every multiplicity and expansion reads.
-    /// </summary>
-    /// <returns>The bits.</returns>
-    private static int FactoringAnalysisContext()
-        => (t_multiplicativeFlattenDisabled ? 1 : 0) | (t_quotientFactoringDisabled ? 2 : 0) | (t_powerFactoringDisabled ? 4 : 0)
-            | (ExpressionResourceBudget.UserCodeReachable ? 8 : 0);
-
-    /// <summary>
-    /// The analysis of <paramref name="term"/> made earlier within the sub-flatten scope of the operation (mission FLATTEN-SUBCACHE), when
-    /// it was made by this simplifier, for the same type, under the same switches and user-code reach: the analysis is a function of the
-    /// immutable node and of that context alone, so the monomial built from it is the one a new decomposition gives.
-    /// </summary>
-    /// <param name="term">The term, by identity (the prepared or rebuilt node the factoring receives).</param>
-    /// <param name="type">The type of the chain.</param>
-    /// <returns>The analysis, or <see langword="null"/>.</returns>
-    private FactoringAnalysis? TryReuseFactoringAnalysis(Expression term, Type type)
-    {
-        if (!TryGetSubFlattenAnnotation(ExpressionType.Multiply, term, out object? annotation) || annotation is not FactoringAnalysis { Stamp: { } stamp } analysis) return null;
-        if (!ReferenceEquals(stamp.Owner, this) || !ReferenceEquals(stamp.Type, type) || stamp.Context != FactoringAnalysisContext()) return null;
-        if (t_admissionStatistics is { } statistics) statistics.MonomialAnalysisReuses++;
-        return analysis;
-    }
-
-    /// <summary>
-    /// Retains <paramref name="analysis"/> for <paramref name="term"/> when the multiplicative group is retained by an active sub-flatten
-    /// scope (<see cref="CacheSubFlattenAttribute"/>); otherwise nothing is kept and nothing is read.
-    /// </summary>
-    /// <param name="term">The term, by identity.</param>
-    /// <param name="type">The type of the chain.</param>
-    /// <param name="analysis">Its analysis.</param>
-    private void PublishFactoringAnalysis(Expression term, Type type, FactoringAnalysis analysis)
-    {
-        if (!IsSubFlattenRetained(ExpressionType.Multiply)) return;
-        analysis.Stamp = (this, type, FactoringAnalysisContext());
-        TryStoreSubFlattenAnnotation(ExpressionType.Multiply, term, analysis);
     }
 
     /// <summary>

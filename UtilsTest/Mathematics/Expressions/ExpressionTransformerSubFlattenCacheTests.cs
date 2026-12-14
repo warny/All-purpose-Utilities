@@ -63,11 +63,35 @@ public class ExpressionTransformerSubFlattenCacheTests
         /// <returns>The rebuilt chain.</returns>
         public Expression Rebuild(Expression source, IReadOnlyList<Expression> operands) => RebuildFlattenedChain(source, operands);
 
-        /// <summary>Whether the multiplicative group is retained now.</summary>
-        public bool ProductsRetained => IsSubFlattenRetained(ExpressionType.Multiply);
+        /// <summary>Whether the multiplicative group is retained now (a fresh product extracted twice is read again from the cache).</summary>
+        public bool ProductsRetained => Retained(Expression.Multiply(Expression.Parameter(typeof(double), "t"), Expression.Parameter(typeof(double), "u")));
 
-        /// <summary>Whether the additive group is retained now.</summary>
-        public bool SumsRetained => IsSubFlattenRetained(ExpressionType.Add);
+        /// <summary>Whether the additive group is retained now (a fresh sum extracted twice is read again from the cache).</summary>
+        public bool SumsRetained => Retained(Expression.Add(Expression.Parameter(typeof(double), "t"), Expression.Parameter(typeof(double), "u")));
+
+        /// <summary>
+        /// Whether the group of <paramref name="probe"/> is retained now: the probe, a node no other code holds, is extracted twice, and
+        /// the second extraction is a reuse only when the group is retained. The counters of the caller are kept aside meanwhile.
+        /// </summary>
+        /// <param name="probe">A fresh chain root.</param>
+        /// <returns><see langword="true"/> when the group is retained.</returns>
+        private bool Retained(Expression probe)
+        {
+            FlattenCacheStatistics? caller = CacheStatistics;
+            var statistics = new FlattenCacheStatistics();
+            CacheStatistics = statistics;
+            try
+            {
+                Extract(probe);
+                Extract(probe);
+            }
+            finally
+            {
+                CacheStatistics = caller;
+            }
+
+            return statistics.CacheHits > 0;
+        }
 
         /// <summary>The multiplicative rule: records, runs <see cref="OnProduct"/>, declines.</summary>
         /// <param name="source">The root.</param>

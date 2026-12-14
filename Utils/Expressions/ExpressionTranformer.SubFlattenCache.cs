@@ -7,8 +7,8 @@ namespace Utils.Expressions;
 /// <summary>
 /// The sub-flatten cache of <see cref="ExpressionTransformer"/> (mission FLATTEN-SUBCACHE, <see cref="CacheSubFlattenAttribute"/>): while
 /// a rule declaring a group runs (or a transformer of this assembly activates it explicitly), the extractions of that group's chains are
-/// kept by node identity and reused, and a consumer may associate an opaque analysis with a node. Generic: the engine knows the groups,
-/// the extractions, the node identities, the scopes and the budgets, never what a consumer stores (see
+/// kept by node identity and reused. Generic: the engine knows the groups, the extractions, the node identities, the scopes and the
+/// budgets, never an algebraic meaning (see
 /// <c>docs/expressions/FlattenArchitecture.md</c>).
 /// </summary>
 /// <remarks>
@@ -23,8 +23,8 @@ namespace Utils.Expressions;
 /// <para>
 /// <b>Laziness and bounds.</b> No table is allocated before a first entry; an extraction is retained only for a group with an active
 /// declaration. At most <see cref="SubFlattenCacheMaxEntries"/> extractions and <see cref="SubFlattenCacheMaxRetainedTerms"/> terms in all
-/// are retained (a comb of products would otherwise retain the quadratic total of its prefixes), and at most
-/// <see cref="SubFlattenCacheMaxAnnotations"/> annotations; past a bound an extraction is still made and used, only not retained.
+/// are retained (a comb of products would otherwise retain the quadratic total of its prefixes); past a bound an extraction is still
+/// made and used, only not retained.
 /// </para>
 /// <para>
 /// <b>Budgets.</b> A retained extraction is read at one structural visit per term (plus one for the lookup): a chain whose extraction
@@ -44,8 +44,6 @@ public abstract partial class ExpressionTransformer
     /// <summary>The largest total number of terms one sub-flatten cache retains.</summary>
     internal const long SubFlattenCacheMaxRetainedTerms = 1 << 16;
 
-    /// <summary>The largest number of consumer annotations one sub-flatten cache retains.</summary>
-    internal const int SubFlattenCacheMaxAnnotations = 4096;
 
     /// <summary>Backing field of <see cref="SubFlattenCacheDisabled"/>.</summary>
     [ThreadStatic]
@@ -62,20 +60,14 @@ public abstract partial class ExpressionTransformer
         set => t_subFlattenCacheDisabled = value;
     }
 
-    /// <summary>The retained extractions and annotations of one operation and one plan. Mutable, private to one thread.</summary>
+    /// <summary>The retained extractions of one operation and one plan. Mutable, private to one thread.</summary>
     private sealed class SubFlattenCache
     {
         /// <summary>The retained extractions, per group index, created on first entry.</summary>
         private Dictionary<Expression, FlattenedChain>?[]? _chains;
 
-        /// <summary>The consumer annotations, per group index, created on first entry.</summary>
-        private Dictionary<Expression, object>?[]? _annotations;
-
         /// <summary>The number of retained extractions.</summary>
         private int _entries;
-
-        /// <summary>The number of retained annotations.</summary>
-        private int _annotationCount;
 
         /// <summary>The total number of retained terms.</summary>
         private long _retainedTerms;
@@ -125,37 +117,6 @@ public abstract partial class ExpressionTransformer
             return true;
         }
 
-        /// <summary>Gets the annotation a consumer associated with <paramref name="node"/> for <paramref name="group"/>.</summary>
-        /// <param name="group">The group.</param>
-        /// <param name="node">The node, by identity.</param>
-        /// <param name="annotation">The annotation.</param>
-        /// <returns><see langword="true"/> when one is retained.</returns>
-        public bool TryGetAnnotation(FlattenGroup group, Expression node, out object? annotation)
-        {
-            annotation = null;
-            return _annotations?[group.Index] is { } table && table.TryGetValue(node, out annotation);
-        }
-
-        /// <summary>Associates <paramref name="annotation"/> with <paramref name="node"/> for <paramref name="group"/>.</summary>
-        /// <param name="group">The group.</param>
-        /// <param name="node">The node.</param>
-        /// <param name="annotation">The annotation, opaque to the engine.</param>
-        /// <returns><see langword="true"/> when retained; <see langword="false"/> when the bound is reached.</returns>
-        public bool TryStoreAnnotation(FlattenGroup group, Expression node, object annotation)
-        {
-            _annotations ??= new Dictionary<Expression, object>?[Active.Length];
-            Dictionary<Expression, object> table = _annotations[group.Index] ??= new Dictionary<Expression, object>(ReferenceEqualityComparer.Instance);
-            if (table.ContainsKey(node))
-            {
-                table[node] = annotation;
-                return true;
-            }
-
-            if (_annotationCount >= SubFlattenCacheMaxAnnotations) return false;
-            table.Add(node, annotation);
-            _annotationCount++;
-            return true;
-        }
     }
 
     /// <summary>
@@ -301,54 +262,4 @@ public abstract partial class ExpressionTransformer
 
         return chain;
     }
-
-    /// <summary>
-    /// Gets the annotation a consumer of this assembly associated with <paramref name="node"/> in the cache of the group of
-    /// <paramref name="directOperation"/>, when that group is retained by an active scope of this plan. The engine never reads it.
-    /// </summary>
-    /// <param name="directOperation">The direct operation of the group.</param>
-    /// <param name="node">The node, by identity.</param>
-    /// <param name="annotation">The annotation.</param>
-    /// <returns><see langword="true"/> when one is retained.</returns>
-    internal bool TryGetSubFlattenAnnotation(ExpressionType directOperation, Expression node, out object? annotation)
-    {
-        annotation = null;
-        if (FindFlattenGroup(directOperation) is not { } group || ActiveSubFlattenCache(group) is not { } cache) return false;
-        bool found = cache.TryGetAnnotation(group, node, out annotation);
-        if (t_cacheStatistics is { } statistics)
-        {
-            if (found) statistics.AnnotationHits++;
-            else statistics.AnnotationMisses++;
-        }
-
-        return found;
-    }
-
-    /// <summary>
-    /// Associates <paramref name="annotation"/> with <paramref name="node"/> in the cache of the group of <paramref name="directOperation"/>,
-    /// when that group is retained by an active scope of this plan; otherwise nothing is kept. The engine never reads it; the consumer
-    /// is responsible for its validity (it is dropped with the cache).
-    /// </summary>
-    /// <param name="directOperation">The direct operation of the group.</param>
-    /// <param name="node">The node, by identity.</param>
-    /// <param name="annotation">The annotation.</param>
-    /// <returns><see langword="true"/> when retained.</returns>
-    internal bool TryStoreSubFlattenAnnotation(ExpressionType directOperation, Expression node, object annotation)
-    {
-        if (FindFlattenGroup(directOperation) is not { } group || ActiveSubFlattenCache(group) is not { } cache) return false;
-        bool stored = cache.TryStoreAnnotation(group, node, annotation);
-        if (t_cacheStatistics is { } statistics)
-        {
-            if (stored) statistics.AnnotationStores++;
-            else statistics.AnnotationRefusals++;
-        }
-
-        return stored;
-    }
-
-    /// <summary>Gets whether the group of <paramref name="directOperation"/> is retained by an active scope of this plan (tests and consumers).</summary>
-    /// <param name="directOperation">The direct operation of the group.</param>
-    /// <returns><see langword="true"/> when its extractions are retained.</returns>
-    internal bool IsSubFlattenRetained(ExpressionType directOperation)
-        => FindFlattenGroup(directOperation) is { } group && ActiveSubFlattenCache(group) is not null;
 }

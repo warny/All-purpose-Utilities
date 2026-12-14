@@ -46,16 +46,4 @@ internal sealed class FlattenCacheStatistics
 
     /// <summary>The copies of a terms array handed to a rule.</summary>
     public long ArrayCopies;
-
-    /// <summary>The consumer annotations stored (an analysis a consumer associates with a node, opaque to the engine).</summary>
-    public long AnnotationStores;
-
-    /// <summary>The consumer annotations found again.</summary>
-    public long AnnotationHits;
-
-    /// <summary>The consumer annotations looked up without success.</summary>
-    public long AnnotationMisses;
-
-    /// <summary>The consumer annotations not stored because a bound of the cache was reached.</summary>
-    public long AnnotationRefusals;
 }
