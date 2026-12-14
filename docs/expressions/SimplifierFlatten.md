@@ -8381,3 +8381,112 @@ cost memory on the power families (`gfpow` +7 %, their tables), and save it wher
 | `comparer` violations | 0 | 0 | 0 | 0 |
 | `terminate` | 66,270 normal | 66,270 normal | — | 66,270 normal |
 | Reference (normalization off): first results changed, not fixed points | — | 7,134, 28 | — | 7,178, 23 |
+
+## 39. Finalization of #740 (mission FLATTEN-SUBCACHE-FINAL)
+
+From `6e0bf500`. The decisions of the owner: keep `CacheSubFlattenAttribute`, the generic extraction cache, the global normalization,
+the distribution, the cancellations, the one-pass analysis (R9) and the atomic grouping (R8); remove what has no consumer; fix or justify
+R13, R14, M16, M21, M23 and the four multi-pass cases; characterize L-16.
+
+### 39.1 What is kept and what is removed
+
+| Component | Status |
+|---|---|
+| Generic Flatten extraction cache (`[CacheSubFlatten]`, scopes, bounds, copies, provenance, budgets) | **kept** |
+| One-pass analysis of a factored term (`FactoringAnalysis`: factors, keys, base multiplicities) | **kept**, held by its monomial only |
+| Memo of the analyses by node identity (`TryReuseFactoringAnalysis`, `PublishFactoringAnalysis`, `FactoringAnalysisContext`, `Stamp`) | **removed**: 0 reuse measured (§38.3) |
+| Opaque annotations of the engine (table, accessors, bound of 4,096, counters) | **removed**: no consumer left |
+| `IsSubFlattenRetained`, explicit activation `EnterSubFlattenScope(ExpressionType)` | **removed**: no production consumer (the tests probe the retention by extracting a fresh chain twice) |
+
+Measured on `gffactors`, `gfpow`, `dualquot`, `dualfactored`, `scfactneg`, `scneg`, `scalt` (16, 64, 128): identical results, structural
+visits, extractions and reuses; memory equal or lower (`gfpow` 64: 22.1 → 21.5 MB, 128: 85.7 → 84.6 MB). The gains of R8, R9, L-15 and of
+the extraction cache are unchanged.
+
+### 39.2 Multiplicities beyond `2^53` (R13, M16, M21)
+
+**Defect confirmed.** The normalization keeps powers of one base apart when their sum passes `2^53` (`x ** 2^53 * x`). The global factoring
+summed them into an exact multiplicity (`2^53 + 1`) and rebuilt the factored power through a `double`, which rounded it:
+`x ** 2^53 * x * a + x ** 2^53 * x * b` gave `(a + b) * x ** 2^53`, one `x` lost (a sign error at `x = -1`).
+
+**Strategy.** Bound the multiplicity factored out by `2^53` (the largest exponent a power rebuilds exactly); the residue keeps the rest,
+removed factor by factor, each at most `2^53`. The same sum gives `x * ((a + b) * x ** 2^53)`. `PowerOfParameter` refuses any exponent
+outside `[1, 2^53]` (never reached: every caller bounds what it rebuilds). Exponents are never summed through a `double`.
+
+**Tests.** Sums `2^53 - 1`, `2^53`, `2^53 + 1`, `2^53 + 2`, `2^54`, `2^54 - 1`, `2^53 + 3`, several associations and orientations, built from
+exponents each representable: the exact total exponent of each result (summed as an integer), the parity at `x = -1`, fixed points. The
+factoring of multiplicities beyond `2^53`, with the residue of a partial extraction. M16 (the merge bound removed) and M21 (multiplicities
+not accumulated) are detected.
+
+### 39.3 Late refusals (R14, M23)
+
+**Defect confirmed.** `(1E-300 * (a + b)) / (1E+300 * (a + b))`: the factors cancel, the quotient of the admissible coefficients underflows
+to `0`; the normal form returned `null` and the chain was declined after `a + b` was prepared, prepared again by the levels (8 treatments of
+the sum instead of 4) and left unsimplified.
+
+**Invariant.** Only `FlattenMultiplicativeChain` prepares (it analyses the raw chain); the finishings of prepared forms
+(`FinishRefusedMultiplicativeChain`, `TryNormalizeProductOfQuotients`, `TryNormalizeMultiplicativeTree`, `BuildFactorProduct`,
+`PowerOfMultiplicativeChain`) prepare nothing and return their input when they decline. In the rule, every late refusal goes through one
+fallback: a special atomic constant, a special coefficient, or a special quotient of the coefficients once the factors cancel: declined
+before any preparation, finished from the prepared parts after one (`FinishSpecialProduct`, the binary rules and the `NaN` policy deciding).
+Nine variants (`1E+300 / 1E-300`, `∞ / ∞`, commuted, two atomic factors, negated, powers, nested quotient, partial cancellation), three
+`NaN` policies: no decline, fixed points, the values of the source.
+
+**M23.** An atomic factor enters the form only once prepared (a raw atomic factor is prepared then added; a prepared subtree only follows a
+preparation), and a partial merge needs two atomic factors: the refusal of a partial merge before any preparation could not be reached. It
+is removed and the invariant asserted; the mutant has no object.
+
+### 39.4 The four multi-pass cases (L-17)
+
+| Case | Source | `master` | `6e0bf500` (first call) | Final |
+|---|---|---|---|---|
+| nested#2586 | `((-1 / -1) / (1E+300 / z)) ** -2` | `1 / ((z / 1E+300) ** 2)` | `1 / ((z ** 2) / Infinity)` | `Infinity / (z ** 2)`, one call |
+| nested#2763 | `((1E+300 / -1) / (y / 1)) ** -2` | `1 / ((-1E+300 / y) ** 2)` | `1 / (Infinity / (y ** 2))` | `(y ** 2) / Infinity`, one call |
+| gen#402 | `(((x - (-2 - (x - 0.5))) * -1) * (-(-z))) - (Cos(0.5) * (-(-z)))` | `z * (-1.5 + ((-2 * x) + (0 - Cos(0.5))))` | `-(z * ((1.5 + (2 * x)) + Cos(0.5)))` | `-(z * (1.5 + ((2 * x) + Cos(0.5))))`, one call |
+| gen#3666 | `(((-x) * z) + (((-x) * z) + (2 * (-1 - z)))) / (-z)` | `(2 * (1 + (z * (1 + x)))) / z` | `2 * ((1 + (z + (x * z))) / z)` | **open**, two calls |
+
+- **nested#2586, nested#2763.** The power of the chain is distributed, its coefficient overflows (`1E+300²`), and the reciprocal built by
+  `PowerByZeroOrOne` holds a non-finite constant that the finishing of a division leaves to the next call. A negative integer power of an
+  admissible chain is now its normal form at once, the form the next call's chain gives; no `x / ∞` identity is applied.
+- **gen#402.** The coefficient `(1.5 + 2 * x) + Cos(0.5)` built by a binary factoring was refused by the K finishing because it holds a
+  call. A coefficient whose only non-atomic terms are inert calls of constant arguments is now ordered and its monomials merged; no common
+  factor is searched, so the probes the K refusal of calls protects (diff#3627) never run.
+- **gen#3666 (open, justified).** The subtracted coefficient `(-1 - z) - x * z` is canonicalized as monomials; the next call's global
+  factoring factors `z`. Factoring such coefficients was tried: the campaign showed that, at the inner levels of other chains, it builds
+  terms holding a sum (`3 * (1 + x1 + x2)` in family `p3grow`) that the K finishing of the outer levels refuses by contract (a term holding a
+  sum, diff#3627), a new two-call case. The alternatives (widening K to terms holding sums, or a symbolic-candidate-only factoring of
+  coefficients) change that contract or add a factoring mode; withdrawn.
+
+### 39.5 L-16
+
+On a right-associated product with a raw call at the bottom (`x1 * (x2 * (… * ((x0 ** 2) * Sin(z))))`), the transformation visits are those
+of `master` (16,400 at n = 12: the historical exponential). The structural visits are 2.68 times those of the engine with the normalization
+switched off, at n = 10 and n = 12 alike: a constant factor. It is the admission of each node the levels rebuild (half refused by a walk of
+a few nodes, half by a known refusal) and the boundary finishing of each of the `2^(n-1)` refused boundaries: every finished input is a
+distinct node and every finishing rewrites it, so no repeated work can be removed without the mission of its own on the historical
+exponential. The "factor 7" of §38.9 was a timing taken under load; the left-associated product of the same calls costs 2.2 to 2.3 times the
+structural visits and stays polynomial. L-18 (`p3calldag` under unlimited budgets) is unchanged and confirmed by design; the default
+limits refuse it at once.
+
+### 39.6 Mutations
+
+33 mutants (`mutations3.ps1`), **all detected**: the 24 still applicable of §38.10 (M16 and M21 now detected), C1 to C8, and seven new
+ones: F1 (a multiplicity not bounded and converted inexactly), F2 (a late refusal declined after preparation), F3 (special constants not
+folded), F4 (a special product not finished by the rules), F6 (constant calls refused in K), F7 (a negative power not normalized at once).
+Without object: M23 (its branch is removed), C9 (the memo it covered is removed), F5 (the gen#3666 factoring is withdrawn).
+
+### 39.7 Campaigns
+
+The corpus holds 70,980 cases: the 70,925 of `master` and 55 cases of the audit families of §38 (all stable at once in both engines),
+so the counts below compare the same set.
+
+| Indicator | `master` | `6e0bf500` | Final |
+|---|---:|---:|---:|
+| Not stable after one call, free / bound | 94 / 94 | 53 / 53 | **50 / 50** |
+| New multi-pass cases against `master` | — | 4 | 1 (gen#3666, §39.4) |
+| Cycles, free / bound | 0 / 0 | 0 / 0 | 0 / 0 |
+| `NaN` configurations, permissive policy: not stable | 94 | 53 | 50 each |
+| `effects`: `same` / `VALUE` | 3,999 / 1 | 3,999 / 1 | 3,999 / 1 |
+| `comparer` violations / `terminate` | 0 / 66,270 normal | 0 / 66,270 normal | 0 / 66,270 normal |
+| Cache on against off (first results, categories) | — | 0 difference | 0 difference |
+
+Tests: Unit 15,527, Security 568, Functional 383, Debug build: all pass.

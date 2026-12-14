@@ -5716,3 +5716,10 @@ coefficients finished without a second preparation (R10, R11); constant regroupi
 fixed. Not stable after one call 60 → 53 (94 on `master`), 0 cycle, cache transparent on the 70,975 cases. Open: L-16 (a raw call at the
 bottom of a right-associated product is exponential level by level, on `master` too), L-17 (four multi-pass cases), L-18 (`p3calldag`
 under unlimited budgets).
+### Finalization of #740, mission FLATTEN-SUBCACHE-FINAL (2026-12-14)
+
+Same branch and PR (#740); record `docs/expressions/SimplifierFlatten.md` §39. Kept: the generic extraction cache, the one-pass analysis
+held by the monomial, R8, L-15. Removed: the memo of analyses by node identity, the engine's annotations, `IsSubFlattenRetained` and the
+explicit activation (no consumer). Fixed: R13 (a multiplicity beyond 2^53 was rounded, one factor lost), R14 (a special quotient of the
+coefficients after cancellation declined after preparation), three of the four multi-pass cases. Not stable after one call 53 → 50 (94 on
+`master`), 0 cycle, 33/33 mutants detected. Open: gen#3666 (K contract diff#3627), L-16 (historical exponential, constant factor 2.7).

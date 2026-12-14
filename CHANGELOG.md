@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed — `omy.Utils` (`ExpressionSimplifier`, finalization of #740, mission FLATTEN-SUBCACHE-FINAL)
+- A sum of terms holding several powers of one base beyond `2 ** 53` (`x ** 2^53 * x * a + x ** 2^53 * x * b`) lost a factor when the
+  common power was factored (the exact multiplicity was rebuilt through a `double`): the factored multiplicity is now bounded by `2 ** 53`
+  and the residue keeps the rest.
+- `(1E-300 * (a + b)) / (1E+300 * (a + b))` and similar chains whose coefficients' quotient vanishes or becomes `NaN` once the factors
+  cancel are simplified in one call, without preparing their factors twice.
+- A negative integer power of a product or quotient whose distributed coefficient overflows, and a factored coefficient holding a call
+  of constant arguments, take one call instead of two.
+- The memo of factoring analyses and the opaque annotations of the sub-flatten cache are removed (no consumer); the extraction cache is
+  unchanged. `docs/expressions/SimplifierFlatten.md` §39.
+
 ### Added — `omy.Utils` (`ExpressionTransformer` sub-flatten cache, mission FLATTEN-SUBCACHE)
 - `CacheSubFlattenAttribute`: a `[Flatten]` rule may declare, by its direct operation, a flatten group whose extractions it wants kept
   while it runs (`[CacheSubFlatten(ExpressionType.Multiply)]`). The extractions of that group are kept by node identity for the operation
