@@ -417,4 +417,51 @@ public class ExpressionSimplifierSubFlattenCacheTests
             Assert.AreEqual(AtMinusOne(source), AtMinusOne(once), Text(once));
             Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(once, new ExpressionSimplifier().Simplify(once)), Text(once));
         }
+    }
+
+    /// <summary>
+    /// R14 (mission FLATTEN-SUBCACHE-FINAL): a chain whose factors all cancel while the quotient of its coefficients vanishes or becomes
+    /// NaN, each coefficient being admissible, is finished from its prepared parts after the atomic factors were prepared: no chain is
+    /// declined into a second preparation, one call gives a fixed point, and the values are the source's (sample points where the atomic
+    /// factors do not vanish), under every NaN policy.
+    /// </summary>
+    [TestMethod]
+    public void LateSpecialQuotients_AreFinishedWithoutASecondPreparation()
+    {
+        Expression ab = Add(A, B), ba = Add(B, A), cd = Add(C, D);
+        Expression tiny = Expression.Constant(1E-300), huge = Expression.Constant(1E300);
+        (string Name, Expression Source)[] cases =
+        [
+            ("tiny/huge", Div(Mul(tiny, ab), Mul(huge, ab))),
+            ("huge/tiny", Div(Mul(huge, ab), Mul(tiny, ab))),
+            ("inf/inf", Div(Mul(Mul(huge, huge), ab), Mul(Mul(huge, huge), ab))),
+            ("commuted atomic", Div(Mul(tiny, ab), Mul(huge, ba))),
+            ("two atomic factors", Div(Mul(Mul(tiny, ab), cd), Mul(Mul(huge, cd), ab))),
+            ("negated", Div(Expression.Negate(Mul(tiny, ab)), Mul(huge, ab))),
+            ("powers", Div(Mul(tiny, Pow(ab, 2)), Mul(huge, Mul(ab, ab)))),
+            ("nested quotient", Div(Mul(tiny, ab), Div(Mul(huge, ab), Expression.Constant(2.0)))),
+            ("partial cancellation", Div(Mul(Mul(tiny, ab), cd), Mul(huge, ab))),
+        ];
+        foreach (ExpressionNaNFoldingMode mode in new[] { ExpressionNaNFoldingMode.Conservative, ExpressionNaNFoldingMode.Mathematical, ExpressionNaNFoldingMode.Aggressive })
+        {
+            foreach ((string name, Expression source) in cases)
+            {
+                var options = new ExpressionSimplifierOptions { NaNFoldingMode = mode };
+                var statistics = new FlattenAdmissionStatistics();
+                ExpressionSimplifier.AdmissionStatistics = statistics;
+                Expression once;
+                try
+                {
+                    once = new ExpressionSimplifier { Options = options }.Simplify(source);
+                }
+                finally
+                {
+                    ExpressionSimplifier.AdmissionStatistics = null;
+                }
+
+                Assert.AreEqual(0, statistics.MultiplicativeDeclined, $"{mode} {name}: declined after preparation ({Text(once)})");
+                Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(once, new ExpressionSimplifier { Options = options }.Simplify(once)), $"{mode} {name}: {Text(once)}");
+                AssertSameValues(source, once);
+            }
+        }
     }}

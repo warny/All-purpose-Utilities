@@ -416,23 +416,23 @@ public partial class ExpressionSimplifier
             if (!AccumulateMultiplicativeFactor(term.Operand, term.Operation == ExpressionType.Divide ? -1 : 1, form, prepared: false)) return DeclineMultiplicativeChain();
         }
 
-        // R10 (mission FLATTEN-SUBCACHE): the merge of the atomic factors is complete, or partial (two candidates left side by side: an
-        // exponent beyond the bound, or user code reachable). A partial analysis without any prepared factor is declined, the levels
-        // treating the chain from its raw operands as before; once an atomic factor is prepared, the analysis is used as it is (the
-        // unmerged pair stays apart, exactly as the levels would leave it), never declined into a second preparation.
-        bool complete = MergeAtomicFactors(form);
-        if (!complete && form.PreparedAtomics == 0) return DeclineMultiplicativeChain();
+        // Invariant of this rule (mission FLATTEN-SUBCACHE-FINAL, M23): the analysis reads the raw chain, so an atomic factor enters the
+        // form only once prepared (a raw atomic factor is prepared then added, a prepared subtree only follows a preparation): an atomic
+        // factor implies PreparedAtomics > 0. A partial merge (two equal atomic factors left apart: an exponent beyond the bound, user code
+        // reachable) needs two atomic factors, so it always follows a preparation, and the analysis is then used as it is (R10): the
+        // unmerged pair stays apart, as the levels would leave it. The former refusal of a partial merge before any preparation could not
+        // be reached and was removed.
+        MergeAtomicFactors(form);
+        System.Diagnostics.Debug.Assert(form.Atomics.Count == 0 || form.PreparedAtomics > 0, "an atomic factor is prepared before it enters the form");
 
-        // R11: a coefficient that vanishes or becomes NaN (1E-300 * 1E-300), or a raw atomic factor prepared into a zero, an infinity or a
-        // NaN (x * (0 + 0)), leaves a product the binary rules must finish (their identities and the NaN policy). Before any preparation
-        // the chain is simply declined; after one, the product is finished from its prepared parts (FinishSpecialProduct), never prepared
-        // again.
-        if (form.HoldsSpecialConstant || HasSpecialCoefficient(form))
-        {
-            return form.PreparedAtomics > 0 ? FinishSpecialProduct(form) : DeclineMultiplicativeChain();
-        }
-
-        return BuildMultiplicativeNormalForm(form) ?? DeclineMultiplicativeChain();
+        // One fallback for every late refusal (R11, R14): a special constant among the atomic factors (x * (0 + 0)), a coefficient that
+        // vanished or became NaN (1E-300 * 1E-300), or a quotient of the coefficients that vanishes or becomes NaN once every factor
+        // cancelled ((1E-300 * (a + b)) / (1E+300 * (a + b))). Before any preparation the chain is declined, the levels treating its raw
+        // operands as before; once an atomic factor is prepared, the product is finished from its prepared parts (FinishSpecialProduct:
+        // the binary rules and the NaN policy decide), never declined into a second preparation.
+        Expression? built = form.HoldsSpecialConstant || HasSpecialCoefficient(form) ? null : BuildMultiplicativeNormalForm(form);
+        if (built is not null) return built;
+        return form.PreparedAtomics > 0 ? FinishSpecialProduct(form) : DeclineMultiplicativeChain();
     }
 
     /// <summary>Whether the coefficient of <paramref name="form"/> vanished or became <c>NaN</c> (an underflow, <c>0 * ∞</c>).</summary>
