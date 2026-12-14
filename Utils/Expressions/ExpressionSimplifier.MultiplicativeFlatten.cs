@@ -367,8 +367,15 @@ public partial class ExpressionSimplifier
     /// <param name="parameter">The parameter.</param>
     /// <param name="exponent">A positive exponent.</param>
     /// <returns>The factor.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// The exponent is not in <c>[1, 2^53]</c>: its conversion to <see cref="double"/> could round it (R13, never reached by the callers,
+    /// which bound every exponent they rebuild by <see cref="MultiplicativeMaxExponent"/>).
+    /// </exception>
     private static Expression PowerOfParameter(ParameterExpression parameter, long exponent)
-        => exponent == 1 ? parameter : Expression.Power(parameter, Expression.Constant((double)exponent));
+    {
+        if (exponent < 1 || exponent > MultiplicativeMaxExponent) throw new InvalidOperationException($"The exponent {exponent} of a rebuilt power is outside [1, 2^53].");
+        return exponent == 1 ? parameter : Expression.Power(parameter, Expression.Constant((double)exponent));
+    }
 
     /// <summary>
     /// Normalizes a whole multiplicative chain admitted by <see cref="MultiplicativeFlattenAdmission"/>: its terms, extracted by the

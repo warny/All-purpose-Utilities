@@ -494,7 +494,12 @@ public partial class ExpressionSimplifier
                     (ParameterExpression powered, long multiplicity, int first) = monomial.Analysis.Bases[slot];
                     if (first != position) continue;
                     key = powered;
-                    exponent = multiplicity;
+
+                    // R13 (mission FLATTEN-SUBCACHE-FINAL): the multiplicity of a term is an exact integer, possibly beyond 2^53 when the
+                    // normalization kept several powers of the base apart (x ** (2^53) * x: their sum is not a double exactly). The
+                    // multiplicity factored out is bounded by 2^53, the largest exponent a power rebuilds exactly; the residue keeps the rest
+                    // (Residue removes it factor by factor, each at most 2^53), so nothing is rounded.
+                    exponent = Math.Min(multiplicity, MultiplicativeMaxExponent);
                 }
 
                 if (!symbolic.TryGetValue(key, out FactoringCandidate? candidate)) symbolic.Add(key, new FactoringCandidate(key, index, exponent));

@@ -313,4 +313,108 @@ public class ExpressionSimplifierSubFlattenCacheTests
             Assert.AreEqual(expected, Text(once), name);
             Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(once, new ExpressionSimplifier().Simplify(once)), name + ": not a fixed point");
         }
+    }
+
+    /// <summary>2^53, the largest exponent a rebuilt power holds exactly.</summary>
+    private const double N = 9007199254740992.0;
+
+    /// <summary>
+    /// The total exponent of <paramref name="parameter"/> in a product or quotient of its powers (numerator positive, denominator
+    /// negative), as an exact integer: every exponent read is a double holding an integer, summed without rounding.
+    /// </summary>
+    /// <param name="expression">The tree.</param>
+    /// <param name="parameter">The parameter.</param>
+    /// <returns>The exact total exponent.</returns>
+    private static System.Numerics.BigInteger TotalExponent(Expression expression, ParameterExpression parameter)
+    {
+        System.Numerics.BigInteger total = 0;
+        var work = new Stack<(Expression Node, int Sign)>();
+        work.Push((expression, 1));
+        while (work.Count > 0)
+        {
+            (Expression node, int sign) = work.Pop();
+            switch (node)
+            {
+                case ParameterExpression p when ReferenceEquals(p, parameter):
+                    total += sign;
+                    break;
+                case BinaryExpression { NodeType: ExpressionType.Power, Left: ParameterExpression p, Right: ConstantExpression { Value: double e } } when ReferenceEquals(p, parameter):
+                    total += sign * new System.Numerics.BigInteger(e);
+                    break;
+                case BinaryExpression { NodeType: ExpressionType.Multiply } product:
+                    work.Push((product.Left, sign));
+                    work.Push((product.Right, sign));
+                    break;
+                case BinaryExpression { NodeType: ExpressionType.Divide } quotient:
+                    work.Push((quotient.Left, sign));
+                    work.Push((quotient.Right, -sign));
+                    break;
+                case UnaryExpression { NodeType: ExpressionType.Negate } negation:
+                    work.Push((negation.Operand, sign));
+                    break;
+            }
+        }
+
+        return total;
+    }
+
+    /// <summary>Evaluates <paramref name="expression"/> at <c>x = -1</c>, <c>a = 3</c>, <c>b = -5</c> (the parity of the exponents shows).</summary>
+    /// <param name="expression">The tree, over <see cref="X"/>, <see cref="A"/> and <see cref="B"/>.</param>
+    /// <returns>The value.</returns>
+    private static double AtMinusOne(Expression expression)
+        => Expression.Lambda<Func<double, double, double, double>>(expression is LambdaExpression lambda ? lambda.Body : expression, X, A, B).Compile()(-1, 3, -5);
+
+    /// <summary>
+    /// R13 (mission FLATTEN-SUBCACHE-FINAL): exponents whose sum reaches or passes 2^53, built from exponents each representable (the sum
+    /// is never a double constant of the source). The normalization merges them up to 2^53 and keeps the powers apart beyond (M16); the
+    /// total exponent of every result is the exact sum, the parity at <c>x = -1</c> is the source's, and the result is a fixed point.
+    /// </summary>
+    [TestMethod]
+    public void ExponentSumsAround2Pow53_StayExact()
+    {
+        System.Numerics.BigInteger big = new(N);
+        (Expression Source, System.Numerics.BigInteger Total)[] cases =
+        [
+            (Mul(Pow(X, N - 1), X), big),
+            (Mul(X, Pow(X, N - 1)), big),
+            (Mul(Pow(X, N), X), big + 1),
+            (Mul(X, Pow(X, N)), big + 1),
+            (Mul(Pow(X, N), Pow(X, 2)), big + 2),
+            (Mul(Mul(Pow(X, N), A), Pow(X, 2)), big + 2),
+            (Mul(Pow(X, N), Pow(X, N)), 2 * big),
+            (Div(Mul(Pow(X, N), Pow(X, N)), X), 2 * big - 1),
+            (Div(Pow(X, N), Div(A, Pow(X, 3))), big + 3),
+        ];
+        foreach ((Expression source, System.Numerics.BigInteger total) in cases)
+        {
+            Expression once = new ExpressionSimplifier().Simplify(source);
+            Assert.AreEqual(total, TotalExponent(once, X), $"{Text(source)} gave {Text(once)}");
+            Assert.AreEqual(AtMinusOne(source), AtMinusOne(once), Text(once));
+            Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(once, new ExpressionSimplifier().Simplify(once)), Text(once));
+        }
+
+        Assert.AreEqual("x * (x ** 9007199254740992)", Text(new ExpressionSimplifier().Simplify(Mul(Pow(X, N), X))), "M16: beyond 2^53 the powers stay apart");
+    }
+
+    /// <summary>
+    /// R13 and M21: the global factoring reads multiplicities that pass 2^53 (several powers of one base the normalization kept apart);
+    /// it factors at most 2^53 and the residue keeps the rest, so no occurrence is lost or rounded: the factored forms keep the total
+    /// exponent of each term and the parity at <c>x = -1</c>.
+    /// </summary>
+    [TestMethod]
+    public void MultiplicitiesBeyond2Pow53_AreFactoredExactly()
+    {
+        (Expression Source, string Expected)[] cases =
+        [
+            (Add(Mul(Mul(Pow(X, N), X), A), Mul(Mul(Pow(X, N), X), B)), "x * ((a + b) * (x ** 9007199254740992))"),
+            (Add(Mul(Mul(Pow(X, N - 1), Pow(X, 2)), A), Mul(Mul(Pow(X, N), X), B)), "x * ((a + b) * (x ** 9007199254740992))"),
+            (Add(Mul(Mul(Pow(X, N), X), A), Mul(Pow(X, N), B)), "(b + (a * x)) * (x ** 9007199254740992)"),
+        ];
+        foreach ((Expression source, string expected) in cases)
+        {
+            Expression once = new ExpressionSimplifier().Simplify(source);
+            Assert.AreEqual(expected, Text(once), Text(source));
+            Assert.AreEqual(AtMinusOne(source), AtMinusOne(once), Text(once));
+            Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(once, new ExpressionSimplifier().Simplify(once)), Text(once));
+        }
     }}
