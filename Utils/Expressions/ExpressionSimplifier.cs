@@ -1294,6 +1294,10 @@ namespace Utils.Mathematics.Expressions
             // Mission FLATTEN-MULT-GLOBAL (§37.11): the reciprocal is finished as the division rules finish theirs (FinishDivision), so a
             // positive power that the transformation turned into a quotient (x ** -2 ** -2, (y / z) ** -2) gives one quotient in the
             // same call instead of 1 / (1 / ...), which only the next call resolved.
+            // Mission FLATTEN-SUBCACHE-FINAL (multi-pass nested#2586, nested#2763): a negative integer power of an admissible multiplicative
+            // chain is its normal form at once (((z / 1E+300) ** -2 gives Infinity / (z ** 2)), the form the next call's chain gave the
+            // reciprocal 1 / ((z ** 2) / Infinity), whose non-finite constant the finishing of a division leaves to the next call.
+            if (exponent < 0 && StabilizesRebuiltForms && TryNormalizeMultiplicativeTree(e) is { } normalized) return normalized;
             if (exponent < 0) return FinishDivision(Expression.Constant(Convert.ChangeType(1, left.Type)), TransformCore(Expression.Power(left, Expression.Constant(-exponent))));
             return null;
         }
@@ -2320,6 +2324,31 @@ namespace Utils.Mathematics.Expressions
         }
 
         /// <summary>
+        /// Whether the added terms of <paramref name="left"/> and <paramref name="right"/> are at most
+        /// <see cref="FinishedCoefficientTerms"/>, each an atomic coefficient term (<c>IsAtomicCoefficientTerm</c>) or an inert call whose
+        /// arguments are constants (mission FLATTEN-SUBCACHE-FINAL, gen#402): such a call is a constant the canonical order places.
+        /// </summary>
+        /// <param name="left">The left coefficient.</param>
+        /// <param name="right">The right coefficient.</param>
+        /// <returns><see langword="true"/> for such a coefficient.</returns>
+        private bool HasFewTermsWithConstantCalls(Expression left, Expression right)
+        {
+            var terms = new List<(Expression Term, bool IsNegative)>(4);
+            CollectAdditiveTerms(terms, left, false);
+            if (terms.Count > FinishedCoefficientTerms) return false;
+            CollectAdditiveTerms(terms, right, false);
+            if (terms.Count > FinishedCoefficientTerms) return false;
+            foreach ((Expression term, bool negative) in terms)
+            {
+                if (negative) return false;
+                if (IsAtomicCoefficientTerm(term, AtomicTermDepth)) continue;
+                if (term is MethodCallExpression call && call.Arguments.All(static argument => argument is ConstantExpression) && IsInertAtomicFactor(call)) continue;
+                return false;
+            }
+
+            return true;
+        }
+        /// <summary>
         /// Builds the coefficient <c>leftCoefficient op rightCoefficient</c> of a factored sum with its numeric constants
         /// summed, when the two coefficients hold at least two of them through ordinary additive nodes (S5 P14
         /// follow-up).
@@ -2406,10 +2435,18 @@ namespace Utils.Mathematics.Expressions
             // 2 * (b + (c + (2 * z))) by the next call); past the bound the historical node is kept, so the work added per
             // factoring stays constant on a coefficient that grows level by level.
             bool hasProducts = false;
-            if (added && (t_factoredCoefficientFinishingDisabled || !HasFewCoefficientTerms(leftCoefficient, rightCoefficient, out _, out hasProducts))) return null;
+            bool constantCalls = false;
+            if (added && (t_factoredCoefficientFinishingDisabled || !HasFewCoefficientTerms(leftCoefficient, rightCoefficient, out _, out hasProducts)))
+            {
+                // Mission FLATTEN-SUBCACHE-FINAL (multi-pass gen#402): a coefficient whose only non-atomic terms are inert calls of constant
+                // arguments ((1.5 + 2 * x) + Cos(0.5), the call being a constant) is ordered and its monomials merged, as the next call's
+                // canonicalization did; no common factor is searched (the probes the K refusal of calls protects, diff#3627, never run).
+                if (t_factoredCoefficientFinishingDisabled || t_multiplicativeFlattenDisabled || !HasFewTermsWithConstantCalls(leftCoefficient, rightCoefficient)) return null;
+                constantCalls = true;
+            }
 
             // A coefficient of parameters and constants only has no common factor to find: only its monomials are merged.
-            AdditiveFactoring factoring = added && hasProducts ? AdditiveFactoring.CommonFactors : AdditiveFactoring.Monomials;
+            AdditiveFactoring factoring = added && hasProducts && !constantCalls ? AdditiveFactoring.CommonFactors : AdditiveFactoring.Monomials;
 
             // Mission FLATTEN-MULT-GLOBAL (I3, §37.10): a coefficient of two monomials holding an integer power of a parameter may share
             // that base (x ** 2 - x), which the global factoring of the next call factored: it is factored here, as the next call did.
@@ -2423,6 +2460,18 @@ namespace Utils.Mathematics.Expressions
             var terms = new List<(Expression Term, bool IsNegative)>(4);
             CollectAdditiveTerms(terms, leftCoefficient, false);
             CollectAdditiveTerms(terms, rightCoefficient, nodeType == ExpressionType.Subtract);
+
+            // Mission FLATTEN-SUBCACHE-FINAL (multi-pass gen#3666): a coefficient that is not a sum of added terms ((-1 - z) - x * z), once
+            // collected, of few atomic terms one of which is a product and none a quotient (a quotient term mixes the cancellations of the
+            // levels, RefusedChains_LoseNoHistoricalFinishing), is factored as the global factoring of the next call factored it
+            // (1 + z * (1 + x)), within the bound and the term shapes of the K finishing of an added coefficient.
+            if (factoring == AdditiveFactoring.Monomials && !added && !t_multiplicativeFlattenDisabled && !t_factoredCoefficientFinishingDisabled
+                && terms.Count <= FinishedCoefficientTerms && terms.TrueForAll(static term => IsAtomicCoefficientTerm(term.Term, AtomicTermDepth))
+                && terms.Exists(static term => term.Term is BinaryExpression { NodeType: ExpressionType.Multiply })
+                && !terms.Exists(static term => term.Term is BinaryExpression { NodeType: ExpressionType.Divide }))
+            {
+                factoring = AdditiveFactoring.CommonFactors;
+            }
 
             // Mission FLATTEN-SUBCACHE (multi-pass nested#3519): a small coefficient whose terms hold an integer power of a parameter or an
             // expandable quotient (2.5 + y + (y ** 2) / x) is factored as the global factoring of the next call factored it, whatever the
