@@ -74,6 +74,26 @@ public class ExpressionSimplifierMultiplicativeRuleGroupsResourceTests
         Assert.AreEqual(n * n > ExpressionSimplifier.MultiplicativePairMaxAttempts ? 1 : 0, statistics.PairBoundReached);
     }
 
+    /// <summary>
+    /// J1 and J3: every pair of candidates examined is counted, dispatched or not, and the examinations stop at
+    /// <c>MultiplicativePairMaxExaminations</c>: <c>n</c> sines of distinct arguments fit a slot of the quotient rules but no common rule of
+    /// a product, so their <c>n (n - 1) / 2</c> pairs are examined without a single dispatch, up to the bound.
+    /// </summary>
+    /// <param name="n">The number of sines.</param>
+    [TestMethod]
+    [DataRow(8)]
+    [DataRow(100)]
+    [DataRow(400)]
+    public void Examinations_AreCountedAndBounded(int n)
+    {
+        Expression product = Enumerable.Range(0, n).Select(i => (Expression)Expression.Call(SinMethod, Expression.Parameter(typeof(double), "y" + i))).Aggregate(Expression.Multiply);
+        FlattenAdmissionStatistics statistics = Measure(product);
+        long pairs = (long)n * (n - 1) / 2;
+        Assert.AreEqual(Math.Min(pairs, ExpressionSimplifier.MultiplicativePairMaxExaminations), statistics.PairExaminations);
+        Assert.AreEqual(0, statistics.PairAttempts);
+        Assert.AreEqual(pairs > ExpressionSimplifier.MultiplicativePairMaxExaminations ? 1 : 0, statistics.PairBoundReached);
+    }
+
     /// <summary>The L-16 family of 600 levels ends with a result in linear work on a 256 KiB stack, and its second call too.</summary>
     [TestMethod]
     public void L16_DeepCombs_EndOnASmallStack()

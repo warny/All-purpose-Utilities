@@ -32,6 +32,12 @@ public partial class ExpressionSimplifier
     /// <summary>The largest number of pairs dispatched to the selective rules for one normal form; past it the factors stay apart.</summary>
     internal const int MultiplicativePairMaxAttempts = 256;
 
+    /// <summary>
+    /// The largest number of pairs of candidates examined (their fits intersected) for one normal form, each charged one structural
+    /// visit; past it the factors stay apart. Reached only by more than 362 candidates (atomic factors fitting a slot of a selective rule).
+    /// </summary>
+    internal const int MultiplicativePairMaxExaminations = 1 << 16;
+
     /// <summary>Backing field of <see cref="MultiplicativeCallGroupsDisabled"/>.</summary>
     [ThreadStatic]
     private static bool t_multiplicativeCallGroupsDisabled;
@@ -103,8 +109,9 @@ public partial class ExpressionSimplifier
     /// <para>
     /// <b>Progress.</b> A result is kept only when it is admissible (a normal form of its own: parameters, admitted constants and inert
     /// atomic factors) and holds fewer atomic occurrences than the two it consumes, so the total atomic multiplicity strictly decreases at
-    /// each application and the loop ends; at most <see cref="MultiplicativePairMaxAttempts"/> pairs are dispatched. A pair is offered
-    /// once: when the later of its factors is examined.
+    /// each application and the loop ends; at most <see cref="MultiplicativePairMaxAttempts"/> pairs are dispatched and
+    /// <see cref="MultiplicativePairMaxExaminations"/> examined, each examination charged one structural visit. A pair is offered once:
+    /// when the later of its factors is examined.
     /// </para>
     /// <para>
     /// <b>Order.</b> Deterministic: factors in the order of the form (source order, then the results in the order they were produced),
@@ -133,17 +140,21 @@ public partial class ExpressionSimplifier
 
         if (candidates.Count < 2) return false;
         bool applied = false;
-        int attempts = 0;
+        int attempts = 0, examinations = 0;
         for (int later = 1; later < candidates.Count; later++)
         {
             for (int earlier = 0; earlier < later; earlier++)
             {
-                if (attempts >= MultiplicativePairMaxAttempts)
+                if (attempts >= MultiplicativePairMaxAttempts || examinations >= MultiplicativePairMaxExaminations)
                 {
                     if (statistics is not null) statistics.PairBoundReached++;
                     goto Done;
                 }
 
+                // Every pair examined is charged, dispatched or not (J1).
+                examinations++;
+                ExpressionResourceBudget.ConsumeStructuralVisit();
+                if (statistics is not null) statistics.PairExaminations++;
                 if (TryApplyPair(rules, form, candidates, candidates[earlier], candidates[later], ref attempts)) applied = true;
             }
         }

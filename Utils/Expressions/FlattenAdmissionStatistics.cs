@@ -275,6 +275,9 @@ internal sealed class FlattenAdmissionStatistics
     /// <summary>Mission FLATTEN-MULT-GROUPS: the atomic factors that fit a slot of at least one selective pair rule.</summary>
     public long PairCandidates;
 
+    /// <summary>Mission FLATTEN-MULT-GROUPS: the pairs of candidates examined (their fits intersected), each charged one structural visit.</summary>
+    public long PairExaminations;
+
     /// <summary>Mission FLATTEN-MULT-GROUPS: the pairs dispatched to the rules that fit both of their factors.</summary>
     public long PairAttempts;
 
