@@ -8828,3 +8828,39 @@ admission of their call products).
 3. **L-20**: widen the admission of P15 to the ordinary power (the experiment of 40.1).
 4. **L-16b**: admit fractional and symbolic powers as atomic factors of raw chains (they would lose the adjacent merges of
    `MultiplicationOfEqualsElements`, or need them in the normal form).
+
+### 40.13 Mutations (phase N)
+
+Each mutant applied alone to a worktree of the head, the targeted Unit and Security classes run against it (scripts outside the
+repository, `E:\projets\gm-groups`).
+
+**The 39 mutants of #740** (§39.6, §39.8), on the head of the mission: **all detected** (M1, M3 to M7, M9, M11, M12, M14, M16, M18 to M22,
+M24, C1 to C8, F1 to F4, F6 in its R16 form, F7, R16-1 to R16-6).
+
+**The mutants of the mission:**
+
+| Mutant | Detected by |
+|---|---|
+| G1 raw calls refused again (the exponential back) | Unit (`L16_IsLinear`), Security (`L16_DeepCombs_EndOnASmallStack`, the inert-call chain of `RefusedChains_AreWalkedOnce`) |
+| G2 every pair dispatched, no preselection | Unit (`Preselection_OffersOnlyFittingPairs`), Security (`CollisionalGroups_AreBounded`, `Examinations_AreCountedAndBounded`) |
+| G3 quotient orientation inverted | Unit (12), Security |
+| G4 every occurrence consumed (multiplicity lost) | Unit (`Residues_AreKept`) |
+| G5 effect guard bypassed (any raw call a leaf) | Unit (`ObservableCalls_KeepTheHistoricalForm`), Security |
+| G7 a custom parameter attribute treated as selective | Unit (`CustomAttributes_AreNeverCalled`) |
+| G8 a raw call prepared twice | Unit (`RawCalls_ArePreparedOnce`) |
+| G9 results not reclassified | Unit (`Results_AreOfferedAgain`) |
+| G10 fits not charged | Unit (`Fits_AreTheParameterChecks`) |
+| G11 dispatches not bounded | Security (`CollisionalGroups_AreBounded`) |
+| G12 no merge after the pairs | Unit (`SeveralRules_EndDeterministically`) |
+| G13 a special constant blocks the pairs (the first version of the branch) | Unit (`SpecialConstants_DoNotBlockThePairs`) |
+| G15 an inverted pair rebuilt in the numerator | Unit (`InvertedOrientations_AreKept`) |
+| G17 special constants netted (the defect of `9bcd795e`) | Unit (`SpecialConstants_AreNeverCancelled`) |
+| G18 examinations not bounded | Security (`Examinations_AreCountedAndBounded`) |
+| G19 examinations not charged | Security (`Examinations_AreCountedAndBounded`, added after the first run) |
+
+Not detected, with the reason: **G6** (an incomplete preselection used): no plan reaches it (the built-in plan is complete, a derived
+simplifier has no multiplicative group; the engine side is pinned by `CustomAttributes_AreNeverCalled`), without object; **G14** (no
+progress condition): every built-in pair rule consumes two occurrences for one, so the condition never refuses; a guard for rules to come;
+**G16** (no netting before the pairs): the reconstruction nets the factors anyway and the pair rules are consistent identities, so no
+form differs on the tested shapes (not proven equivalent). Two mutants found real defects: G13 (a two-call case) and, through its fix, the
+campaign defect pinned by G17.
