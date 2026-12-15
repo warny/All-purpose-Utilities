@@ -1,8 +1,22 @@
-# Changelog
+﻿# Changelog
 
 All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
+
+### Changed — `omy.Utils` (`ExpressionSimplifier`, multiplicative rule groups, mission FLATTEN-MULT-GROUPS)
+- A product or quotient of `double` factors holding inert calls (`Sin`, `Cos`, `Tan`, …) is normalized once instead of level by level:
+  `x1 * (x2 * (… * ((x0 ** 2) * Sin(z))))` no longer takes exponential time (L-16: 16,400 transformation visits at 12 factors before,
+  3 now; linear up to the 1,024-leaf bound, whatever the association, first and second call).
+- The trigonometric pair rules apply to distant factors, with their orientation and multiplicities: `(a * Sin(x) * b) / Cos(x)` gives
+  `a * (b * Tan(x))`, `Sin(x) ** 3 / Cos(x) ** 2` gives `(Tan(x) ** 2) * Sin(x)`, `Sin(x) * Cos(x) * Tan(x)` gives `Sin(x) ** 2`. A pair
+  is offered to a rule only when its declared signatures fit both factors; the rules still validate it. An observable call, user code
+  reachable in the operation, another type or a special constant keeps the historical treatment. `docs/expressions/SimplifierFlatten.md` §40.
+
+### Added — `omy.Utils` (`ExpressionTransformer`, internal)
+- The declarative preselection of the pair rules of a flatten group (`FlattenPairRules`, internal): rules classified from their
+  declarations (selective, generic, unselectable), operand fits computed by the dispatch's own parameter checks, preselected pairs
+  dispatched through the shared dispatch. No public API change. `docs/expressions/FlattenArchitecture.md`, "Pair rules".
 
 ### Fixed — `omy.Utils` (`ExpressionSimplifier`, finalization of #740, mission FLATTEN-SUBCACHE-FINAL)
 - A sum of terms holding several powers of one base beyond `2 ** 53` (`x ** 2^53 * x * a + x ** 2^53 * x * b`) lost a factor when the
