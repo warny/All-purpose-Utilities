@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Threading;
+using Utils.Objects;
 
 namespace Utils.Expressions;
 
@@ -19,7 +20,7 @@ namespace Utils.Expressions;
 /// <list type="bullet">
 /// <item><description><b>Selective</b>: a positional rule <c>(node, left, right)</c> whose two operand parameters are each narrowed by a
 /// framework node class or a signature attribute of a type shipped with the engine. Whether an operand can fill one of its slots is
-/// decided by the very parameter check of the dispatch (<see cref="CheckParameter"/>), without invoking the rule: such a rule is offered
+/// decided by a side-effect-free counterpart of the dispatch's parameter check (<see cref="PreselectParameter"/>), without invoking the rule: such a rule is offered
 /// only the pairs of operands that fit both of its slots.</description></item>
 /// <item><description><b>Generic</b>: a rule with at least one operand parameter of type <see cref="Expression"/> without any attribute.
 /// Every operand fits that slot, so a preselection cannot narrow its pairs: it is never offered by this mechanism, and a consumer that
@@ -90,29 +91,110 @@ public abstract partial class ExpressionTransformer
     }
 
     /// <summary>
-    /// The selective rules of <paramref name="operation"/> whose <paramref name="slot"/> operand parameter accepts
-    /// <paramref name="operand"/>, as a bit mask over the selective rules of that operator: the parameter check of the dispatch
-    /// (<see cref="CheckParameter"/>), the rules never invoked. One structural visit per rule examined.
+    /// The selective rules of <paramref name="operation"/> whose <paramref name="slot"/> operand parameter may accept
+    /// <paramref name="operand"/>, as a bit mask over the selective rules of that operator, decided without any observable effect
+    /// (<see cref="PreselectParameter"/>): the rules are never invoked, no user code runs, and no exception the dispatch would not have
+    /// raised is introduced. One structural visit per rule examined.
     /// </summary>
     /// <param name="pairRules">The preselection of the group.</param>
     /// <param name="operand">A prepared operand.</param>
     /// <param name="operation">The direct or the inverse operator of the group.</param>
     /// <param name="slot">0 for the left operand, 1 for the right one.</param>
+    /// <param name="undetermined">
+    /// Set to <see langword="true"/> when the fit of a slot could not be decided without running user code (a constant of a numeric type
+    /// that is not a framework primitive, whose conversion is user code): the consumer must then not pair <paramref name="operand"/> at
+    /// all, so that no rule receives it in a pair the historical dispatch would not have formed. Left unchanged otherwise.
+    /// </param>
     /// <returns>The mask (bit <c>i</c> for the <c>i</c>-th selective rule).</returns>
-    /// <remarks>Only attributes of the types shipped with the engine are matched (no user code); an extension node fits no narrowed
-    /// slot and its virtual properties are never read (ETC R4).</remarks>
-    internal ulong FlattenPairFit(FlattenPairRules pairRules, Expression operand, ExpressionType operation, int slot)
+    /// <remarks>
+    /// A set bit is a candidate, never a proof: the dispatch checks the parameters again (<see cref="CheckParameter"/>) and the rule
+    /// validates the pair. A cleared bit is a certain incompatibility: the dispatch's own check would fail, or would throw on a reflection
+    /// object it cannot read (a dynamic method has no declaring type), in which case the rule can never apply.
+    /// </remarks>
+    internal ulong FlattenPairFit(FlattenPairRules pairRules, Expression operand, ExpressionType operation, int slot, ref bool undetermined)
     {
         TransformRule[] rules = SelectiveRulesOf(pairRules, operation);
         ulong mask = 0;
         for (int i = 0; i < rules.Length; i++)
         {
             ExpressionResourceBudget.ConsumeStructuralVisit();
-            if (CheckParameter(operand, rules[i].Parameters[1 + slot])) mask |= 1UL << i;
+            switch (PreselectParameter(operand, rules[i].Parameters[1 + slot]))
+            {
+                case PairPreselection.Fits:
+                    mask |= 1UL << i;
+                    break;
+                case PairPreselection.Undetermined:
+                    undetermined = true;
+                    break;
+            }
         }
 
         return mask;
     }
+
+    /// <summary>The outcome of <see cref="PreselectParameter"/>.</summary>
+    internal enum PairPreselection
+    {
+        /// <summary>The parameter certainly rejects the operand.</summary>
+        Rejects,
+
+        /// <summary>The parameter may accept the operand (the dispatch decides).</summary>
+        Fits,
+
+        /// <summary>Deciding would run user code: the operand must not be paired.</summary>
+        Undetermined,
+    }
+
+    /// <summary>
+    /// The side-effect-free counterpart of <see cref="CheckParameter"/> for the selective parameters (mission FLATTEN-MULT-GROUPS, review
+    /// R2): the same decision whenever it can be made without user code, <see cref="PairPreselection.Undetermined"/> otherwise.
+    /// </summary>
+    /// <param name="e">The operand.</param>
+    /// <param name="parameter">A selective parameter: its signature, when present, is one of the attribute types shipped with the engine.</param>
+    /// <returns>The preselection.</returns>
+    /// <remarks>
+    /// <para>Audit of the shipped signatures (their <c>Match</c>, read on a framework node: an extension node is rejected first, ETC R4):</para>
+    /// <list type="bullet">
+    /// <item><description><see cref="ExpressionSignatureAttribute"/>: the node type of a framework node, a constant of its sealed class.
+    /// Called as is.</description></item>
+    /// <item><description><see cref="ReturnTypeAttribute"/>: <see cref="Type.IsAssignableFrom(Type)"/> between the attribute's runtime type
+    /// (attribute metadata) and the node's type. Called as is.</description></item>
+    /// <item><description><see cref="ExpressionCallSignatureAttribute"/>: the provenance of the method is checked first (a method that is not
+    /// a runtime reflection object is rejected without reading it, A-10); a <see cref="System.Reflection.Emit.DynamicMethod"/> passes that
+    /// check but has no declaring type, on which <c>Match</c> throws: rejected here (the rule could never apply to it). The attribute's
+    /// <c>Types</c> array is mutable, but the instance is the plan's own, never handed out. Called otherwise.</description></item>
+    /// <item><description><see cref="ConstantNumericAttribute"/>: <c>Match</c> converts the boxed value (<see cref="Convert.ToDouble(object)"/>),
+    /// user code for a numeric type of the user. A non-constant operand is rejected, a <see langword="null"/> or framework primitive value is
+    /// matched (pure conversions), and so is a value <c>Match</c> rejects or accepts before converting it (not numeric, not convertible, no
+    /// listed values: <see cref="NumberUtils.IsNumeric(object)"/> reads the runtime type only); a convertible numeric value of a user type
+    /// is <see cref="PairPreselection.Undetermined"/>.</description></item>
+    /// </list>
+    /// </remarks>
+    private static PairPreselection PreselectParameter(Expression e, TransformParameter parameter)
+    {
+        if (!parameter.ParameterType.IsAssignableFrom(e.GetType())) return PairPreselection.Rejects;
+        if (parameter.Signature is not { } signature) return parameter.UncachedSignatureParameter is null ? PairPreselection.Fits : PairPreselection.Undetermined;
+        if (!parameter.ExcludesOpaqueNodes && ExpressionOpacity.IsOpaque(e)) return PairPreselection.Rejects;
+        switch (signature)
+        {
+            case ConstantNumericAttribute when e is not ConstantExpression:
+                return PairPreselection.Rejects;
+            case ConstantNumericAttribute { Values: not null } when e is ConstantExpression { Value: IConvertible value } && !IsPrimitiveNumeric(value) && NumberUtils.IsNumeric(value):
+                return PairPreselection.Undetermined;
+            case ExpressionCallSignatureAttribute when e is MethodCallExpression call
+                && ExpressionReflectionProvenance.IsRuntime(call.Method) && call.Method.DeclaringType is null:
+                return PairPreselection.Rejects;
+        }
+
+        return signature.Match(e) ? PairPreselection.Fits : PairPreselection.Rejects;
+    }
+
+    /// <summary>Whether <paramref name="value"/> is a boxed framework numeric primitive, whose conversion to <see cref="double"/> runs no user code.</summary>
+    /// <param name="value">A boxed value.</param>
+    /// <returns><see langword="true"/> for such a value.</returns>
+    private static bool IsPrimitiveNumeric(object value)
+        => value is double or float or decimal or int or long or short or sbyte or byte or uint or ulong or ushort or char or Half
+            or System.Numerics.BigInteger or Int128 or UInt128 or nint or nuint;
 
     /// <summary>The selective rules of <paramref name="operation"/> in the group <paramref name="pairRules"/> describes.</summary>
     /// <param name="pairRules">The preselection of a group of this transformer's plan.</param>
