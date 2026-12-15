@@ -1777,6 +1777,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Utils.Expressions.CacheSubFlattenAttribute.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Utils.Expressions.CacheSubFlattenAttribute.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Utils.Expressions.CacheSubFlattenAttribute",
+      "Summary": "<p sourcefile=\"api/Utils.Expressions.CacheSubFlattenAttribute.yml\" sourcestartlinenumber=\"1\">Declares, on a <xref href=\"Utils.Expressions.FlattenAttribute\" data-throw-if-not-resolved=\"false\"></xref> rule, a flatten group whose extractions the rule wants kept while it runs: the\nsub-chains of that group met during the rule (the factors of its terms, for an additive rule asking for the multiplicative\ngroup) are extracted once and reused by every consumer of the same node within the rule's treatment (mission FLATTEN-SUBCACHE,\nsee <code>docs/expressions/FlattenArchitecture.md</code>).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Utils.Expressions.CompileException.yml",
       "output": {
         ".html": {

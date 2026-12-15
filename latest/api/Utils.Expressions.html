@@ -106,6 +106,14 @@ Classes
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.CacheSubFlattenAttribute.html">CacheSubFlattenAttribute</a></dt>
+      <dd><p>Declares, on a <a class="xref" href="Utils.Expressions.FlattenAttribute.html">FlattenAttribute</a> rule, a flatten group whose extractions the rule wants kept while it runs: the
+sub-chains of that group met during the rule (the factors of its terms, for an additive rule asking for the multiplicative
+group) are extracted once and reused by every consumer of the same node within the rule's treatment (mission FLATTEN-SUBCACHE,
+see <code>docs/expressions/FlattenArchitecture.md</code>).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Utils.Expressions.CompileException.html">CompileException</a></dt>
       <dd><p>Represents the base class for compile-time exceptions that occur during
 expression compilation in the <code>Utils.Expressions</code> namespace.</p>

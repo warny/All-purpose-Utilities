@@ -96,7 +96,7 @@
 
   <h1 id="Utils_Expressions_ExpressionTransformer" data-uid="Utils.Expressions.ExpressionTransformer" class="text-break">
     <span dir="auto">Class ExpressionTransformer</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionTranformer.PreparedProbe.cs/#L10"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionTranformer.SubFlattenCache.cs/#L39"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -254,6 +254,31 @@ Subclasses may override the transformation logic for specific expression signatu
 
 
 
+  <h2 id="Utils_Expressions_ExpressionTransformer_remarks">Remarks</h2>
+  <div class="markdown level0 remarks"><p>
+<b>Lifetime.</b> A cache belongs to one public operation and one plan: it lives in the operation's session
+(<span class="xref">Utils.Expressions.ExpressionResourceBudget.Session.SubFlattenCache</span>), which every nested public operation detaches and restores (an
+independent simplification, a comparison started by a rule, a re-entrant call from user code start without it), and it is created by
+the outermost activation and dropped when that activation ends, whatever the outcome (a <code>finally</code>). A nested activation of the
+same plan (a sum inside a factor of a sum) shares it: its entries stay until the outermost activation ends. An activation of another
+plan (another transformer type joining the operation) installs a cache of its own for its duration and never reads the other one.
+</p>
+<p>
+<b>Laziness and bounds.</b> No table is allocated before a first entry; an extraction is retained only for a group with an active
+declaration. At most <span class="xref">Utils.Expressions.ExpressionTransformer.SubFlattenCacheMaxEntries</span> extractions and <span class="xref">Utils.Expressions.ExpressionTransformer.SubFlattenCacheMaxRetainedTerms</span> terms in all
+are retained (a comb of products would otherwise retain the quadratic total of its prefixes); past a bound an extraction is still
+made and used, only not retained.
+</p>
+<p>
+<b>Budgets.</b> A retained extraction is read at one structural visit per term (plus one for the lookup): a chain whose extraction
+visited every occurrence of a shared node still costs, when reused, at least one visit per occurrence, so the protections against
+exponential DAGs keep their order; only the crossed nodes are not walked again.
+</p>
+<p>
+<b>Immutability.</b> A retained terms array is never handed to a rule: each rule receives a copy (the historical path without a cache
+keeps handing the engine's own array to the last rule). Internal consumers read it through a read-only span.
+</p>
+</div>
 
 
   <h2 class="section" id="constructors">Constructors
@@ -264,7 +289,7 @@ Subclasses may override the transformation logic for specific expression signatu
 
   <h3 id="Utils_Expressions_ExpressionTransformer__ctor" data-uid="Utils.Expressions.ExpressionTransformer.#ctor">
     <span dir="auto">ExpressionTransformer()</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionTranformer.cs/#L412"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionTranformer.cs/#L419"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Utils.Expressions.ExpressionTransformer.html">ExpressionTransformer</a> class.
@@ -294,7 +319,7 @@ During construction, it retrieves (or, on first use of the concrete type, builds
 
   <h3 id="Utils_Expressions_ExpressionTransformer__ctor_Utils_Expressions_ExpressionResourceLimits_" data-uid="Utils.Expressions.ExpressionTransformer.#ctor(Utils.Expressions.ExpressionResourceLimits)">
     <span dir="auto">ExpressionTransformer(ExpressionResourceLimits)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionTranformer.cs/#L423"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionTranformer.cs/#L430"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Utils.Expressions.ExpressionTransformer.html">ExpressionTransformer</a> class with explicit resource limits,
@@ -338,7 +363,7 @@ applied to every operation this instance starts (see <a class="xref" href="Utils
 
   <h3 id="Utils_Expressions_ExpressionTransformer_ResourceLimits" data-uid="Utils.Expressions.ExpressionTransformer.ResourceLimits">
     <span dir="auto">ResourceLimits</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionTranformer.cs/#L449"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionTranformer.cs/#L456"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the resource limits of this instance (ETC R1a-Security). They apply when this instance starts an operation:
@@ -383,7 +408,7 @@ limits.</p>
 
   <h3 id="Utils_Expressions_ExpressionTransformer_CopyExpression_System_Linq_Expressions_Expression_System_Linq_Expressions_Expression___" data-uid="Utils.Expressions.ExpressionTransformer.CopyExpression(System.Linq.Expressions.Expression,System.Linq.Expressions.Expression[])">
     <span dir="auto">CopyExpression(Expression, params Expression[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionTranformer.cs/#L3698"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionTranformer.cs/#L3706"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a new expression of the same <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.linq.expressions.expressiontype">ExpressionType</a> as <code class="paramref">e</code>,
@@ -470,7 +495,7 @@ of its members.
 
   <h3 id="Utils_Expressions_ExpressionTransformer_FinalizeExpression_System_Linq_Expressions_Expression_System_Linq_Expressions_Expression___" data-uid="Utils.Expressions.ExpressionTransformer.FinalizeExpression(System.Linq.Expressions.Expression,System.Linq.Expressions.Expression[])">
     <span dir="auto">FinalizeExpression(Expression, Expression[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionTranformer.cs/#L2779"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionTranformer.cs/#L2787"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Called if no custom transformation method (annotated with <a class="xref" href="Utils.Expressions.ExpressionSignatureAttribute.html">ExpressionSignatureAttribute</a>)
@@ -519,7 +544,7 @@ is found. Allows final post-processing. The default implementation throws an exc
 
   <h3 id="Utils_Expressions_ExpressionTransformer_PrepareExpression_System_Linq_Expressions_Expression_" data-uid="Utils.Expressions.ExpressionTransformer.PrepareExpression(System.Linq.Expressions.Expression)">
     <span dir="auto">PrepareExpression(Expression)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionTranformer.cs/#L766"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionTranformer.cs/#L774"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Prepares an expression for transformation. Subclasses can override this to apply
@@ -560,7 +585,7 @@ The default implementation returns the expression unchanged.</p>
 
   <h3 id="Utils_Expressions_ExpressionTransformer_RebuildFlattenedChain_System_Linq_Expressions_Expression_System_Collections_Generic_IReadOnlyList_System_Linq_Expressions_Expression__" data-uid="Utils.Expressions.ExpressionTransformer.RebuildFlattenedChain(System.Linq.Expressions.Expression,System.Collections.Generic.IReadOnlyList{System.Linq.Expressions.Expression})">
     <span dir="auto">RebuildFlattenedChain(Expression, IReadOnlyList&lt;Expression&gt;)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionTranformer.Flatten.cs/#L795"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionTranformer.Flatten.cs/#L897"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Rebuilds the chain rooted at <code class="paramref">source</code> with new operands: the very operator nodes the flatten rules of
@@ -622,7 +647,7 @@ from the term count.</p>
 
   <h3 id="Utils_Expressions_ExpressionTransformer_ReplaceArguments_System_Linq_Expressions_Expression_System_Linq_Expressions_ParameterExpression___System_Linq_Expressions_Expression___" data-uid="Utils.Expressions.ExpressionTransformer.ReplaceArguments(System.Linq.Expressions.Expression,System.Linq.Expressions.ParameterExpression[],System.Linq.Expressions.Expression[])">
     <span dir="auto">ReplaceArguments(Expression, ParameterExpression[], Expression[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionTranformer.cs/#L2797"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionTranformer.cs/#L2805"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Replaces all occurrences of <code class="paramref">oldParameters</code> within <code class="paramref">e</code>
@@ -678,7 +703,7 @@ validates <code class="paramref">e</code> first (ETC R1a-Security); the substitu
 
   <h3 id="Utils_Expressions_ExpressionTransformer_Transform_System_Linq_Expressions_Expression_" data-uid="Utils.Expressions.ExpressionTransformer.Transform(System.Linq.Expressions.Expression)">
     <span dir="auto">Transform(Expression)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionTranformer.cs/#L990"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionTranformer.cs/#L998"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Public entry point for this transformer. Concrete transformers implement this to perform any
@@ -719,7 +744,7 @@ to run the actual recursive rule-matching engine.</p>
 
   <h3 id="Utils_Expressions_ExpressionTransformer_TransformCore_System_Linq_Expressions_Expression_" data-uid="Utils.Expressions.ExpressionTransformer.TransformCore(System.Linq.Expressions.Expression)">
     <span dir="auto">TransformCore(Expression)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionTranformer.cs/#L1017"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionTranformer.cs/#L1025"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Applies transformation rules to a given expression, returning a (potentially) modified expression.
@@ -783,7 +808,7 @@ finalization and the outcome; the transformation itself is unchanged. Outside a 
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionTranformer.PreparedProbe.cs/#L10" class="edit-link">Edit this page</a>
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionTranformer.SubFlattenCache.cs/#L39" class="edit-link">Edit this page</a>
         </div>
 
 

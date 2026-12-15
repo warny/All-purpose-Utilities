@@ -11464,6 +11464,44 @@ references:
   isSpec: "True"
   fullName: Utils.Expressions.CSyntax.Runtime.CSyntaxTokenParser.Tokenize
   nameWithType: CSyntaxTokenParser.Tokenize
+- uid: Utils.Expressions.CacheSubFlattenAttribute
+  name: CacheSubFlattenAttribute
+  href: api/Utils.Expressions.CacheSubFlattenAttribute.html
+  commentId: T:Utils.Expressions.CacheSubFlattenAttribute
+  fullName: Utils.Expressions.CacheSubFlattenAttribute
+  nameWithType: CacheSubFlattenAttribute
+- uid: Utils.Expressions.CacheSubFlattenAttribute.#ctor(System.Linq.Expressions.ExpressionType)
+  name: CacheSubFlattenAttribute(ExpressionType)
+  href: api/Utils.Expressions.CacheSubFlattenAttribute.html#Utils_Expressions_CacheSubFlattenAttribute__ctor_System_Linq_Expressions_ExpressionType_
+  commentId: M:Utils.Expressions.CacheSubFlattenAttribute.#ctor(System.Linq.Expressions.ExpressionType)
+  name.vb: New(ExpressionType)
+  fullName: Utils.Expressions.CacheSubFlattenAttribute.CacheSubFlattenAttribute(System.Linq.Expressions.ExpressionType)
+  fullName.vb: Utils.Expressions.CacheSubFlattenAttribute.New(System.Linq.Expressions.ExpressionType)
+  nameWithType: CacheSubFlattenAttribute.CacheSubFlattenAttribute(ExpressionType)
+  nameWithType.vb: CacheSubFlattenAttribute.New(ExpressionType)
+- uid: Utils.Expressions.CacheSubFlattenAttribute.#ctor*
+  name: CacheSubFlattenAttribute
+  href: api/Utils.Expressions.CacheSubFlattenAttribute.html#Utils_Expressions_CacheSubFlattenAttribute__ctor_
+  commentId: Overload:Utils.Expressions.CacheSubFlattenAttribute.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Utils.Expressions.CacheSubFlattenAttribute.CacheSubFlattenAttribute
+  fullName.vb: Utils.Expressions.CacheSubFlattenAttribute.New
+  nameWithType: CacheSubFlattenAttribute.CacheSubFlattenAttribute
+  nameWithType.vb: CacheSubFlattenAttribute.New
+- uid: Utils.Expressions.CacheSubFlattenAttribute.Operation
+  name: Operation
+  href: api/Utils.Expressions.CacheSubFlattenAttribute.html#Utils_Expressions_CacheSubFlattenAttribute_Operation
+  commentId: P:Utils.Expressions.CacheSubFlattenAttribute.Operation
+  fullName: Utils.Expressions.CacheSubFlattenAttribute.Operation
+  nameWithType: CacheSubFlattenAttribute.Operation
+- uid: Utils.Expressions.CacheSubFlattenAttribute.Operation*
+  name: Operation
+  href: api/Utils.Expressions.CacheSubFlattenAttribute.html#Utils_Expressions_CacheSubFlattenAttribute_Operation_
+  commentId: Overload:Utils.Expressions.CacheSubFlattenAttribute.Operation
+  isSpec: "True"
+  fullName: Utils.Expressions.CacheSubFlattenAttribute.Operation
+  nameWithType: CacheSubFlattenAttribute.Operation
 - uid: Utils.Expressions.CompileException
   name: CompileException
   href: api/Utils.Expressions.CompileException.html
