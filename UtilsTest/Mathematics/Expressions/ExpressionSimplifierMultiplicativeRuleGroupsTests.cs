@@ -194,6 +194,66 @@ public class ExpressionSimplifierMultiplicativeRuleGroupsTests
         Assert.AreEqual(Text(WithoutGroups(() => new DerivedSimplifier().Simplify(source))), Text(derived.Simplify(source)));
     }
 
+    /// <summary>A custom parameter signature: a preselection holding a rule constrained by it is incomplete.</summary>
+    [AttributeUsage(AttributeTargets.Parameter)]
+    private sealed class AnyCallAttribute : ExpressionSignatureAttribute
+    {
+        /// <summary>Initializes the attribute on calls.</summary>
+        public AnyCallAttribute()
+            : base(ExpressionType.Call)
+        {
+        }
+    }
+
+    /// <summary>A simplifier derived with a multiplicative flatten group of its own and a rule constrained by a custom attribute.</summary>
+    private sealed class DerivedGroupSimplifier : ExpressionSimplifier
+    {
+        /// <summary>The number of chains its flatten rule received.</summary>
+        public int Chains;
+
+        /// <summary>The derived multiplicative flatten rule, which declines.</summary>
+        /// <param name="source">The root.</param>
+        /// <param name="terms">The terms.</param>
+        /// <returns><see langword="null"/>.</returns>
+        [Flatten(ExpressionType.Multiply, ExpressionType.Divide)]
+        private Expression? Products(Expression source, FlattenedTerm[] terms)
+        {
+            Chains++;
+            return null;
+        }
+
+        /// <summary>A rule constrained by a custom attribute.</summary>
+        /// <param name="e">The node.</param>
+        /// <param name="left">A call.</param>
+        /// <param name="right">A call.</param>
+        /// <returns><see langword="null"/>.</returns>
+        [ExpressionSignature(ExpressionType.Multiply)]
+        private Expression? Custom(BinaryExpression e, [AnyCall] MethodCallExpression left, MethodCallExpression right) => null;
+    }
+
+    /// <summary>
+    /// G6 of the review, the premises of its equivalence: the raw-call admission (<c>AdmitsRawCalls</c>) is read only by the multiplicative
+    /// admission, which only the exact type <see cref="ExpressionSimplifier"/> reaches (its plan is complete: <see cref="Inventory_ClassifiesEveryMultiplicativeRule"/>).
+    /// A derived simplifier declaring a multiplicative group and an unselectable rule has an incomplete preselection, never reaches that
+    /// admission (the engine's default one decides) and never pairs a factor; so the completeness test of <c>AdmitsRawCalls</c> cannot
+    /// decide anything (a mutant removing it is equivalent), while the one of <c>ApplyPairRules</c> is kept for the finishing paths.
+    /// </summary>
+    [TestMethod]
+    public void IncompletePreselections_NeverReachTheMultiplicativeAdmission()
+    {
+        var derived = new DerivedGroupSimplifier();
+        ExpressionTransformer.FlattenPairRules rules = derived.FlattenPairRulesOf(Mul(X, Y))!;
+        Assert.IsNotNull(rules);
+        Assert.IsFalse(rules.IsComplete);
+
+        // The derived type's own chains go to its own rule through the engine's admission, whatever the switch of the mission (the
+        // counters of the operation would also count the comparer's simplifications, which use the exact built-in type).
+        Expression source = Div(Mul(Mul(A, Sin(X)), B), Cos(X));
+        string expected = Text(WithoutGroups(() => new DerivedGroupSimplifier().Simplify(source)));
+        Assert.AreEqual(expected, Text(derived.Simplify(source)));
+        Assert.IsTrue(derived.Chains > 0, "the derived flatten rule receives its chains through the engine's admission");
+    }
+
     /// <summary>A simplifier derived without rules of its own.</summary>
     private sealed class DerivedSimplifier : ExpressionSimplifier
     {
