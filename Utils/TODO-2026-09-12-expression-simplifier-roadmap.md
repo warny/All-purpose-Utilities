@@ -1,4 +1,4 @@
-﻿# Expression simplifier roadmap
+# Expression simplifier roadmap
 
 ## Status reconciliation — 2026-11-17
 
@@ -5327,8 +5327,7 @@ integrated code". Base `master` `c509bdf6` (after PR #706); branch `fix/expressi
   Fixed before this branch: S5A-01, S5A-03, S5A-08 and S5A-12 (now polynomial and linear), S5A-13, S5A-14, S5A-15;
   original reproducers fixed with a documented residue: S5A-05, S5A-06 (75 cycles: 49 free-parameter ties, 26 bound cycles
   all holding non-finite constants or call terms), S5A-09 (additive half). Still exponential, documented: z//k (L-6,
-  opaque carrier refused by the linear admission) and o/
- (L-7, user calls).
+  opaque carrier refused by the linear admission) and o/ (L-7, user calls).
 - Fixed here: **S5A-02** (`double.Round` overloads with an `int` or `MidpointRounding` parameter no longer throw; exact method
   identity kept). Pinned here: **S5A-11** (the 76-rule plan order and the priorities that decide a result, run by the Ubuntu
   and Debug CI jobs); **S5A-04** characterized in every lazy context and policy.
@@ -5734,4 +5733,3 @@ group from their declarations (selective, generic, unselectable) and offers the 
 of atomic factors that fit both slots, with their orientation and multiplicity; the generic ones are covered by the normal form.
 L-16 family C at 12 factors: 16,400 → 3 transformation visits, linear up to 1,024 leaves, first and second call. Open: L-16b (a
 fractional or symbolic power next to the call keeps the levels), L-20 (P15 refuses the `Math.Pow` power: owner decision), L-21.
-
