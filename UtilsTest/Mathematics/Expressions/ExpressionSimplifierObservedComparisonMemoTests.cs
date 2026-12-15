@@ -122,6 +122,22 @@ public class ExpressionSimplifierObservedComparisonMemoTests
         return accumulator;
     }
 
+    /// <summary>Runs <paramref name="measure"/> with the multiplicative rule groups of mission FLATTEN-MULT-GROUPS switched off.</summary>
+    /// <param name="measure">The measure.</param>
+    /// <returns>Its value.</returns>
+    private static int WithoutCallGroups(Func<int> measure)
+    {
+        ExpressionSimplifier.MultiplicativeCallGroupsDisabled = true;
+        try
+        {
+            return measure();
+        }
+        finally
+        {
+            ExpressionSimplifier.MultiplicativeCallGroupsDisabled = false;
+        }
+    }
+
     /// <summary>Counts the comparer simplifications of one public simplification, through the diagnostic capture.</summary>
     /// <param name="source">The expression to simplify.</param>
     /// <returns>The number of comparer-triggered simplifications.</returns>
@@ -473,9 +489,15 @@ public class ExpressionSimplifierObservedComparisonMemoTests
             Assert.AreEqual(historicalSafe, historicalOpaque);
         });
 
+        // Mission FLATTEN-MULT-GROUPS (§40): under the historical comparison policy the opaque value's user Equals is reachable, so its
+        // product 100 * carrier keeps the level by level treatment (PR #732), while the known-safe control is normalized at once. The
+        // opaque chain costs exactly what its control costs on the engine it gets (the treatment switched off), and the treatment never
+        // adds comparer work to the control.
         int opaque = CountComparerSimplifications(TailSortedChain(n, new CountingConstant()), historical: true);
-        int safe = HistoricalSignConvention.Run(() => CountComparerSimplifications(TailSortedChain(n, "safe")));
+        int safe = HistoricalSignConvention.Run(() => WithoutCallGroups(() => CountComparerSimplifications(TailSortedChain(n, "safe"))));
         Assert.AreEqual(safe, opaque);
+        int safeWithGroups = HistoricalSignConvention.Run(() => CountComparerSimplifications(TailSortedChain(n, "safe")));
+        Assert.IsTrue(safeWithGroups <= safe, "the multiplicative rule groups do not add comparer work to the control");
         int dualSafe = CountComparerSimplifications(TailSortedChain(n, "safe"));
         Assert.IsTrue(dualSafe <= safe, "the convention does not add comparer work to the control");
 
