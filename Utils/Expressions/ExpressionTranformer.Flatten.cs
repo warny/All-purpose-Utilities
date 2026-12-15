@@ -52,7 +52,7 @@ public abstract partial class ExpressionTransformer
     /// A binary operator belongs to at most one group, so a chain is extracted once whatever the number of rules that receive
     /// it. Immutable once the plan is built.
     /// </summary>
-    private sealed class FlattenGroup
+    private sealed partial class FlattenGroup
     {
         /// <summary>
         /// The signature rules the group covers, per declared operator (see <see cref="CandidatesOf"/>); attached once by
