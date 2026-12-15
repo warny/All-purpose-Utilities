@@ -131,7 +131,9 @@ public partial class ExpressionSimplifier
         var candidates = new List<PairCandidate>();
         for (int i = 0; i < atomics.Count; i++)
         {
-            if (cancels)
+            // A special constant is never netted: 0 / 0 is NaN, not 1 (gen#1362, found by the campaign); FinishSpecialProduct folds
+            // every occurrence of it.
+            if (cancels && atomics[i].Factor is not ConstantExpression)
             {
                 (long up, long down) = Net(atomics[i].Up, atomics[i].Down, cancels: true);
                 atomics[i] = (atomics[i].Factor, up, down);

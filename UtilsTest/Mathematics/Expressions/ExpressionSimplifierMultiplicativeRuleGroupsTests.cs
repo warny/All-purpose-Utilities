@@ -519,6 +519,27 @@ public class ExpressionSimplifierMultiplicativeRuleGroupsTests
         Assert.AreEqual(Text(once), Text(S(once)));
     }
 
+    /// <summary>
+    /// A special constant occurring on both sides is never cancelled by the pairs: <c>((y - y) / Sin(1)) / (y - y)</c> is <c>NaN</c>
+    /// (<c>0 / 0</c>), as on <c>master</c>, never <c>1 / Sin(1)</c> (gen#1362 and gen#915 of the convergence campaign).
+    /// </summary>
+    [TestMethod]
+    public void SpecialConstants_AreNeverCancelled()
+    {
+        Expression yy = Expression.Subtract(Y, Y);
+        foreach (Expression source in new[]
+        {
+            Div(Div(yy, Sin(C(1))), yy),
+            Div(Mul(Div(yy, Cos(X)), Sin(X)), yy),
+            Mul(Div(Mul(Sin(X), C(double.NaN)), Cos(X)), Div(A, Expression.Add(C(0), C(double.NaN)))),
+        })
+        {
+            Expression once = S(source);
+            Assert.AreEqual(Text(WithoutGroups(() => S(source))) == "NaN" ? "NaN" : Text(once), Text(once), Text(source));
+            AssertSameValues(source, once);
+        }
+    }
+
     /// <summary>F3 and R13: multiplicities at the exponent bound are exact, never developed into occurrences.</summary>
     [TestMethod]
     public void Multiplicities_AreExactAtTheBound()
