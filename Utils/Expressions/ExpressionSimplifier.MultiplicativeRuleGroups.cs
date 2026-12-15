@@ -121,7 +121,9 @@ public partial class ExpressionSimplifier
     private bool ApplyPairRules(Expression root, MultiplicativeNormalForm form)
     {
         List<(Expression Factor, long Up, long Down)> atomics = form.Atomics;
-        if (t_multiplicativeCallGroupsDisabled || atomics.Count < 2 || form.HoldsSpecialConstant) return false;
+        // A special atomic constant (an operand prepared into a zero, an infinity or a NaN) fits no narrowed slot and stays as it is; the
+        // pairs of the other factors are applied before FinishSpecialProduct folds it, as the next call would apply them.
+        if (t_multiplicativeCallGroupsDisabled || atomics.Count < 2) return false;
         if (FlattenPairRulesOf(root) is not { IsComplete: true, HasSelectiveRules: true } rules) return false;
 
         FlattenAdmissionStatistics? statistics = t_admissionStatistics;

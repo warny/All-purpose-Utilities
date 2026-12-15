@@ -497,12 +497,26 @@ public class ExpressionSimplifierMultiplicativeRuleGroupsTests
             Div(Mul(Mul(Sin(X), C(double.NaN)), A), Cos(X)),
             Div(Mul(Mul(Sin(X), C(double.PositiveInfinity)), A), Cos(X)),
             Div(Mul(Sin(Expression.Subtract(X, X)), A), Cos(X)),
+            Div(Mul(Sin(X), Expression.Add(C(1e308), C(1e308))), Cos(X)),
+            Div(Mul(Mul(Sin(X), Expression.Add(A, Expression.Negate(A))), B), Cos(X)),
         })
         {
             Expression once = S(source);
             Assert.AreEqual(Text(once), Text(S(once)), Text(source));
             AssertSameValues(source, once);
         }
+    }
+
+    /// <summary>
+    /// A factor prepared into a special constant (here an infinity) is folded by the special-product finishing; the pairs of the other
+    /// factors are applied in the same call (a guard that skipped them left <c>Infinity * (Sin(x) / Cos(x))</c> to the next call).
+    /// </summary>
+    [TestMethod]
+    public void SpecialConstants_DoNotBlockThePairs()
+    {
+        Expression once = S(Div(Mul(Sin(X), Expression.Add(C(1e308), C(1e308))), Cos(X)));
+        StringAssert.Contains(Text(once), "Double.Tan(x)");
+        Assert.AreEqual(Text(once), Text(S(once)));
     }
 
     /// <summary>F3 and R13: multiplicities at the exponent bound are exact, never developed into occurrences.</summary>
