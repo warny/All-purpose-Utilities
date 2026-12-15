@@ -8490,3 +8490,73 @@ so the counts below compare the same set.
 | Cache on against off (first results, categories) | — | 0 difference | 0 difference |
 
 Tests: Unit 15,527, Security 568, Functional 383, Debug build: all pass.
+
+### 39.8 Bounded admission of coefficients holding constant calls (R16, mission FLATTEN-SUBCACHE-FINAL-R16)
+
+From `cc55c337`. Scope: the admission introduced for gen#402 (§39.4) only; the K contract, gen#3666 and L-16 are unchanged.
+
+**Defect confirmed.** `HasFewTermsWithConstantCalls` ran when the K walk (`HasFewCoefficientTerms`) refused a coefficient of added
+terms, and collected every additive term of both coefficients into a list (`CollectAdditiveTerms`) before checking the bound of
+`FinishedCoefficientTerms` (16). On `x * (p0 + … + p(n-1) + Cos(0.5)) + x * Cos(0.5)` it put `n + 2` terms in a list to refuse it,
+whatever the shape (left, right, balanced): 18 terms at `n = 16`, 402 at `n = 400`. The walk counted the stack only, no structural
+work.
+
+**Audit.**
+- The coefficient admission is reached only under the `added` guard of `CanonicalizeFactoredCoefficient`: no subtraction, no negation
+  and fewer than two constants along the additive spine. That guard (`HasAdditiveNegation`, on `master` as well) walks the whole spine of
+  both coefficients (`2n` nodes above), uncharged: a historical linear walk, outside the scope of this mission, recorded as L-19.
+- Both admissions take the same terms (the leaves under ordinary additions); under the guard every term is added. The K walk already
+  stops at the bound, at the first refused term and at `CoefficientWalkNodes` (32) visits, on an inline stack, without allocating: the
+  constant-call admission differs only by its admitted leaves.
+- A shared DAG does not reach the admission widened through the public engine: its identical operands are merged by the preparation
+  (`s + s` gives `2 * s`) and a deep one is refused by the node limit of the default budgets (from depth 20 in the tests).
+
+**Strategy: one walk, two policies.** The K walk takes a parameter `admitsConstantCalls`; a leaf that is not an atomic term is admitted
+under that policy when it is an inert call of constant arguments (`IsConstantCallTerm`: the arguments are read before the effect
+analysis, so a call refused on them costs no analysis). The historical overloads call it with `false`. `HasFewTermsWithConstantCalls` is
+removed, and `CanonicalizeFactoredCoefficient` makes one call, whose `hasConstantCalls` output selects the monomial canonicalization of
+gen#402, the common-factor search never running there (diff#3627 kept).
+
+**Stop conditions.** One term count and one visit count for both coefficients: the walk returns `false` at the first term past 16 (the
+two coefficients together), at the first term neither atomic nor admitted, at its 33rd visit and when its stack would overflow. An
+admitted coefficient of at most 16 terms holds at most 30 nodes, within the cap: the decisions are those of the collection.
+
+**Resources.** At most 32 visits per factoring, every occurrence of a shared node counted, an inline stack, no allocation, no recursion:
+like the historical walk, a constant per factoring, not charged to the budgets (charging it would change the historical walk's
+accounting for no bound it lacks). Counters added for the audits: `CoefficientAdmissions`, `CoefficientAdmissionVisits`,
+`CoefficientAdmitted`, `CoefficientConstantCallAdmissions`.
+
+**Tests** (`ExpressionSimplifierCoefficientAdmissionTests`, 26): 15, 16 and 17 terms on every split and three shapes; refusals of
+17 to 100,000 terms in a constant number of visits; the shared bound (`15 + 1` admitted, `16 + 1`, `1 + 16` refused, `8 + 8` admitted,
+`9 + 8` refused); a refused term (call of a parameter, user call, negation, subtraction, custom addition, product holding a sum or a
+call) at the start, the middle and the end, stopping at exactly the visits leading to it; a DAG of depth 1 to 1,000; 3,000 random
+coefficients against the former collection as an oracle; and, through the public engine, a refusal in 32 admission visits at `n = 15`,
+16, 50 and 400 (30 visits when admitted at 16 terms), the shared bound, no user call made by the simplification and the same number of
+user calls in the result, a call of a parameter refused after 3 visits. gen#402, nested#2586, nested#2763 and diff#3627 unchanged.
+
+**Mutations.** The 33 of §39.6 are detected (F6 adapted to the shared walk), and the six R16 mutants: no early stop on the bound (the
+whole coefficient walked, same decisions), the bound per coefficient, no immediate stop on a refused term (same decisions, more
+visits), the inertness guard bypassed, the constant arguments not required, the visit cap removed: **39/39**.
+
+**Campaigns.** 70,985 cases (the 70,980 of §39.7 and 5 of the new family `r16coef`, all stable at once): on the common cases the first
+results and categories are those of `cc55c337` (0 difference), not stable after one call 50 / 50, the only new case against `master`
+gen#3666, 0 cycle, the four `NaN` configurations and the permissive policy alike, cache on against off 0 difference, `effects`
+3,999 same / 1 `VALUE`, `comparer` 0 violation, `terminate` 66,270 normal.
+
+**Cost** (`measure`, `cc55c337` / R16, results identical everywhere):
+
+| Family | n | Transformation visits | Bytes per operation |
+|---|---:|---:|---:|
+| `r16coef` | 16 | 49 / 49 | 76,888 / 75,800 |
+| `r16coef` | 50 | 117 / 117 | 189,952 / 187,816 |
+| `r16coef` | 400 | 817 / 817 | 1,305,224 / 1,288,680 |
+| `p3grow` | 16 | 10,048 / 10,048 | 25,227,792 / 25,192,692 |
+| `p3call` | 16 | 64,728 / 64,728 | 95,380,826 / 95,128,537 |
+| `scfactneg` | 64 | 17,751 / 17,751 | 20,083,093 / 20,083,093 |
+| `dualquot` | 64 | 85,603 / 85,603 | 851,009,029 / 851,009,061 |
+| `dualfactored` | 64 | 150,276 / 150,276 | 185,565,731 / 185,566,352 |
+| `gffactors`, `gfpow`, `scneg`, `scalt` | 64 | identical | identical |
+
+`p3grow` and `p3call` at 64 are refused by the structural work limit in both engines. The durations stay within the noise of the
+machine (`r16coef` 400: 6.3 / 6.5 ms). The saving is the collected list, a few kilobytes; the admission work no longer depends on the
+size of the refused coefficient, the remaining linear cost being the historical guard (L-19).

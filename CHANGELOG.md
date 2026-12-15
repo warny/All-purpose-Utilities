@@ -14,6 +14,9 @@ All notable changes to this project will be documented in this file.
   of constant arguments, take one call instead of two.
 - The memo of factoring analyses and the opaque annotations of the sub-flatten cache are removed (no consumer); the extraction cache is
   unchanged. `docs/expressions/SimplifierFlatten.md` §39.
+- The admission of a factored coefficient holding calls of constant arguments no longer collects every term of a long coefficient to
+  refuse it: it shares the bounded walk of the other coefficient admissions (at most 32 nodes, the 16-term bound counted over both
+  coefficients, a stop at the first refused term); same decisions (R16, §39.8).
 
 ### Added — `omy.Utils` (`ExpressionTransformer` sub-flatten cache, mission FLATTEN-SUBCACHE)
 - `CacheSubFlattenAttribute`: a `[Flatten]` rule may declare, by its direct operation, a flatten group whose extractions it wants kept
