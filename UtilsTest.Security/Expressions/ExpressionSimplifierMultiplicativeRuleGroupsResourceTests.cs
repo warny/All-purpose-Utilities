@@ -233,13 +233,15 @@ public class ExpressionSimplifierMultiplicativeRuleGroupsResourceTests
         Assert.AreEqual(0, Measure(Calls(SinMethod, "y", n)).PairExaminations);
 
         // Each examination is charged: against a product of the same shape whose calls fit no slot (square roots: no candidate, no
-        // examination), the smallest structural budget grows by at least the examinations.
+        // examination), the smallest structural budget grows by at least the examinations and the partner entries read.
         if (n == 100)
         {
             MethodInfo sqrt = typeof(double).GetMethod(nameof(double.Sqrt), [typeof(double)])!;
             Expression control = Expression.Multiply(Calls(sqrt, "y", n), Calls(sqrt, "w", n));
             Assert.AreEqual(0, Measure(control).PairExaminations);
-            Assert.IsTrue(MinimalStructuralBudget(product) - MinimalStructuralBudget(control) >= statistics.PairExaminations, "examinations are charged");
+            // The partners collected are charged as well: the difference covers both.
+            Assert.IsTrue(statistics.PairPartnerVisits > 0);
+            Assert.IsTrue(MinimalStructuralBudget(product) - MinimalStructuralBudget(control) >= statistics.PairExaminations + statistics.PairPartnerVisits, "examinations are charged");
         }
     }
 

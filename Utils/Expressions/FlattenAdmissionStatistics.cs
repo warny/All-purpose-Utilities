@@ -278,6 +278,9 @@ internal sealed class FlattenAdmissionStatistics
     /// <summary>Mission FLATTEN-MULT-GROUPS: the pairs of candidates examined (their fits intersected), each charged one structural visit.</summary>
     public long PairExaminations;
 
+    /// <summary>Review of #741 (R4): the entries of the partner lists read to find the candidates sharing a rule, each charged one structural visit.</summary>
+    public long PairPartnerVisits;
+
     /// <summary>Mission FLATTEN-MULT-GROUPS: the pairs dispatched to the rules that fit both of their factors.</summary>
     public long PairAttempts;
 

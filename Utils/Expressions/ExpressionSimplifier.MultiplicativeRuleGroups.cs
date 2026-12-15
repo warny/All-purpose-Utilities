@@ -29,12 +29,16 @@ namespace Utils.Mathematics.Expressions;
 /// </remarks>
 public partial class ExpressionSimplifier
 {
-    /// <summary>The largest number of pairs dispatched to the selective rules for one normal form; past it the factors stay apart.</summary>
+    /// <summary>
+    /// The largest number of dispatches of pairs (one per compatible orientation) to the selective rules for one normal form, a strict bound
+    /// checked before each dispatch: a group whose initial pairs need more gets none, the factors added by results stop at it.
+    /// </summary>
     internal const int MultiplicativePairMaxAttempts = 256;
 
     /// <summary>
-    /// The largest number of pairs of candidates examined (their fits intersected) for one normal form, each charged one structural
-    /// visit; past it the factors stay apart. Reached only by more than 362 candidates (atomic factors fitting a slot of a selective rule).
+    /// The largest number of pairs of candidates examined (candidates sharing a rule, their orientations checked) for one normal form, each
+    /// charged one structural visit, a strict bound checked before each examination: past it in the first pass the group gets no pair, in
+    /// the offer of the results' factors the search stops. Reached only by more than 256 candidates sharing a rule two by two.
     /// </summary>
     internal const int MultiplicativePairMaxExaminations = 1 << 16;
 
@@ -108,14 +112,21 @@ public partial class ExpressionSimplifier
     /// </para>
     /// <para>
     /// <b>Progress.</b> A result is kept only when it is admissible (a normal form of its own: parameters, admitted constants and inert
-    /// atomic factors) and holds fewer atomic occurrences than the two it consumes, so the total atomic multiplicity strictly decreases at
-    /// each application and the loop ends; at most <see cref="MultiplicativePairMaxAttempts"/> pairs are dispatched and
-    /// <see cref="MultiplicativePairMaxExaminations"/> examined, each examination charged one structural visit. A pair is offered once:
-    /// when the later of its factors is examined.
+    /// atomic factors) and holds fewer atomic occurrences than the two it consumes (<see cref="PairResultMakesProgress"/>), so the total
+    /// atomic multiplicity strictly decreases at each application and the applications end.
+    /// </para>
+    /// <para>
+    /// <b>Bounds (review of #741, R1 and R3).</b> A first pass examines the pairs of the initial candidates (only those sharing a rule, R4)
+    /// and counts the dispatches they need, dispatching nothing; a group needing more than <see cref="MultiplicativePairMaxAttempts"/>
+    /// dispatches, or more than <see cref="MultiplicativePairMaxExaminations"/> examinations, gets no pair at all, whatever the order of
+    /// its factors, so its result does not depend on the association and the next call leaves it as it is. Otherwise every pending pair
+    /// is dispatched, then the factors the results add are offered with both bounds checked before every examination and every dispatch:
+    /// an interruption there keeps the transformations made and every factor not consumed. Each examination is charged one structural
+    /// visit. A fit that could not be decided without user code excludes the factor (R2).
     /// </para>
     /// <para>
     /// <b>Order.</b> Deterministic: factors in the order of the form (source order, then the results in the order they were produced),
-    /// each against the earlier ones in that order, the rules in plan order (the dispatch's own).
+    /// each against the earlier ones that share a rule with it, in increasing order, the rules in plan order (the dispatch's own).
     /// </para>
     /// </remarks>
     private bool ApplyPairRules(Expression root, MultiplicativeNormalForm form)
@@ -147,7 +158,7 @@ public partial class ExpressionSimplifier
         // R4 (review of #741): the candidates are indexed by the slots they fit, so a candidate is examined only against the earlier ones
         // that share a rule with it (a sine is never examined against a sine). The partners of the later factor, for each operator:
         // Multiply(earlier, later) for two factors of one orientation, Divide(earlier, later) and Divide(later, earlier) otherwise.
-        var index = new PairIndex(rules);
+        var index = new PairIndex(rules, statistics);
         var partners = new List<int>();
         var pending = new List<(int Earlier, int Later)>();
         int initial = candidates.Count, attempts = 0, examinations = 0, potential = 0;
@@ -335,10 +346,15 @@ public partial class ExpressionSimplifier
         /// <summary>The current mark.</summary>
         private int _mark;
 
+        /// <summary>The opt-in counters, or <see langword="null"/>.</summary>
+        private readonly FlattenAdmissionStatistics? _statistics;
+
         /// <summary>Initializes an empty index for the rules of a group.</summary>
         /// <param name="rules">The preselection of the group.</param>
-        public PairIndex(ExpressionTransformer.FlattenPairRules rules)
+        /// <param name="statistics">The opt-in counters, or <see langword="null"/>.</param>
+        public PairIndex(ExpressionTransformer.FlattenPairRules rules, FlattenAdmissionStatistics? statistics)
         {
+            _statistics = statistics;
             _directLeft = new List<int>?[rules.SelectiveDirect.Length];
             _inverseLeft = new List<int>?[rules.SelectiveInverse.Length];
             _inverseRight = new List<int>?[rules.SelectiveInverse.Length];
@@ -397,6 +413,7 @@ public partial class ExpressionSimplifier
                 foreach (int position in list)
                 {
                     ExpressionResourceBudget.ConsumeStructuralVisit();
+                    if (_statistics is not null) _statistics.PairPartnerVisits++;
                     if (_marks[position] == _mark) continue;
                     _marks[position] = _mark;
                     partners.Add(position);
