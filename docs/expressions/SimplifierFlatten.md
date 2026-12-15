@@ -1,4 +1,4 @@
-﻿# Flatten rule of `ExpressionSimplifier` (PR B)
+# Flatten rule of `ExpressionSimplifier` (PR B)
 
 Status: first n-ary treatment of the simplifier, restricted to the *linear additive chains*; §11 describes the shared metadata of mission C3a, §12 the term analysis and the spine chains of mission C3b, §13 the global factoring of mission C3c, §14 the stabilization of mission C3d, §15 the trigonometric rule and the linear quotient chains, §16 the grouped quotient chains, §24 the resource bounds of multiplicative DAGs, §25 the audit of the partial sign normalization, §26 the consistency of the finalization and orientation of factorings (K/N/F), §37 the global multiplicative normalization (mission
 FLATTEN-MULT-GLOBAL: the second flatten group, `[Flatten(Multiply, Divide)]`). Built on the infrastructure of

@@ -1,4 +1,4 @@
-﻿# S5 deep audit — `ExpressionSimplifier` (2026-11-04)
+# S5 deep audit — `ExpressionSimplifier` (2026-11-04)
 
 ## Finding disposition update — 2026-11-17
 
