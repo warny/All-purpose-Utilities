@@ -92,6 +92,38 @@ public class ExpressionSimplifierMultiplicativeRuleGroupsResourceTests
         Assert.AreEqual(Math.Min(pairs, ExpressionSimplifier.MultiplicativePairMaxExaminations), statistics.PairExaminations);
         Assert.AreEqual(0, statistics.PairAttempts);
         Assert.AreEqual(pairs > ExpressionSimplifier.MultiplicativePairMaxExaminations ? 1 : 0, statistics.PairBoundReached);
+
+        // Each examination is charged: against a product of the same shape whose calls fit no slot (square roots: no candidate, no
+        // examination), the smallest structural budget grows by at least the examinations.
+        if (n == 100)
+        {
+            Expression control = Enumerable.Range(0, n).Select(i => (Expression)Expression.Call(typeof(double).GetMethod(nameof(double.Sqrt), [typeof(double)])!, Expression.Parameter(typeof(double), "y" + i))).Aggregate(Expression.Multiply);
+            Assert.AreEqual(0, Measure(control).PairExaminations);
+            Assert.IsTrue(MinimalStructuralBudget(product) - MinimalStructuralBudget(control) >= statistics.PairExaminations, "examinations are charged");
+        }
+    }
+
+    /// <summary>The smallest structural budget one simplification of <paramref name="source"/> fits in (bisection).</summary>
+    /// <param name="source">The source.</param>
+    /// <returns>The budget.</returns>
+    private static long MinimalStructuralBudget(Expression source)
+    {
+        long low = 1, high = 1 << 22;
+        while (low < high)
+        {
+            long middle = (low + high) / 2;
+            try
+            {
+                new ExpressionSimplifier(ExpressionResourceLimits.Default with { MaxStructuralVisits = middle }).Simplify(source);
+                high = middle;
+            }
+            catch (ExpressionResourceLimitException)
+            {
+                low = middle + 1;
+            }
+        }
+
+        return low;
     }
 
     /// <summary>The L-16 family of 600 levels ends with a result in linear work on a 256 KiB stack, and its second call too.</summary>
