@@ -34,6 +34,9 @@ internal static class Profile
     /// <summary>The internal <c>ExpressionSimplifier.AdmissionStatistics</c>.</summary>
     private static readonly PropertyInfo? AdmissionProperty = typeof(ExpressionSimplifier).GetProperty("AdmissionStatistics", BindingFlags.NonPublic | BindingFlags.Static);
 
+    /// <summary>The internal <c>ExpressionTransformer.CacheStatistics</c> (mission FLATTEN-SUBCACHE: generic extractions and sub-flatten cache).</summary>
+    private static readonly PropertyInfo? CacheProperty = typeof(Utils.Expressions.ExpressionTransformer).GetProperty("CacheStatistics", BindingFlags.NonPublic | BindingFlags.Static);
+
     /// <summary>Profiles family <paramref name="family"/> at size <paramref name="n"/>.</summary>
     /// <param name="family">The family.</param>
     /// <param name="n">The size.</param>
@@ -76,6 +79,7 @@ internal static class Profile
         Simplification.Run(tree, limits, tracer, ExpressionTraceDetail.Detailed);
         Dictionary<string, long> metadata = Collect(MetadataProperty, () => Simplification.Run(tree, limits));
         Dictionary<string, long> admission = Collect(AdmissionProperty, () => Simplification.Run(tree, limits));
+        Dictionary<string, long> cache = Collect(CacheProperty, () => Simplification.Run(tree, limits));
         (int comparerEvents, int comparerMaxDepth, SortedDictionary<int, int> histogram) = EngineInternals.Capture(() => Simplification.Run(tree, limits));
 
         // The second call (mission M4): its cost is what a caller pays to reach the fixed point after the first one.
@@ -96,7 +100,7 @@ internal static class Profile
             applied = tracer.Applied.OrderByDescending(p => p.Value).ToDictionary(p => p.Key, p => p.Value),
             candidates = tracer.Candidates.OrderByDescending(p => p.Value).ToDictionary(p => p.Key, p => p.Value),
             declined = tracer.Declined.OrderByDescending(p => p.Value).ToDictionary(p => p.Key, p => p.Value),
-            metadata, admission,
+            metadata, admission, cache,
             comparerEvents, comparerMaxDepth, comparerDepthHistogram = histogram,
             inputNodes = AuditText.Count(tree), outputNodes = AuditText.Count(result), outputDepth = Depth(result),
             result = AuditText.Format(result),

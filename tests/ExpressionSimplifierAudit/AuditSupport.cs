@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -525,6 +525,7 @@ internal static class Worker
                 NegatedProductVariantSwitch.Apply();
                 OppositeCoefficientVariantSwitch.Apply();
                 FactoredCoefficientVariantSwitch.Apply();
+                AuditSwitches.Apply();
                 code = body();
             }
             catch (Exception exception)
@@ -1057,5 +1058,31 @@ internal static class FactoredCoefficientVariantSwitch
         PropertyInfo? selector = type.GetProperty("FactoredCoefficientExtractionVariant", BindingFlags.NonPublic | BindingFlags.Static);
         return "SIGN-P3 requested " + (Name ?? "(none)") + ", effective FactoredCoefficientExtractionDisabled=" + (disabled?.GetValue(null) ?? "absent")
             + " FactoredCoefficientExtractionVariant=" + (selector?.GetValue(null) ?? "absent");
+    }
+}
+
+/// <summary>
+/// Mission FLATTEN-SUBCACHE: <c>S5_SWITCHES</c> lists, comma-separated, internal static <see cref="bool"/> switches of
+/// <c>ExpressionSimplifier</c> or <c>ExpressionTransformer</c> set to <see langword="true"/> on the worker thread of every campaign
+/// (<c>SubFlattenCacheDisabled</c> compares the engine without its sub-flatten cache, for example). An unknown name fails the run.
+/// </summary>
+internal static class AuditSwitches
+{
+    /// <summary>The requested switches.</summary>
+    public static readonly string[] Names = Environment.GetEnvironmentVariable("S5_SWITCHES") is { Length: > 0 } text
+        ? text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : [];
+
+    /// <summary>Sets every requested switch on the current thread and reads it back.</summary>
+    /// <exception cref="InvalidOperationException">A switch does not exist on this checkout or does not read back.</exception>
+    public static void Apply()
+    {
+        foreach (string name in Names)
+        {
+            PropertyInfo? property = typeof(Utils.Mathematics.Expressions.ExpressionSimplifier).GetProperty(name, BindingFlags.NonPublic | BindingFlags.Static)
+                ?? typeof(Utils.Expressions.ExpressionTransformer).GetProperty(name, BindingFlags.NonPublic | BindingFlags.Static);
+            if (property is null || property.PropertyType != typeof(bool)) throw new InvalidOperationException("S5_SWITCHES names " + name + ", which this checkout does not have.");
+            property.SetValue(null, true);
+            if (!Equals(property.GetValue(null), true)) throw new InvalidOperationException("S5_SWITCHES: " + name + " does not read back.");
+        }
     }
 }

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using Utils.Expressions;
@@ -136,9 +136,37 @@ public partial class ExpressionSimplifier
     /// <param name="hasProducts">Receives whether a term is a product or a quotient.</param>
     /// <returns><see langword="true"/> when the coefficient holds at most <see cref="FinishedCoefficientTerms"/> atomic terms.</returns>
     internal static bool HasFewCoefficientTerms(Expression left, Expression right, out int visited, out bool hasProducts)
+        => HasFewCoefficientTerms(left, right, false, out visited, out hasProducts, out _);
+
+    /// <summary>
+    /// The bounded walk of the coefficient admissions (K, and the constant calls of gen#402): one walk, its term count and its visit cap
+    /// shared by both coefficients, stopping at the first term past <see cref="FinishedCoefficientTerms"/>, at the first term refused,
+    /// and at <see cref="CoefficientWalkNodes"/> nodes (R16, mission FLATTEN-SUBCACHE-FINAL-R16).
+    /// </summary>
+    /// <param name="left">The left coefficient.</param>
+    /// <param name="right">The right coefficient.</param>
+    /// <param name="admitsConstantCalls">
+    /// Whether a term may also be an inert call whose arguments are all constants (<see cref="IsConstantCallTerm"/>); with
+    /// <see langword="false"/>, the historical K admission.
+    /// </param>
+    /// <param name="visited">Receives the number of nodes visited, never more than <see cref="CoefficientWalkNodes"/>.</param>
+    /// <param name="hasProducts">Receives whether an atomic term is a product or a quotient.</param>
+    /// <param name="hasConstantCalls">Receives whether a term is a constant call.</param>
+    /// <returns><see langword="true"/> when the coefficient holds at most <see cref="FinishedCoefficientTerms"/> admitted terms.</returns>
+    /// <remarks>
+    /// The constant-call admission of gen#402 collected every additive term of both coefficients before checking the bound (R16): a
+    /// coefficient of <c>n</c> terms put <c>n</c> terms in a list to be refused. It now shares this walk: an admitted coefficient of at
+    /// most 16 terms holds at most 30 additions and leaves, within the cap, so the decisions are those of the collection; a refused one
+    /// costs at most <see cref="CoefficientWalkNodes"/> visits, whatever its size or the sharing of its nodes (each occurrence of a
+    /// shared node is one visit). The walk is iterative on an inline stack and allocates nothing; like the historical walk, its work is
+    /// a constant per factoring and is not charged to the budgets. Only node types, runtime reflection objects and, for a call, its
+    /// effect analysis are read.
+    /// </remarks>
+    internal static bool HasFewCoefficientTerms(Expression left, Expression right, bool admitsConstantCalls, out int visited, out bool hasProducts, out bool hasConstantCalls)
     {
         visited = 0;
         hasProducts = false;
+        hasConstantCalls = false;
         var stack = new CoefficientWalkStack();
         int count = 0;
         stack[count++] = right;
@@ -159,11 +187,35 @@ public partial class ExpressionSimplifier
                 continue;
             }
 
-            if (++terms > FinishedCoefficientTerms || !IsAtomicCoefficientTerm(node, AtomicTermDepth)) return false;
-            hasProducts |= node is BinaryExpression;
+            if (++terms > FinishedCoefficientTerms) return false;
+            if (IsAtomicCoefficientTerm(node, AtomicTermDepth))
+            {
+                hasProducts |= node is BinaryExpression;
+                continue;
+            }
+
+            if (!admitsConstantCalls || !IsConstantCallTerm(node)) return false;
+            hasConstantCalls = true;
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Whether a term of a factored coefficient is an inert call whose arguments are all constants (gen#402): a constant the canonical
+    /// order places. The arguments are read before the effect analysis, so a call refused on them costs no analysis.
+    /// </summary>
+    /// <param name="term">A term of the coefficient.</param>
+    /// <returns><see langword="true"/> for such a call.</returns>
+    private static bool IsConstantCallTerm(Expression term)
+    {
+        if (term is not MethodCallExpression call) return false;
+        for (int i = 0; i < call.Arguments.Count; i++)
+        {
+            if (call.Arguments[i] is not ConstantExpression) return false;
+        }
+
+        return IsInertAtomicFactor(call);
     }
 
     /// <summary>The depth of the products and quotients <see cref="IsAtomicCoefficientTerm"/> admits.</summary>

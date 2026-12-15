@@ -126,6 +126,8 @@ public class ExpressionSimplifierStabilityTests
     [TestMethod]
     public void Product_CombinesConstantsAndNegations()
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         AssertStable(Expression.Multiply(Expression.Multiply(X, K(-2)), K(-2)), "(4 * x)");
         AssertStable(Expression.Multiply(Expression.Multiply(X, K(2)), K(0.5)), "x");
         AssertStable(Expression.Multiply(K(-2), Expression.Multiply(X, K(0.5))), "-x");

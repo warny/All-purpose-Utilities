@@ -668,6 +668,22 @@ internal static class ExpressionResourceBudget
         public ExpressionNodeSet? FlattenGroupedRefusals;
 
         /// <summary>
+        /// The multiplicative nodes (<c>Multiply</c>/<c>Divide</c>) whose chain the multiplicative admission of the built-in simplifier
+        /// proved refused during the running operation chain (mission FLATTEN-MULT-GLOBAL,
+        /// <c>ExpressionSimplifier.MultiplicativeFlattenAdmission</c>): the ancestors of a refusing node, whose own walk would meet
+        /// it. The decision is a function of the immutable node alone. Same lifetime as <see cref="FlattenRefusals"/>.
+        /// </summary>
+        public ExpressionNodeSet? FlattenMultiplicativeRefusals;
+
+        /// <summary>
+        /// The raw multiplicative nodes a refused root's admission walk proved admissible (mission FLATTEN-SUBCACHE, L-15): their whole
+        /// subtree was walked without a refusal before the walk met the cause of the root's refusal elsewhere. Inside the refused chain
+        /// such a node is a raw operand, not a product a level rebuilt, so it is admitted with the full bound and normalized at once.
+        /// The decision is a function of the immutable node alone. Same lifetime as <see cref="FlattenRefusals"/>.
+        /// </summary>
+        public ExpressionNodeSet? FlattenMultiplicativeAdmissible;
+
+        /// <summary>
         /// The root of the spine chain the admission of the running operation admitted last, which the flatten rule invoked right
         /// after it on the same root consumes (mission C3b, <c>ExpressionSimplifier.IsSpineChain</c>). It belongs to one public
         /// operation: <see cref="Enter"/> detaches it, so a nested operation neither reads nor consumes its caller's root, and
@@ -698,6 +714,14 @@ internal static class ExpressionResourceBudget
         /// entries and its budget stays exact. Internal walks joining the operation share it.
         /// </summary>
         public ExpressionMetadataTable? SimplificationMetadata;
+
+        /// <summary>
+        /// The sub-flatten cache of the running public operation (mission FLATTEN-SUBCACHE, <c>ExpressionTransformer.SubFlattenCache</c>),
+        /// opaque here, or <see langword="null"/>. Same lifetime as <see cref="SimplificationMetadata"/>: every public operation, nested
+        /// ones included, starts without it (<see cref="Enter"/> detaches it, <see cref="Exit"/> restores it), so an independent nested
+        /// operation never reads its caller's extractions; internal walks joining the operation share it.
+        /// </summary>
+        public object? SubFlattenCache;
 
         /// <summary>The running effect-analysis strategy (<c>ExpressionEffectAnalysis.EffectMode*</c>); restored by the analysis itself.</summary>
         public int EffectMode;
@@ -799,6 +823,7 @@ internal static class ExpressionResourceBudget
                 MaxDepth,
                 MaxNodes,
                 SimplificationMetadata,
+                SubFlattenCache,
                 AdmittedSpineRoot,
                 AdmittedFactorableRoot,
                 AdmittedGroupedQuotientRoot,
@@ -812,6 +837,7 @@ internal static class ExpressionResourceBudget
             // Mission C3a: every public operation, nested ones included, starts with an empty metadata table and never reads
             // the entries of the operation it is nested in (as the comparison memo of S5 P9), so its own budget is exact.
             SimplificationMetadata = null;
+            SubFlattenCache = null;
             AdmittedSpineRoot = null;
             AdmittedFactorableRoot = null;
             AdmittedGroupedQuotientRoot = null;
@@ -872,6 +898,7 @@ internal static class ExpressionResourceBudget
             MaxDepth = scope.MaxDepth;
             MaxNodes = scope.MaxNodes;
             SimplificationMetadata = scope.SimplificationMetadata;
+            SubFlattenCache = scope.SubFlattenCache;
             AdmittedSpineRoot = scope.AdmittedSpineRoot;
             AdmittedFactorableRoot = scope.AdmittedFactorableRoot;
             AdmittedGroupedQuotientRoot = scope.AdmittedGroupedQuotientRoot;
@@ -885,7 +912,10 @@ internal static class ExpressionResourceBudget
                 FlattenAnchoredRefusals = null;
                 FlattenSpineRefusals = null;
                 FlattenGroupedRefusals = null;
+                FlattenMultiplicativeRefusals = null;
+                FlattenMultiplicativeAdmissible = null;
                 SimplificationMetadata = null;
+                SubFlattenCache = null;
                 AdmittedSpineRoot = null;
                 AdmittedFactorableRoot = null;
                 AdmittedGroupedQuotientRoot = null;
@@ -910,6 +940,7 @@ internal static class ExpressionResourceBudget
     /// <param name="MaxDepth">The previous depth limit.</param>
     /// <param name="MaxNodes">The previous node limit.</param>
     /// <param name="SimplificationMetadata">The metadata table of the enclosing operation, detached while this one runs.</param>
+    /// <param name="SubFlattenCache">The sub-flatten cache of the enclosing operation (mission FLATTEN-SUBCACHE), detached while this one runs.</param>
     /// <param name="AdmittedSpineRoot">The spine root admitted by the enclosing operation, detached while this one runs.</param>
     /// <param name="AdmittedFactorableRoot">The factorable root admitted by the enclosing operation, detached while this one runs.</param>
     /// <param name="AdmittedGroupedQuotientRoot">The grouped quotient root admitted by the enclosing operation, detached while this one runs.</param>
@@ -927,6 +958,7 @@ internal static class ExpressionResourceBudget
         int MaxDepth,
         long MaxNodes,
         ExpressionMetadataTable? SimplificationMetadata,
+        object? SubFlattenCache,
         System.Linq.Expressions.Expression? AdmittedSpineRoot,
         System.Linq.Expressions.Expression? AdmittedFactorableRoot,
         System.Linq.Expressions.Expression? AdmittedGroupedQuotientRoot,

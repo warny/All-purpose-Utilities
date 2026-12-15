@@ -201,6 +201,13 @@ public abstract partial class ExpressionTransformer
         public ExpressionTransformRuleInfo Info { get; set; } = null!;
 
         /// <summary>
+        /// The flatten groups whose extractions this flatten rule keeps while it runs (<see cref="CacheSubFlattenAttribute"/>,
+        /// mission FLATTEN-SUBCACHE), resolved once with the plan; <see langword="null"/> for a rule that declares none and for every
+        /// signature rule.
+        /// </summary>
+        public FlattenGroup[]? SubFlattenGroups { get; set; }
+
+        /// <summary>
         /// Whether the transformer audited this rule for admission outside the effect gate (<see cref="IsAuditedRule"/>):
         /// 0 not asked yet, 1 audited, 2 not audited. Computed on first use and kept with the plan, which belongs to one
         /// transformer type, as the answer does; a benign race computes the same value twice.
@@ -486,6 +493,7 @@ public abstract partial class ExpressionTransformer
             }
 
             if (method.IsDefined(typeof(FlattenUnaryAttribute), inherit: true)) throw InvalidFlattenRule(transformerType, method, OrphanFlattenUnaryReason);
+            if (method.IsDefined(typeof(CacheSubFlattenAttribute), inherit: true)) throw InvalidFlattenRule(transformerType, method, OrphanSubFlattenReason);
             if (signature is not null) rules.Add(BuildRule(method, signature));
         }
 

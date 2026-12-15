@@ -70,6 +70,7 @@ public partial class ExpressionSimplifier
     /// </para>
     /// </remarks>
     [Flatten(ExpressionType.Add, ExpressionType.Subtract)]
+    [CacheSubFlatten(ExpressionType.Multiply)]
     private Expression? FlattenAdditiveChain(Expression source, FlattenedTerm[] terms, FlattenRuleDispatcher dispatcher)
     {
         // Mission C3b: the admission, which ran just before the extraction in the same operation, recognized a spine chain (its
@@ -334,6 +335,9 @@ public partial class ExpressionSimplifier
     {
         if (GetType() != typeof(ExpressionSimplifier)) return base.FlattenAdmission(root);
         if (root is not BinaryExpression binary) return ExpressionRuleRejection.ChainNotAdmitted;
+
+        // Mission FLATTEN-MULT-GLOBAL: the multiplicative group has an admission of its own (the additive counters are not touched).
+        if (binary.NodeType is ExpressionType.Multiply or ExpressionType.Divide) return MultiplicativeFlattenAdmission(binary);
 
         FlattenAdmissionStatistics? statistics = t_admissionStatistics;
         if (statistics is not null) statistics.Admissions++;

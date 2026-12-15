@@ -202,6 +202,8 @@ public class NestedPublicComparisonLimitTests
     [TestMethod]
     public void NestedPublicEquals_AppliesItsOwnStructuralBudget_WithoutTheRetainedMemo()
     {
+        // Mission FLATTEN-MULT-GLOBAL: the spy makes user code reachable, so the nested comparison keeps the historical forms (R2, PR #732)
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         long cost = MeasureDetachedCost(out bool expected);
         Assert.IsTrue(cost > 1, $"the nested comparison must consume structural visits (cost {cost})");
         AssertNoState();

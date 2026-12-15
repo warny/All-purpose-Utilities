@@ -102,8 +102,8 @@ public partial class ExpressionSimplifier
             || FlattenRuleDispatcherOf(chain) is not FlattenRuleDispatcher dispatcher) return null;
         if (statistics is not null) statistics.BinaryCandidates++;
 
-        bool callerWithinRefusedChain = WithinRefusedChain;
-        WithinRefusedChain = true;
+        object? callerRefusedChain = RefusedChainState;
+        RefusedChainState = RefusedChainStateOf(chain);
         try
         {
             BinaryExpression candidate = spine[start];
@@ -123,7 +123,7 @@ public partial class ExpressionSimplifier
         }
         finally
         {
-            WithinRefusedChain = callerWithinRefusedChain;
+            RefusedChainState = callerRefusedChain;
         }
     }
 

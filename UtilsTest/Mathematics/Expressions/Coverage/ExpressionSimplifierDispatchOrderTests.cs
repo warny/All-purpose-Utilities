@@ -111,6 +111,9 @@ public class ExpressionSimplifierDispatchOrderTests
         "ExpressionSimplifier.ACoshConversionMath(Expression, Expression[])",
         "ExpressionSimplifier.ASinhConversionMath(Expression, Expression[])",
         "ExpressionSimplifier.ATanhConversionMath(Expression, Expression[])",
+        // Mission FLATTEN-MULT-GLOBAL (docs/expressions/SimplifierFlatten.md §37): last of the power rules, after the identities of 0,
+        // 1 and the negative exponents and after the constant fold.
+        "ExpressionSimplifier.PowerOfMultiplicativeChain(BinaryExpression, Expression, ConstantExpression)",
     ];
 
     /// <summary>Returns the signature rules of <paramref name="transformerType"/> exactly as <c>BuildPlan</c> enumerates them.</summary>
@@ -210,8 +213,12 @@ public class ExpressionSimplifierDispatchOrderTests
     public void DerivedPlan_PutsItsOwnRulesFirst()
     {
         string[] plan = PlanRules(typeof(DerivedSimplifier)).Select(Id).ToArray();
+
+        // A private rule of the built-in simplifier (mission FLATTEN-MULT-GLOBAL) is not in the plan of a derived type.
+        string[] builtInOnly = ["ExpressionSimplifier.PowerOfMultiplicativeChain(BinaryExpression, Expression, ConstantExpression)"];
         CollectionAssert.AreEqual(
-            new[] { "DerivedSimplifier.First(BinaryExpression, Expression, Expression)", "DerivedSimplifier.Second(BinaryExpression, Expression, Expression)" }.Concat(ExpectedPlan).ToArray(),
+            new[] { "DerivedSimplifier.First(BinaryExpression, Expression, Expression)", "DerivedSimplifier.Second(BinaryExpression, Expression, Expression)" }
+                .Concat(ExpectedPlan.Where(id => !builtInOnly.Contains(id))).ToArray(),
             plan);
         Assert.AreEqual("x", ExpressionTraceFormatter.Format(new DerivedSimplifier().Simplify(Expression.Add(X, Expression.Constant(1.0)))));
     }

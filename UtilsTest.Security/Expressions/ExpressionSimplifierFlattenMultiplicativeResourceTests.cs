@@ -48,10 +48,23 @@ public class ExpressionSimplifierFlattenMultiplicativeResourceTests
             return product;
         }
 
+        // The tail merge serves the chains the global multiplicative normalization of mission FLATTEN-MULT-GLOBAL (§37) refuses; these
+        // products are admitted by it, so the bound of the merge is checked with the normalization switched off.
         int bound = ExpressionSimplifier.EqualBaseMergeMaxFactors;
-        Assert.IsTrue(HoldsPower(new ExpressionSimplifier().Simplify(Product(bound - 1))), "below the bound: merged");
-        Assert.IsTrue(HoldsPower(new ExpressionSimplifier().Simplify(Product(bound))), "at the bound: merged");
-        Assert.IsFalse(HoldsPower(new ExpressionSimplifier().Simplify(Product(bound + 1))), "above the bound: kept");
+        ExpressionSimplifier.MultiplicativeFlattenDisabled = true;
+        try
+        {
+            Assert.IsTrue(HoldsPower(new ExpressionSimplifier().Simplify(Product(bound - 1))), "below the bound: merged");
+            Assert.IsTrue(HoldsPower(new ExpressionSimplifier().Simplify(Product(bound))), "at the bound: merged");
+            Assert.IsFalse(HoldsPower(new ExpressionSimplifier().Simplify(Product(bound + 1))), "above the bound: kept");
+        }
+        finally
+        {
+            ExpressionSimplifier.MultiplicativeFlattenDisabled = false;
+        }
+
+        // The global normalization merges the two x whatever the size of the product, up to its leaf bound.
+        Assert.IsTrue(HoldsPower(new ExpressionSimplifier().Simplify(Product(bound + 1))), "global normalization: merged");
     }
 
     /// <summary>Tells whether a product holds a power node (the formatter truncates deep trees, so the tree is walked).</summary>
@@ -133,6 +146,21 @@ public class ExpressionSimplifierFlattenMultiplicativeResourceTests
     /// </summary>
     [TestMethod]
     public void TailMerge_RefusalIsControlledAndLeavesNothingBehind()
+    {
+        // The tail merge serves the chains the global multiplicative normalization (§37) refuses: checked with it switched off.
+        ExpressionSimplifier.MultiplicativeFlattenDisabled = true;
+        try
+        {
+            AssertTailMergeRefusals();
+        }
+        finally
+        {
+            ExpressionSimplifier.MultiplicativeFlattenDisabled = false;
+        }
+    }
+
+    /// <summary>The body of <see cref="TailMerge_RefusalIsControlledAndLeavesNothingBehind"/>, on the current thread's engine.</summary>
+    private static void AssertTailMergeRefusals()
     {
         Expression source = Expression.Divide(Expression.Multiply(Y, X), Expression.Divide(Expression.Constant(3.0), Expression.Power(X, Expression.Constant(2.0))));
         string expected = Text(new ExpressionSimplifier().Simplify(source));

@@ -160,6 +160,49 @@ internal sealed class FlattenAdmissionStatistics
     /// <summary>The number of ordinary product nodes expanded by the multiplicative factor collection (<c>CollectMultiplicativeFactors</c>), one structural visit each.</summary>
     public long CollectedProducts;
 
+    /// <summary>
+    /// The number of multiplicative chain roots (<c>Multiply</c>/<c>Divide</c>) offered to the multiplicative admission (mission
+    /// FLATTEN-MULT-GLOBAL, docs/expressions/SimplifierFlatten.md §37). Counted apart from <see cref="Admissions"/>, which keeps
+    /// counting the additive roots only.
+    /// </summary>
+    public long MultiplicativeAdmissions;
+
+    /// <summary>
+    /// The admissions of a factored coefficient of added terms (K and the constant calls of gen#402, one bounded walk per factoring,
+    /// mission FLATTEN-SUBCACHE-FINAL-R16).
+    /// </summary>
+    public long CoefficientAdmissions;
+
+    /// <summary>The nodes the coefficient admissions visited, at most <c>2 * FinishedCoefficientTerms</c> per admission.</summary>
+    public long CoefficientAdmissionVisits;
+
+    /// <summary>The coefficient admissions that admitted their coefficient.</summary>
+    public long CoefficientAdmitted;
+
+    /// <summary>The admitted coefficients holding an inert call of constant arguments (gen#402).</summary>
+    public long CoefficientConstantCallAdmissions;
+
+    /// <summary>The number of multiplicative chain roots admitted.</summary>
+    public long MultiplicativeAccepted;
+
+    /// <summary>The number of multiplicative chain roots refused by a walk.</summary>
+    public long MultiplicativeRefused;
+
+    /// <summary>The number of multiplicative chain roots refused by one lookup in the table of known multiplicative refusals.</summary>
+    public long MultiplicativeKnownRefusals;
+
+    /// <summary>The number of nodes the multiplicative walks recorded as refused.</summary>
+    public long MultiplicativeRecordedRefusals;
+
+    /// <summary>The number of nodes examined by the multiplicative admission walks (one structural visit each).</summary>
+    public long MultiplicativeWalkVisits;
+
+    /// <summary>The number of admitted multiplicative chains whose normalization declined (a constant overflow), left to the levels.</summary>
+    public long MultiplicativeDeclined;
+
+    /// <summary>The number of powers distributed by the multiplicative normalization (a power of a product, of a quotient or of a power).</summary>
+    public long MultiplicativeDistributions;
+
     /// <summary>The number of grouped quotient chain roots admitted (docs/expressions/SimplifierFlatten.md §16).</summary>
     public long GroupedQuotient;
 
@@ -208,6 +251,23 @@ internal sealed class FlattenAdmissionStatistics
     /// <summary>The number of admissions answered by the table of known refusals, without any walk.</summary>
     public long KnownRefusals;
 
+    /// <summary>Mission FLATTEN-SUBCACHE: the monomials the global factoring built (a decomposition, or a reused analysis).</summary>
+    public long MonomialAnalyses;
+
+    /// <summary>Mission FLATTEN-SUBCACHE: the multiplicity queries of the factoring (a base looked up in the factors of a monomial).</summary>
+    public long MultiplicityQueries;
+
+    /// <summary>Mission FLATTEN-SUBCACHE: the factors those queries examined.</summary>
+    public long MultiplicityVisits;
+
+    /// <summary>Mission FLATTEN-SUBCACHE: the factor lists of monomials expanded for their quotients (R7).</summary>
+    public long QuotientExpansions;
+
+    /// <summary>Mission FLATTEN-SUBCACHE (R8): the comparisons of canonical keys of atomic factors.</summary>
+    public long AtomicKeyComparisons;
+
+    /// <summary>Mission FLATTEN-SUBCACHE (R8): the comparisons of atomic factors whose keys are equal.</summary>
+    public long AtomicStructuralComparisons;
     /// <summary>The number of refusals per cause, indexed by <see cref="FlattenRefusalCause"/>.</summary>
     public long[] Causes = new long[(int)FlattenRefusalCause.KnownRefusal + 1];
 

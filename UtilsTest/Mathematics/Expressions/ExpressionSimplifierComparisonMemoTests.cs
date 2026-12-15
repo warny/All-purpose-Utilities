@@ -346,6 +346,8 @@ public class ExpressionSimplifierComparisonMemoTests
     [TestMethod]
     public void ReentrantPopulation_DuringOuterMiss_InsertsSafely()
     {
+        // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
+        using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         Expression source = LeftChain(AlternatingTerms(Parameters(6)), Expression.Subtract);
         string expected = new ExpressionSimplifier().Simplify(source).ToString();
 
