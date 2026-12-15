@@ -167,6 +167,21 @@ internal sealed class FlattenAdmissionStatistics
     /// </summary>
     public long MultiplicativeAdmissions;
 
+    /// <summary>
+    /// The admissions of a factored coefficient of added terms (K and the constant calls of gen#402, one bounded walk per factoring,
+    /// mission FLATTEN-SUBCACHE-FINAL-R16).
+    /// </summary>
+    public long CoefficientAdmissions;
+
+    /// <summary>The nodes the coefficient admissions visited, at most <c>2 * FinishedCoefficientTerms</c> per admission.</summary>
+    public long CoefficientAdmissionVisits;
+
+    /// <summary>The coefficient admissions that admitted their coefficient.</summary>
+    public long CoefficientAdmitted;
+
+    /// <summary>The admitted coefficients holding an inert call of constant arguments (gen#402).</summary>
+    public long CoefficientConstantCallAdmissions;
+
     /// <summary>The number of multiplicative chain roots admitted.</summary>
     public long MultiplicativeAccepted;
 

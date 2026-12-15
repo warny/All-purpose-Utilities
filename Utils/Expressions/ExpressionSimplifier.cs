@@ -2324,31 +2324,6 @@ namespace Utils.Mathematics.Expressions
         }
 
         /// <summary>
-        /// Whether the added terms of <paramref name="left"/> and <paramref name="right"/> are at most
-        /// <see cref="FinishedCoefficientTerms"/>, each an atomic coefficient term (<c>IsAtomicCoefficientTerm</c>) or an inert call whose
-        /// arguments are constants (mission FLATTEN-SUBCACHE-FINAL, gen#402): such a call is a constant the canonical order places.
-        /// </summary>
-        /// <param name="left">The left coefficient.</param>
-        /// <param name="right">The right coefficient.</param>
-        /// <returns><see langword="true"/> for such a coefficient.</returns>
-        private bool HasFewTermsWithConstantCalls(Expression left, Expression right)
-        {
-            var terms = new List<(Expression Term, bool IsNegative)>(4);
-            CollectAdditiveTerms(terms, left, false);
-            if (terms.Count > FinishedCoefficientTerms) return false;
-            CollectAdditiveTerms(terms, right, false);
-            if (terms.Count > FinishedCoefficientTerms) return false;
-            foreach ((Expression term, bool negative) in terms)
-            {
-                if (negative) return false;
-                if (IsAtomicCoefficientTerm(term, AtomicTermDepth)) continue;
-                if (term is MethodCallExpression call && call.Arguments.All(static argument => argument is ConstantExpression) && IsInertAtomicFactor(call)) continue;
-                return false;
-            }
-
-            return true;
-        }
-        /// <summary>
         /// Builds the coefficient <c>leftCoefficient op rightCoefficient</c> of a factored sum with its numeric constants
         /// summed, when the two coefficients hold at least two of them through ordinary additive nodes (S5 P14
         /// follow-up).
@@ -2436,13 +2411,23 @@ namespace Utils.Mathematics.Expressions
             // factoring stays constant on a coefficient that grows level by level.
             bool hasProducts = false;
             bool constantCalls = false;
-            if (added && (t_factoredCoefficientFinishingDisabled || !HasFewCoefficientTerms(leftCoefficient, rightCoefficient, out _, out hasProducts)))
+            // Mission FLATTEN-SUBCACHE-FINAL (multi-pass gen#402): a coefficient whose only non-atomic terms are inert calls of constant
+            // arguments ((1.5 + 2 * x) + Cos(0.5), the call being a constant) is ordered and its monomials merged, as the next call's
+            // canonicalization did; no common factor is searched (the probes the K refusal of calls protects, diff#3627, never run). Both
+            // admissions share one bounded walk (R16): a refused coefficient costs at most CoefficientWalkNodes visits, whatever its size.
+            if (added)
             {
-                // Mission FLATTEN-SUBCACHE-FINAL (multi-pass gen#402): a coefficient whose only non-atomic terms are inert calls of constant
-                // arguments ((1.5 + 2 * x) + Cos(0.5), the call being a constant) is ordered and its monomials merged, as the next call's
-                // canonicalization did; no common factor is searched (the probes the K refusal of calls protects, diff#3627, never run).
-                if (t_factoredCoefficientFinishingDisabled || t_multiplicativeFlattenDisabled || !HasFewTermsWithConstantCalls(leftCoefficient, rightCoefficient)) return null;
-                constantCalls = true;
+                if (t_factoredCoefficientFinishingDisabled) return null;
+                bool admitted = HasFewCoefficientTerms(leftCoefficient, rightCoefficient, !t_multiplicativeFlattenDisabled, out int visited, out hasProducts, out constantCalls);
+                if (t_admissionStatistics is { } statistics)
+                {
+                    statistics.CoefficientAdmissions++;
+                    statistics.CoefficientAdmissionVisits += visited;
+                    if (admitted) statistics.CoefficientAdmitted++;
+                    if (admitted && constantCalls) statistics.CoefficientConstantCallAdmissions++;
+                }
+
+                if (!admitted) return null;
             }
 
             // A coefficient of parameters and constants only has no common factor to find: only its monomials are merged.
