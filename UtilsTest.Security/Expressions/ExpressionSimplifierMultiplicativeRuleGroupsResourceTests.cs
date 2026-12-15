@@ -28,6 +28,7 @@ public class ExpressionSimplifierMultiplicativeRuleGroupsResourceTests
     private static readonly ParameterExpression Z = Expression.Parameter(typeof(double), "z");
     private static readonly MethodInfo SinMethod = typeof(double).GetMethod(nameof(double.Sin), [typeof(double)])!;
     private static readonly MethodInfo CosMethod = typeof(double).GetMethod(nameof(double.Cos), [typeof(double)])!;
+    private static readonly MethodInfo TanMethod = typeof(double).GetMethod(nameof(double.Tan), [typeof(double)])!;
 
     /// <summary>Formats with the engine's safe formatter.</summary>
     /// <param name="expression">The expression.</param>
@@ -69,35 +70,174 @@ public class ExpressionSimplifierMultiplicativeRuleGroupsResourceTests
         Expression numerator = Enumerable.Range(0, n).Select(i => (Expression)Expression.Call(SinMethod, Expression.Parameter(typeof(double), "y" + i))).Aggregate(Expression.Multiply);
         Expression denominator = Enumerable.Range(0, n).Select(i => (Expression)Expression.Call(CosMethod, Expression.Parameter(typeof(double), "w" + i))).Aggregate(Expression.Multiply);
         FlattenAdmissionStatistics statistics = Measure(Expression.Divide(numerator, denominator));
-        Assert.AreEqual(Math.Min(n * n, ExpressionSimplifier.MultiplicativePairMaxAttempts), statistics.PairAttempts);
+        // R3: a group needing more dispatches than the bound gets none (an interrupted search would depend on the order of the factors).
+        bool oversized = n * n > ExpressionSimplifier.MultiplicativePairMaxAttempts;
+        Assert.AreEqual(oversized ? 0 : n * n, statistics.PairAttempts);
         Assert.AreEqual(0, statistics.PairApplied);
-        Assert.AreEqual(n * n > ExpressionSimplifier.MultiplicativePairMaxAttempts ? 1 : 0, statistics.PairBoundReached);
+        Assert.AreEqual(oversized ? 1 : 0, statistics.PairBoundReached);
+    }
+
+    /// <summary>The product of <paramref name="count"/> calls of <paramref name="method"/> on distinct parameters named after <paramref name="prefix"/>.</summary>
+    /// <param name="method">The method.</param>
+    /// <param name="prefix">The prefix of the parameter names.</param>
+    /// <param name="count">The number of calls.</param>
+    /// <returns>The product.</returns>
+    private static Expression Calls(MethodInfo method, string prefix, int count)
+        => Enumerable.Range(0, count).Select(i => (Expression)Expression.Call(method, Expression.Parameter(typeof(double), prefix + i))).Aggregate(Expression.Multiply);
+
+    /// <summary>
+    /// R1 and R3 (review of #741): at most <c>MultiplicativePairMaxAttempts</c> dispatches per normal form. <c>s</c> sines over <c>c</c>
+    /// cosines of distinct arguments need <c>s c</c> dispatches (one compatible orientation each, every one declined): 255 and 256 are all
+    /// made; beyond the bound none is (the group is left whole), and <c>PairBoundReached</c> counts it.
+    /// </summary>
+    /// <param name="sines">The number of sines.</param>
+    /// <param name="cosines">The number of cosines.</param>
+    [TestMethod]
+    [DataRow(15, 17)]
+    [DataRow(16, 16)]
+    [DataRow(1, 257)]
+    [DataRow(17, 17)]
+    public void Dispatches_AreStrictlyBounded(int sines, int cosines)
+    {
+        FlattenAdmissionStatistics statistics = Measure(Expression.Divide(Calls(SinMethod, "y", sines), Calls(CosMethod, "w", cosines)));
+        int potential = sines * cosines, bound = ExpressionSimplifier.MultiplicativePairMaxAttempts;
+        Assert.AreEqual(potential > bound ? 0 : potential, statistics.PairAttempts);
+        Assert.AreEqual(0, statistics.PairApplied);
+        Assert.AreEqual(potential > bound ? 1 : 0, statistics.PairBoundReached);
     }
 
     /// <summary>
-    /// J1 and J3: every pair of candidates examined is counted, dispatched or not, and the examinations stop at
-    /// <c>MultiplicativePairMaxExaminations</c>: <c>n</c> sines of distinct arguments fit a slot of the quotient rules but no common rule of
-    /// a product, so their <c>n (n - 1) / 2</c> pairs are examined without a single dispatch, up to the bound.
+    /// R1: with the cancellation switched off a factor holds both orientations, so a sine and a cosine have two compatible orientations
+    /// (<c>Sin / Cos</c> and <c>Cos / Sin</c>): every orientation is counted, 12 by 12 factors need 288 dispatches and get none; 11 by 11
+    /// need 242, all made.
     /// </summary>
-    /// <param name="n">The number of sines.</param>
+    [TestMethod]
+    public void Dispatches_CountEveryOrientation()
+    {
+        ExpressionSimplifier.MultiplicativeCancellationDisabled = true;
+        try
+        {
+            foreach ((int n, long attempts, long bound) in new[] { (12, 0L, 1L), (11, 242L, 0L) })
+            {
+                Expression both = Expression.Multiply(Calls(SinMethod, "y", n), Calls(CosMethod, "w", n));
+                FlattenAdmissionStatistics statistics = Measure(Expression.Divide(both, both));
+                Assert.AreEqual(attempts, statistics.PairAttempts, $"n = {n}");
+                Assert.AreEqual(bound, statistics.PairBoundReached, $"n = {n}");
+            }
+        }
+        finally
+        {
+            ExpressionSimplifier.MultiplicativeCancellationDisabled = false;
+        }
+    }
+
+    /// <summary>
+    /// R1 (B2, B3): the bound is checked before every dispatch, including those of the factors a result adds. 15 sines over 17 cosines (255
+    /// dispatches) and <c>Cos(z) * Tan(z)</c> (one) need exactly 256; the result <c>Sin(z)</c> then fits the 17 cosines again, and its first
+    /// dispatch is refused: 256 dispatches in all, the search interrupted, the transformation made and every factor kept.
+    /// </summary>
+    [TestMethod]
+    public void Dispatches_OfResultsAreBounded()
+    {
+        Expression source = Expression.Multiply(
+            Expression.Multiply(Expression.Call(CosMethod, Z), Expression.Call(TanMethod, Z)),
+            Expression.Divide(Calls(SinMethod, "y", 15), Calls(CosMethod, "w", 17)));
+        FlattenAdmissionStatistics statistics = Measure(source);
+        Assert.AreEqual(ExpressionSimplifier.MultiplicativePairMaxAttempts, statistics.PairAttempts);
+        Assert.AreEqual(1, statistics.PairApplied);
+        Assert.AreEqual(1, statistics.PairBoundReached);
+        Expression result = new ExpressionSimplifier().Simplify(source);
+        Assert.AreEqual((1, 15, 17, 0), (Count(result, SinMethod, "z"), Count(result, SinMethod, "y"), Count(result, CosMethod, "w"), Count(result, TanMethod, "z")));
+    }
+
+    /// <summary>
+    /// R3 (review of #741): a group too large for the bound is left whole whatever the order of its factors, so the result does not depend on
+    /// the association and is a fixed point. A valid pair <c>Sin(z) / Cos(z)</c> with 17 sines over 17 cosines of distinct arguments: before
+    /// the review an interrupted search reached the pair in some orders and not in others, and <c>Cos(z)</c> first with <c>Sin(z)</c> last
+    /// gave <c>Tan(z)</c> only at the second call.
+    /// </summary>
+    [TestMethod]
+    public void OversizedGroups_AreLeftWholeInEveryOrder()
+    {
+        var factors = new System.Collections.Generic.List<Expression> { Expression.Divide(Expression.Constant(1.0), Expression.Call(CosMethod, Z)) };
+        for (int i = 0; i < 17; i++) factors.Add(Expression.Call(SinMethod, Expression.Parameter(typeof(double), "y" + i)));
+        for (int i = 0; i < 17; i++) factors.Add(Expression.Divide(Expression.Constant(1.0), Expression.Call(CosMethod, Expression.Parameter(typeof(double), "w" + i))));
+        factors.Add(Expression.Call(SinMethod, Z));
+        string? reference = null;
+        foreach (System.Collections.Generic.List<Expression> order in new[] { factors, Enumerable.Reverse(factors).ToList() })
+        {
+            foreach (Expression source in new[] { order.Aggregate(Expression.Multiply), order.AsEnumerable().Reverse().Aggregate((acc, f) => Expression.Multiply(f, acc)) })
+            {
+                Expression once = new ExpressionSimplifier().Simplify(source);
+                Assert.AreEqual(Text(once), Text(new ExpressionSimplifier().Simplify(once)), "fixed point after one call");
+                Assert.AreEqual(0, Count(once, TanMethod, "z"));
+                Assert.AreEqual((18, 18), (Count(once, SinMethod, ""), Count(once, CosMethod, "")));
+                reference ??= Text(once);
+            }
+        }
+    }
+
+    /// <summary>The calls of <paramref name="method"/> on a parameter whose name starts with <paramref name="prefix"/>, every occurrence.</summary>
+    /// <param name="e">The tree.</param>
+    /// <param name="method">The method.</param>
+    /// <param name="prefix">The prefix.</param>
+    /// <returns>The count (a walk: the formatter truncates deep trees).</returns>
+    private static int Count(Expression e, MethodInfo method, string prefix)
+    {
+        int count = 0;
+        var work = new System.Collections.Generic.Stack<Expression>();
+        work.Push(e);
+        while (work.Count > 0)
+        {
+            switch (work.Pop())
+            {
+                case MethodCallExpression call:
+                    if (call.Method == method && call.Arguments[0] is ParameterExpression { Name: { } name } && name.StartsWith(prefix, StringComparison.Ordinal)) count++;
+                    foreach (Expression argument in call.Arguments) work.Push(argument);
+                    break;
+                case BinaryExpression binary:
+                    work.Push(binary.Left);
+                    work.Push(binary.Right);
+                    break;
+                case UnaryExpression unary:
+                    work.Push(unary.Operand);
+                    break;
+            }
+        }
+
+        return count;
+    }
+
+    /// <summary>
+    /// J1, J3 and R4: only the pairs of candidates that share a rule are examined (a sine is never examined against a sine), each counted,
+    /// dispatched or not, and the examinations stop at <c>MultiplicativePairMaxExaminations</c>: <c>n</c> sines times <c>n</c> cosines, all
+    /// direct, give <c>n²</c> compatible pairs of the quotient rules and no dispatch (no rule of a product fits them); 256 ends exactly at the
+    /// bound, 257 is interrupted.
+    /// </summary>
+    /// <param name="n">The number of sines and of cosines.</param>
     [TestMethod]
     [DataRow(8)]
     [DataRow(100)]
-    [DataRow(400)]
+    [DataRow(256)]
+    [DataRow(257)]
     public void Examinations_AreCountedAndBounded(int n)
     {
-        Expression product = Enumerable.Range(0, n).Select(i => (Expression)Expression.Call(SinMethod, Expression.Parameter(typeof(double), "y" + i))).Aggregate(Expression.Multiply);
+        Expression product = Expression.Multiply(Calls(SinMethod, "y", n), Calls(CosMethod, "w", n));
         FlattenAdmissionStatistics statistics = Measure(product);
-        long pairs = (long)n * (n - 1) / 2;
+        long pairs = (long)n * n;
         Assert.AreEqual(Math.Min(pairs, ExpressionSimplifier.MultiplicativePairMaxExaminations), statistics.PairExaminations);
         Assert.AreEqual(0, statistics.PairAttempts);
         Assert.AreEqual(pairs > ExpressionSimplifier.MultiplicativePairMaxExaminations ? 1 : 0, statistics.PairBoundReached);
+
+        // R4: sines alone share no rule: no examination at all.
+        Assert.AreEqual(0, Measure(Calls(SinMethod, "y", n)).PairExaminations);
 
         // Each examination is charged: against a product of the same shape whose calls fit no slot (square roots: no candidate, no
         // examination), the smallest structural budget grows by at least the examinations.
         if (n == 100)
         {
-            Expression control = Enumerable.Range(0, n).Select(i => (Expression)Expression.Call(typeof(double).GetMethod(nameof(double.Sqrt), [typeof(double)])!, Expression.Parameter(typeof(double), "y" + i))).Aggregate(Expression.Multiply);
+            MethodInfo sqrt = typeof(double).GetMethod(nameof(double.Sqrt), [typeof(double)])!;
+            Expression control = Expression.Multiply(Calls(sqrt, "y", n), Calls(sqrt, "w", n));
             Assert.AreEqual(0, Measure(control).PairExaminations);
             Assert.IsTrue(MinimalStructuralBudget(product) - MinimalStructuralBudget(control) >= statistics.PairExaminations, "examinations are charged");
         }

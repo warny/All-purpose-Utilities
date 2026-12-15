@@ -143,27 +143,74 @@ public partial class ExpressionSimplifier
         }
 
         if (candidates.Count < 2) return false;
-        bool applied = false;
-        int attempts = 0, examinations = 0;
-        for (int later = 1; later < candidates.Count; later++)
+
+        // R4 (review of #741): the candidates are indexed by the slots they fit, so a candidate is examined only against the earlier ones
+        // that share a rule with it (a sine is never examined against a sine). The partners of the later factor, for each operator:
+        // Multiply(earlier, later) for two factors of one orientation, Divide(earlier, later) and Divide(later, earlier) otherwise.
+        var index = new PairIndex(rules);
+        var partners = new List<int>();
+        var pending = new List<(int Earlier, int Later)>();
+        int initial = candidates.Count, attempts = 0, examinations = 0, potential = 0;
+        bool applied = false, interrupted = false;
+
+        // R3 (review of #741), pass 1: the pairs of the initial candidates that have a compatible orientation, and the dispatches they would
+        // need, without dispatching anything. A group needing more than MultiplicativePairMaxAttempts dispatches (or more examinations than
+        // the bound) gets no pair at all: a search interrupted part way would depend on the order of the factors, and the next call, which
+        // meets them in their canonical order, would reach pairs this call did not (a multi-pass case found by the review).
+        for (int later = 0; later < initial && !interrupted; later++)
         {
-            for (int earlier = 0; earlier < later; earlier++)
+            index.CollectPartners(candidates[later], partners);
+            foreach (int earlier in partners)
             {
-                if (attempts >= MultiplicativePairMaxAttempts || examinations >= MultiplicativePairMaxExaminations)
+                if (!Examine(ref examinations, statistics))
                 {
-                    if (statistics is not null) statistics.PairBoundReached++;
-                    goto Done;
+                    interrupted = true;
+                    break;
                 }
 
-                // Every pair examined is charged, dispatched or not (J1).
-                examinations++;
-                ExpressionResourceBudget.ConsumeStructuralVisit();
-                if (statistics is not null) statistics.PairExaminations++;
-                if (TryApplyPair(rules, form, candidates, candidates[earlier], candidates[later], ref attempts)) applied = true;
+                int orientations = CompatibleOrientations(rules, atomics, candidates[earlier], candidates[later]);
+                if (orientations == 0) continue;
+                pending.Add((earlier, later));
+                potential += orientations;
             }
+
+            index.Register(candidates[later], later);
         }
 
-    Done:
+        if (interrupted || potential > MultiplicativePairMaxAttempts)
+        {
+            if (statistics is not null) statistics.PairBoundReached++;
+            return false;
+        }
+
+        // Pass 2: every pending pair, in order (at most `potential` dispatches, within the bound).
+        foreach ((int earlier, int later) in pending)
+        {
+            if (TryApplyPair(rules, form, candidates, candidates[earlier], candidates[later], ref attempts, ref interrupted)) applied = true;
+        }
+
+        // Pass 3: the atomic factors the results added, each against the earlier candidates that share a rule with it; the bounds are
+        // checked before every examination and every dispatch (R1), an interruption keeping the transformations already made.
+        for (int later = initial; later < candidates.Count && !interrupted; later++)
+        {
+            PairCandidate current = candidates[later];
+            index.CollectPartners(current, partners);
+            foreach (int earlier in partners)
+            {
+                if (!Examine(ref examinations, statistics))
+                {
+                    interrupted = true;
+                    break;
+                }
+
+                if (TryApplyPair(rules, form, candidates, candidates[earlier], current, ref attempts, ref interrupted)) applied = true;
+                if (interrupted) break;
+            }
+
+            index.Register(current, later);
+        }
+
+        if (interrupted && statistics is not null) statistics.PairBoundReached++;
         if (applied)
         {
             // The consumed factors are removed once, in order.
@@ -172,18 +219,189 @@ public partial class ExpressionSimplifier
 
         return applied;
 
-        // The fits of the atomic factor at the given position; null when it fits no slot of any selective rule.
-        PairCandidate? Classify(ExpressionTransformer.FlattenPairRules pairRules, int index)
+        // The fits of the atomic factor at the given position; null when it fits no slot of any selective rule, or when a fit could not be
+        // decided without user code (R2: such a factor is never paired).
+        PairCandidate? Classify(ExpressionTransformer.FlattenPairRules pairRules, int position)
+            => ClassifyPairCandidate(pairRules, atomics[position].Factor, position, statistics);
+    }
+
+    /// <summary>The fits of one atomic factor (see <see cref="ApplyPairRules"/>).</summary>
+    /// <param name="rules">The preselection of the group.</param>
+    /// <param name="factor">The atomic factor.</param>
+    /// <param name="position">Its position in <see cref="MultiplicativeNormalForm.Atomics"/>.</param>
+    /// <param name="statistics">The opt-in counters, or <see langword="null"/>.</param>
+    /// <returns>The candidate, or <see langword="null"/> when the factor fits no slot or its fit is undetermined.</returns>
+    private PairCandidate? ClassifyPairCandidate(ExpressionTransformer.FlattenPairRules rules, Expression factor, int position, FlattenAdmissionStatistics? statistics)
+    {
+        if (statistics is not null) statistics.PairClassifications++;
+        bool undetermined = false;
+        ulong directLeft = FlattenPairFit(rules, factor, rules.Direct, 0, ref undetermined);
+        ulong directRight = FlattenPairFit(rules, factor, rules.Direct, 1, ref undetermined);
+        ulong inverseLeft = FlattenPairFit(rules, factor, rules.Inverse, 0, ref undetermined);
+        ulong inverseRight = FlattenPairFit(rules, factor, rules.Inverse, 1, ref undetermined);
+        if (undetermined || (directLeft | directRight | inverseLeft | inverseRight) == 0) return null;
+        if (statistics is not null) statistics.PairCandidates++;
+        return new PairCandidate(position, directLeft, directRight, inverseLeft, inverseRight);
+    }
+
+    /// <summary>
+    /// Counts one examination of a pair of candidates (J1: one structural visit, dispatched or not), unless the bound
+    /// <see cref="MultiplicativePairMaxExaminations"/> is reached.
+    /// </summary>
+    /// <param name="examinations">The examinations of the form so far.</param>
+    /// <param name="statistics">The opt-in counters, or <see langword="null"/>.</param>
+    /// <returns><see langword="false"/> when the bound is reached (nothing counted).</returns>
+    private static bool Examine(ref int examinations, FlattenAdmissionStatistics? statistics)
+    {
+        if (examinations >= MultiplicativePairMaxExaminations) return false;
+        examinations++;
+        ExpressionResourceBudget.ConsumeStructuralVisit();
+        if (statistics is not null) statistics.PairExaminations++;
+        return true;
+    }
+
+    /// <summary>
+    /// The number of orientations of a pair that <see cref="TryApplyPair"/> would dispatch in the current state of the form: both factors
+    /// hold occurrences on the sides involved and a selective rule fits the binary node they give.
+    /// </summary>
+    /// <param name="rules">The preselection of the group.</param>
+    /// <param name="atomics">The atomic factors of the form.</param>
+    /// <param name="first">The earlier factor.</param>
+    /// <param name="second">The later factor.</param>
+    /// <returns>The number of dispatches, 0 to 4.</returns>
+    private static int CompatibleOrientations(ExpressionTransformer.FlattenPairRules rules, List<(Expression Factor, long Up, long Down)> atomics, PairCandidate first, PairCandidate second)
+    {
+        int count = 0;
+        for (int orientation = 0; orientation < 4; orientation++)
         {
-            Expression factor = atomics[index].Factor;
-            if (statistics is not null) statistics.PairClassifications++;
-            ulong directLeft = FlattenPairFit(pairRules, factor, pairRules.Direct, 0);
-            ulong directRight = FlattenPairFit(pairRules, factor, pairRules.Direct, 1);
-            ulong inverseLeft = FlattenPairFit(pairRules, factor, pairRules.Inverse, 0);
-            ulong inverseRight = FlattenPairFit(pairRules, factor, pairRules.Inverse, 1);
-            if ((directLeft | directRight | inverseLeft | inverseRight) == 0) return null;
-            if (statistics is not null) statistics.PairCandidates++;
-            return new PairCandidate(index, directLeft, directRight, inverseLeft, inverseRight);
+            if (OrientationFit(rules, atomics, first, second, orientation, out _, out _, out _) != 0) count++;
+        }
+
+        return count;
+    }
+
+    /// <summary>
+    /// The selective rules that fit one orientation of a pair, and the binary node it gives: two factors of one orientation as
+    /// <c>first op second</c> with the direct operator (the result inverted when both are inverted), a direct and an inverted one with the
+    /// inverse operator, the direct one on the left.
+    /// </summary>
+    /// <param name="rules">The preselection of the group.</param>
+    /// <param name="atomics">The atomic factors of the form.</param>
+    /// <param name="first">The earlier factor.</param>
+    /// <param name="second">The later factor.</param>
+    /// <param name="orientation">0 direct-direct, 1 direct-inverse, 2 inverse-direct, 3 inverse-inverse.</param>
+    /// <param name="operation">Receives the operator.</param>
+    /// <param name="left">Receives the left operand.</param>
+    /// <param name="right">Receives the right operand.</param>
+    /// <returns>The mask of the rules that fit, 0 when a side has no occurrence left or no rule fits.</returns>
+    private static ulong OrientationFit(ExpressionTransformer.FlattenPairRules rules, List<(Expression Factor, long Up, long Down)> atomics, PairCandidate first, PairCandidate second, int orientation, out ExpressionType operation, out PairCandidate left, out PairCandidate right)
+    {
+        bool firstInverted = orientation >= 2, secondInverted = (orientation & 1) != 0;
+        if (firstInverted == secondInverted)
+        {
+            (operation, left, right) = (rules.Direct, first, second);
+        }
+        else
+        {
+            operation = rules.Inverse;
+            (left, right) = firstInverted ? (second, first) : (first, second);
+        }
+
+        long firstCount = firstInverted ? atomics[first.Index].Down : atomics[first.Index].Up;
+        long secondCount = secondInverted ? atomics[second.Index].Down : atomics[second.Index].Up;
+        if (firstCount == 0 || secondCount == 0) return 0;
+        return operation == rules.Direct ? left.DirectLeft & right.DirectRight : left.InverseLeft & right.InverseRight;
+    }
+
+    /// <summary>
+    /// The candidates already examined, indexed by the slots of the selective rules they fit (R4 of the review of #741): one list of
+    /// positions in the candidate list per rule and slot, filled in order, so the partners of a new candidate are found without walking
+    /// the candidates that share no rule with it.
+    /// </summary>
+    private sealed class PairIndex
+    {
+        /// <summary>The candidates fitting the left slot of each selective rule of the direct operator.</summary>
+        private readonly List<int>?[] _directLeft;
+
+        /// <summary>The candidates fitting the left slot of each selective rule of the inverse operator.</summary>
+        private readonly List<int>?[] _inverseLeft;
+
+        /// <summary>The candidates fitting the right slot of each selective rule of the inverse operator.</summary>
+        private readonly List<int>?[] _inverseRight;
+
+        /// <summary>A mark per candidate position, to collect each partner once.</summary>
+        private readonly List<int> _marks = [];
+
+        /// <summary>The current mark.</summary>
+        private int _mark;
+
+        /// <summary>Initializes an empty index for the rules of a group.</summary>
+        /// <param name="rules">The preselection of the group.</param>
+        public PairIndex(ExpressionTransformer.FlattenPairRules rules)
+        {
+            _directLeft = new List<int>?[rules.SelectiveDirect.Length];
+            _inverseLeft = new List<int>?[rules.SelectiveInverse.Length];
+            _inverseRight = new List<int>?[rules.SelectiveInverse.Length];
+        }
+
+        /// <summary>Registers a candidate after it was examined, under every slot it fits.</summary>
+        /// <param name="candidate">The candidate.</param>
+        /// <param name="position">Its position in the candidate list.</param>
+        public void Register(PairCandidate candidate, int position)
+        {
+            Add(_directLeft, candidate.DirectLeft, position);
+            Add(_inverseLeft, candidate.InverseLeft, position);
+            Add(_inverseRight, candidate.InverseRight, position);
+            while (_marks.Count <= position) _marks.Add(0);
+        }
+
+        /// <summary>
+        /// Collects, in increasing order and once each, the registered candidates that share a rule with <paramref name="candidate"/> in an
+        /// arrangement the pairs use: earlier on the left of the direct operator and the candidate on its right, or the two on the two sides
+        /// of the inverse operator.
+        /// </summary>
+        /// <param name="candidate">The later candidate.</param>
+        /// <param name="partners">Receives the positions.</param>
+        public void CollectPartners(PairCandidate candidate, List<int> partners)
+        {
+            partners.Clear();
+            _mark++;
+            Collect(_directLeft, candidate.DirectRight, partners);
+            Collect(_inverseLeft, candidate.InverseRight, partners);
+            Collect(_inverseRight, candidate.InverseLeft, partners);
+            partners.Sort();
+        }
+
+        /// <summary>Adds a position to the list of every rule of <paramref name="mask"/>.</summary>
+        /// <param name="lists">The lists of one slot.</param>
+        /// <param name="mask">The rules the candidate fits in that slot.</param>
+        /// <param name="position">The position.</param>
+        private static void Add(List<int>?[] lists, ulong mask, int position)
+        {
+            for (; mask != 0; mask &= mask - 1)
+            {
+                int rule = System.Numerics.BitOperations.TrailingZeroCount(mask);
+                (lists[rule] ??= []).Add(position);
+            }
+        }
+
+        /// <summary>Collects the unmarked positions of the lists of every rule of <paramref name="mask"/>.</summary>
+        /// <param name="lists">The lists of one slot.</param>
+        /// <param name="mask">The rules whose opposite slot the later candidate fits.</param>
+        /// <param name="partners">The collected positions.</param>
+        private void Collect(List<int>?[] lists, ulong mask, List<int> partners)
+        {
+            for (; mask != 0; mask &= mask - 1)
+            {
+                if (lists[System.Numerics.BitOperations.TrailingZeroCount(mask)] is not { } list) continue;
+                foreach (int position in list)
+                {
+                    ExpressionResourceBudget.ConsumeStructuralVisit();
+                    if (_marks[position] == _mark) continue;
+                    _marks[position] = _mark;
+                    partners.Add(position);
+                }
+            }
         }
     }
 
@@ -197,8 +415,9 @@ public partial class ExpressionSimplifier
     /// <param name="first">The earlier factor.</param>
     /// <param name="second">The later factor.</param>
     /// <param name="attempts">The number of pairs dispatched so far for the form.</param>
+    /// <param name="interrupted">Set when a dispatch was due while <paramref name="attempts"/> had reached the bound (R1).</param>
     /// <returns><see langword="true"/> when a rule applied.</returns>
-    private bool TryApplyPair(ExpressionTransformer.FlattenPairRules rules, MultiplicativeNormalForm form, List<PairCandidate> candidates, PairCandidate first, PairCandidate second, ref int attempts)
+    private bool TryApplyPair(ExpressionTransformer.FlattenPairRules rules, MultiplicativeNormalForm form, List<PairCandidate> candidates, PairCandidate first, PairCandidate second, ref int attempts, ref bool interrupted)
     {
         List<(Expression Factor, long Up, long Down)> atomics = form.Atomics;
         bool applied = false;
@@ -207,25 +426,18 @@ public partial class ExpressionSimplifier
         for (int orientation = 0; orientation < 4; orientation++)
         {
             bool firstInverted = orientation >= 2, secondInverted = (orientation & 1) != 0;
+            ulong fit = OrientationFit(rules, atomics, first, second, orientation, out ExpressionType operation, out PairCandidate left, out PairCandidate right);
+            if (fit == 0) continue;
             long firstCount = firstInverted ? atomics[first.Index].Down : atomics[first.Index].Up;
             long secondCount = secondInverted ? atomics[second.Index].Down : atomics[second.Index].Up;
-            if (firstCount == 0 || secondCount == 0) continue;
 
-            // The binary node the orientations give: a quotient has its direct factor on the left.
-            ExpressionType operation;
-            PairCandidate left, right;
-            if (firstInverted == secondInverted)
+            // R1: the bound is checked immediately before each dispatch, so at most MultiplicativePairMaxAttempts dispatches are made per
+            // form; an orientation no rule fits is never counted.
+            if (attempts >= MultiplicativePairMaxAttempts)
             {
-                (operation, left, right) = (rules.Direct, first, second);
+                interrupted = true;
+                return applied;
             }
-            else
-            {
-                operation = rules.Inverse;
-                (left, right) = firstInverted ? (second, first) : (first, second);
-            }
-
-            ulong fit = operation == rules.Direct ? left.DirectLeft & right.DirectRight : left.InverseLeft & right.InverseRight;
-            if (fit == 0) continue;
 
             attempts++;
             FlattenAdmissionStatistics? statistics = t_admissionStatistics;
@@ -246,28 +458,31 @@ public partial class ExpressionSimplifier
             applied = true;
 
             // Only the factors the result added are classified and offered (G6).
-            for (int index = atomics.Count - added; index < atomics.Count; index++)
+            for (int position = atomics.Count - added; position < atomics.Count; position++)
             {
-                if (statistics is not null) statistics.PairClassifications++;
-                ulong directLeft = FlattenPairFit(rules, atomics[index].Factor, rules.Direct, 0);
-                ulong directRight = FlattenPairFit(rules, atomics[index].Factor, rules.Direct, 1);
-                ulong inverseLeft = FlattenPairFit(rules, atomics[index].Factor, rules.Inverse, 0);
-                ulong inverseRight = FlattenPairFit(rules, atomics[index].Factor, rules.Inverse, 1);
-                if ((directLeft | directRight | inverseLeft | inverseRight) == 0) continue;
-                if (statistics is not null) statistics.PairCandidates++;
-                candidates.Add(new PairCandidate(index, directLeft, directRight, inverseLeft, inverseRight));
+                if (ClassifyPairCandidate(rules, atomics[position].Factor, position, statistics) is { } candidate) candidates.Add(candidate);
             }
         }
 
         return applied;
 
         // Removes occurrences of one side of an atomic factor.
-        void Consume(int index, bool inverted, long count)
+        void Consume(int position, bool inverted, long count)
         {
-            (Expression factor, long up, long down) = atomics[index];
-            atomics[index] = inverted ? (factor, up, down - count) : (factor, up - count, down);
+            (Expression factor, long up, long down) = atomics[position];
+            atomics[position] = inverted ? (factor, up, down - count) : (factor, up - count, down);
         }
     }
+
+    /// <summary>
+    /// The progress condition of the pair rules (G7 of the mission, G14 of its review): a result raised to the number of pairs consumed
+    /// may hold fewer atomic occurrences than the two factors it replaces, never as many or more, so the total atomic multiplicity of the
+    /// form strictly decreases at each application and the applications end.
+    /// </summary>
+    /// <param name="occurrences">The atomic occurrences of the result (the sum of its atomic exponents).</param>
+    /// <param name="consumed">The occurrences consumed from each factor of the pair.</param>
+    /// <returns><see langword="true"/> when the result makes progress.</returns>
+    internal static bool PairResultMakesProgress(long occurrences, long consumed) => occurrences < 2 * consumed;
 
     /// <summary>
     /// Analyzes the result of a pair rule raised to <paramref name="exponent"/> into a form of its own and, when it makes progress, adds it
@@ -290,7 +505,7 @@ public partial class ExpressionSimplifier
         foreach ((Expression _, long up, long down) in part.Atomics)
         {
             occurrences += up + down;
-            if (occurrences >= 2 * consumed) return false;
+            if (!PairResultMakesProgress(occurrences, consumed)) return false;
         }
 
         for (int i = 0; i < part.Bases.Count; i++)

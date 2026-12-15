@@ -261,6 +261,74 @@ public class ExpressionSimplifierMultiplicativeRuleGroupsTests
         AssertSimplifiesTo(Div(Pow(Sin(X), 2), Mul(Cos(X), Tan(X))), "Double.Sin(x)");
     }
 
+    /// <summary>
+    /// I2 of the review: the residues of the brief. <c>Cos(x) ** 4 * Tan(x) ** 2</c> consumes two pairs (<c>Sin(x) ** 2</c>) and keeps
+    /// <c>Cos(x) ** 2</c>; <c>Sin(x) * Cos(x) / Sin(x)</c> cancels the sine before any pair (no dispatch).
+    /// </summary>
+    [TestMethod]
+    public void Residues_OfTheReview()
+    {
+        AssertSimplifiesTo(Mul(Pow(Cos(X), 4), Pow(Tan(X), 2)), "(Double.Cos(x) ** 2) * (Double.Sin(x) ** 2)");
+        FlattenAdmissionStatistics statistics = Measure(Div(Mul(Sin(X), Cos(X)), Sin(X)), out Expression result);
+        Assert.AreEqual("Double.Cos(x)", Text(result));
+        Assert.AreEqual(0, statistics.PairAttempts);
+    }
+
+    /// <summary>
+    /// G14 of the review: the progress condition of the pair rules, isolated. A result may hold fewer atomic occurrences than the two
+    /// factors it consumes, never as many or more (the condition of termination, §40.5).
+    /// </summary>
+    [TestMethod]
+    public void ProgressCondition_RefusesResultsThatDoNotShrink()
+    {
+        Assert.IsTrue(ExpressionSimplifier.PairResultMakesProgress(0, 1));
+        Assert.IsTrue(ExpressionSimplifier.PairResultMakesProgress(1, 1));
+        Assert.IsFalse(ExpressionSimplifier.PairResultMakesProgress(2, 1), "as many occurrences as the pair");
+        Assert.IsFalse(ExpressionSimplifier.PairResultMakesProgress(3, 1), "more occurrences than the pair");
+        Assert.IsTrue(ExpressionSimplifier.PairResultMakesProgress(3, 2));
+        Assert.IsFalse(ExpressionSimplifier.PairResultMakesProgress(4, 2));
+        Assert.IsTrue(ExpressionSimplifier.PairResultMakesProgress(ExpressionSimplifier.MultiplicativeMaxExponent, ExpressionSimplifier.MultiplicativeMaxExponent));
+        Assert.IsFalse(ExpressionSimplifier.PairResultMakesProgress(2 * ExpressionSimplifier.MultiplicativeMaxExponent, ExpressionSimplifier.MultiplicativeMaxExponent));
+    }
+
+    /// <summary>
+    /// G16 of the review: the netting before the pairs. Direct and inverted occurrences of one factor cancel before any pair is offered,
+    /// so the brief's shapes reach their forms without a dispatch on the cancelled side; without the netting, a cancelled occurrence would
+    /// still be paired (<c>Sin(x) * Cos(x) / (Sin(x) * Tan(x))</c> would dispatch <c>Cos / Sin</c> and <c>Sin / Tan</c>).
+    /// </summary>
+    [TestMethod]
+    public void Netting_PrecedesThePairs()
+    {
+        (Expression Source, string Expected, long Attempts)[] cases =
+        [
+            (Div(Mul(Sin(X), Cos(X)), Mul(Sin(X), Tan(X))), "Double.Cos(x) / Double.Tan(x)", 0),
+            (Div(Pow(Sin(X), 3), Mul(Pow(Sin(X), 2), Cos(X))), "Double.Tan(x)", 1),
+            (Div(Mul(Sin(X), Tan(X)), Mul(Sin(X), Cos(X))), "Double.Tan(x) / Double.Cos(x)", 0),
+        ];
+        foreach ((Expression source, string expected, long attempts) in cases)
+        {
+            FlattenAdmissionStatistics statistics = Measure(source, out Expression result);
+            Assert.AreEqual(expected, Text(result), Text(source));
+            Assert.AreEqual(attempts, statistics.PairAttempts, Text(source));
+            Assert.AreEqual(Text(result), Text(S(result)));
+            AssertSameValues(source, result);
+        }
+    }
+
+    /// <summary>
+    /// F2 of the review: a result equal to a factor whose merged exponent would pass <c>2^53</c> stays apart (the second merge is partial);
+    /// the form keeps both, a fixed point computing the values of its source.
+    /// </summary>
+    [TestMethod]
+    public void PartialSecondMerge_KeepsBothFactors()
+    {
+        double bound = 9007199254740992; // 2^53
+        Expression source = Div(Mul(Mul(Pow(Tan(X), bound), Sin(X)), A), Cos(X));
+        Expression once = S(source);
+        Assert.AreEqual(Text(once), Text(S(once)));
+        StringAssert.Contains(Text(once), "Double.Tan(x) ** 9007199254740992");
+    }
+
     /// <summary>The single-node cases keep the historical results (K3).</summary>
     [TestMethod]
     public void BinaryCases_KeepTheHistoricalResults()
