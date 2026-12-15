@@ -8650,7 +8650,8 @@ no knowledge of trigonometry. Selective rules are offered only the pairs whose o
 check of the dispatch, never the rule body); a custom attribute makes the preselection incomplete without being called, and an
 incomplete preselection keeps raw calls refused. A positive fit is not a proof: the rule still validates the pair (for the
 trigonometric pairs, `TryMatchTrigonometricPair` compares the arguments with `RuleCandidatesEqual`, the comparison of the levels). A
-negative fit is a proof of non-applicability, since it is the dispatch's own check.
+negative fit is a proof of non-applicability. Since the review (R2, 40.14), the fits are decided by a side-effect-free counterpart
+of the dispatch's check: a factor whose fit would need user code is never paired.
 
 **The dispatcher and `TakesOverCoveredRules`** (D4). The multiplicative flatten rule keeps its two-parameter signature: it does not
 receive the public dispatcher, so `TakesOverCoveredRules` stays `false` for its group, the declined and refused chains keep every
@@ -8685,8 +8686,9 @@ After the equal atomic factors are merged (`MergeAtomicFactors`, R6/R8), `ApplyP
    fewer atomic occurrences than the `2m` it consumed (progress); its atomic factors are appended, classified and offered in turn (G6);
 5. compacts the consumed factors once and merges equal factors again.
 
-**Termination** (G7). Each application strictly decreases the total atomic multiplicity of the form, and at most
-`MultiplicativePairMaxAttempts` = 256 pairs are dispatched per form; a pair is offered once (when its later factor is examined).
+**Termination** (G7). Each application strictly decreases the total atomic multiplicity of the form (`PairResultMakesProgress`), and at
+most `MultiplicativePairMaxAttempts` = 256 dispatches are made per form, checked before each one (R1 of the review); a pair is offered
+once. Since the review (R3, 40.14) a group whose initial pairs need more dispatches than the bound gets none.
 
 **Order** (D5). Deterministic: the factors in the order of the form (source order, then results in production order), each against the
 earlier ones, the four orientations in a fixed order, the rules in plan order. No dictionary, address or reflection order is involved.
@@ -8742,8 +8744,8 @@ apply). No handler of the pair rules calls `TransformCore`. No cache was added: 
 | admission walk (a raw call is one node) | one structural visit per node | 1,024 leaves (64 inside a refused chain) |
 | preparation of a raw call | its own transformation, once | the budgets of the operation |
 | classification of an atomic factor | one structural visit per selective rule and slot | the selective rules (at most 64 per operator) |
-| examination of a pair of candidates | one structural visit | 65,536 per normal form |
-| dispatch of a preselected pair | one transformation visit, the rules' own work | 256 per normal form |
+| examination of a pair of candidates sharing a rule (R4) | one structural visit, plus one per partner collected | 65,536 per normal form, strict |
+| dispatch of a preselected pair (one per compatible orientation) | one transformation visit, the rules' own work | 256 per normal form, strict (R1) |
 | analysis of a result | one structural visit per node | the result |
 
 The counters (`FlattenAdmissionStatistics`): `PairClassifications`, `PairCandidates`, `PairExaminations`, `PairAttempts`, `PairApplied`,
@@ -8814,20 +8816,24 @@ admission of their call products).
   that now holds a call takes the forms `master` already gives with parameters: `-(-2 * (Tan(x) * (-1 / -2)))` gives
   `-((2 * Tan(x)) / -2)` (`master`: `Tan(x)`, through the levels), exactly as `0 - (-2 * (x * (-1 / -2)))` gives `-((2 * x) / -2)` on
   `master`. A fixed point; the folding of a direct and an inverted coefficient is the owner's convention (40.12).
-- **Pairs.** At most 256 dispatches and 65,536 examinations per form; past them the factors stay apart (a collisional group of 17 sines
-  and 17 cosines of distinct arguments).
+- **Pairs.** A group whose initial pairs need more than 256 dispatches (17 sines over 17 cosines of distinct arguments) or 65,536
+  examinations gets no pair at all, even a valid one among them (R3, 40.14): the price of a result independent of the order. The pairs
+  of results' factors stop at the bounds.
 - **Not covered.** Observable calls (by contract, linear), the pair rules of a derived simplifier (no multiplicative group), and the
   products refused for another reason (types, operators, special raw constants, the leaf bound).
 
-### 40.12 Decisions for the owner
+### 40.12 Decisions (owner, review of #741)
 
-1. **New transformations of distant factors** (40.5): `(a * Sin(x) * b) / Cos(x)` gives `a * (b * Tan(x))`; powers are paired by their
-   smaller multiplicity (`Sin(x) ** 3 / Cos(x) ** 2` gives `Sin(x) * Tan(x) ** 2`). Accept, or restrict the pairs to multiplicity 1.
-2. **Coefficients on both sides of a quotient** (40.11): the §37.7 convention now reaches chains holding calls (some of the 22
-   changed results of the corpus, 40.9). Keep, or fold a direct and an inverted coefficient (a change of §37.7 for every chain).
-3. **L-20**: widen the admission of P15 to the ordinary power (the experiment of 40.1).
-4. **L-16b**: admit fractional and symbolic powers as atomic factors of raw chains (they would lose the adjacent merges of
-   `MultiplicationOfEqualsElements`, or need them in the normal form).
+1. **D1, distant factors and multiplicities: accepted.** Compatible distant factors are brought together, multiplicities above 1 are
+   paired by `k = min(m, n)`, the residues kept, the result entered with the multiplicity `k`, powers never developed, the `2^53` bounds
+   kept. Not a widening of the numeric domain of the trigonometric identities: the rules, S3 and the effect guards still decide.
+2. **D2, direct and inverted coefficients: kept.** The §37.7 convention stays (`-((2 * Tan(x)) / -2)` may remain); a general treatment of
+   the coefficients is left to a dedicated mission, next to L-17 and L-19 in the roadmap.
+3. **D3, P15 (L-20): approved in principle, in an independent PR.** The branch `exp/l16-p15-power` is not merged into #741; its results
+   (40.1) are kept.
+4. **D4, fractional and symbolic powers (L-16b): approved in principle, in an independent mission** that keeps `a * a ** 0.5 → a ** 1.5`
+   and separates the admission of a power as an atomic factor, the merge of powers of one base and the distribution over a product
+   (never generalized to non-integer exponents).
 
 ### 40.13 Mutations (phase N)
 

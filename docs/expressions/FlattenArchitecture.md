@@ -871,9 +871,23 @@ type). Every rule of the plan's buckets of the direct and of the inverse operato
 A custom attribute may run user code and keep state: it is never constructed nor called to build or use the preselection (ETC A-10;
 `CustomAttributes_AreNeverCalled`). At most 64 selective rules per operator (bit masks).
 
-**Fits.** `FlattenPairFit(rules, operand, operation, slot)` is the bit mask of the selective rules of `operation` whose `slot`
-parameter accepts the operand: the very parameter check of the dispatch (`CheckParameter`), one structural visit per rule, the rule
-never invoked. An extension node fits no narrowed slot and is never read (ETC R4).
+**Fits.** `FlattenPairFit(rules, operand, operation, slot, ref undetermined)` is the bit mask of the selective rules of `operation`
+whose `slot` parameter may accept the operand, one structural visit per rule, the rule never invoked. It is **not** the dispatch's
+parameter check (review R2 of #741): a known signature is not a pure predicate, so the preselection (`PreselectParameter`) decides only
+what it can decide without observable effects, and the dispatch keeps its own checks:
+
+| Signature | `Match` reads | Preselection |
+|---|---|---|
+| `ExpressionSignature` | the node type of a framework node | `Match` (an extension node is rejected before) |
+| `ReturnType` | `IsAssignableFrom` between runtime types | `Match` |
+| `ExpressionCallSignature` | the method after its provenance check (A-10), then its declaring type | `Match`; a `DynamicMethod` (runtime provenance, no declaring type: `Match` throws) is rejected |
+| `ConstantNumeric` | `Convert.ToDouble` of the boxed value | a non-constant is rejected; a `null`, primitive, non-numeric or non-convertible value goes to `Match` (pure); a convertible numeric value of a user type is **undetermined** |
+
+A cleared bit is a certain incompatibility (the dispatch's check would fail, or the rule could never apply); a set bit is a candidate;
+an undetermined fit tells the consumer not to pair the operand at all, so no conversion runs and no pair the historical dispatch would
+not have formed reaches a rule (`UserNumericConstants_AreNeverConvertedByThePreselection`, `UserNumericConstants_AreConvertedOnlyByTheDispatch`,
+`DynamicMethods_AreRejectedWithoutException`). An extension node fits no narrowed slot and is never read (ETC R4). A custom attribute
+is never constructed nor called: its rule is unselectable.
 
 **Dispatch.** `TryApplyFlattenPairRules(rules, operation, left, right, mask, out result)` builds `left op right` and hands it to the
 shared dispatch over the subset of the mask, in plan order (`DispatchWithinOperation`): one transformation visit, a stack check, the

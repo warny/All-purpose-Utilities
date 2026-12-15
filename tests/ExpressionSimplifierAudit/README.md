@@ -133,6 +133,10 @@ multiplicative chain and no pair rule runs: the engine of `master` `53ca4948`; `
 of a right comb: L-16), `l16aL`, `l16cL`, `l16aB`, `l16cB` (left and balanced associations), `l16trig` (`Sin / Cos` at the bottom),
 `l16far` (a distant `Sin ... / Cos`), `l16tan` (`Cos * Tan` at the bottom) and `l16mixed` (calls of one signature with distinct
 arguments). On `master`, `l16c` and the second call of `l16cB` are exponential: bound their profiles.
+The review of #741 adds the counter `PairExaminations` and the families `pairsin` (sines only: no pair examined), `pairsincos` (sines times
+cosines, all direct: `n²` examinations, no dispatch), `pairdiv` (`k²` sines over cosines of distinct arguments, `k = √n`: the dispatch
+bound and the oversized groups of R3), `pairmatch` (`n` matching `Sin / Cos` pairs) and `pairmulti` (`Sin`, `Cos`, `Tan` of one argument,
+interleaved: transformations in sequence).
 Exit codes: `0` no anomaly, `1` anomalies found, `2` usage error, `3` harness failure, `5` a case exceeded `--timeout`, `6` the
 managed heap exceeded `--memory` (MB). On `5` and `6` the case is appended to `<campaign>-aborted.txt`; `run-audit.ps1` resumes
 the campaign after it (`--start`, `--resume`).
