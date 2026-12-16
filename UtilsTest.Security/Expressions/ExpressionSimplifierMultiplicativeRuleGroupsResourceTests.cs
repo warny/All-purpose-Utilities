@@ -178,6 +178,39 @@ public class ExpressionSimplifierMultiplicativeRuleGroupsResourceTests
     }
 
     /// <summary>
+    /// R3 (review of #741): near the dispatch bound (15 or 16 sines over as many cosines of distinct arguments, and a valid pair
+    /// <c>Sin(z) / Cos(z)</c> at the start, the middle or the end), every association gives the same decision on the valid pair and a fixed
+    /// point after one call: the candidates are offered in canonical order and an interrupted search is undone.
+    /// </summary>
+    [TestMethod]
+    public void NearTheBound_TheDecisionDoesNotDependOnTheOrder()
+    {
+        foreach (int noise in new[] { 15, 16 })
+        {
+            foreach ((int cosine, int sine) in new[] { (0, 0), (0, 2 * noise + 1), (2 * noise, 0), (8, noise) })
+            {
+                var factors = new System.Collections.Generic.List<Expression>();
+                for (int i = 0; i < noise; i++) factors.Add(Expression.Call(SinMethod, Expression.Parameter(typeof(double), "y" + i)));
+                for (int i = 0; i < noise; i++) factors.Add(Expression.Divide(Expression.Constant(1.0), Expression.Call(CosMethod, Expression.Parameter(typeof(double), "w" + i))));
+                factors.Insert(cosine, Expression.Divide(Expression.Constant(1.0), Expression.Call(CosMethod, Z)));
+                factors.Insert(Math.Min(sine, factors.Count), Expression.Call(SinMethod, Z));
+                int? decision = null;
+                foreach (System.Collections.Generic.List<Expression> order in new[] { factors, Enumerable.Reverse(factors).ToList() })
+                {
+                    foreach (Expression source in new[] { order.Aggregate(Expression.Multiply), order.AsEnumerable().Reverse().Aggregate((acc, f) => Expression.Multiply(f, acc)) })
+                    {
+                        Expression once = new ExpressionSimplifier().Simplify(source);
+                        Assert.AreEqual(Text(once), Text(new ExpressionSimplifier().Simplify(once)), $"noise {noise}, cosine {cosine}, sine {sine}: fixed point after one call");
+                        int tangents = Count(once, TanMethod, "z");
+                        decision ??= tangents;
+                        Assert.AreEqual(decision, tangents, $"noise {noise}, cosine {cosine}, sine {sine}: the same decision in every order");
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// R3 and R4: <c>n</c> matching pairs <c>Sin(yi) / Cos(yi)</c> are all applied, whatever <c>n</c> within the leaf bound: a pair consumes
     /// its factors, so each cosine dispatches once (the review's first correction, which counted the potential pairs before dispatching,
     /// refused the group from 17 pairs on).
