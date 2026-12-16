@@ -1092,14 +1092,22 @@ public partial class ExpressionSimplifier
     /// <summary>
     /// Whether <paramref name="power"/>, a raw power node that is not an admissible integer power of the walk, is an atomic factor of a raw
     /// chain (mission FLATTEN-POWER, L-16b): the treatment is on, the node is an ordinary <see cref="double"/> power (a user-defined or
-    /// impersonated operator method is refused, provenance first) and its whole evaluation, base and exponent included, is inert.
+    /// impersonated operator method is refused, provenance first), its base is not a composite factor tree (a product, a quotient, a
+    /// negation or a power) and its whole evaluation, base and exponent included, is inert.
     /// </summary>
     /// <param name="power">The raw power.</param>
     /// <returns><see langword="true"/> for such a power.</returns>
-    private static bool IsAdmissibleRawPower(BinaryExpression power)
+    /// <remarks>
+    /// A composite base keeps the chain refused: the normal form crosses the factors of the chain, so a factor equal to the base
+    /// (<c>(z / w) * (z / w) ** x</c>, <c>(z * w) * (z * w) ** x</c>, <c>(-z) * (-z) ** x</c>) would be read as its own factors and
+    /// sign, and the merge the binary rule makes (<c>(z / w) ** (1 + x)</c>) would be lost; a power of a power is never merged with its
+    /// base (E9). Such chains keep the levels and their historical merges.
+    /// </remarks>
+    private bool IsAdmissibleRawPower(BinaryExpression power)
         => !t_multiplicativeRawPowersDisabled
             && ReferenceEquals(power.Type, typeof(double))
             && IsOrdinaryBinaryArithmetic(power)
+            && !IsCompositeMultiplicativeFactor(power.Left)
             && IsInertAtomicFactor(power);
 
     /// <summary>Whether <paramref name="constant"/> is a finite non-zero boxed <see cref="double"/> of type <see cref="double"/>.</summary>
@@ -1952,8 +1960,14 @@ public partial class ExpressionSimplifier
             var analyzed = new MultiplicativeNormalForm();
             if (AccumulateMultiplicativeFactor(merged, sign, analyzed, prepared: true) && !analyzed.HoldsSpecialConstant)
             {
-                form.Absorb(analyzed);
-                return true;
+                // An analysis that is the merged power alone (x ** 1.5) keeps the place of the group, as below.
+                bool alone = analyzed.Bases.Count == 0 && analyzed.Atomics.Count == 1 && !analyzed.Negated
+                    && analyzed.DirectCoefficient == 1 && analyzed.InverseCoefficient == 1 && ReferenceEquals(analyzed.Atomics[0].Factor, merged);
+                if (!alone)
+                {
+                    form.Absorb(analyzed);
+                    return true;
+                }
             }
         }
 

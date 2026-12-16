@@ -308,6 +308,13 @@ public class ExpressionSimplifierFlattenPowerTests
             Mul(Y, Mul(Power(A, X), Power(A, Y))),
             Div(Power(A, X), Power(A, X)),
             Mul(Mul(Power(A, X), Power(A, Y)), Power(A, Z)),
+            // A composite base keeps the levels (campaign gen#2609): its factor would be crossed by the chain and the merge lost.
+            Mul(Div(Z, B), Power(Div(Z, B), Expression.Negate(X))),
+            Mul(Mul(Z, B), Power(Mul(Z, B), X)),
+            Mul(Expression.Negate(Z), Power(Expression.Negate(Z), X)),
+            Mul(Power(Power(X, A), B), Power(X, A)),
+            // A merged power keeps the place of the group (campaign family powfrac).
+            Mul(Mul(Power(A, C(0.5)), Power(B, C(1.5))), A),
         ];
         foreach (Expression source in sources)
         {
