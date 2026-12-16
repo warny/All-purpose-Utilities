@@ -178,32 +178,45 @@ public class ExpressionSimplifierMultiplicativeRuleGroupsResourceTests
     }
 
     /// <summary>
-    /// R3 (review of #741): near the dispatch bound (15 or 16 sines over as many cosines of distinct arguments, and a valid pair
-    /// <c>Sin(z) / Cos(z)</c> at the start, the middle or the end), every association gives the same decision on the valid pair and a fixed
-    /// point after one call: the candidates are offered in canonical order and an interrupted search is undone.
+    /// R3 (review of #741): near the dispatch bound (15 or 16 sines over 15 or 16 cosines of distinct arguments, and a valid pair
+    /// <c>Sin(z) / Cos(z)</c> at the start, the middle or the end), every order and association gives a fixed point after one call, and,
+    /// with the parameters bound, the same decision on the valid pair: the candidates are offered in canonical order and an interrupted
+    /// search is undone. With 15 sines over 16 cosines the dispatches the search needs straddle the bound depending on when the valid pair
+    /// consumes its factors, so an order that is not canonical decides differently from the next call. With free parameters the canonical
+    /// keys tie (L-3) and the decision may follow the source order, without a second call.
     /// </summary>
     [TestMethod]
     public void NearTheBound_TheDecisionDoesNotDependOnTheOrder()
     {
-        foreach (int noise in new[] { 15, 16 })
+        foreach ((int sines, int cosines) in new[] { (15, 15), (16, 16), (15, 16), (16, 15) })
         {
-            foreach ((int cosine, int sine) in new[] { (0, 0), (0, 2 * noise + 1), (2 * noise, 0), (8, noise) })
+            int noise = sines + cosines;
+            foreach ((int cosine, int sine) in new[] { (0, 0), (0, noise + 1), (noise, 0), (8, sines), (sines, noise + 1), (noise, sines) })
             {
                 var factors = new System.Collections.Generic.List<Expression>();
-                for (int i = 0; i < noise; i++) factors.Add(Expression.Call(SinMethod, Expression.Parameter(typeof(double), "y" + i)));
-                for (int i = 0; i < noise; i++) factors.Add(Expression.Divide(Expression.Constant(1.0), Expression.Call(CosMethod, Expression.Parameter(typeof(double), "w" + i))));
+                for (int i = 0; i < sines; i++) factors.Add(Expression.Call(SinMethod, Expression.Parameter(typeof(double), "y" + i)));
+                for (int i = 0; i < cosines; i++) factors.Add(Expression.Divide(Expression.Constant(1.0), Expression.Call(CosMethod, Expression.Parameter(typeof(double), "w" + i))));
                 factors.Insert(cosine, Expression.Divide(Expression.Constant(1.0), Expression.Call(CosMethod, Z)));
                 factors.Insert(Math.Min(sine, factors.Count), Expression.Call(SinMethod, Z));
+                // The parameters, in one fixed order, for the bound variant (a lambda binding them identifies them, L-3).
+                ParameterExpression[] parameters = Parameters(factors);
                 int? decision = null;
                 foreach (System.Collections.Generic.List<Expression> order in new[] { factors, Enumerable.Reverse(factors).ToList() })
                 {
                     foreach (Expression source in new[] { order.Aggregate(Expression.Multiply), order.AsEnumerable().Reverse().Aggregate((acc, f) => Expression.Multiply(f, acc)) })
                     {
+                        // Free parameters: a fixed point after one call in every order (the canonical keys do not tell free parameters
+                        // apart, so ties keep the order of the source and the decision may follow it, as every product of free
+                        // parameters does: L-3).
                         Expression once = new ExpressionSimplifier().Simplify(source);
-                        Assert.AreEqual(Text(once), Text(new ExpressionSimplifier().Simplify(once)), $"noise {noise}, cosine {cosine}, sine {sine}: fixed point after one call");
-                        int tangents = Count(once, TanMethod, "z");
+                        Assert.AreEqual(Text(once), Text(new ExpressionSimplifier().Simplify(once)), $"{sines} by {cosines}, cosine {cosine}, sine {sine}: fixed point after one call");
+
+                        // Bound parameters: the same decision in every order and association.
+                        var lambda = (LambdaExpression)new ExpressionSimplifier().Simplify(Expression.Lambda(source, parameters));
+                        Assert.AreEqual(Text(lambda), Text(new ExpressionSimplifier().Simplify(lambda)), $"{sines} by {cosines}, cosine {cosine}, sine {sine}: bound fixed point");
+                        int tangents = Count(lambda.Body, TanMethod, "z");
                         decision ??= tangents;
-                        Assert.AreEqual(decision, tangents, $"noise {noise}, cosine {cosine}, sine {sine}: the same decision in every order");
+                        Assert.AreEqual(decision, tangents, $"{sines} by {cosines}, cosine {cosine}, sine {sine}: the same decision in every order (bound)");
                     }
                 }
             }
@@ -233,6 +246,33 @@ public class ExpressionSimplifierMultiplicativeRuleGroupsResourceTests
         Expression result = new ExpressionSimplifier().Simplify(source);
         Assert.AreEqual(n, Count(result, TanMethod, "y"));
         Assert.AreEqual(Text(result), Text(new ExpressionSimplifier().Simplify(result)), "fixed point after one call");
+    }
+
+    /// <summary>The distinct parameters of <paramref name="factors"/>, in their first order (by reference).</summary>
+    /// <param name="factors">The factors.</param>
+    /// <returns>The parameters.</returns>
+    private static ParameterExpression[] Parameters(System.Collections.Generic.IEnumerable<Expression> factors)
+    {
+        var found = new System.Collections.Generic.List<ParameterExpression>();
+        var work = new System.Collections.Generic.Stack<Expression>(factors.Reverse());
+        while (work.Count > 0)
+        {
+            switch (work.Pop())
+            {
+                case ParameterExpression parameter:
+                    if (!found.Contains(parameter)) found.Add(parameter);
+                    break;
+                case MethodCallExpression call:
+                    foreach (Expression argument in call.Arguments) work.Push(argument);
+                    break;
+                case BinaryExpression binary:
+                    work.Push(binary.Right);
+                    work.Push(binary.Left);
+                    break;
+            }
+        }
+
+        return [.. found];
     }
 
     /// <summary>The calls of <paramref name="method"/> on a parameter whose name starts with <paramref name="prefix"/>, every occurrence.</summary>
