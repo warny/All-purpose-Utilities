@@ -1343,6 +1343,91 @@ analysis was ever reused by node identity, every term the factoring analyses bei
 stores, refusals, provenance requests and upgrades, scope activations, caches created, array copies. The trace events keep
 their meaning: <code>ChainFlattened</code> is reported for a chain root whether its extraction was physical or reused. The switch
 <code>ExpressionTransformer.SubFlattenCacheDisabled</code> (audits and tests) ignores every scope.</p>
+<h2 id="pair-rules-mission-flatten-mult-groups">Pair rules (mission FLATTEN-MULT-GROUPS)</h2>
+<p>A flatten rule extracts its chain's terms and their orientations; until this mission, the signature rules of its group met two
+terms only when the binary tree made them the operands of one node. The engine now describes, for a group whose declaration has a
+binary inverse operator, which of its signature rules can be offered <strong>pairs of distant operands</strong>, from the declarations alone.
+Generic: no operator, method or identity is known to the engine; the simplifier decides which operands it offers and what a result
+means (<code>SimplifierFlatten.md</code> §40).</p>
+<p><strong>Classification</strong> (<code>ExpressionTransformer.FlattenPairRules</code>, built once per plan and group, immutable, shared by every instance of the
+type). Every rule of the plan's buckets of the direct and of the inverse operator is one of:</p>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Declaration</th>
+<th>Offered pairs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>selective</td>
+<td>positional <code>(node, left, right)</code> rule, a method signature of a type shipped with the engine, both operand parameters narrowed by a framework node class or a known signature attribute (<code>ExpressionSignature</code>, <code>ExpressionCallSignature</code>, <code>ConstantNumeric</code>, <code>ReturnType</code>)</td>
+<td>only the pairs whose operands fit both slots</td>
+</tr>
+<tr>
+<td>generic</td>
+<td>at least one operand parameter of type <code>Expression</code> without attribute</td>
+<td>none: every operand fits that slot, so no preselection narrows it; a consumer covers its role by its own treatment</td>
+</tr>
+<tr>
+<td>unselectable</td>
+<td>a custom signature attribute (on the method or a parameter), another invocation shape</td>
+<td>none, and the preselection is <strong>not complete</strong> (<code>IsComplete</code>): a consumer keeps its historical treatment</td>
+</tr>
+</tbody>
+</table>
+<p>A custom attribute may run user code and keep state: it is never constructed nor called to build or use the preselection (ETC A-10;
+<code>CustomAttributes_AreNeverCalled</code>). At most 64 selective rules per operator (bit masks).</p>
+<p><strong>Fits.</strong> <code>FlattenPairFit(rules, operand, operation, slot, ref undetermined)</code> is the bit mask of the selective rules of <code>operation</code>
+whose <code>slot</code> parameter may accept the operand, one structural visit per rule, the rule never invoked. It is <strong>not</strong> the dispatch's
+parameter check (review R2 of #741): a known signature is not a pure predicate, so the preselection (<code>PreselectParameter</code>) decides only
+what it can decide without observable effects, and the dispatch keeps its own checks:</p>
+<table>
+<thead>
+<tr>
+<th>Signature</th>
+<th><code>Match</code> reads</th>
+<th>Preselection</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ExpressionSignature</code></td>
+<td>the node type of a framework node</td>
+<td><code>Match</code> (an extension node is rejected before)</td>
+</tr>
+<tr>
+<td><code>ReturnType</code></td>
+<td><code>IsAssignableFrom</code> between runtime types</td>
+<td><code>Match</code></td>
+</tr>
+<tr>
+<td><code>ExpressionCallSignature</code></td>
+<td>the method after its provenance check (A-10), then its declaring type</td>
+<td><code>Match</code>; a <code>DynamicMethod</code> (runtime provenance, no declaring type: <code>Match</code> throws) is rejected</td>
+</tr>
+<tr>
+<td><code>ConstantNumeric</code></td>
+<td><code>Convert.ToDouble</code> of the boxed value</td>
+<td>a non-constant is rejected; a <code>null</code>, primitive, non-numeric or non-convertible value goes to <code>Match</code> (pure); a convertible numeric value of a user type is <strong>undetermined</strong></td>
+</tr>
+</tbody>
+</table>
+<p>A cleared bit is a certain incompatibility (the dispatch's check would fail, or the rule could never apply); a set bit is a candidate;
+an undetermined fit tells the consumer not to pair the operand at all, so no conversion runs and no pair the historical dispatch would
+not have formed reaches a rule (<code>UserNumericConstants_AreNeverConvertedByThePreselection</code>, <code>UserNumericConstants_AreConvertedOnlyByTheDispatch</code>,
+<code>DynamicMethods_AreRejectedWithoutException</code>). An extension node fits no narrowed slot and is never read (ETC R4). A custom attribute
+is never constructed nor called: its rule is unselectable.</p>
+<p><strong>Dispatch.</strong> <code>TryApplyFlattenPairRules(rules, operation, left, right, mask, out result)</code> builds <code>left op right</code> and hands it to the
+shared dispatch over the subset of the mask, in plan order (<code>DispatchWithinOperation</code>): one transformation visit, a stack check, the
+effect gate and the audited admission, the invocation shapes and exception contract, the trace treatment. Nothing is prepared or
+finalized; the first rule that produces a result decides. Only inside an operation.</p>
+<p><strong>What does not change.</strong> The public <code>FlattenRuleDispatcher</code> and its signature; <code>TakesOverCoveredRules</code> (a multiplicative rule that does
+not receive the dispatcher keeps the historical treatment of its declined chains, signature rules included); the buckets, the order and
+the conditions of the traversal. The API is internal: <code>TransformRule</code> stays private (the description exposes <code>MethodInfo</code> lists for
+inventories and tests).</p>
+<p>Tests: <code>ExpressionTransformerFlattenPairRulesTests</code> (classification, custom attributes, fits, shared dispatch, ownership by plan).</p>
 
 </article>
 

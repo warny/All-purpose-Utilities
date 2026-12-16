@@ -256,27 +256,22 @@ Subclasses may override the transformation logic for specific expression signatu
 
   <h2 id="Utils_Expressions_ExpressionTransformer_remarks">Remarks</h2>
   <div class="markdown level0 remarks"><p>
-<b>Lifetime.</b> A cache belongs to one public operation and one plan: it lives in the operation's session
-(<span class="xref">Utils.Expressions.ExpressionResourceBudget.Session.SubFlattenCache</span>), which every nested public operation detaches and restores (an
-independent simplification, a comparison started by a rule, a re-entrant call from user code start without it), and it is created by
-the outermost activation and dropped when that activation ends, whatever the outcome (a <code>finally</code>). A nested activation of the
-same plan (a sum inside a factor of a sum) shares it: its entries stay until the outermost activation ends. An activation of another
-plan (another transformer type joining the operation) installs a cache of its own for its duration and never reads the other one.
+<b>Classification of the rules.</b> For each binary operator a group declares, every rule of the plan's bucket of that operator is
+one of three kinds, computed once per plan:
 </p>
+<ul><li><b>Selective</b>: a positional rule <code>(node, left, right)</code> whose two operand parameters are each narrowed by a
+framework node class or a signature attribute of a type shipped with the engine. Whether an operand can fill one of its slots is
+decided by a side-effect-free counterpart of the dispatch's parameter check (<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.linq.expressions.expression">PreselectParameter(Expression, TransformParameter)</a>), without invoking the rule: such a rule is offered
+only the pairs of operands that fit both of its slots.</li><li><b>Generic</b>: a rule with at least one operand parameter of type <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.linq.expressions.expression">Expression</a> without any attribute.
+Every operand fits that slot, so a preselection cannot narrow its pairs: it is never offered by this mechanism, and a consumer that
+uses it must cover the role of such rules by its own treatment (the simplifier's normal form, which a test of its plan pins).</li><li><b>Unselectable</b>: any other shape (a custom signature attribute, which may run user code and is never called to
+build an index, ETC A-10; a method-level signature of an unknown attribute type; another invocation shape). A group holding one is
+not complete (<span class="xref">Utils.Expressions.ExpressionTransformer.FlattenPairRules.IsComplete</span>) and its consumer keeps the historical treatment.</li></ul>
 <p>
-<b>Laziness and bounds.</b> No table is allocated before a first entry; an extraction is retained only for a group with an active
-declaration. At most <span class="xref">Utils.Expressions.ExpressionTransformer.SubFlattenCacheMaxEntries</span> extractions and <span class="xref">Utils.Expressions.ExpressionTransformer.SubFlattenCacheMaxRetainedTerms</span> terms in all
-are retained (a comb of products would otherwise retain the quadratic total of its prefixes); past a bound an extraction is still
-made and used, only not retained.
-</p>
-<p>
-<b>Budgets.</b> A retained extraction is read at one structural visit per term (plus one for the lookup): a chain whose extraction
-visited every occurrence of a shared node still costs, when reused, at least one visit per occurrence, so the protections against
-exponential DAGs keep their order; only the crossed nodes are not walked again.
-</p>
-<p>
-<b>Immutability.</b> A retained terms array is never handed to a rule: each rule receives a copy (the historical path without a cache
-keeps handing the engine's own array to the last rule). Internal consumers read it through a read-only span.
+<b>Invocation.</b> A preselected pair is dispatched by <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.linq.expressions.expressiontype">TryApplyFlattenPairRules(FlattenPairRules, ExpressionType, Expression, Expression, ulong, out Expression)</a> through the shared dispatch of the
+signature rules (<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.linq.expressions.expression">DispatchWithinOperation(Expression, TransformRule[], out Expression)</a>): the same signature matching, admission, effect gate, invocation, exception
+contract, budgets and tracing as a node of the traversal, over the preselected subset of the bucket, in plan order. The preselection
+only removes candidates whose parameter checks fail; the rules still validate the pair themselves.
 </p>
 </div>
 
