@@ -342,6 +342,26 @@ public class ExpressionSimplifierFlattenPowerTests
     }
 
     /// <summary>
+    /// The signature and the canonical key only preselect the bases: free parameters tie in the key, so <c>x - y</c> and <c>y - x</c>
+    /// share the key and the signature; only the comparison of the binary rule merges, and it keeps them apart.
+    /// </summary>
+    [TestMethod]
+    public void TiedBases_AreComparedNotMergedByKey()
+    {
+        Expression xy = Expression.Subtract(X, Y);
+        Expression yx = Expression.Subtract(Y, X);
+        Expression distinct = Mul(Mul(Power(xy, A), Z), Power(yx, B));
+        Assert.AreEqual(Text(Historical(distinct)), OneCall(distinct));
+        StringAssert.Contains(OneCall(distinct), "** a");
+        StringAssert.Contains(OneCall(distinct), "** b");
+
+        Expression equal = Mul(Mul(Power(xy, A), Z), Power(Expression.Subtract(X, Y), B));
+        FlattenAdmissionStatistics statistics = Measure(equal, out _);
+        Assert.IsTrue(statistics.PowerBaseComparisons >= 1, "bases compared: " + statistics.PowerBaseComparisons);
+        Assert.AreEqual(1, statistics.PowerBaseMerges);
+    }
+
+    /// <summary>
     /// E10: the two sides of a quotient are never merged into one power (<c>a ** x / a ** y</c> is not <c>a ** (x - y)</c>, which the
     /// rules never write); a factor of one side merges with the factors of the same side only.
     /// </summary>
