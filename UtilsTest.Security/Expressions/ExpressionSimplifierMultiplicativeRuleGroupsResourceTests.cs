@@ -70,9 +70,9 @@ public class ExpressionSimplifierMultiplicativeRuleGroupsResourceTests
         Expression numerator = Enumerable.Range(0, n).Select(i => (Expression)Expression.Call(SinMethod, Expression.Parameter(typeof(double), "y" + i))).Aggregate(Expression.Multiply);
         Expression denominator = Enumerable.Range(0, n).Select(i => (Expression)Expression.Call(CosMethod, Expression.Parameter(typeof(double), "w" + i))).Aggregate(Expression.Multiply);
         FlattenAdmissionStatistics statistics = Measure(Expression.Divide(numerator, denominator));
-        // R3: a group needing more dispatches than the bound gets none (an interrupted search would depend on the order of the factors).
+        // R1: the dispatches stop at the bound; R3: an interrupted search leaves the form as it was.
         bool oversized = n * n > ExpressionSimplifier.MultiplicativePairMaxAttempts;
-        Assert.AreEqual(oversized ? 0 : n * n, statistics.PairAttempts);
+        Assert.AreEqual(Math.Min(n * n, ExpressionSimplifier.MultiplicativePairMaxAttempts), statistics.PairAttempts);
         Assert.AreEqual(0, statistics.PairApplied);
         Assert.AreEqual(oversized ? 1 : 0, statistics.PairBoundReached);
     }
@@ -86,9 +86,10 @@ public class ExpressionSimplifierMultiplicativeRuleGroupsResourceTests
         => Enumerable.Range(0, count).Select(i => (Expression)Expression.Call(method, Expression.Parameter(typeof(double), prefix + i))).Aggregate(Expression.Multiply);
 
     /// <summary>
-    /// R1 and R3 (review of #741): at most <c>MultiplicativePairMaxAttempts</c> dispatches per normal form. <c>s</c> sines over <c>c</c>
-    /// cosines of distinct arguments need <c>s c</c> dispatches (one compatible orientation each, every one declined): 255 and 256 are all
-    /// made; beyond the bound none is (the group is left whole), and <c>PairBoundReached</c> counts it.
+    /// R1 (review of #741): at most <c>MultiplicativePairMaxAttempts</c> dispatches per normal form, checked before each one. <c>s</c> sines
+    /// over <c>c</c> cosines of distinct arguments need <c>s c</c> dispatches (one compatible orientation each, every one declined): 255 and
+    /// 256 end naturally; past 256 the dispatch due is refused, the search interrupted (<c>PairBoundReached</c> counts only an
+    /// interruption) and the form restored.
     /// </summary>
     /// <param name="sines">The number of sines.</param>
     /// <param name="cosines">The number of cosines.</param>
@@ -101,15 +102,15 @@ public class ExpressionSimplifierMultiplicativeRuleGroupsResourceTests
     {
         FlattenAdmissionStatistics statistics = Measure(Expression.Divide(Calls(SinMethod, "y", sines), Calls(CosMethod, "w", cosines)));
         int potential = sines * cosines, bound = ExpressionSimplifier.MultiplicativePairMaxAttempts;
-        Assert.AreEqual(potential > bound ? 0 : potential, statistics.PairAttempts);
+        Assert.AreEqual(Math.Min(potential, bound), statistics.PairAttempts);
         Assert.AreEqual(0, statistics.PairApplied);
         Assert.AreEqual(potential > bound ? 1 : 0, statistics.PairBoundReached);
     }
 
     /// <summary>
     /// R1: with the cancellation switched off a factor holds both orientations, so a sine and a cosine have two compatible orientations
-    /// (<c>Sin / Cos</c> and <c>Cos / Sin</c>): every orientation is counted, 12 by 12 factors need 288 dispatches and get none; 11 by 11
-    /// need 242, all made.
+    /// (<c>Sin / Cos</c> and <c>Cos / Sin</c>), two dispatches for one pair: 12 by 12 factors need 288 and stop at exactly 256 (the former
+    /// check per pair let a pair started at 255 dispatch twice); 11 by 11 need 242, all made.
     /// </summary>
     [TestMethod]
     public void Dispatches_CountEveryOrientation()
@@ -117,7 +118,7 @@ public class ExpressionSimplifierMultiplicativeRuleGroupsResourceTests
         ExpressionSimplifier.MultiplicativeCancellationDisabled = true;
         try
         {
-            foreach ((int n, long attempts, long bound) in new[] { (12, 0L, 1L), (11, 242L, 0L) })
+            foreach ((int n, long attempts, long bound) in new[] { (12, 256L, 1L), (11, 242L, 0L) })
             {
                 Expression both = Expression.Multiply(Calls(SinMethod, "y", n), Calls(CosMethod, "w", n));
                 FlattenAdmissionStatistics statistics = Measure(Expression.Divide(both, both));
@@ -132,9 +133,10 @@ public class ExpressionSimplifierMultiplicativeRuleGroupsResourceTests
     }
 
     /// <summary>
-    /// R1 (B2, B3): the bound is checked before every dispatch, including those of the factors a result adds. 15 sines over 17 cosines (255
-    /// dispatches) and <c>Cos(z) * Tan(z)</c> (one) need exactly 256; the result <c>Sin(z)</c> then fits the 17 cosines again, and its first
-    /// dispatch is refused: 256 dispatches in all, the search interrupted, the transformation made and every factor kept.
+    /// R1 and R3: the bound is checked before every dispatch, including those of the factors a result adds, and an interrupted search
+    /// restores the form. <c>Cos(z) * Tan(z)</c> (one dispatch, applied) with 15 sines over 17 cosines (255) need 256; the result
+    /// <c>Sin(z)</c> then fits the 17 cosines and its first dispatch is refused: 256 dispatches, the search interrupted, and the form restored,
+    /// so the result keeps <c>Cos(z) * Tan(z)</c> and every other factor.
     /// </summary>
     [TestMethod]
     public void Dispatches_OfResultsAreBounded()
@@ -147,14 +149,14 @@ public class ExpressionSimplifierMultiplicativeRuleGroupsResourceTests
         Assert.AreEqual(1, statistics.PairApplied);
         Assert.AreEqual(1, statistics.PairBoundReached);
         Expression result = new ExpressionSimplifier().Simplify(source);
-        Assert.AreEqual((1, 15, 17, 0), (Count(result, SinMethod, "z"), Count(result, SinMethod, "y"), Count(result, CosMethod, "w"), Count(result, TanMethod, "z")));
+        Assert.AreEqual((0, 1, 1, 15, 17), (Count(result, SinMethod, "z"), Count(result, CosMethod, "z"), Count(result, TanMethod, "z"), Count(result, SinMethod, "y"), Count(result, CosMethod, "w")));
+        Assert.AreEqual(Text(result), Text(new ExpressionSimplifier().Simplify(result)), "fixed point after one call");
     }
 
     /// <summary>
-    /// R3 (review of #741): a group too large for the bound is left whole whatever the order of its factors, so the result does not depend on
-    /// the association and is a fixed point. A valid pair <c>Sin(z) / Cos(z)</c> with 17 sines over 17 cosines of distinct arguments: before
-    /// the review an interrupted search reached the pair in some orders and not in others, and <c>Cos(z)</c> first with <c>Sin(z)</c> last
-    /// gave <c>Tan(z)</c> only at the second call.
+    /// R3 (review of #741): a valid pair <c>Sin(z) / Cos(z)</c> among 17 sines over 17 cosines of distinct arguments, in every order and
+    /// association: the search is interrupted, the form restored, the pair not applied, and the result is a fixed point after one call (an
+    /// interrupted search used to reach <c>Tan(z)</c> only at the second call when <c>Cos(z)</c> came first and <c>Sin(z)</c> last).
     /// </summary>
     [TestMethod]
     public void OversizedGroups_AreLeftWholeInEveryOrder()
@@ -163,7 +165,6 @@ public class ExpressionSimplifierMultiplicativeRuleGroupsResourceTests
         for (int i = 0; i < 17; i++) factors.Add(Expression.Call(SinMethod, Expression.Parameter(typeof(double), "y" + i)));
         for (int i = 0; i < 17; i++) factors.Add(Expression.Divide(Expression.Constant(1.0), Expression.Call(CosMethod, Expression.Parameter(typeof(double), "w" + i))));
         factors.Add(Expression.Call(SinMethod, Z));
-        string? reference = null;
         foreach (System.Collections.Generic.List<Expression> order in new[] { factors, Enumerable.Reverse(factors).ToList() })
         {
             foreach (Expression source in new[] { order.Aggregate(Expression.Multiply), order.AsEnumerable().Reverse().Aggregate((acc, f) => Expression.Multiply(f, acc)) })
@@ -172,9 +173,33 @@ public class ExpressionSimplifierMultiplicativeRuleGroupsResourceTests
                 Assert.AreEqual(Text(once), Text(new ExpressionSimplifier().Simplify(once)), "fixed point after one call");
                 Assert.AreEqual(0, Count(once, TanMethod, "z"));
                 Assert.AreEqual((18, 18), (Count(once, SinMethod, ""), Count(once, CosMethod, "")));
-                reference ??= Text(once);
             }
         }
+    }
+
+    /// <summary>
+    /// R3 and R4: <c>n</c> matching pairs <c>Sin(yi) / Cos(yi)</c> are all applied, whatever <c>n</c> within the leaf bound: a pair consumes
+    /// its factors, so each cosine dispatches once (the review's first correction, which counted the potential pairs before dispatching,
+    /// refused the group from 17 pairs on).
+    /// </summary>
+    /// <param name="n">The number of pairs.</param>
+    [TestMethod]
+    [DataRow(8)]
+    [DataRow(32)]
+    [DataRow(200)]
+    public void MatchingPairs_AreAllApplied(int n)
+    {
+        ParameterExpression[] ys = Enumerable.Range(0, n).Select(i => Expression.Parameter(typeof(double), "y" + i)).ToArray();
+        Expression source = Expression.Divide(
+            ys.Select(y => (Expression)Expression.Call(SinMethod, y)).Aggregate(Expression.Multiply),
+            ys.Select(y => (Expression)Expression.Call(CosMethod, y)).Aggregate(Expression.Multiply));
+        FlattenAdmissionStatistics statistics = Measure(source);
+        Assert.AreEqual(n, statistics.PairApplied);
+        Assert.AreEqual(n, statistics.PairAttempts);
+        Assert.AreEqual(0, statistics.PairBoundReached);
+        Expression result = new ExpressionSimplifier().Simplify(source);
+        Assert.AreEqual(n, Count(result, TanMethod, "y"));
+        Assert.AreEqual(Text(result), Text(new ExpressionSimplifier().Simplify(result)), "fixed point after one call");
     }
 
     /// <summary>The calls of <paramref name="method"/> on a parameter whose name starts with <paramref name="prefix"/>, every occurrence.</summary>

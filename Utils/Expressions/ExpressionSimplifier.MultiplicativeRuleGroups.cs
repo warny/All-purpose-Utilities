@@ -116,17 +116,17 @@ public partial class ExpressionSimplifier
     /// atomic multiplicity strictly decreases at each application and the applications end.
     /// </para>
     /// <para>
-    /// <b>Bounds (review of #741, R1 and R3).</b> A first pass examines the pairs of the initial candidates (only those sharing a rule, R4)
-    /// and counts the dispatches they need, dispatching nothing; a group needing more than <see cref="MultiplicativePairMaxAttempts"/>
-    /// dispatches, or more than <see cref="MultiplicativePairMaxExaminations"/> examinations, gets no pair at all, whatever the order of
-    /// its factors, so its result does not depend on the association and the next call leaves it as it is. Otherwise every pending pair
-    /// is dispatched, then the factors the results add are offered with both bounds checked before every examination and every dispatch:
-    /// an interruption there keeps the transformations made and every factor not consumed. Each examination is charged one structural
-    /// visit. A fit that could not be decided without user code excludes the factor (R2).
+    /// <b>Bounds (review of #741, R1 and R3).</b> At most <see cref="MultiplicativePairMaxAttempts"/> dispatches and
+    /// <see cref="MultiplicativePairMaxExaminations"/> examinations (only of candidates sharing a rule, R4) per form, each bound checked
+    /// before every dispatch or examination, each examination charged one structural visit. The search is all or nothing: when a bound
+    /// interrupts it, the form is restored as it was before the first pair (<see cref="PairSnapshot"/>), so a group too large for the
+    /// bounds is left whole. A fit that could not be decided without user code excludes the factor (R2).
     /// </para>
     /// <para>
-    /// <b>Order.</b> Deterministic: factors in the order of the form (source order, then the results in the order they were produced),
-    /// each against the earlier ones that share a rule with it, in increasing order, the rules in plan order (the dispatch's own).
+    /// <b>Order.</b> Deterministic and the one the next call meets: the candidates in canonical order (<see cref="OrderCanonically"/>,
+    /// ties in the order of the form), then the results in the order they were produced, each against the earlier ones that share a rule
+    /// with it, in increasing order, the rules in plan order (the dispatch's own). With the all-or-nothing search, the next call takes the
+    /// same decision on the factors this one leaves.
     /// </para>
     /// </remarks>
     private bool ApplyPairRules(Expression root, MultiplicativeNormalForm form)
@@ -155,59 +155,33 @@ public partial class ExpressionSimplifier
 
         if (candidates.Count < 2) return false;
 
-        // R4 (review of #741): the candidates are indexed by the slots they fit, so a candidate is examined only against the earlier ones
-        // that share a rule with it (a sine is never examined against a sine). The partners of the later factor, for each operator:
-        // Multiply(earlier, later) for two factors of one orientation, Divide(earlier, later) and Divide(later, earlier) otherwise.
+        // R3 (review of #741): the candidates are offered in their canonical order (ties in the order of the form), the order in which the
+        // next call meets the factors the reconstruction leaves; and the search is all or nothing: when a bound interrupts it, the form is
+        // restored as it was before the first pair. The same factors in the same order give the same decision at the next call, so a
+        // search interrupted at the bound cannot leave a pair to the next call (an interrupted search used to reach Tan(z) only at the
+        // second call), and a search that completes has examined every pair the next call would examine.
+        OrderCanonically(candidates, atomics);
+        PairSnapshot snapshot = PairSnapshot.Capture(form);
+
+        // R4: the candidates are indexed by the slots they fit, so a candidate is examined only against the earlier ones that share a rule
+        // with it (a sine is never examined against a sine). The partners of the later factor, for each operator: Multiply(earlier, later)
+        // for two factors of one orientation, Divide(earlier, later) and Divide(later, earlier) otherwise.
         var index = new PairIndex(rules, statistics);
         var partners = new List<int>();
-        var pending = new List<(int Earlier, int Later)>();
-        int initial = candidates.Count, attempts = 0, examinations = 0, potential = 0;
         bool applied = false, interrupted = false;
-
-        // R3 (review of #741), pass 1: the pairs of the initial candidates that have a compatible orientation, and the dispatches they would
-        // need, without dispatching anything. A group needing more than MultiplicativePairMaxAttempts dispatches (or more examinations than
-        // the bound) gets no pair at all: a search interrupted part way would depend on the order of the factors, and the next call, which
-        // meets them in their canonical order, would reach pairs this call did not (a multi-pass case found by the review).
-        for (int later = 0; later < initial && !interrupted; later++)
-        {
-            index.CollectPartners(candidates[later], partners);
-            foreach (int earlier in partners)
-            {
-                if (!Examine(ref examinations, statistics))
-                {
-                    interrupted = true;
-                    break;
-                }
-
-                int orientations = CompatibleOrientations(rules, atomics, candidates[earlier], candidates[later]);
-                if (orientations == 0) continue;
-                pending.Add((earlier, later));
-                potential += orientations;
-            }
-
-            index.Register(candidates[later], later);
-        }
-
-        if (interrupted || potential > MultiplicativePairMaxAttempts)
-        {
-            if (statistics is not null) statistics.PairBoundReached++;
-            return false;
-        }
-
-        // Pass 2: every pending pair, in order (at most `potential` dispatches, within the bound).
-        foreach ((int earlier, int later) in pending)
-        {
-            if (TryApplyPair(rules, form, candidates, candidates[earlier], candidates[later], ref attempts, ref interrupted)) applied = true;
-        }
-
-        // Pass 3: the atomic factors the results added, each against the earlier candidates that share a rule with it; the bounds are
-        // checked before every examination and every dispatch (R1), an interruption keeping the transformations already made.
-        for (int later = initial; later < candidates.Count && !interrupted; later++)
+        int attempts = 0, examinations = 0;
+        for (int later = 0; later < candidates.Count && !interrupted; later++)
         {
             PairCandidate current = candidates[later];
             index.CollectPartners(current, partners);
             foreach (int earlier in partners)
             {
+                // D5 of the review: a factor entirely consumed has no orientation left, so it is never examined (no dispatch could follow);
+                // once the current factor is consumed, its remaining partners are skipped.
+                if (IsConsumed(atomics, current)) break;
+                if (IsConsumed(atomics, candidates[earlier])) continue;
+
+                // R1: the bounds are checked before every examination and, in TryApplyPair, before every dispatch.
                 if (!Examine(ref examinations, statistics))
                 {
                     interrupted = true;
@@ -221,7 +195,13 @@ public partial class ExpressionSimplifier
             index.Register(current, later);
         }
 
-        if (interrupted && statistics is not null) statistics.PairBoundReached++;
+        if (interrupted)
+        {
+            if (statistics is not null) statistics.PairBoundReached++;
+            snapshot.Restore(form);
+            return false;
+        }
+
         if (applied)
         {
             // The consumed factors are removed once, in order.
@@ -256,6 +236,106 @@ public partial class ExpressionSimplifier
     }
 
     /// <summary>
+    /// Sorts the candidates by the canonical key of their factor (<see cref="GetCanonicalKey"/>), ties in the order of the form: the order
+    /// of the factors the reconstruction gives (the canonical products), so the next call offers them in the same order (R3).
+    /// </summary>
+    /// <param name="candidates">The candidates, sorted in place.</param>
+    /// <param name="atomics">The atomic factors of the form.</param>
+    /// <remarks>The keys and their comparisons consume the structural budget; a resource failure inside the sort is restored as is.</remarks>
+    private static void OrderCanonically(List<PairCandidate> candidates, List<(Expression Factor, long Up, long Down)> atomics)
+    {
+        ParameterExpression[][] scopes = CaptureLexicalScopeSnapshot();
+        var keys = new ExpressionCanonicalOrder.KeyNode[candidates.Count];
+        for (int i = 0; i < candidates.Count; i++) keys[i] = GetCanonicalKey(atomics[candidates[i].Index].Factor, scopes, record: false);
+        int[] order = new int[candidates.Count];
+        for (int i = 0; i < order.Length; i++) order[i] = i;
+        try
+        {
+            Array.Sort(order, (x, y) =>
+            {
+                int compared = keys[x].CompareTo(keys[y]);
+                return compared != 0 ? compared : candidates[x].Index.CompareTo(candidates[y].Index);
+            });
+        }
+        catch (InvalidOperationException exception) when (exception.InnerException is ExpressionResourceLimitException or InsufficientExecutionStackException)
+        {
+            // The framework's sort wraps a comparer exception: the resource failure is restored.
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception.InnerException).Throw();
+        }
+
+        var sorted = new PairCandidate[order.Length];
+        for (int i = 0; i < order.Length; i++) sorted[i] = candidates[order[i]];
+        candidates.Clear();
+        candidates.AddRange(sorted);
+    }
+
+    /// <summary>
+    /// The state of a normal form the pair rules may change (atomic factors, parameter exponents, coefficients, sign), captured before the
+    /// first pair so that an interrupted search leaves the form as it was (R3 of the review of #741).
+    /// </summary>
+    private sealed class PairSnapshot
+    {
+        /// <summary>The atomic factors.</summary>
+        private readonly (Expression Factor, long Up, long Down)[] _atomics;
+
+        /// <summary>The parameters.</summary>
+        private readonly ParameterExpression[] _bases;
+
+        /// <summary>The direct exponents.</summary>
+        private readonly long[] _direct;
+
+        /// <summary>The inverted exponents.</summary>
+        private readonly long[] _inverse;
+
+        /// <summary>The coefficients and the sign.</summary>
+        private readonly (double Direct, double Inverse, bool Negated) _scalars;
+
+        /// <summary>Initializes a snapshot.</summary>
+        /// <param name="form">The form.</param>
+        private PairSnapshot(MultiplicativeNormalForm form)
+        {
+            _atomics = [.. form.Atomics];
+            _bases = [.. form.Bases];
+            _direct = [.. form.DirectExponents];
+            _inverse = [.. form.InverseExponents];
+            _scalars = (form.DirectCoefficient, form.InverseCoefficient, form.Negated);
+        }
+
+        /// <summary>Captures the state of <paramref name="form"/>.</summary>
+        /// <param name="form">The form.</param>
+        /// <returns>The snapshot.</returns>
+        public static PairSnapshot Capture(MultiplicativeNormalForm form)
+        {
+            ExpressionResourceBudget.ConsumeStructuralVisit();
+            return new PairSnapshot(form);
+        }
+
+        /// <summary>Restores <paramref name="form"/> to the captured state (the index of the parameters rebuilt by reference).</summary>
+        /// <param name="form">The form.</param>
+        public void Restore(MultiplicativeNormalForm form)
+        {
+            form.Atomics.Clear();
+            form.Atomics.AddRange(_atomics);
+            form.Bases.Clear();
+            form.Bases.AddRange(_bases);
+            form.DirectExponents.Clear();
+            form.DirectExponents.AddRange(_direct);
+            form.InverseExponents.Clear();
+            form.InverseExponents.AddRange(_inverse);
+            form.Index.Clear();
+            for (int i = 0; i < _bases.Length; i++) form.Index[_bases[i]] = i;
+            (form.DirectCoefficient, form.InverseCoefficient, form.Negated) = _scalars;
+        }
+    }
+
+    /// <summary>Whether every occurrence of the factor of <paramref name="candidate"/> was consumed by a pair.</summary>
+    /// <param name="atomics">The atomic factors of the form.</param>
+    /// <param name="candidate">The candidate.</param>
+    /// <returns><see langword="true"/> when no occurrence is left on either side.</returns>
+    private static bool IsConsumed(List<(Expression Factor, long Up, long Down)> atomics, PairCandidate candidate)
+        => atomics[candidate.Index].Up == 0 && atomics[candidate.Index].Down == 0;
+
+    /// <summary>
     /// Counts one examination of a pair of candidates (J1: one structural visit, dispatched or not), unless the bound
     /// <see cref="MultiplicativePairMaxExaminations"/> is reached.
     /// </summary>
@@ -269,26 +349,6 @@ public partial class ExpressionSimplifier
         ExpressionResourceBudget.ConsumeStructuralVisit();
         if (statistics is not null) statistics.PairExaminations++;
         return true;
-    }
-
-    /// <summary>
-    /// The number of orientations of a pair that <see cref="TryApplyPair"/> would dispatch in the current state of the form: both factors
-    /// hold occurrences on the sides involved and a selective rule fits the binary node they give.
-    /// </summary>
-    /// <param name="rules">The preselection of the group.</param>
-    /// <param name="atomics">The atomic factors of the form.</param>
-    /// <param name="first">The earlier factor.</param>
-    /// <param name="second">The later factor.</param>
-    /// <returns>The number of dispatches, 0 to 4.</returns>
-    private static int CompatibleOrientations(ExpressionTransformer.FlattenPairRules rules, List<(Expression Factor, long Up, long Down)> atomics, PairCandidate first, PairCandidate second)
-    {
-        int count = 0;
-        for (int orientation = 0; orientation < 4; orientation++)
-        {
-            if (OrientationFit(rules, atomics, first, second, orientation, out _, out _, out _) != 0) count++;
-        }
-
-        return count;
     }
 
     /// <summary>
