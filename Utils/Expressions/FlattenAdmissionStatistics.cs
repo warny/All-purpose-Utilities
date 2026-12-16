@@ -268,6 +268,30 @@ internal sealed class FlattenAdmissionStatistics
 
     /// <summary>Mission FLATTEN-SUBCACHE (R8): the comparisons of atomic factors whose keys are equal.</summary>
     public long AtomicStructuralComparisons;
+
+    /// <summary>Mission FLATTEN-MULT-GROUPS: the atomic factors whose fits to the selective pair rules were computed.</summary>
+    public long PairClassifications;
+
+    /// <summary>Mission FLATTEN-MULT-GROUPS: the atomic factors that fit a slot of at least one selective pair rule.</summary>
+    public long PairCandidates;
+
+    /// <summary>Mission FLATTEN-MULT-GROUPS: the pairs of candidates examined (their fits intersected), each charged one structural visit.</summary>
+    public long PairExaminations;
+
+    /// <summary>Review of #741 (R4): the entries of the partner lists read to find the candidates sharing a rule, each charged one structural visit.</summary>
+    public long PairPartnerVisits;
+
+    /// <summary>Mission FLATTEN-MULT-GROUPS: the pairs dispatched to the rules that fit both of their factors.</summary>
+    public long PairAttempts;
+
+    /// <summary>Mission FLATTEN-MULT-GROUPS: the pairs a rule transformed and whose result entered the normal form.</summary>
+    public long PairApplied;
+
+    /// <summary>Mission FLATTEN-MULT-GROUPS: the rule results refused (not admissible, special, or no progress).</summary>
+    public long PairRejected;
+
+    /// <summary>Mission FLATTEN-MULT-GROUPS: the normal forms whose pairs reached <c>MultiplicativePairMaxAttempts</c>.</summary>
+    public long PairBoundReached;
     /// <summary>The number of refusals per cause, indexed by <see cref="FlattenRefusalCause"/>.</summary>
     public long[] Causes = new long[(int)FlattenRefusalCause.KnownRefusal + 1];
 

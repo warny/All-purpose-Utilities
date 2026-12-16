@@ -422,7 +422,7 @@ public partial class ExpressionSimplifier
         // reachable) needs two atomic factors, so it always follows a preparation, and the analysis is then used as it is (R10): the
         // unmerged pair stays apart, as the levels would leave it. The former refusal of a partial merge before any preparation could not
         // be reached and was removed.
-        MergeAtomicFactors(form);
+        MergeAndPairAtomicFactors(source, form);
         System.Diagnostics.Debug.Assert(form.Atomics.Count == 0 || form.PreparedAtomics > 0, "an atomic factor is prepared before it enters the form");
 
         // One fallback for every late refusal (R11, R14): a special constant among the atomic factors (x * (0 + 0)), a coefficient that
@@ -505,7 +505,7 @@ public partial class ExpressionSimplifier
         if (ExpressionResourceBudget.UserCodeReachable) return result;
 
         var form = new MultiplicativeNormalForm();
-        if (!AccumulateMultiplicativeFactor(result, 1, form, prepared: true) || !MergeAtomicFactors(form)) return result;
+        if (!AccumulateMultiplicativeFactor(result, 1, form, prepared: true) || !MergeAndPairAtomicFactors(root, form)) return result;
         return BuildMultiplicativeNormalForm(form) ?? result;
     }
 
@@ -755,7 +755,7 @@ public partial class ExpressionSimplifier
         if (ExpressionResourceBudget.UserCodeReachable) return null;
 
         var form = new MultiplicativeNormalForm();
-        if (!AccumulateMultiplicativeFactor(left, exponent, form, prepared: true) || !MergeAtomicFactors(form)) return null;
+        if (!AccumulateMultiplicativeFactor(left, exponent, form, prepared: true) || !MergeAndPairAtomicFactors(left, form)) return null;
         if (t_admissionStatistics is { } statistics) statistics.MultiplicativeDistributions++;
         return BuildMultiplicativeNormalForm(form);
     }
@@ -807,7 +807,9 @@ public partial class ExpressionSimplifier
             return ExpressionRuleRejection.ChainNotAdmitted;
         }
 
-        if (WalkMultiplicativeTree(root, 1, session, statistics, maxLeaves, prepared: false, out bool restructures) == MultiplicativeWalk.Refused)
+        // Mission FLATTEN-MULT-GROUPS: an inert raw call is a leaf when the group's rules are preselected (its pair rules then run on
+        // the normal form, AdmitsRawCalls).
+        if (WalkMultiplicativeTree(root, 1, session, statistics, maxLeaves, prepared: false, out bool restructures, AdmitsRawCalls(root)) == MultiplicativeWalk.Refused)
         {
             if (statistics is not null) statistics.MultiplicativeRefused++;
             return ExpressionRuleRejection.ChainNotAdmitted;
@@ -871,6 +873,11 @@ public partial class ExpressionSimplifier
     /// Receives whether the normal form can differ from the historical canonical product: a parameter occurs twice, or the tree holds a
     /// quotient, a power, a negation or an atomic factor.
     /// </param>
+    /// <param name="admitsRawCalls">
+    /// Whether an inert raw call is an admissible leaf of a raw tree (mission FLATTEN-MULT-GROUPS, <see cref="AdmitsRawCalls"/>): it is
+    /// then prepared once by the analysis and its pair rules run on the normal form. Otherwise a raw call refuses the tree, and its
+    /// signature rules run at the levels.
+    /// </param>
     /// <returns><see cref="MultiplicativeWalk.Admitted"/> when the tree is admissible, otherwise <see cref="MultiplicativeWalk.Refused"/>.</returns>
     /// <remarks>
     /// <para>
@@ -886,7 +893,7 @@ public partial class ExpressionSimplifier
     /// levels).
     /// </para>
     /// </remarks>
-    private MultiplicativeWalk WalkMultiplicativeTree(Expression tree, long exponent, ExpressionResourceBudget.Session? session, FlattenAdmissionStatistics? statistics, int maxLeaves, bool prepared, out bool restructures)
+    private MultiplicativeWalk WalkMultiplicativeTree(Expression tree, long exponent, ExpressionResourceBudget.Session? session, FlattenAdmissionStatistics? statistics, int maxLeaves, bool prepared, out bool restructures, bool admitsRawCalls = false)
     {
         // Each node with its propagated exponent and its depth.
         var work = new Stack<(Expression Node, long Exponent, int Depth)>();
@@ -925,8 +932,10 @@ public partial class ExpressionSimplifier
                 ConstantExpression constant => IsAdmissibleMultiplicativeConstant(constant),
                 BinaryExpression { NodeType: ExpressionType.Multiply or ExpressionType.Divide or ExpressionType.Power } => false,
                 UnaryExpression { NodeType: ExpressionType.Negate } => false,
-                // A raw call keeps the levels: its signature rules (Sin / Cos -> Tan, the logarithms, the Pow conversions) read it.
-                MethodCallExpression => prepared && IsInertAtomicFactor(node),
+                // A raw call keeps the levels unless the group's pair rules are preselected (mission FLATTEN-MULT-GROUPS): its own call
+                // rules (the Math conversions, the Pow conversions) run when the analysis prepares it, its pair rules (Sin / Cos -> Tan)
+                // on the normal form; the logarithm rules are additive and read the term the normal form rebuilds.
+                MethodCallExpression => (prepared || admitsRawCalls) && IsInertAtomicFactor(node),
                 _ => IsInertAtomicFactor(node),
             };
 
@@ -1236,9 +1245,10 @@ public partial class ExpressionSimplifier
                 }
             }
 
-            if (!nodePrepared && node is not MethodCallExpression && IsInertAtomicFactor(node))
+            if (!nodePrepared && IsInertAtomicFactor(node))
             {
-                // C3: the raw atomic factor is prepared once, here, in source order.
+                // C3: the raw atomic factor (an inert raw call included, mission FLATTEN-MULT-GROUPS: the admission accepted it) is
+                // prepared once, here, in source order; its call rules run then, and its prepared form is classified.
                 Expression preparedFactor = PrepareExpression(node);
                 form.PreparedAtomics++;
                 if (preparedFactor is ParameterExpression || preparedFactor is ConstantExpression preparedConstant && IsAdmissibleMultiplicativeConstant(preparedConstant)

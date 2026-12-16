@@ -126,6 +126,17 @@ extractions and the sub-flatten cache, internal `FlattenCacheStatistics`) next t
 `gfquot`, `gfatomic`, `gfdag` (sums of products for the global factoring), `atomdistinct`, `atomequal`, `atomfar` (atomic factors, R8)
 and `topcall` (a raw call times a long product, L-15), and `r16coef` (a coefficient of `n + 2` terms holding a constant call, refused past 16 terms by a bounded walk, R16). `atomequal` and the second call of `topcall` grow exponentially on `master` as
 well (a raw call at the bottom of a right-associated product, treated level by level): bound their profiles with a hard time limit.
+Mission FLATTEN-MULT-GROUPS (`SimplifierFlatten.md` §40) adds the internal switch `MultiplicativeCallGroupsDisabled` (raw calls refuse their
+multiplicative chain and no pair rule runs: the engine of `master` `53ca4948`; `S5_REFERENCE_SWITCH=MultiplicativeCallGroupsDisabled` or
+`S5_SWITCHES=MultiplicativeCallGroupsDisabled`), the counters `PairClassifications`, `PairCandidates`, `PairAttempts`, `PairApplied`,
+`PairRejected` and `PairBoundReached` of `admission`, and the families `l16a` to `l16d` (a call, a power, both, a parameter at the bottom
+of a right comb: L-16), `l16aL`, `l16cL`, `l16aB`, `l16cB` (left and balanced associations), `l16trig` (`Sin / Cos` at the bottom),
+`l16far` (a distant `Sin ... / Cos`), `l16tan` (`Cos * Tan` at the bottom) and `l16mixed` (calls of one signature with distinct
+arguments). On `master`, `l16c` and the second call of `l16cB` are exponential: bound their profiles.
+The review of #741 adds the counter `PairExaminations` and the families `pairsin` (sines only: no pair examined), `pairsincos` (sines times
+cosines, all direct: `n²` examinations, no dispatch), `pairdiv` (`k²` sines over cosines of distinct arguments, `k = √n`: the dispatch
+bound and the oversized groups of R3), `pairmatch` (`n` matching `Sin / Cos` pairs) and `pairmulti` (`Sin`, `Cos`, `Tan` of one argument,
+interleaved: transformations in sequence).
 Exit codes: `0` no anomaly, `1` anomalies found, `2` usage error, `3` harness failure, `5` a case exceeded `--timeout`, `6` the
 managed heap exceeded `--memory` (MB). On `5` and `6` the case is appended to `<campaign>-aborted.txt`; `run-audit.ps1` resumes
 the campaign after it (`--start`, `--resume`).

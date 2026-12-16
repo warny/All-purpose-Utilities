@@ -850,3 +850,53 @@ analysis was ever reused by node identity, every term the factoring analyses bei
 stores, refusals, provenance requests and upgrades, scope activations, caches created, array copies. The trace events keep
 their meaning: `ChainFlattened` is reported for a chain root whether its extraction was physical or reused. The switch
 `ExpressionTransformer.SubFlattenCacheDisabled` (audits and tests) ignores every scope.
+
+## Pair rules (mission FLATTEN-MULT-GROUPS)
+
+A flatten rule extracts its chain's terms and their orientations; until this mission, the signature rules of its group met two
+terms only when the binary tree made them the operands of one node. The engine now describes, for a group whose declaration has a
+binary inverse operator, which of its signature rules can be offered **pairs of distant operands**, from the declarations alone.
+Generic: no operator, method or identity is known to the engine; the simplifier decides which operands it offers and what a result
+means (`SimplifierFlatten.md` §40).
+
+**Classification** (`ExpressionTransformer.FlattenPairRules`, built once per plan and group, immutable, shared by every instance of the
+type). Every rule of the plan's buckets of the direct and of the inverse operator is one of:
+
+| Kind | Declaration | Offered pairs |
+|---|---|---|
+| selective | positional `(node, left, right)` rule, a method signature of a type shipped with the engine, both operand parameters narrowed by a framework node class or a known signature attribute (`ExpressionSignature`, `ExpressionCallSignature`, `ConstantNumeric`, `ReturnType`) | only the pairs whose operands fit both slots |
+| generic | at least one operand parameter of type `Expression` without attribute | none: every operand fits that slot, so no preselection narrows it; a consumer covers its role by its own treatment |
+| unselectable | a custom signature attribute (on the method or a parameter), another invocation shape | none, and the preselection is **not complete** (`IsComplete`): a consumer keeps its historical treatment |
+
+A custom attribute may run user code and keep state: it is never constructed nor called to build or use the preselection (ETC A-10;
+`CustomAttributes_AreNeverCalled`). At most 64 selective rules per operator (bit masks).
+
+**Fits.** `FlattenPairFit(rules, operand, operation, slot, ref undetermined)` is the bit mask of the selective rules of `operation`
+whose `slot` parameter may accept the operand, one structural visit per rule, the rule never invoked. It is **not** the dispatch's
+parameter check (review R2 of #741): a known signature is not a pure predicate, so the preselection (`PreselectParameter`) decides only
+what it can decide without observable effects, and the dispatch keeps its own checks:
+
+| Signature | `Match` reads | Preselection |
+|---|---|---|
+| `ExpressionSignature` | the node type of a framework node | `Match` (an extension node is rejected before) |
+| `ReturnType` | `IsAssignableFrom` between runtime types | `Match` |
+| `ExpressionCallSignature` | the method after its provenance check (A-10), then its declaring type | `Match`; a `DynamicMethod` (runtime provenance, no declaring type: `Match` throws) is rejected |
+| `ConstantNumeric` | `Convert.ToDouble` of the boxed value | a non-constant is rejected; a `null`, primitive, non-numeric or non-convertible value goes to `Match` (pure); a convertible numeric value of a user type is **undetermined** |
+
+A cleared bit is a certain incompatibility (the dispatch's check would fail, or the rule could never apply); a set bit is a candidate;
+an undetermined fit tells the consumer not to pair the operand at all, so no conversion runs and no pair the historical dispatch would
+not have formed reaches a rule (`UserNumericConstants_AreNeverConvertedByThePreselection`, `UserNumericConstants_AreConvertedOnlyByTheDispatch`,
+`DynamicMethods_AreRejectedWithoutException`). An extension node fits no narrowed slot and is never read (ETC R4). A custom attribute
+is never constructed nor called: its rule is unselectable.
+
+**Dispatch.** `TryApplyFlattenPairRules(rules, operation, left, right, mask, out result)` builds `left op right` and hands it to the
+shared dispatch over the subset of the mask, in plan order (`DispatchWithinOperation`): one transformation visit, a stack check, the
+effect gate and the audited admission, the invocation shapes and exception contract, the trace treatment. Nothing is prepared or
+finalized; the first rule that produces a result decides. Only inside an operation.
+
+**What does not change.** The public `FlattenRuleDispatcher` and its signature; `TakesOverCoveredRules` (a multiplicative rule that does
+not receive the dispatcher keeps the historical treatment of its declined chains, signature rules included); the buckets, the order and
+the conditions of the traversal. The API is internal: `TransformRule` stays private (the description exposes `MethodInfo` lists for
+inventories and tests).
+
+Tests: `ExpressionTransformerFlattenPairRulesTests` (classification, custom attributes, fits, shared dispatch, ownership by plan).

@@ -5723,3 +5723,23 @@ held by the monomial, R8, L-15. Removed: the memo of analyses by node identity, 
 explicit activation (no consumer). Fixed: R13 (a multiplicity beyond 2^53 was rounded, one factor lost), R14 (a special quotient of the
 coefficients after cancellation declined after preparation), three of the four multi-pass cases. Not stable after one call 53 → 50 (94 on
 `master`), 0 cycle, 33/33 mutants detected. Open: gen#3666 (K contract diff#3627), L-16 (historical exponential, constant factor 2.7).
+### Multiplicative rule groups, mission FLATTEN-MULT-GROUPS (2026-12-15)
+
+Branch `feature/expression-multiplicative-rule-groups`, base `53ca4948`; record `docs/expressions/SimplifierFlatten.md` §40,
+`FlattenArchitecture.md` "Pair rules". L-16 demonstrated (`T(n) = 2 T(n - 1) + C(n)`: each level compares a factor with its prepared
+suffix, the comparison simplifies the suffix again, and `(x ** 2) * Sin(z)` escapes both comparison memos, L-20) and fixed for inert
+calls: an inert raw call is a leaf of the admitted multiplicative chain, prepared once; the engine classifies the rules of a flatten
+group from their declarations (selective, generic, unselectable) and offers the selective ones (the trigonometric pairs) only the pairs
+of atomic factors that fit both slots, with their orientation and multiplicity; the generic ones are covered by the normal form.
+L-16 family C at 12 factors: 16,400 → 3 transformation visits, linear up to 1,024 leaves, first and second call. Open: L-16b (a
+fractional or symbolic power next to the call keeps the levels), L-20 (P15 refuses the `Math.Pow` power: owner decision), L-21.
+### Review of #741, mission FLATTEN-MULT-GROUPS-REVIEW (2026-12-15)
+
+Same branch and PR; record `docs/expressions/SimplifierFlatten.md` §40.14. R1: the dispatch bound is checked before every dispatch (a pair
+may dispatch four orientations). R2: the pair preselection no longer calls the dispatch's parameter checks: a user numeric constant
+(whose conversion is user code) is undetermined and never paired, a dynamic method is rejected without the exception `Match` throws.
+R3: an interrupted search made a two-call case (`Tan(z)` reached only at the second call); the pairs are now searched in canonical
+order and a search reaching a bound is undone, whatever the order of the factors (L-22). R4: candidates indexed by the rule slots they fit. Decisions D1 (distant factors and
+multiplicities kept), D2 (§37.7 coefficient convention kept; a coefficient mission to plan with **L-17** and **L-19**), D3 (P15, L-20, an
+independent PR), D4 (L-16b, an independent mission). Campaigns identical to the PR before the review (0 changed first result, 50/50 as
+`master`, 0 cycle); the roadmap's line endings restored (CRLF).

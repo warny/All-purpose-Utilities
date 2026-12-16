@@ -8560,3 +8560,421 @@ gen#3666, 0 cycle, the four `NaN` configurations and the permissive policy alike
 `p3grow` and `p3call` at 64 are refused by the structural work limit in both engines. The durations stay within the noise of the
 machine (`r16coef` 400: 6.3 / 6.5 ms). The saving is the collected list, a few kilobytes; the admission work no longer depends on the
 size of the refused coefficient, the remaining linear cost being the historical guard (L-19).
+
+## 40. Multiplicative rule groups (mission FLATTEN-MULT-GROUPS, L-16)
+
+From `master` `53ca4948` (PR #740 merged). Branch `feature/expression-multiplicative-rule-groups`. Guiding principle: the binary
+source tree no longer decides which factors are compared; Flatten gives the occurrences and their orientations, the declarations
+preselect the candidates of the rules, the normal form groups the factors and keeps their multiplicities, the existing rules validate
+and perform the transformations, and the chain is rebuilt once.
+
+### 40.1 L-16: reproduction and root cause (phase A)
+
+Families of the harness (`profile <family> <n>`, `master` `53ca4948`, first and second call):
+
+| Family | Shape | n = 6 | n = 8 | n = 10 | n = 12 | Growth |
+|---|---|---:|---:|---:|---:|---|
+| `l16a` | `x1 * (… * (x0 * Sin(z)))` | 67 | 103 | 147 | 199 | quadratic (comparer simplifications 42 → 156) |
+| `l16b` | `x1 * (… * (x0 ** 2))` | 1 | 1 | 1 | 1 | admitted (linear structural work) |
+| `l16c` | `x1 * (… * ((x0 ** 2) * Sin(z)))` | 266 | 1,036 | 4,110 | 16,400 | **exponential**, `×2` per level |
+| `l16d` | `x1 * (… * ((x0 ** 2) * z))` | 1 | 1 | 1 | 1 | admitted |
+| `l16cL` | the same, left comb | 265 | 1,035 | 4,109 | 16,399 | exponential (first call), its result is the right comb |
+| `l16cB` | the same, balanced | 72 / 266 | 106 / 1,036 | 203 / 4,110 | 332 / 16,400 | first call polynomial, **second call exponential** |
+
+(Transformation visits; for `l16cB` first / second call. The second call of every other family equals its first call.)
+
+**Mechanism.** A raw call refused the whole chain (`WalkMultiplicativeTree`: a `MethodCallExpression` leaf was admitted only prepared),
+so the chain was simplified level by level. At each level `PrepareBinary` transforms the suffix `x(k+1) * (…)` once; then
+`MultiplicationOfEqualsElements(BinaryExpression, Expression, Expression)` splits the powers (`SplitPower`) and compares `x(k)` with that
+suffix (`MultiplicationBasesEqual` → `ExpressionComparer.RuleCandidatesEqual`), and the comparison simplifies the suffix again
+(`SimplifyForComparison` → `SimplifyForComparisonInSession` → `TransformWithinBoundary`), in a comparison session whose levels do
+the same. Without reuse: `T(n) = 2 T(n - 1) + C(n)`. The depth histogram of the comparer simplifications at n = 8 is binomial
+(16, 56, 112, 140, 112, 56, 16, 2: 510 simplifications), the signature of that recurrence.
+
+**Why only `l16c`** (phase A3). The two comparison memos are what normally cut the recurrence (each suffix simplified once per session,
+then reused: quadratic, as `l16a`). P9 (`ComparisonMemo`) refuses calls; P15 (`ObservedComparisonMemo.HashBinary`) refuses every binary
+node whose `Method` is set, and `Expression.Power` on `double` carries `Math.Pow`, so P15 also refuses the ordinary power its purpose was
+not to exclude (it targets custom operators). `(x0 ** 2) * Sin(z)` escapes both: no suffix is ever reused.
+
+| Expression | P9 (`IsComparisonMemoEligible`) | P15 (`IsObservedComparisonMemoEligible`) |
+|---|---|---|
+| `x * y` | yes | yes |
+| `x ** 2` | yes | **no** (`Method` = `Math.Pow`) |
+| `Sin(z)` | no (call) | yes |
+| `x * Sin(z)` | no | yes |
+| `(x ** 2) * Sin(z)` | no | **no** |
+
+**Discriminating experiment** (branch `exp/l16-p15-power`, commit `598968a6`, not part of the PR): P15 admitting the ordinary `double`
+power turns `l16c` into the `l16a` profile (n = 12: 16,400 → 222 transformation visits; n = 16: 358). It confirms the mechanism but
+leaves the quadratic comparisons against rebuilt suffixes; it is not the resolution. The inconsistency of P15 is recorded as such (L-20,
+40.11); widening the admission of a memo needs the owner's decision.
+
+### 40.2 Inventory of the multiplicative rules (phase B)
+
+The buckets of `Multiply` and `Divide` of the built-in plan (`inventory`, plan order), and the treatment each rule gets inside an admitted
+chain. "Generic" and "selective" are the classification of the engine (`FlattenArchitecture.md`, "Pair rules").
+
+| # | Rule | Signature | Kind | Covered by the normal form | Treatment |
+|---:|---|---|---|---|---|
+| 4, 5 | `MultiplicationWithZeroOrOne` (×2) | `Expression; Constant[0, 1, -1]` | generic | coefficients (a zero constant refuses the chain; `1` dropped, `-1` a sign) | normal form |
+| 6 | `DivideWithZeroOrOne` | `Expression; Constant` | generic | coefficients | normal form |
+| 7 | `DivideWithZero` | `Constant[0]; Expression` | generic | a zero constant refuses the chain | levels |
+| 21 | `MultiplicationOfConstants` | `Constant; Constant` | selective | coefficients (constants are never atomic) | normal form |
+| 22 | `Multiplication(Expression, Constant)` | `Expression; Constant` | generic | coefficients | normal form |
+| 23, 24 | `Multiplication(Constant, Multiply)`, `(Multiply, Multiply)` | narrowed | selective | reassociation (products are never factors) | normal form |
+| 25 | `DivisionOfConstants` | `Constant; Constant` | selective | coefficients | normal form |
+| 26–29 | `MultiplicationWithNegate` (×2), `DivisionWithNegate` (×2) | `Expression; Negate` | generic | the sign | normal form |
+| 30–32 | `MultiplicationOfEqualsElements` (×3) | `Multiply; Expression`, `Expression; Multiply`, `Expression; Expression` | generic | parameter exponents, `MergeAtomicFactors` | normal form (no comparison against a suffix: 40.6) |
+| 33–35 | `DivisionOfDivision` (×3) | `Divide; Divide` (selective), `Expression; Divide`, `Divide; Expression` | selective / generic | the inversions of the Flatten extraction | normal form |
+| 45 | `DivisionOfCosAndSinNumber` | `Call[Sin]; Call[Cos]` | selective | — | **pair rule** on atomic factors |
+| 46 | `DivisionOfSinAndCosNumber` | `Call[Cos]; Call[Sin]` | selective | — | **pair rule** |
+| 47 | `MultiplicationOfCosAndTanNumber` | `Call[Cos]; Call[Tan]` | selective | — | **pair rule** |
+| 48 | `MultiplicationOfTanAndCosNumber` | `Call[Tan]; Call[Cos]` | selective | — | **pair rule** |
+| 49 | `DivisionOfSinAndTanNumber` | `Call[Sin]; Call[Tan]` | selective | — | **pair rule** |
+
+Outside the buckets: the call rules (`SinConversionMath` and the other `*ConversionMath`, `PowerConvertionNumber1/2`,
+`PowerConversionMath`) are rules of an isolated call: they run when the analysis prepares the call, before it is classified. The
+logarithm rules (`LogarithmSimplification*`) are additive: they read the term the normal form rebuilds. `AdditionOfCos2andSin2Number`
+is additive as well. The power rules (`PowerByZeroOrOne`, `PowerOfConstants`, `PowerOfMultiplicativeChain`) are unchanged.
+
+Every rule is classified; `Inventory_ClassifiesEveryMultiplicativeRule` pins the lists, so a rule added to either bucket fails until it is
+classified. No rule disappears: a chain that is not admitted (a non-inert call, user code reachable, another type, an operator, a
+special constant) keeps the levels with every rule, and the derived simplifiers have no multiplicative group (the flatten rule is
+private).
+
+### 40.3 Declarative preselection (phases C and D)
+
+The engine classifies the rules of the group from the plan metadata already computed for the dispatch (`TransformRule.Parameters`,
+their CLR types and cached signature attributes, `InvocationKind`, the known attribute types): no new attribute, no list of methods,
+no knowledge of trigonometry. Selective rules are offered only the pairs whose operands fit both slots (`FlattenPairFit`: the parameter
+check of the dispatch, never the rule body); a custom attribute makes the preselection incomplete without being called, and an
+incomplete preselection keeps raw calls refused. A positive fit is not a proof: the rule still validates the pair (for the
+trigonometric pairs, `TryMatchTrigonometricPair` compares the arguments with `RuleCandidatesEqual`, the comparison of the levels). A
+negative fit is a proof of non-applicability. Since the review (R2, 40.14), the fits are decided by a side-effect-free counterpart
+of the dispatch's check: a factor whose fit would need user code is never paired.
+
+**The dispatcher and `TakesOverCoveredRules`** (D4). The multiplicative flatten rule keeps its two-parameter signature: it does not
+receive the public dispatcher, so `TakesOverCoveredRules` stays `false` for its group, the declined and refused chains keep every
+signature rule at their levels, and the additive consumers are untouched. The pairs are dispatched by the internal
+`TryApplyFlattenPairRules`, which reuses the dispatcher's body (`DispatchWithinOperation`) on the preselected subset: one invocation
+mechanism, the same gates, budgets and traces.
+
+### 40.4 Admission and preparation (phase E)
+
+`WalkMultiplicativeTree` admits an inert raw call as a leaf when the preselection of the group is complete (`AdmitsRawCalls`): the
+other conditions of §37.3 are unchanged (type `double`, ordinary operators, integer exponents up to `2^53`, 1,024 leaves, the
+user-code guard: a call is a restructuring, so an operation that may reach user code keeps the historical forms). An observable call
+(a user method, a getter with effects) is not inert and still refuses the chain. The analysis prepares each raw call once, in source
+order (`AccumulateMultiplicativeFactor`, C3), its call rules running then; the prepared form is classified: a parameter, an admissible
+constant or an admissible tree is analyzed, anything else (another call, a special constant) is an atomic factor. Nothing is prepared
+twice (`RawCalls_ArePreparedOnce`: one treatment per call); the late refusals keep the single fallback of R14.
+
+### 40.5 Classification, groups and application (phases F and G)
+
+After the equal atomic factors are merged (`MergeAtomicFactors`, R6/R8), `ApplyPairRules`:
+
+1. nets each atomic factor (direct and inverted occurrences cancel, §37.9) and computes its fits once: four masks (left and right slot
+   of the direct and of the inverse operator); a factor that fits nothing is not a candidate (parameters, constants and powers of
+   parameters are never classified: they are not atomic);
+2. offers each candidate the earlier ones, in the order of the form: two direct factors as `f * g`, a direct and an inverted one as
+   `f / g` (the direct one on the left), two inverted ones as `f * g` in the denominator; a pair is dispatched only when a rule fits both
+   slots (`fit = left.mask & right.mask`);
+3. consumes `m = min` of the two multiplicities and adds the result raised to `±m` (an integer power of a product or quotient, §37.6):
+   `Sin(x) ** 3 / Cos(x) ** 2` gives `Sin(x) * Tan(x) ** 2`; no exponent is developed into occurrences, and the `2^53` bounds of the form
+   apply;
+4. analyzes the result in a form of its own and keeps it only when it is admissible, free of special constants and coefficients, and holds
+   fewer atomic occurrences than the `2m` it consumed (progress); its atomic factors are appended, classified and offered in turn (G6);
+5. compacts the consumed factors once and merges equal factors again.
+
+**Termination** (G7). Each application strictly decreases the total atomic multiplicity of the form (`PairResultMakesProgress`), and at
+most `MultiplicativePairMaxAttempts` = 256 dispatches are made per form, checked before each one (R1 of the review); a pair is offered
+once. Since the review (R3, 40.14) the candidates are offered in canonical order and a search interrupted by a bound is undone.
+
+**Order** (D5). Deterministic: the factors in the order of the form (source order, then results in production order), each against the
+earlier ones, the four orientations in a fixed order, the rules in plan order. No dictionary, address or reflection order is involved.
+
+| Source (first call; every branch result is a fixed point) | `master` `53ca4948` | Branch |
+|---|---|---|
+| `2*a*Sin(x)*b*Cos(x)*a^2*Sin(y)/Cos(y)*3` | `6 * ((b * ((a ** 3) * (Cos(x) * (Sin(x) * Sin(y))))) / Cos(y))` | `6 * (b * ((a ** 3) * (Cos(x) * (Sin(x) * Tan(y)))))` |
+| `(a*Sin(x)*b)/Cos(x)` | `(a * (b * Sin(x))) / Cos(x)` | `a * (b * Tan(x))` |
+| `Cos(x)*a*b*Tan(x)` | `a * (b * (Cos(x) * Tan(x)))`, `a * (b * Sin(x))` at the **second** call | `a * (b * Sin(x))`, one call |
+| `(a*Sin(x))/(b*Cos(x))`, `a*Sin(x)/(Cos(x)*b)` | `(a * Sin(x)) / (b * Cos(x))` | `(a * Tan(x)) / b` |
+| `Sin(x)*a*Sin(x)/Cos(x)` | `(a * (Sin(x) ** 2)) / Cos(x)` | `a * (Sin(x) * Tan(x))` |
+| `Sin(x)^3/Cos(x)^2` | unchanged | `(Tan(x) ** 2) * Sin(x)` |
+| `Sin(x)*Cos(x)*Tan(x)` | `Cos(x) * (Sin(x) * Tan(x))` | `Sin(x) ** 2` |
+| `a/(Cos(x)*Tan(x))`, `a/(Sin(x)/Cos(x))`, `1/(Cos(x)/Sin(x))` | `a / Sin(x)`, `a / Tan(x)`, `Tan(x)` | the same |
+| `Cos(x)*Tan(x)/Sin(x)` | `1` | the same |
+| `Sin(x)/Cos(x)`, `Cos(x)/Sin(x)`, `Cos(x)*Tan(x)`, `Tan(x)*Cos(x)`, `Sin(x)/Tan(x)` | `Tan(x)`, `1 / Tan(x)`, `Sin(x)`, `Sin(x)`, `Cos(x)` | the same |
+
+Every difference is a new transformation of distant compatible factors (40.12, decision 1): an identity the rule already applied to two adjacent
+factors, now applied whatever their distance and side.
+
+(Trace texts abbreviated: `Double.` omitted.)
+
+### 40.6 No recursive comparison (phase H)
+
+Inside an admitted chain no factor is compared with a rebuilt suffix: the parameters are grouped by identity, the atomic factors by
+`MergeAtomicFactors` (signatures, keys, then the comparison), and the pair rules compare only the arguments of the pairs their
+declarations preselect. `MultiplicationOfEqualsElements` and `MultiplicationBasesEqual` no longer run on the levels of such a chain.
+The comparisons of the trigonometric handlers are the levels' own, on prepared arguments (`RuleCandidatesEqual`, the memos P9 and P15
+apply). No handler of the pair rules calls `TransformCore`. No cache was added: `CacheSubFlatten` and the memos are unchanged.
+
+### 40.7 Contracts (phase I)
+
+- **Numeric (S3).** The pair rules are the historical identities (`sin / cos = tan`, `cos * tan = sin`, `sin / tan = cos`), applied to
+  factors the normal form already moves and regroups (S3 latitude: rounding, intermediate overflow or underflow, the domains of `tan`). A
+  power of a pair is the pair of the powers for integer exponents (§37.6); fractional and symbolic exponents are never paired (an atomic
+  power fits no call slot). A special constant (zero, infinity, `NaN`) is never paired: it keeps the special-product finishing and the
+  `NaN` policy (R11, R14). `diff`: one `double` seed moves from `same` to `rounding`; the pre-existing `VALUE` seed is unchanged.
+- **Effects and user code (PR #732).** Only inert calls are admitted (an observable call keeps the levels, where the effect gate stops the
+  rules: linear); a call is a restructuring for the user-code guard, so an operation that may reach user code (the historical comparison
+  policy with an opaque value) keeps the historical forms. `effects`: 3,999 same and the pre-existing `VALUE` seed, as on `master`.
+  `ObservableCalls_KeepTheHistoricalForm`, `UserCodeReach_KeepsTheHistoricalForm`.
+- **Reflection (A-10).** The fits read the signatures through the known attributes, whose `Match` checks the provenance of the method
+  first (`ExpressionReflectionProvenance.IsRuntime`); a custom attribute is never constructed nor called (`CustomAttributes_AreNeverCalled`).
+- **Other types and operators (I4).** The group is `double` only: `float`, integral and `decimal` chains, checked, lifted and custom
+  operators keep the levels (`OtherTypes_KeepTheLevels`).
+- **Derived simplifiers (I5).** The multiplicative flatten rule is private: a derived plan has no multiplicative group, no preselection,
+  and keeps the levels (`DerivedSimplifier_KeepsTheLevels`).
+
+### 40.8 Resources (phase J)
+
+| Cost | Charged | Bound |
+|---|---|---|
+| admission walk (a raw call is one node) | one structural visit per node | 1,024 leaves (64 inside a refused chain) |
+| preparation of a raw call | its own transformation, once | the budgets of the operation |
+| classification of an atomic factor | one structural visit per selective rule and slot | the selective rules (at most 64 per operator) |
+| examination of a pair of candidates sharing a rule (R4) | one structural visit, plus one per partner collected | 65,536 per normal form, strict |
+| dispatch of a preselected pair (one per compatible orientation) | one transformation visit, the rules' own work | 256 per normal form, strict (R1) |
+| analysis of a result | one structural visit per node | the result |
+
+The counters (`FlattenAdmissionStatistics`): `PairClassifications`, `PairCandidates`, `PairExaminations`, `PairAttempts`, `PairApplied`,
+`PairRejected`, `PairBoundReached`; zero cost when not installed (one null test). Every occurrence of a shared node is a term (DAGs keep
+the limits of §24). Tests: `CollisionalGroups_AreBounded` (n sines over n cosines of distinct arguments: `min(n², 256)` dispatches),
+`Examinations_AreCountedAndBounded`, `L16_DeepCombs_EndOnASmallStack` (600 levels on a 256 KiB stack), `BudgetRefusals_LeaveNothingBehind`,
+`ConcurrentSimplifications_Agree`.
+
+### 40.9 Differential campaigns (phase M)
+
+The corpus of §39.8 plus the families of this mission: 71,045 `converge` cases (seeds 4,000, nested 4,000, seven types), production
+budgets, `master` `53ca4948` (`run-grpbase`) against the final head (`a3fda5c1`, `run-grp3`), the reference campaign comparing the head
+with `MultiplicativeCallGroupsDisabled`:
+
+| Indicator | `master` | Branch |
+|---|---:|---:|
+| Not stable after one call (default, three `NaN` policies, permissive) | 50 each | **50 each, the same cases** (0 new, 0 removed; gen#3666 still the only one new against the master of #739) |
+| Cycles | 0 | 0 |
+| Unexpected exceptions (`error40.1`) | 2 | 2 (the same) |
+| First results changed | — | 22, all fixed points (reference: 22 `converge`, 7 `diff`, 5 `effects` cases changed, one of them the historical second call, the others new fixed points) |
+| `diff` (double): `same` / `rounding` / `extreme` / `VALUE` | 303 / 27 / 230 / 1 | 302 / 28 / 230 / 1 (the pre-existing seed) |
+| `effects`: `same` / `VALUE` | 3,999 / 1 | 3,999 / 1 |
+| `comparer` violations / `terminate` normal / `signs` anomalies | 0 / 66,270 / 0 | 0 / 66,270 / 0 (summaries identical) |
+
+The 22 changed first results: the `l16far` family (5 sizes) and the trigonometric pairs of the founding examples (new transformations of
+distant factors, 40.5); `-2 + ((Cos(1) / ∞) / 0)` now `NaN` (its value) and `Cos(0) / 0` now `∞ * Cos(0)` (the special-product finishing
+of R11 now reaches a chain holding a call); the others are the canonical forms of §37.7 reached by chains holding calls (a coefficient on
+each side of a quotient, a sign outside: `0.5 / Log(4)` gives `1 / (2 * Log(4))`, `-(-2 * (Tan(x) * (-1 / -2)))` gives
+`-((2 * Tan(x)) / -2)`), exactly the forms `master` gives with parameters. No oracle changed.
+
+**Found and fixed by the campaigns.** Two intermediate heads were campaigned. At `9bcd795e` (after the mutation G13 led to pairing the
+forms that hold a special constant), five cases lost their `NaN` (`((y - y) / Sin(1)) / (y - y)` gave `1 / Sin(1)`): the netting before
+the pairs cancelled the `0` of both sides. A special constant is now never netted (`SpecialConstants_AreNeverCancelled`); the final head
+gives `NaN` again on the five.
+
+### 40.10 Complexity (phase L)
+
+`profile <family> <n>` (fresh process per point, hard limit 120 s; `master` `53ca4948` against the branch; timings taken while other
+campaigns ran: compare the visits). Transformation visits of the first call / of the second call:
+
+| Family | n | `master` | Branch |
+|---|---:|---:|---:|
+| `l16c` (`x1 * (… * ((x0 ** 2) * Sin(z)))`) | 8 / 12 / 16 / 64 / 256 | 1,036 / 16,400 / killed / — / — | 3 / 3 / 3 / 3 / 3 (structural 67 / 95 / 140 / 588 / 2,820) |
+| `l16cL` (left comb) | 8 / 12 / 16 | 1,035 / 16,399 / killed | 3 / 3 / 3 |
+| `l16cB` (balanced), second call | 8 / 12 / 16 | 1,036 / 16,400 / 262,164 | 3 / 3 / 3 |
+| `l16a` (`x0 * Sin(z)` at the bottom) | 16 / 64 | 327 / 4,359 | 3 / 3 |
+| `topcall`, second call | 8 / 12 / 16 | 1,036 / 16,400 / 262,164 | 3 / 3 / 3 |
+| `atomequal` | 8 / 12 / 64 | 2,104 / 32,860 / killed | 45 / 69 / 381 |
+| `atomfar`, second call | 8 / 12 / 16 | 1,036 / 16,400 / 262,164 | 3 / 3 / 3 |
+| `atomdistinct` | 16 / 64 | 1,977 / 129,225 (6,541,743 structural, 212 MB) | 33 / 129 (4,504 structural, 0.3 MB) |
+| `l16mixed` (`Sin(y1) * x1 * Cos(y2) * …`) | 8 / 12 / 64 | 1,536 / 5,199 / killed | 17 / 25 / 129 (0 pair dispatched) |
+| `l16trig`, `l16tan` | 16 / 64 | 295 / 4,231 | 6 / 6 (one pair dispatched) |
+| `l16far` (`Sin(z) * x1 * … / Cos(z)`) | 16 / 64 | 1,386 / 87,434 | 6 / 6, result `… * Tan(z)` (new transformation) |
+| `p3call`, `p3grow` | 8 to 16 | 4,303 … 64,728; 2,656 … 10,048 | 4,221 … 64,500; identical (no inert-call product changes their sums) |
+
+No L-16 family admitted by the treatment keeps an exponential: the structural visits grow linearly (2,820 at 256 factors, about 11 per
+factor); the constant ×2.68 of §39.5 is no longer multiplied by `2^n` levels, the levels themselves are gone. The families without inert
+calls in products (`gf*`, `sc*`, `dual*`, `r16coef`, `p3*`) keep their results and their visits up to a few units (the walks of the
+admission of their call products).
+
+### 40.11 Limits
+
+- **L-16b.** A fractional or symbolic power next to the call (`(x0 ** 0.5) * Sin(z)`) keeps the chain refused and the exponential of
+  `master` (32,785 visits at n = 12, both engines): the raw non-integer powers keep the adjacent merges of the levels.
+- **L-20.** P15 refuses the ordinary power (owner decision, 40.1); the experiment is on `exp/l16-p15-power`.
+- **L-21.** `Math.Pow(a, 2)` is not proven inert: its product keeps the levels and two calls, as on `master`.
+- **Canonical form.** The normal form keeps a coefficient on each side of a quotient (§37.7: constants never cross the bar), so a chain
+  that now holds a call takes the forms `master` already gives with parameters: `-(-2 * (Tan(x) * (-1 / -2)))` gives
+  `-((2 * Tan(x)) / -2)` (`master`: `Tan(x)`, through the levels), exactly as `0 - (-2 * (x * (-1 / -2)))` gives `-((2 * x) / -2)` on
+  `master`. A fixed point; the folding of a direct and an inverted coefficient is the owner's convention (40.12).
+- **Pairs (L-22).** A group whose search needs more than 256 dispatches (17 sines over 17 cosines of distinct arguments) or 65,536
+  examinations is left whole, even a valid pair among them (R3, 40.14): the price of a result independent of the order.
+- **Not covered.** Observable calls (by contract, linear), the pair rules of a derived simplifier (no multiplicative group), and the
+  products refused for another reason (types, operators, special raw constants, the leaf bound).
+
+### 40.12 Decisions (owner, review of #741)
+
+1. **D1, distant factors and multiplicities: accepted.** Compatible distant factors are brought together, multiplicities above 1 are
+   paired by `k = min(m, n)`, the residues kept, the result entered with the multiplicity `k`, powers never developed, the `2^53` bounds
+   kept. Not a widening of the numeric domain of the trigonometric identities: the rules, S3 and the effect guards still decide.
+2. **D2, direct and inverted coefficients: kept.** The §37.7 convention stays (`-((2 * Tan(x)) / -2)` may remain); a general treatment of
+   the coefficients is left to a dedicated mission, next to L-17 and L-19 in the roadmap.
+3. **D3, P15 (L-20): approved in principle, in an independent PR.** The branch `exp/l16-p15-power` is not merged into #741; its results
+   (40.1) are kept.
+4. **D4, fractional and symbolic powers (L-16b): approved in principle, in an independent mission** that keeps `a * a ** 0.5 → a ** 1.5`
+   and separates the admission of a power as an atomic factor, the merge of powers of one base and the distribution over a product
+   (never generalized to non-integer exponents).
+
+### 40.13 Mutations (phase N)
+
+Each mutant applied alone to a worktree of the head, the targeted Unit and Security classes run against it (scripts outside the
+repository, `E:\projets\gm-groups`).
+
+**The 39 mutants of #740** (§39.6, §39.8), on the head of the mission: **all detected** (M1, M3 to M7, M9, M11, M12, M14, M16, M18 to M22,
+M24, C1 to C8, F1 to F4, F6 in its R16 form, F7, R16-1 to R16-6).
+
+**The mutants of the mission:**
+
+| Mutant | Detected by |
+|---|---|
+| G1 raw calls refused again (the exponential back) | Unit (`L16_IsLinear`), Security (`L16_DeepCombs_EndOnASmallStack`, the inert-call chain of `RefusedChains_AreWalkedOnce`) |
+| G2 every pair dispatched, no preselection | Unit (`Preselection_OffersOnlyFittingPairs`), Security (`CollisionalGroups_AreBounded`, `Examinations_AreCountedAndBounded`) |
+| G3 quotient orientation inverted | Unit (12), Security |
+| G4 every occurrence consumed (multiplicity lost) | Unit (`Residues_AreKept`) |
+| G5 effect guard bypassed (any raw call a leaf) | Unit (`ObservableCalls_KeepTheHistoricalForm`), Security |
+| G7 a custom parameter attribute treated as selective | Unit (`CustomAttributes_AreNeverCalled`) |
+| G8 a raw call prepared twice | Unit (`RawCalls_ArePreparedOnce`) |
+| G9 results not reclassified | Unit (`Results_AreOfferedAgain`) |
+| G10 fits not charged | Unit (`Fits_AreTheParameterChecks`) |
+| G11 dispatches not bounded | Security (`CollisionalGroups_AreBounded`) |
+| G12 no merge after the pairs | Unit (`SeveralRules_EndDeterministically`) |
+| G13 a special constant blocks the pairs (the first version of the branch) | Unit (`SpecialConstants_DoNotBlockThePairs`) |
+| G15 an inverted pair rebuilt in the numerator | Unit (`InvertedOrientations_AreKept`) |
+| G17 special constants netted (the defect of `9bcd795e`) | Unit (`SpecialConstants_AreNeverCancelled`) |
+| G18 examinations not bounded | Security (`Examinations_AreCountedAndBounded`) |
+| G19 examinations not charged | Security (`Examinations_AreCountedAndBounded`, added after the first run) |
+
+Not detected, with the reason: **G6** (an incomplete preselection used): no plan reaches it (the built-in plan is complete, a derived
+simplifier has no multiplicative group; the engine side is pinned by `CustomAttributes_AreNeverCalled`), without object; **G14** (no
+progress condition): every built-in pair rule consumes two occurrences for one, so the condition never refuses; a guard for rules to come;
+**G16** (no netting before the pairs): the reconstruction nets the factors anyway and the pair rules are consistent identities, so no
+form differs on the tested shapes (not proven equivalent). Two mutants found real defects: G13 (a two-call case) and, through its fix, the
+campaign defect pinned by G17.
+
+### 40.14 Review of #741 (mission FLATTEN-MULT-GROUPS-REVIEW)
+
+From `e9e4189e`. Same branch and PR.
+
+**R1, strict dispatch bound.** *Confirmed statically.* The bound was checked once per pair before `TryApplyPair`, while a pair may dispatch
+up to four orientations (two with the cancellation off: `Sin / Cos` and `Cos / Sin` of a factor present on both sides), so a pair begun at
+255 dispatched twice. The bound is now checked immediately before each dispatch; an orientation no rule fits is never counted;
+`PairBoundReached` counts only a search interrupted with work left (exactly 256 dispatches that end the search are not an interruption).
+Tests: 255, 256 and 257 dispatches, two orientations per pair, the dispatches of results' factors (`Dispatches_*`), examinations at 65,536
+and 66,049 (`Examinations_AreCountedAndBounded`).
+
+**R2, side-effect-free preselection.** *Confirmed experimentally.* `FlattenPairFit` called the dispatch's parameter check. Audit of the
+shipped signatures (`FlattenArchitecture.md`, "Pair rules"): `ConstantNumericAttribute.Match` converts the boxed value
+(`Convert.ToDouble`: user code for a numeric type of the user, which may count, vary or throw), and `ExpressionCallSignatureAttribute.Match`
+throws on a `DynamicMethod` (runtime provenance, no declaring type). The preselection (`PreselectParameter`) now decides only what it can
+decide without effects: a non-constant numeric slot and a dynamic method are rejected (the rule can never apply), a convertible numeric
+value of a user type is *undetermined* and the factor is never paired; everything else goes to the shipped `Match`, pure on those inputs.
+The dispatch keeps its historical checks (a test counts the same conversions as the traversal of the same node). Tests:
+`UserNumericConstants_*` (a `CountingNumber` implementing `INumber<T>` and `IConvertible`, counting, varying, throwing),
+`DynamicMethods_AreRejectedWithoutException`, `CustomAttributes_AreNeverCalled`.
+
+**R3, convergence at the bounds.** *Confirmed experimentally:* 17 sines over 17 cosines of distinct arguments with `Cos(z)` first and
+`Sin(z)` last: the search stopped at 256 dispatches before the valid pair, the reconstruction placed the factors in canonical order, and the
+second call reached `Tan(z)` (left, right and balanced associations). A first correction (count the dispatches of every initial pair, give
+no pair to a group above the bound) was replaced: it ignored that a pair consumes its factors and refused `n` matching `Sin(yi) / Cos(yi)`
+pairs from 17 on (family `pairmatch`). **Retained:** the candidates are offered in canonical order (`OrderCanonically`: their canonical
+keys, ties in the order of the form, the order the reconstruction leaves to the next call) and the search is all or nothing (a
+`PairSnapshot` restores the form when a bound interrupts it). The next call meets the same factors in the same order and takes the same
+decision: 216 probes (15 to 17 noise pairs, every position of the valid pair, four associations): 0 two-call case
+(`NearTheBound_TheDecisionDoesNotDependOnTheOrder`, `OversizedGroups_AreLeftWholeInEveryOrder`). **Guarantees:** within the bounds, every pair
+the next call would examine was examined; at a bound, nothing is applied; so the result is a fixed point after one call whatever the order
+and the association. With **bound** parameters the decision is the same in every order. With **free** parameters the canonical keys of
+`Sin(z)` and `Sin(yi)` tie (they do not tell free parameters apart, L-3), so the order of the source breaks the tie and, when the
+dispatches straddle the bound (15 sines over 16 cosines), decides whether the valid pair is reached: two orders may give two fixed
+points, as two orders of a product of free parameters already do. Limit L-22: a valid pair in a group too large for the bounds is not
+applied.
+
+**R4, residual quadratic cost.** The candidates are indexed by the rule slots they fit (`PairIndex`): a candidate is examined only against
+earlier ones sharing a rule, a factor entirely consumed is never examined, the partner reads are charged (`PairPartnerVisits`).
+
+| Family (n) | Examinations before the review | After | Dispatches before / after |
+|---|---:|---:|---:|
+| `pairsin` (sines only) 64 / 512 | 2,016 / 65,536 (bound) | 0 / 0 | 0 / 0 |
+| `atomdistinct` 64 | 2,016 | 0 | 0 / 0 |
+| `pairsincos` (sines times cosines, all direct) 64 / 256 | 8,128 / 65,536 | 4,096 / 65,536 | 0 / 0 (no rule of a product fits: the residue is the n² pairs of quotient slots, bounded and charged) |
+| `pairmatch` (n matching pairs) 64 / 256 | 18,336 / 65,536 (bound, 107 of 256 applied) | 64 / 256 (all applied) | 64 / 256 |
+| `pairmulti` 64 / 128 | 32,640 / 65,536 (bound, 120 of 128) | 4,160 / 16,512 (all 128 applied) | 64 / 128 |
+| `pairdiv` (k² declined dispatches) 256 / 512 | 481 / 564 | 256 / 257 | 256 / 256 (bound at 512: undone) |
+
+The remaining quadratic cost is the examination of candidates that share a rule but have different arguments (a valid argument index
+would need a per-rule proof, E4): bounded by 65,536 and charged. The L-16 families and every family without paired factors keep their
+visits and results exactly (`profile`, `53ca4948`, `e9e4189e` and the head).
+
+**Reintegration (F).** A refused result changes nothing (it is analyzed in a form of its own first); the consumed multiplicities are
+exactly `min(m, n)`; the second merge after the pairs may be partial (an exponent past `2^53`): the factors stay side by side, a fixed point
+(`PartialSecondMerge_KeepsBothFactors`); special constants are never netted nor paired (`SpecialConstants_*`); the user-code guard is read
+before every path that pairs (admission, boundary finishing, power rule).
+
+**G6, G14, G16.**
+- **G6 (incomplete preselection used by the raw-call admission): equivalent, demonstrated.** `AdmitsRawCalls` is read only by
+  `MultiplicativeFlattenAdmission`, which `FlattenAdmission` reaches only for the exact type `ExpressionSimplifier` (any derived type gets the
+  engine's admission); the exact type's plan is fixed and its preselection complete (`Inventory_ClassifiesEveryMultiplicativeRule`). A
+  derived simplifier declaring a multiplicative group with an unselectable rule keeps its own treatment
+  (`IncompletePreselections_NeverReachTheMultiplicativeAdmission`). The completeness test of `ApplyPairRules` is kept for the finishing
+  paths; the generic protection is tested on the engine (`CustomAttributes_AreNeverCalled`).
+- **G14 (progress condition): detected.** The condition is a predicate of its own (`PairResultMakesProgress`), pinned by
+  `ProgressCondition_RefusesResultsThatDoNotShrink`; no artificial rule is added.
+- **G16 (netting before the pairs): detected.** The netting avoids dispatching cancelled occurrences: `Sin(x) * Cos(x) / (Sin(x) * Tan(x))`
+  reaches `Cos(x) / Tan(x)` without any dispatch, `Sin(x) ** 3 / (Sin(x) ** 2 * Cos(x))` with one (`Netting_PrecedesThePairs`).
+
+**Mutations.** The 39 mutants of #740 (§39.6, §39.8): all detected on the head (F6 in its R16 form). The mutants of the mission, adapted to
+the review, and the new ones:
+
+| Mutant | Property | Before the review | After | How |
+|---|---|---|---|---|
+| G1 to G5, G7 to G10, G12, G13, G15, G17 | admission, preselection, orientations, multiplicities, preparation, reclassification, charges, merges, special constants | detected | detected | unchanged tests |
+| G6 | incomplete preselection used by the raw-call admission | not detected | **equivalent, demonstrated** | premises pinned (above) |
+| G14 | progress condition | not detected | detected | `ProgressCondition_RefusesResultsThatDoNotShrink` |
+| G16 | netting before the pairs | not detected | detected | `Netting_PrecedesThePairs` (dispatch counts) |
+| G11 | an interrupted search not undone (R3) | (bound per form) | detected | `OversizedGroups_*`, `Dispatches_OfResultsAreBounded` |
+| G18, G19 | examinations not bounded, not charged | detected | detected | `Examinations_AreCountedAndBounded` (budget against a control, partner reads counted) |
+| G20 | candidates not in canonical order (R3) | new | detected | `NearTheBound_*` (15 by 16, bound parameters) |
+| G21 | consumed factors examined (D5) | new | detected | `MatchingPairs_AreAllApplied` (200 pairs) |
+| R1 | the dispatch bound checked once per pair (B5) | new | detected | `Dispatches_CountEveryOrientation`, `Dispatches_OfResultsAreBounded` |
+| R2a | the dispatch's parameter check used for the preselection | new | detected | `UserNumericConstants_AreNeverConvertedByThePreselection` |
+| R2b | an undetermined fit paired by the simplifier | new | **equivalent, demonstrated** | an atomic factor is of type `double`, and a `double` constant holds a `double`: no factor of the simplifier is ever undetermined; the engine's report is tested |
+| R2c | the numeric conversion anticipated | new | detected | conversion counter |
+| R2d | the dynamic-method guard removed | new | detected | `DynamicMethods_AreRejectedWithoutException` |
+| R2e | an unjustified negative preselection | new | detected | `Fits_AreTheParameterChecks` |
+| R4 | partner reads not charged | new | detected | `Examinations_AreCountedAndBounded` |
+
+**Campaigns** (`run-grp5`, head `6eb0a9a2`, 71,070 cases: the 71,045 of §40.9 and 25 of the pair families):
+
+| Indicator | `53ca4948` | `e9e4189e` | Head |
+|---|---:|---:|---:|
+| Not stable after one call (default, three `NaN` policies, permissive) | 50 each | 50 each, the same | 50 each, the same |
+| Cycles / unexpected exceptions | 0 / 2 | 0 / 2 | 0 / 2 |
+| First results changed against `master` (common cases) | — | 22 | 22, identical to `e9e4189e` |
+| New cases (pair families) | — | — | 25, all fixed after at most one call |
+| `diff` double `same` / `rounding` / `extreme` / `VALUE` | 303 / 27 / 230 / 1 | 302 / 28 / 230 / 1 | 302 / 28 / 230 / 1 |
+| `effects`, `terminate`, `comparer`, `signs`, `canon` | reference | identical | identical |
+
+The `same → rounding` case is gen#609, `(3 ** -1) / Tan(y * 0.5)`: `1 / (3 * Tan(0.5 * y))` against `0.3333333333333333 / Tan(0.5 * y)`, one
+unit in the last place (`0.21403087197811022` against `…24`), a reassociation within S3.
+
+**Documentation.** The roadmap's diff of `e9e4189e` (5,706 / 5,694 lines) was a change of line endings (the historical blob is CRLF) made by
+the edit of the mission, with a BOM and a split line; the file is restored from its blob and only the two new sections are added (CRLF).
+The BOMs added to eight other files are removed.

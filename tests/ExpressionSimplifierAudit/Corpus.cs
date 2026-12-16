@@ -362,6 +362,12 @@ internal static class Families
     /// <summary>The <see cref="double.Sin(double)"/> method of family <c>n</c>.</summary>
     private static readonly MethodInfo Sin = typeof(double).GetMethod(nameof(double.Sin), [typeof(double)])!;
 
+    /// <summary><see cref="double.Cos(double)"/>.</summary>
+    private static readonly MethodInfo Cos = typeof(double).GetMethod(nameof(double.Cos), [typeof(double)])!;
+
+    /// <summary><see cref="double.Tan(double)"/>.</summary>
+    private static readonly MethodInfo Tan = typeof(double).GetMethod(nameof(double.Tan), [typeof(double)])!;
+
     /// <summary>A custom multiplication (ordinary product, but a user-defined operator method).</summary>
     /// <param name="left">The left operand.</param>
     /// <param name="right">The right operand.</param>
@@ -494,6 +500,23 @@ internal static class Families
         ("atomequal", "Sin(z) * x1 * Sin(z) * x2 * ... (mission FLATTEN-SUBCACHE R8: equal atomic factors)"),
         ("atomfar", "Sin(z) * x1 * ... * xn * Sin(z) (mission FLATTEN-SUBCACHE R8: two distant equal atomic factors)"),
         ("topcall", "(x * x1 * ... * xn * x) * Sin(y) (mission FLATTEN-SUBCACHE L-15: a raw call at the top of a long product)"),
+        ("l16a", "x1 * (x2 * (... * (x0 * Sin(z)))) (mission FLATTEN-MULT-GROUPS L-16 family A: a raw call at the bottom of a right comb)"),
+        ("l16b", "x1 * (x2 * (... * (x0 ** 2))) (mission FLATTEN-MULT-GROUPS L-16 family B: a power at the bottom, no call)"),
+        ("l16c", "x1 * (x2 * (... * ((x0 ** 2) * Sin(z)))) (mission FLATTEN-MULT-GROUPS L-16 family C: a power and a raw call at the bottom)"),
+        ("l16d", "x1 * (x2 * (... * ((x0 ** 2) * z))) (mission FLATTEN-MULT-GROUPS L-16 family D: a power and a parameter at the bottom)"),
+        ("l16aL", "((x0 * Sin(z)) * x1) * ... (L-16 family A, left-associated)"),
+        ("l16cL", "(((x0 ** 2) * Sin(z)) * x1) * ... (L-16 family C, left-associated)"),
+        ("l16aB", "balanced product of x1 ... x(n-1) and x0 * Sin(z) (L-16 family A, balanced)"),
+        ("l16cB", "balanced product of x1 ... x(n-1) and (x0 ** 2) * Sin(z) (L-16 family C, balanced)"),
+        ("l16trig", "x1 * (... * (Sin(z) / Cos(z))) (mission FLATTEN-MULT-GROUPS: a trigonometric pair at the bottom of a right comb)"),
+        ("l16far", "Sin(z) * x1 * ... * x(n-1) / Cos(z) (mission FLATTEN-MULT-GROUPS: a distant trigonometric pair, left comb)"),
+        ("l16mixed", "Sin(y1) * x1 * Cos(y2) * x2 * ... (mission FLATTEN-MULT-GROUPS: calls of one signature with distinct arguments)"),
+        ("l16tan", "x1 * (... * (Cos(z) * Tan(z))) (mission FLATTEN-MULT-GROUPS: Cos * Tan at the bottom of a right comb)"),
+        ("pairsin", "Sin(y1) * ... * Sin(yn) (review of #741, R4: one signature, no common rule: no pair examined)"),
+        ("pairsincos", "Sin(y1) * ... * Sin(yn) * Cos(w1) * ... * Cos(wn), all direct (R4: n² compatible pairs examined, no dispatch)"),
+        ("pairdiv", "(Sin(y1) * ... * Sin(yk)) / (Cos(w1) * ... * Cos(wk)), k = sqrt(n) rounded (R1, R3: k² dispatches, all declined)"),
+        ("pairmatch", "(Sin(y1) * ... * Sin(yn)) / (Cos(y1) * ... * Cos(yn)) (R4: n matching pairs, n Tan)"),
+        ("pairmulti", "Sin(yi) * Cos(yi) * Tan(yi) for i = 1..n, interleaved (R4: several signatures, transformations in sequence)"),
         ("r16coef", "x * (x1 + ... + xn + Sin(0.5)) + x * Sin(0.5) (mission FLATTEN-SUBCACHE-FINAL-R16: a coefficient of n + 2 terms holding a constant call, refused past 16 terms)"),
         ("mdag", "s = x*y; s = s*s, n times (multiplicative DAG: n + 3 distinct nodes, 2^(n+2) - 1 occurrences; variant A)"),
         ("mdagtree", "the tree copy of mdag (no shared node; control of mdag, small n only)"),
@@ -655,6 +678,25 @@ internal static class Families
             "atomequal" => LeftChain(xs.SelectMany(v => new Expression[] { Expression.Call(Sin, Z), v }), Expression.Multiply),
             "atomfar" => LeftChain(xs.Cast<Expression>().Prepend(Expression.Call(Sin, Z)).Append(Expression.Call(Sin, Z)), Expression.Multiply),
             "topcall" => Expression.Multiply(LeftChain(xs.Cast<Expression>().Append(x), Expression.Multiply), Expression.Call(Sin, Z)),
+            "l16a" => RightProduct(xs.Skip(1), Expression.Multiply(x, Expression.Call(Sin, Z))),
+            "l16b" => RightProduct(xs.Skip(1), Expression.Power(x, Expression.Constant(2.0))),
+            "l16c" => RightProduct(xs.Skip(1), Expression.Multiply(Expression.Power(x, Expression.Constant(2.0)), Expression.Call(Sin, Z))),
+            "l16d" => RightProduct(xs.Skip(1), Expression.Multiply(Expression.Power(x, Expression.Constant(2.0)), Z)),
+            "l16aL" => LeftChain(xs.Skip(1).Cast<Expression>().Prepend(Expression.Multiply(x, Expression.Call(Sin, Z))), Expression.Multiply),
+            "l16cL" => LeftChain(xs.Skip(1).Cast<Expression>().Prepend(Expression.Multiply(Expression.Power(x, Expression.Constant(2.0)), Expression.Call(Sin, Z))), Expression.Multiply),
+            "l16aB" => BalancedProduct(xs.Skip(1).Cast<Expression>().Append(Expression.Multiply(x, Expression.Call(Sin, Z))).ToList()),
+            "l16cB" => BalancedProduct(xs.Skip(1).Cast<Expression>().Append(Expression.Multiply(Expression.Power(x, Expression.Constant(2.0)), Expression.Call(Sin, Z))).ToList()),
+            "l16trig" => RightProduct(xs.Skip(1), Expression.Divide(Expression.Call(Sin, Z), Expression.Call(Cos, Z))),
+            "l16far" => Expression.Divide(LeftChain(xs.Skip(1).Cast<Expression>().Prepend(Expression.Call(Sin, Z)), Expression.Multiply), Expression.Call(Cos, Z)),
+            "l16mixed" => LeftChain(Ys(n).SelectMany((y, i) => new Expression[] { Expression.Call(i % 2 == 0 ? Sin : Cos, y), xs[Math.Min(i + 1, xs.Length - 1)] }), Expression.Multiply),
+            "l16tan" => RightProduct(xs.Skip(1), Expression.Multiply(Expression.Call(Cos, Z), Expression.Call(Tan, Z))),
+            "pairsin" => LeftChain(Ys(n).Select(y => (Expression)Expression.Call(Sin, y)), Expression.Multiply),
+            "pairsincos" => Expression.Multiply(LeftChain(Ys(n).Select(y => (Expression)Expression.Call(Sin, y)), Expression.Multiply), LeftChain(xs.Select(w => (Expression)Expression.Call(Cos, w)), Expression.Multiply)),
+            "pairdiv" => (int)Math.Max(1, Math.Round(Math.Sqrt(n))) is var k
+                ? Expression.Divide(LeftChain(Ys(k).Select(y => (Expression)Expression.Call(Sin, y)), Expression.Multiply), LeftChain(xs.Take(k).Select(w => (Expression)Expression.Call(Cos, w)), Expression.Multiply)) : x,
+            "pairmatch" => Ys(n).ToArray() is var matched
+                ? Expression.Divide(LeftChain(matched.Select(y => (Expression)Expression.Call(Sin, y)), Expression.Multiply), LeftChain(matched.Select(y => (Expression)Expression.Call(Cos, y)), Expression.Multiply)) : x,
+            "pairmulti" => LeftChain(Ys(n).SelectMany(y => new Expression[] { Expression.Call(Sin, y), Expression.Call(Cos, y), Expression.Call(Tan, y) }), Expression.Multiply),
             "r16coef" => Expression.Add(Expression.Multiply(x, Expression.Add(LeftChain(xs.Cast<Expression>(), Expression.Add), Expression.Call(Sin, Expression.Constant(0.5)))), Expression.Multiply(x, Expression.Call(Sin, Expression.Constant(0.5)))),
             "mdag" => MulDag(n, typeof(double), shared: true),
             "mdagtree" => MulDag(n, typeof(double), shared: false),
@@ -786,6 +828,19 @@ internal static class Families
         if (second is not null && terms.Length > 1) terms[1] = second;
         return LeftChain(terms, Expression.Subtract);
     }
+
+    /// <summary>Builds the right comb <c>i1 * (i2 * (... * bottom))</c> (mission FLATTEN-MULT-GROUPS, L-16).</summary>
+    /// <param name="items">The factors above the bottom, outermost first.</param>
+    /// <param name="bottom">The innermost operand.</param>
+    /// <returns>The product.</returns>
+    private static Expression RightProduct(IEnumerable<ParameterExpression> items, Expression bottom)
+        => items.Reverse().Aggregate(bottom, (acc, item) => Expression.Multiply(item, acc));
+
+    /// <summary>Folds items into a balanced product.</summary>
+    /// <param name="items">The factors.</param>
+    /// <returns>The product.</returns>
+    private static Expression BalancedProduct(IReadOnlyList<Expression> items)
+        => items.Count == 1 ? items[0] : Expression.Multiply(BalancedProduct(items.Take(items.Count / 2).ToList()), BalancedProduct(items.Skip(items.Count / 2).ToList()));
 
     /// <summary>Folds items into a left-associated chain.</summary>
     /// <param name="items">The items.</param>

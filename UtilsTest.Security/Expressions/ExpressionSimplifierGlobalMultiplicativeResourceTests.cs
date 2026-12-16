@@ -148,10 +148,16 @@ public class ExpressionSimplifierGlobalMultiplicativeResourceTests
     /// one lookup. The visits of the multiplicative walks grow linearly with the size (twice the size: at most 2.6 times the visits),
     /// where re-walking every level would be quadratic.
     /// </summary>
+    /// <remarks>
+    /// Mission FLATTEN-MULT-GROUPS (§40): an inert raw call (<c>Math.Sin</c>) no longer refuses its chain, which is normalized once; the
+    /// refusal cause of this test is an observable call (<see cref="Observe"/>), which still refuses it, and the chain of the inert call is
+    /// checked separately: its real simplification walks it linearly.
+    /// </remarks>
     [TestMethod]
     public void RefusedChains_AreWalkedOnce()
     {
-        Expression call = Expression.Call(typeof(Math).GetMethod(nameof(Math.Sin), [typeof(double)])!, Y);
+        Expression call = Expression.Call(typeof(ExpressionSimplifierGlobalMultiplicativeResourceTests).GetMethod(nameof(Observe))!, Y);
+        Expression inertCall = Expression.Call(typeof(Math).GetMethod(nameof(Math.Sin), [typeof(double)])!, Y);
         static Expression BottomCall(Expression call, int count)
         {
             Expression product = Expression.Multiply(call, X);
@@ -171,10 +177,19 @@ public class ExpressionSimplifierGlobalMultiplicativeResourceTests
             long topSmall = WalkVisits(Comb(200, call)), topLarge = WalkVisits(Comb(400, call));
             Assert.IsTrue(topLarge <= topSmall * 26 / 10, $"200: {topSmall} walk visits, 400: {topLarge}");
 
+            // An inert call at the bottom: the chain is admitted and normalized once, its walks linear.
+            long inertSmall = WalkVisits(BottomCall(inertCall, 400)), inertLarge = WalkVisits(BottomCall(inertCall, 800));
+            Assert.IsTrue(inertLarge <= inertSmall * 26 / 10, $"400: {inertSmall} walk visits, 800: {inertLarge}");
+
             long balancedSmall = AdmissionOfEveryNode(Balanced(Leaves(1500), 0, 1502)), balancedLarge = AdmissionOfEveryNode(Balanced(Leaves(3000), 0, 3002));
             Assert.IsTrue(balancedLarge <= balancedSmall * 26 / 10, $"1500: {balancedSmall} visits, 3000: {balancedLarge}");
         }, 16 * 1024 * 1024, Timeout);
     }
+
+    /// <summary>A user method: unknown code, observable for the effect analysis, so a call of it refuses its multiplicative chain.</summary>
+    /// <param name="value">The argument.</param>
+    /// <returns><paramref name="value"/>.</returns>
+    public static double Observe(double value) => value;
 
     /// <summary>The visits of the multiplicative walks of one unlimited simplification of <paramref name="tree"/>.</summary>
     /// <param name="tree">The tree.</param>
