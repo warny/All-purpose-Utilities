@@ -8688,7 +8688,7 @@ After the equal atomic factors are merged (`MergeAtomicFactors`, R6/R8), `ApplyP
 
 **Termination** (G7). Each application strictly decreases the total atomic multiplicity of the form (`PairResultMakesProgress`), and at
 most `MultiplicativePairMaxAttempts` = 256 dispatches are made per form, checked before each one (R1 of the review); a pair is offered
-once. Since the review (R3, 40.14) a group whose initial pairs need more dispatches than the bound gets none.
+once. Since the review (R3, 40.14) the candidates are offered in canonical order and a search interrupted by a bound is undone.
 
 **Order** (D5). Deterministic: the factors in the order of the form (source order, then results in production order), each against the
 earlier ones, the four orientations in a fixed order, the rules in plan order. No dictionary, address or reflection order is involved.
@@ -8816,9 +8816,8 @@ admission of their call products).
   that now holds a call takes the forms `master` already gives with parameters: `-(-2 * (Tan(x) * (-1 / -2)))` gives
   `-((2 * Tan(x)) / -2)` (`master`: `Tan(x)`, through the levels), exactly as `0 - (-2 * (x * (-1 / -2)))` gives `-((2 * x) / -2)` on
   `master`. A fixed point; the folding of a direct and an inverted coefficient is the owner's convention (40.12).
-- **Pairs.** A group whose initial pairs need more than 256 dispatches (17 sines over 17 cosines of distinct arguments) or 65,536
-  examinations gets no pair at all, even a valid one among them (R3, 40.14): the price of a result independent of the order. The pairs
-  of results' factors stop at the bounds.
+- **Pairs (L-22).** A group whose search needs more than 256 dispatches (17 sines over 17 cosines of distinct arguments) or 65,536
+  examinations is left whole, even a valid pair among them (R3, 40.14): the price of a result independent of the order.
 - **Not covered.** Observable calls (by contract, linear), the pair rules of a derived simplifier (no multiplicative group), and the
   products refused for another reason (types, operators, special raw constants, the leaf bound).
 
@@ -8870,3 +8869,112 @@ progress condition): every built-in pair rule consumes two occurrences for one, 
 **G16** (no netting before the pairs): the reconstruction nets the factors anyway and the pair rules are consistent identities, so no
 form differs on the tested shapes (not proven equivalent). Two mutants found real defects: G13 (a two-call case) and, through its fix, the
 campaign defect pinned by G17.
+
+### 40.14 Review of #741 (mission FLATTEN-MULT-GROUPS-REVIEW)
+
+From `e9e4189e`. Same branch and PR.
+
+**R1, strict dispatch bound.** *Confirmed statically.* The bound was checked once per pair before `TryApplyPair`, while a pair may dispatch
+up to four orientations (two with the cancellation off: `Sin / Cos` and `Cos / Sin` of a factor present on both sides), so a pair begun at
+255 dispatched twice. The bound is now checked immediately before each dispatch; an orientation no rule fits is never counted;
+`PairBoundReached` counts only a search interrupted with work left (exactly 256 dispatches that end the search are not an interruption).
+Tests: 255, 256 and 257 dispatches, two orientations per pair, the dispatches of results' factors (`Dispatches_*`), examinations at 65,536
+and 66,049 (`Examinations_AreCountedAndBounded`).
+
+**R2, side-effect-free preselection.** *Confirmed experimentally.* `FlattenPairFit` called the dispatch's parameter check. Audit of the
+shipped signatures (`FlattenArchitecture.md`, "Pair rules"): `ConstantNumericAttribute.Match` converts the boxed value
+(`Convert.ToDouble`: user code for a numeric type of the user, which may count, vary or throw), and `ExpressionCallSignatureAttribute.Match`
+throws on a `DynamicMethod` (runtime provenance, no declaring type). The preselection (`PreselectParameter`) now decides only what it can
+decide without effects: a non-constant numeric slot and a dynamic method are rejected (the rule can never apply), a convertible numeric
+value of a user type is *undetermined* and the factor is never paired; everything else goes to the shipped `Match`, pure on those inputs.
+The dispatch keeps its historical checks (a test counts the same conversions as the traversal of the same node). Tests:
+`UserNumericConstants_*` (a `CountingNumber` implementing `INumber<T>` and `IConvertible`, counting, varying, throwing),
+`DynamicMethods_AreRejectedWithoutException`, `CustomAttributes_AreNeverCalled`.
+
+**R3, convergence at the bounds.** *Confirmed experimentally:* 17 sines over 17 cosines of distinct arguments with `Cos(z)` first and
+`Sin(z)` last: the search stopped at 256 dispatches before the valid pair, the reconstruction placed the factors in canonical order, and the
+second call reached `Tan(z)` (left, right and balanced associations). A first correction (count the dispatches of every initial pair, give
+no pair to a group above the bound) was replaced: it ignored that a pair consumes its factors and refused `n` matching `Sin(yi) / Cos(yi)`
+pairs from 17 on (family `pairmatch`). **Retained:** the candidates are offered in canonical order (`OrderCanonically`: their canonical
+keys, ties in the order of the form, the order the reconstruction leaves to the next call) and the search is all or nothing (a
+`PairSnapshot` restores the form when a bound interrupts it). The next call meets the same factors in the same order and takes the same
+decision: 216 probes (15 to 17 noise pairs, every position of the valid pair, four associations): 0 two-call case
+(`NearTheBound_TheDecisionDoesNotDependOnTheOrder`, `OversizedGroups_AreLeftWholeInEveryOrder`). **Guarantees:** within the bounds, every pair
+the next call would examine was examined; at a bound, nothing is applied; so the result is a fixed point after one call whatever the order
+and the association. With **bound** parameters the decision is the same in every order. With **free** parameters the canonical keys of
+`Sin(z)` and `Sin(yi)` tie (they do not tell free parameters apart, L-3), so the order of the source breaks the tie and, when the
+dispatches straddle the bound (15 sines over 16 cosines), decides whether the valid pair is reached: two orders may give two fixed
+points, as two orders of a product of free parameters already do. Limit L-22: a valid pair in a group too large for the bounds is not
+applied.
+
+**R4, residual quadratic cost.** The candidates are indexed by the rule slots they fit (`PairIndex`): a candidate is examined only against
+earlier ones sharing a rule, a factor entirely consumed is never examined, the partner reads are charged (`PairPartnerVisits`).
+
+| Family (n) | Examinations before the review | After | Dispatches before / after |
+|---|---:|---:|---:|
+| `pairsin` (sines only) 64 / 512 | 2,016 / 65,536 (bound) | 0 / 0 | 0 / 0 |
+| `atomdistinct` 64 | 2,016 | 0 | 0 / 0 |
+| `pairsincos` (sines times cosines, all direct) 64 / 256 | 8,128 / 65,536 | 4,096 / 65,536 | 0 / 0 (no rule of a product fits: the residue is the n² pairs of quotient slots, bounded and charged) |
+| `pairmatch` (n matching pairs) 64 / 256 | 18,336 / 65,536 (bound, 107 of 256 applied) | 64 / 256 (all applied) | 64 / 256 |
+| `pairmulti` 64 / 128 | 32,640 / 65,536 (bound, 120 of 128) | 4,160 / 16,512 (all 128 applied) | 64 / 128 |
+| `pairdiv` (k² declined dispatches) 256 / 512 | 481 / 564 | 256 / 257 | 256 / 256 (bound at 512: undone) |
+
+The remaining quadratic cost is the examination of candidates that share a rule but have different arguments (a valid argument index
+would need a per-rule proof, E4): bounded by 65,536 and charged. The L-16 families and every family without paired factors keep their
+visits and results exactly (`profile`, `53ca4948`, `e9e4189e` and the head).
+
+**Reintegration (F).** A refused result changes nothing (it is analyzed in a form of its own first); the consumed multiplicities are
+exactly `min(m, n)`; the second merge after the pairs may be partial (an exponent past `2^53`): the factors stay side by side, a fixed point
+(`PartialSecondMerge_KeepsBothFactors`); special constants are never netted nor paired (`SpecialConstants_*`); the user-code guard is read
+before every path that pairs (admission, boundary finishing, power rule).
+
+**G6, G14, G16.**
+- **G6 (incomplete preselection used by the raw-call admission): equivalent, demonstrated.** `AdmitsRawCalls` is read only by
+  `MultiplicativeFlattenAdmission`, which `FlattenAdmission` reaches only for the exact type `ExpressionSimplifier` (any derived type gets the
+  engine's admission); the exact type's plan is fixed and its preselection complete (`Inventory_ClassifiesEveryMultiplicativeRule`). A
+  derived simplifier declaring a multiplicative group with an unselectable rule keeps its own treatment
+  (`IncompletePreselections_NeverReachTheMultiplicativeAdmission`). The completeness test of `ApplyPairRules` is kept for the finishing
+  paths; the generic protection is tested on the engine (`CustomAttributes_AreNeverCalled`).
+- **G14 (progress condition): detected.** The condition is a predicate of its own (`PairResultMakesProgress`), pinned by
+  `ProgressCondition_RefusesResultsThatDoNotShrink`; no artificial rule is added.
+- **G16 (netting before the pairs): detected.** The netting avoids dispatching cancelled occurrences: `Sin(x) * Cos(x) / (Sin(x) * Tan(x))`
+  reaches `Cos(x) / Tan(x)` without any dispatch, `Sin(x) ** 3 / (Sin(x) ** 2 * Cos(x))` with one (`Netting_PrecedesThePairs`).
+
+**Mutations.** The 39 mutants of #740 (§39.6, §39.8): all detected on the head (F6 in its R16 form). The mutants of the mission, adapted to
+the review, and the new ones:
+
+| Mutant | Property | Before the review | After | How |
+|---|---|---|---|---|
+| G1 to G5, G7 to G10, G12, G13, G15, G17 | admission, preselection, orientations, multiplicities, preparation, reclassification, charges, merges, special constants | detected | detected | unchanged tests |
+| G6 | incomplete preselection used by the raw-call admission | not detected | **equivalent, demonstrated** | premises pinned (above) |
+| G14 | progress condition | not detected | detected | `ProgressCondition_RefusesResultsThatDoNotShrink` |
+| G16 | netting before the pairs | not detected | detected | `Netting_PrecedesThePairs` (dispatch counts) |
+| G11 | an interrupted search not undone (R3) | (bound per form) | detected | `OversizedGroups_*`, `Dispatches_OfResultsAreBounded` |
+| G18, G19 | examinations not bounded, not charged | detected | detected | `Examinations_AreCountedAndBounded` (budget against a control, partner reads counted) |
+| G20 | candidates not in canonical order (R3) | new | detected | `NearTheBound_*` (15 by 16, bound parameters) |
+| G21 | consumed factors examined (D5) | new | detected | `MatchingPairs_AreAllApplied` (200 pairs) |
+| R1 | the dispatch bound checked once per pair (B5) | new | detected | `Dispatches_CountEveryOrientation`, `Dispatches_OfResultsAreBounded` |
+| R2a | the dispatch's parameter check used for the preselection | new | detected | `UserNumericConstants_AreNeverConvertedByThePreselection` |
+| R2b | an undetermined fit paired by the simplifier | new | **equivalent, demonstrated** | an atomic factor is of type `double`, and a `double` constant holds a `double`: no factor of the simplifier is ever undetermined; the engine's report is tested |
+| R2c | the numeric conversion anticipated | new | detected | conversion counter |
+| R2d | the dynamic-method guard removed | new | detected | `DynamicMethods_AreRejectedWithoutException` |
+| R2e | an unjustified negative preselection | new | detected | `Fits_AreTheParameterChecks` |
+| R4 | partner reads not charged | new | detected | `Examinations_AreCountedAndBounded` |
+
+**Campaigns** (`run-grp5`, head `6eb0a9a2`, 71,070 cases: the 71,045 of §40.9 and 25 of the pair families):
+
+| Indicator | `53ca4948` | `e9e4189e` | Head |
+|---|---:|---:|---:|
+| Not stable after one call (default, three `NaN` policies, permissive) | 50 each | 50 each, the same | 50 each, the same |
+| Cycles / unexpected exceptions | 0 / 2 | 0 / 2 | 0 / 2 |
+| First results changed against `master` (common cases) | — | 22 | 22, identical to `e9e4189e` |
+| New cases (pair families) | — | — | 25, all fixed after at most one call |
+| `diff` double `same` / `rounding` / `extreme` / `VALUE` | 303 / 27 / 230 / 1 | 302 / 28 / 230 / 1 | 302 / 28 / 230 / 1 |
+| `effects`, `terminate`, `comparer`, `signs`, `canon` | reference | identical | identical |
+
+The `same → rounding` case is gen#609, `(3 ** -1) / Tan(y * 0.5)`: `1 / (3 * Tan(0.5 * y))` against `0.3333333333333333 / Tan(0.5 * y)`, one
+unit in the last place (`0.21403087197811022` against `…24`), a reassociation within S3.
+
+**Documentation.** The roadmap's diff of `e9e4189e` (5,706 / 5,694 lines) was a change of line endings (the historical blob is CRLF) made by
+the edit of the mission, with a BOM and a split line; the file is restored from its blob and only the two new sections are added (CRLF).
+The BOMs added to eight other files are removed.

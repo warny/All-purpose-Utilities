@@ -5738,8 +5738,8 @@ fractional or symbolic power next to the call keeps the levels), L-20 (P15 refus
 Same branch and PR; record `docs/expressions/SimplifierFlatten.md` §40.14. R1: the dispatch bound is checked before every dispatch (a pair
 may dispatch four orientations). R2: the pair preselection no longer calls the dispatch's parameter checks: a user numeric constant
 (whose conversion is user code) is undetermined and never paired, a dynamic method is rejected without the exception `Match` throws.
-R3: an interrupted search made a two-call case (`Tan(z)` reached only at the second call); a group whose pairs need more than the bound
-now gets none, whatever its order (L-22). R4: candidates indexed by the rule slots they fit. Decisions D1 (distant factors and
+R3: an interrupted search made a two-call case (`Tan(z)` reached only at the second call); the pairs are now searched in canonical
+order and a search reaching a bound is undone, whatever the order of the factors (L-22). R4: candidates indexed by the rule slots they fit. Decisions D1 (distant factors and
 multiplicities kept), D2 (§37.7 coefficient convention kept; a coefficient mission to plan with **L-17** and **L-19**), D3 (P15, L-20, an
 independent PR), D4 (L-16b, an independent mission). Campaigns identical to the PR before the review (0 changed first result, 50/50 as
 `master`, 0 cycle); the roadmap's line endings restored (CRLF).

@@ -12,9 +12,10 @@ All notable changes to this project will be documented in this file.
   `a * (b * Tan(x))`, `Sin(x) ** 3 / Cos(x) ** 2` gives `(Tan(x) ** 2) * Sin(x)`, `Sin(x) * Cos(x) * Tan(x)` gives `Sin(x) ** 2`. A pair
   is offered to a rule only when its declared signatures fit both factors; the rules still validate it. An observable call, user code
   reachable in the operation, another type or a special constant keeps the historical treatment. `docs/expressions/SimplifierFlatten.md` §40.
-- Review of the mission: at most 256 pair dispatches per product, checked before each one; a group of calls whose pairs would need more
-  gets none, so its result does not depend on the order of its factors (it is a fixed point after one call); the pair preselection never
-  converts a numeric constant of a user type nor reads a dynamic method; candidates are examined only against those sharing a rule.
+- Review of the mission: at most 256 pair dispatches per product, checked before each one; the pairs are searched in canonical order and
+  a search reaching a bound is undone, so the result does not depend on the order of the factors (a fixed point after one call); the
+  pair preselection never converts a numeric constant of a user type nor reads a dynamic method; candidates are examined only against
+  those sharing a rule, and consumed factors not at all.
 
 ### Added — `omy.Utils` (`ExpressionTransformer`, internal)
 - The declarative preselection of the pair rules of a flatten group (`FlattenPairRules`, internal): rules classified from their
