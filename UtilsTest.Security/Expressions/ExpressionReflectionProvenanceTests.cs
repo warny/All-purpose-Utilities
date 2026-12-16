@@ -597,6 +597,98 @@ public class ExpressionReflectionProvenanceTests
         Assert.IsTrue(ExpressionSimplifier.ObservedComparisonMemoKeysEqual(realDecimal(), realDecimal()));
     }
 
+    /// <summary>
+    /// Mission FLATTEN-POWER, L-16b: a raw power is an atomic factor of the multiplicative normal form only when it is the ordinary
+    /// <see cref="double"/> power, its provenance checked first. A power node over a method impersonating <see cref="Math.Pow(double, double)"/>
+    /// (equal to it, sharing its hash) in a long product is never admitted, never compared as a base and never merged with its twin: the
+    /// chain keeps the levels: the impersonation is never evaluated during the simplification, and it is read exactly as the engine
+    /// before L-16b reads it (the same members, the same number of times: the framework's validations of the rebuilt nodes, L-1), so the
+    /// admission adds no read of its own; the result is the historical one. The real power merges (positive control).
+    /// </summary>
+    [TestMethod]
+    public void RawPowerAdmission_NeverAdmitsImpersonatingPowers()
+    {
+        MethodInfo realSin = Static(typeof(Math), nameof(Math.Sin), typeof(double));
+        var pow = new ImpersonatingMethod(Static(typeof(Math), nameof(Math.Pow), typeof(double), typeof(double)));
+        ParameterExpression a = Expression.Parameter(typeof(double), "a");
+        ParameterExpression b = Expression.Parameter(typeof(double), "b");
+        Expression source = Expression.Multiply(
+            Expression.Multiply(Expression.Power(X, a, pow), Expression.Call(realSin, X)),
+            Expression.Power(X, b, pow));
+
+        // The engine before L-16b (raw powers refused): the reference reads.
+        pow.Trap.Reset();
+        ExpressionSimplifier.MultiplicativeRawPowersDisabled = true;
+        Expression historical;
+        try
+        {
+            historical = new ExpressionSimplifier().Simplify(source);
+        }
+        finally
+        {
+            ExpressionSimplifier.MultiplicativeRawPowersDisabled = false;
+        }
+
+        Dictionary<string, int> reference = CountCalls(pow.Trap);
+
+        var statistics = new FlattenAdmissionStatistics();
+        Expression result;
+        pow.Trap.Reset();
+        ExpressionSimplifier.AdmissionStatistics = statistics;
+        try
+        {
+            result = new ExpressionSimplifier().Simplify(source);
+        }
+        finally
+        {
+            ExpressionSimplifier.AdmissionStatistics = null;
+        }
+
+        Dictionary<string, int> calls = CountCalls(pow.Trap);
+        string recorded = string.Join(", ", calls.OrderBy(pair => pair.Key).Select(pair => pair.Key + "=" + pair.Value));
+        string expectedReads = string.Join(", ", reference.OrderBy(pair => pair.Key).Select(pair => pair.Key + "=" + pair.Value));
+        Assert.AreEqual(expectedReads, recorded, "the admission reads the impersonation");
+        Assert.AreEqual(0, statistics.RawPowerAdmissions, recorded);
+        Assert.AreEqual(0, statistics.PowerBaseComparisons, recorded);
+        Assert.AreEqual(0, statistics.PowerBaseMerges, recorded);
+        Assert.IsFalse(calls.ContainsKey("Invoke"), recorded);
+        Assert.AreEqual(0, pow.Trap.Evaluations, recorded);
+        Assert.AreEqual(historical.ToString(), result.ToString());
+
+        int powers = 0;
+        void Count(Expression node)
+        {
+            if (node is BinaryExpression binary)
+            {
+                if (binary.NodeType == ExpressionType.Power && ReferenceEquals(binary.Method, pow)) powers++;
+                Count(binary.Left);
+                Count(binary.Right);
+            }
+            else if (node is MethodCallExpression call)
+            {
+                foreach (Expression argument in call.Arguments) Count(argument);
+            }
+        }
+
+        Count(result);
+        Assert.AreEqual(2, powers, "the impersonating powers are kept apart");
+
+        // Positive control: the real power is admitted and merged.
+        var control = new FlattenAdmissionStatistics();
+        ExpressionSimplifier.AdmissionStatistics = control;
+        try
+        {
+            new ExpressionSimplifier().Simplify(Expression.Multiply(Expression.Multiply(Expression.Power(X, a), Expression.Call(realSin, X)), Expression.Power(X, b)));
+        }
+        finally
+        {
+            ExpressionSimplifier.AdmissionStatistics = null;
+        }
+
+        Assert.IsTrue(control.RawPowerAdmissions >= 2);
+        Assert.AreEqual(1, control.PowerBaseMerges);
+    }
+
     /// <summary>Counts the recorded calls of <paramref name="trap"/> by member name.</summary>
     /// <param name="trap">The trap.</param>
     /// <returns>The number of calls per member name.</returns>

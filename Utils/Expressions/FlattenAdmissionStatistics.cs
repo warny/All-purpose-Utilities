@@ -269,6 +269,15 @@ internal sealed class FlattenAdmissionStatistics
     /// <summary>Mission FLATTEN-SUBCACHE (R8): the comparisons of atomic factors whose keys are equal.</summary>
     public long AtomicStructuralComparisons;
 
+    /// <summary>Mission FLATTEN-POWER (L-16b): the raw fractional or symbolic powers a raw walk admitted as atomic factors.</summary>
+    public long RawPowerAdmissions;
+
+    /// <summary>Mission FLATTEN-POWER (L-16b): the comparisons of bases of powers whose signatures and keys are equal.</summary>
+    public long PowerBaseComparisons;
+
+    /// <summary>Mission FLATTEN-POWER (L-16b): the groups of factors of one base merged into one power.</summary>
+    public long PowerBaseMerges;
+
     /// <summary>Mission FLATTEN-MULT-GROUPS: the atomic factors whose fits to the selective pair rules were computed.</summary>
     public long PairClassifications;
 
