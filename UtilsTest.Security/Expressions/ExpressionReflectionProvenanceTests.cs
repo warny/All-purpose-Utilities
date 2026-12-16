@@ -540,6 +540,63 @@ public class ExpressionReflectionProvenanceTests
         Assert.IsTrue(ExpressionSimplifier.ObservedComparisonMemoKeysEqual(runtimeProperty(), runtimeProperty()));
     }
 
+    /// <summary>
+    /// Mission FLATTEN-POWER, L-20: the observed memo now admits the predefined operators that carry a method (the
+    /// <see cref="double"/> power and its <see cref="Math.Pow(double, double)"/>, the <c>decimal</c> operators). An operator node
+    /// whose method impersonates one of them (a power over a fake <c>Math.Pow</c>, a <c>decimal</c> sum or negation over a fake
+    /// operator) is still refused, without any member of the impersonation being run: the provenance test comes before its
+    /// parameters, hash or equality are read. Every tree is built before the traps are armed. The real operators are admitted.
+    /// </summary>
+    [TestMethod]
+    public void ObservedComparisonMemoKeys_NeverRunImpersonatingOperators()
+    {
+        MethodInfo realSin = Static(typeof(Math), nameof(Math.Sin), typeof(double));
+        var pow = new ImpersonatingMethod(Static(typeof(Math), nameof(Math.Pow), typeof(double), typeof(double)));
+        var add = new ImpersonatingMethod(Static(typeof(decimal), "op_Addition", typeof(decimal), typeof(decimal)));
+        var negate = new ImpersonatingMethod(Static(typeof(decimal), "op_UnaryNegation", typeof(decimal)));
+        Func<Expression>[] builders =
+        [
+            () => Expression.Power(X, Expression.Constant(2.0), pow),
+            () => Expression.Multiply(Expression.Power(X, Expression.Constant(0.5), pow), Expression.Call(realSin, X)),
+            () => Expression.Call(realSin, Expression.Power(Expression.Call(realSin, X), X, pow)),
+            () => Expression.Add(D, Expression.Constant(1m), add),
+            () => Expression.Negate(D, negate),
+            () => Expression.Multiply(Expression.Constant(2m), Expression.Negate(D, negate)),
+        ];
+        Expression[] left = [.. builders.Select(build => build())];
+        Expression[] right = [.. builders.Select(build => build())];
+        ReflectionTrap[] traps = [pow.Trap, add.Trap, negate.Trap];
+        foreach (ReflectionTrap trap in traps)
+        {
+            trap.Reset();
+            trap.Armed = true;
+        }
+
+        try
+        {
+            for (int i = 0; i < left.Length; i++)
+            {
+                Assert.IsFalse(ExpressionSimplifier.IsObservedComparisonMemoEligible(left[i]), $"tree {i} must have no observed key");
+                Assert.IsFalse(ExpressionSimplifier.ObservedComparisonMemoKeysEqual(left[i], right[i]), $"tree {i} must never be compared as a key");
+            }
+        }
+        finally
+        {
+            foreach (ReflectionTrap trap in traps) trap.Armed = false;
+        }
+
+        foreach (ReflectionTrap trap in traps)
+        {
+            Assert.AreEqual(0, trap.ArmedCalls, string.Join(", ", trap.Calls));
+        }
+
+        // Positive controls: the real operators have equal observed keys.
+        Expression realPower() => Expression.Multiply(Expression.Power(X, Expression.Constant(0.5)), Expression.Call(realSin, X));
+        Expression realDecimal() => Expression.Multiply(Expression.Constant(2m), Expression.Negate(Expression.Add(D, Expression.Constant(1m))));
+        Assert.IsTrue(ExpressionSimplifier.ObservedComparisonMemoKeysEqual(realPower(), realPower()));
+        Assert.IsTrue(ExpressionSimplifier.ObservedComparisonMemoKeysEqual(realDecimal(), realDecimal()));
+    }
+
     /// <summary>Counts the recorded calls of <paramref name="trap"/> by member name.</summary>
     /// <param name="trap">The trap.</param>
     /// <returns>The number of calls per member name.</returns>

@@ -47,7 +47,10 @@ namespace Utils.Mathematics.Expressions
     /// parameters, constants, unary nodes other than <see cref="ExpressionType.Quote"/> and
     /// <see cref="ExpressionType.Throw"/>, binary nodes without conversion lambda, method calls and member accesses.
     /// A unary or binary node with a user-defined operator method stays ineligible, exactly as in P9 (a custom
-    /// operator operand is never memoized). A call or member access whose method or member is not a runtime reflection
+    /// operator operand is never memoized); the predefined operators whose node carries a method (the <see cref="double"/>
+    /// power and its <see cref="Math.Pow(double, double)"/>, the <c>decimal</c> arithmetic and negation) are eligible, with
+    /// P9's own test (<see cref="IsOrdinaryBinaryArithmetic(BinaryExpression)"/>, <see cref="IsOrdinaryUnaryNegate(UnaryExpression)"/>,
+    /// mission FLATTEN-POWER, L-20: they were refused before, so <c>(x ** 2) * Sin(z)</c> escaped both memos). A call or member access whose method or member is not a runtime reflection
     /// object (<see cref="ExpressionReflectionProvenance.IsRuntime"/>) is ineligible too, because hashing or comparing it
     /// would run its code. Lambdas, conditionals and every other node kind (including extension
     /// nodes, whose members are user code) make the operand ineligible. The same 1,024-node per-path budget as P9
@@ -65,6 +68,22 @@ namespace Utils.Mathematics.Expressions
         /// <summary>Lazily allocated observed memo of the current comparison session (S5 P15).</summary>
         [ThreadStatic]
         private static Dictionary<ObservedComparisonMemoKey, Expression>? _observedComparisonMemo;
+
+        /// <summary>Backing field of <see cref="ObservedComparisonMemoDisabled"/>.</summary>
+        [ThreadStatic]
+        private static bool t_observedComparisonMemoDisabled;
+
+        /// <summary>
+        /// Gets or sets, for this thread, whether the observed memo (S5 P15) is off: no observed key is built, no result is reused
+        /// or recorded, and the factor probe keeps only its statically cacheable operands. Audits and tests only (mission
+        /// FLATTEN-POWER, L-20: the results with and without the memo are compared; harness <c>S5_SWITCHES</c>);
+        /// <see langword="false"/> by default.
+        /// </summary>
+        internal static bool ObservedComparisonMemoDisabled
+        {
+            get => t_observedComparisonMemoDisabled;
+            set => t_observedComparisonMemoDisabled = value;
+        }
 
         /// <summary>Gets whether the current thread holds an allocated observed comparison memo (focused tests).</summary>
         internal static bool HasObservedComparisonMemo => _observedComparisonMemo is not null;
@@ -97,7 +116,7 @@ namespace Utils.Mathematics.Expressions
         /// <returns>The simplified operand.</returns>
         private static Expression SimplifyWithObservedComparisonMemo(ExpressionSimplifier simplifier, Expression expression, long userCodeBefore)
         {
-            if (!ObservedComparisonMemoKey.TryCreate(expression, out ObservedComparisonMemoKey key))
+            if (t_observedComparisonMemoDisabled || !ObservedComparisonMemoKey.TryCreate(expression, out ObservedComparisonMemoKey key))
             {
                 return simplifier.TransformWithinBoundary(expression);
             }
@@ -123,7 +142,8 @@ namespace Utils.Mathematics.Expressions
         /// <param name="userCodeBefore">The value of <see cref="ExpressionComparer.UserCodeInvocationCount"/> read before the simplification started.</param>
         private static void RecordObservedComparisonResult(Expression expression, Expression result, long userCodeBefore)
         {
-            if (ExpressionComparer.UserCodeInvocationCount == userCodeBefore
+            if (!t_observedComparisonMemoDisabled
+                && ExpressionComparer.UserCodeInvocationCount == userCodeBefore
                 && ObservedComparisonMemoKey.TryCreate(expression, out ObservedComparisonMemoKey key))
             {
                 StoreObservedComparisonResult(key, result);
@@ -285,8 +305,10 @@ namespace Utils.Mathematics.Expressions
             }
 
             /// <summary>
-            /// Hashes a built-in unary node; quotes, throws, an absent operand and a user-defined operator method are
-            /// ineligible.
+            /// Hashes a built-in unary node; quotes, throws and an absent operand are ineligible, and so is an operator method
+            /// unless the node is the ordinary negation (<see cref="IsOrdinaryUnaryNegate(UnaryExpression)"/>: the
+            /// <c>decimal</c> negation carries <c>Decimal.op_UnaryNegation</c>, as P9 admits it). A user-defined operator,
+            /// a conversion operator or a method without runtime provenance stays ineligible (mission FLATTEN-POWER, L-20).
             /// </summary>
             /// <param name="expression">A <see cref="UnaryExpression"/>.</param>
             /// <param name="budget">The remaining per-path node budget.</param>
@@ -296,22 +318,41 @@ namespace Utils.Mathematics.Expressions
             {
                 var unary = (UnaryExpression)expression;
                 hash = 0;
-                if (unary.NodeType is ExpressionType.Quote or ExpressionType.Throw || unary.Operand is null || unary.Method is not null) return false;
+                if (unary.NodeType is ExpressionType.Quote or ExpressionType.Throw || unary.Operand is null) return false;
+
+                // L-20: the provenance of the method is checked first (IsOrdinaryUnaryNegate), before its hash or equality run.
+                if (unary.Method is not null && !IsOrdinaryUnaryNegate(unary)) return false;
                 if (!TryHash(unary.Operand, ref budget, out int operandHash)) return false;
                 hash = HashCode.Combine(unary.NodeType, unary.Type, unary.Method, unary.IsLiftedToNull, operandHash);
                 return true;
             }
 
-            /// <summary>Hashes a built-in binary node; a conversion lambda or a user-defined operator method is ineligible.</summary>
+            /// <summary>
+            /// Hashes a built-in binary node; a conversion lambda is ineligible, and so is an operator method unless the node is
+            /// ordinary arithmetic (<see cref="IsOrdinaryBinaryArithmetic(BinaryExpression)"/>, the test of P9): the
+            /// <see cref="double"/> power carries <see cref="Math.Pow(double, double)"/> and the <c>decimal</c> operators their
+            /// <c>Decimal.op_*</c> methods. A user-defined operator, a lifted one or a method without runtime provenance stays
+            /// ineligible (mission FLATTEN-POWER, L-20).
+            /// </summary>
             /// <param name="expression">A <see cref="BinaryExpression"/>.</param>
             /// <param name="budget">The remaining per-path node budget.</param>
             /// <param name="hash">The node hash.</param>
             /// <returns><see langword="true"/> when the node and its operands are eligible.</returns>
+            /// <remarks>
+            /// The nodes without a method keep their former admission (comparisons, logical and bitwise operators, lifted
+            /// arithmetic of the intrinsic types): only the nodes whose method is the predefined operator of their
+            /// (operator, type) pair are added. <see cref="IsOrdinaryBinaryArithmetic(BinaryExpression)"/> refuses a method
+            /// without runtime provenance before reading its parameters or comparing it, so the key's
+            /// <see cref="object.GetHashCode"/> and the strict equality only ever run on runtime reflection objects.
+            /// </remarks>
             private static bool HashBinary(Expression expression, ref int budget, out int hash)
             {
                 var binary = (BinaryExpression)expression;
                 hash = 0;
-                if (binary.Conversion is not null || binary.Method is not null) return false;
+                if (binary.Conversion is not null) return false;
+
+                // L-20: the provenance of the method is checked first (IsOrdinaryBinaryArithmetic), before its hash or equality run.
+                if (binary.Method is not null && !IsOrdinaryBinaryArithmetic(binary)) return false;
                 if (!TryHash(binary.Left, ref budget, out int leftHash)) return false;
                 if (!TryHash(binary.Right, ref budget, out int rightHash)) return false;
                 hash = HashCode.Combine(binary.NodeType, binary.Type, binary.Method, binary.IsLiftedToNull, leftHash, rightHash);
