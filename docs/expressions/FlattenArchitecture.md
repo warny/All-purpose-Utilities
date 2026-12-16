@@ -900,3 +900,19 @@ the conditions of the traversal. The API is internal: `TransformRule` stays priv
 inventories and tests).
 
 Tests: `ExpressionTransformerFlattenPairRulesTests` (classification, custom attributes, fits, shared dispatch, ownership by plan).
+
+## Powers note (mission FLATTEN-POWER)
+
+`SimplifierFlatten.md` §41. No change of the engine and no public API change: `Power` is still not declared, a power is analyzed by the
+simplifier, and the three changes use the existing entries.
+
+- **L-21.** The conversion rules of the `Pow` calls (`Math.Pow`, `double.Pow` and the `INumber` power) build the power node on the
+  arguments the call prepared and run its rules through `TransformCoreWithPreparedOperands`, the entry the pair rules and the merges
+  already use, instead of `TransformCore`, which prepared the arguments a second time.
+- **L-16b.** A raw ordinary inert power of a fractional or symbolic exponent is an atomic leaf of the multiplicative walk under the same
+  condition as a raw call (`AdmitsRawCalls`: a complete preselection of the group, so no signature rule of the levels is lost), and is
+  prepared once by the analysis. The pair rules of the group are not offered powers: the merges of one base stay a treatment of the
+  normal form (`MergeEqualBasePowers`), with the rule's comparison (`MultiplicationBasesEqual`) and the rule's arithmetic on prepared
+  operands.
+- **L-20.** The observed comparison memo (P15) is a structure of the simplifier; its admission of the predefined operator methods reads
+  their provenance through `ExpressionReflectionProvenance` before any member of the method.

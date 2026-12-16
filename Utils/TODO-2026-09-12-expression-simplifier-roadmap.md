@@ -5743,3 +5743,15 @@ order and a search reaching a bound is undone, whatever the order of the factors
 multiplicities kept), D2 (§37.7 coefficient convention kept; a coefficient mission to plan with **L-17** and **L-19**), D3 (P15, L-20, an
 independent PR), D4 (L-16b, an independent mission). Campaigns identical to the PR before the review (0 changed first result, 50/50 as
 `master`, 0 cycle); the roadmap's line endings restored (CRLF).
+
+### Coherent treatment of powers, mission FLATTEN-POWER (2026-12-16)
+
+Branch `feature/expression-flatten-power`, one PR, one commit per limit; record `docs/expressions/SimplifierFlatten.md` §41. **L-20**: the
+observed comparison memo (P15) admits the predefined operator methods (`Math.Pow` of the `double` power, the `decimal` operators,
+provenance first). **L-21**: premise disproved, `Pow` was already inert; the conversion rules now build the power node on the prepared
+arguments (`ConvertPowerCall`). **L-16b**: a raw inert power of a non-integer or symbolic exponent is an atomic factor of the chain, and
+`MergeEqualBasePowers` (generalizing `MergeParameterPowers`) merges the powers of one base anywhere on one side of the form; integer
+powers, powers of powers, quotients and products raised to non-integer exponents keep their treatment. Families E to I constant (6–7
+visits up to n = 512, `master` exponential), the #741 families unchanged; campaigns: 47 cases not stable instead of 50, 0 new, 0 cycle,
+differential and effects identical. Open for the owner: R11 now reaches `0 ** z` factors, signed zero of `gen#2708`, the redundant
+`PowerConversionMath`.
