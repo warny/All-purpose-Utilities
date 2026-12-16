@@ -9288,6 +9288,9 @@ point, killed after 120 s; the times were measured with other campaigns running 
   constant (6 visits from n = 4 to 512, both calls) and the power families linear.
 - The families of #741 (`l16a` to `l16d`, `atomequal`, `atomdistinct`, `atomfar`, `topcall`) keep their visits exactly; `powint` (integer
   powers, D3) takes one visit at every size.
+- Control families of the previous missions (`gffactors`, `gfpow`, `dualquot`, `dualfactored`, `p3grow`, `scfactneg`, `scneg`, `scalt`,
+  `r16coef`, `pairsin`, `pairmatch`, `p3call`, n = 4 to 128): the same visits, first and second call, at every size both engines
+  finished within the time limit (a point killed on one side only was a time limit under the load of the campaigns).
 - Complexity (I): one walk of the chain, one dictionary per side for the parameters, one sort of the canonical keys of the candidate
   powers (`O(p log p)`), comparisons only within runs of equal keys, one sum of exponents per group (linear canonicalization or one
   simplification of the sum), one merged power per group. No cache is added (D6); the memo of the flatten rules is unchanged.
