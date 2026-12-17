@@ -1937,7 +1937,7 @@ namespace Utils.Mathematics.Expressions
                         long userCodeBefore = ExpressionComparer.UserCodeInvocationCount;
                         simplified = ExpressionComparer.SimplifyForComparison(original);
                         if (ExpressionComparer.UserCodeInvocationCount == userCodeBefore
-                            && (_cache[i].CanCache || IsObservedComparisonMemoEligible(original)))
+                            && (_cache[i].CanCache || !ObservedComparisonMemoDisabled && IsObservedComparisonMemoEligible(original)))
                         {
                             _cache[i] = (original, _cache[i].CanCache, simplified);
                         }

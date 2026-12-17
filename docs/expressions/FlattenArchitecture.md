@@ -900,3 +900,25 @@ the conditions of the traversal. The API is internal: `TransformRule` stays priv
 inventories and tests).
 
 Tests: `ExpressionTransformerFlattenPairRulesTests` (classification, custom attributes, fits, shared dispatch, ownership by plan).
+
+## Powers note (mission FLATTEN-POWER)
+
+`SimplifierFlatten.md` §41. No change of the engine and no public API change: `Power` is still not declared, a power is analyzed by the
+simplifier, and the three changes use the existing entries.
+
+- **L-21.** The conversion rules of the `Pow` calls (`Math.Pow`, `double.Pow` and the `INumber` power) build the power node on the
+  arguments the call prepared and run its rules through `TransformCoreWithPreparedOperands`, the entry the pair rules and the merges
+  already use, instead of `TransformCore`, which prepared the arguments a second time.
+- **L-16b.** A raw ordinary inert power of a fractional or symbolic exponent is an atomic leaf of the multiplicative walk under the same
+  condition as a raw call (`AdmitsRawCalls`: a complete preselection of the group, so no signature rule of the levels is lost), and is
+  prepared once by the analysis. The pair rules of the group are not offered powers: the merges of one base stay a treatment of the
+  normal form (`MergeEqualBasePowers`), with the rule's comparison (`MultiplicationBasesEqual`) and the rule's arithmetic on prepared
+  operands.
+- **L-20.** The observed comparison memo (P15) is a structure of the simplifier; its admission of the predefined operator methods reads
+  their provenance through `ExpressionReflectionProvenance` before any member of the method.
+- **Review (§41.10).** The merge of one base is a single treatment of the normal form: `MergeEqualBasePowers` classifies and merges
+  once, `RebuildMultiplicativeNormalForm` only reads the form (no second classification, no fixed-point loop). The walk of the merged
+  exponents (`WalkExponentPieces`) is iterative, charged one structural visit per node and bounded by `ExponentWalkMaxNodes`; it
+  decides in the same pass the linear path and the exactness of the integer part. A merge result that is not a power of its base is
+  offered once to the equal atomic factors and to the group's pair rules (`MergeAndPairAtomicFactors`), the entry of #741; no new
+  engine entry, no public API change.

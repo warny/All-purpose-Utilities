@@ -60,6 +60,9 @@ internal sealed class Template
         ["log"] = typeof(double).GetMethod(nameof(double.Log), [typeof(double)])!,
         ["log10"] = typeof(double).GetMethod(nameof(double.Log10), [typeof(double)])!,
         ["sqrt"] = typeof(double).GetMethod(nameof(double.Sqrt), [typeof(double)])!,
+        // Mission FLATTEN-POWER (L-21): the two call forms of the ordinary power, pow(a, b) and dpow(a, b).
+        ["pow"] = typeof(Math).GetMethod(nameof(Math.Pow), [typeof(double), typeof(double)])!,
+        ["dpow"] = typeof(double).GetMethod(nameof(double.Pow), [typeof(double), typeof(double)])!,
     };
 
     /// <summary>Finds the placeholders of a template (letters that are not part of a function name).</summary>
@@ -169,10 +172,17 @@ internal sealed class Template
         {
             SkipSpaces();
             if (!Accept('(')) throw new FormatException("Missing ( after " + word);
-            Expression argument = ParseSum();
+            var arguments = new List<Expression> { ParseSum() };
             SkipSpaces();
+            while (Accept(','))
+            {
+                arguments.Add(ParseSum());
+                SkipSpaces();
+            }
+
             if (!Accept(')')) throw new FormatException("Missing ) in " + _text);
-            return Expression.Call(function, argument);
+            if (arguments.Count != function.GetParameters().Length) throw new FormatException("Wrong number of arguments of " + word + " in " + _text);
+            return Expression.Call(function, arguments);
         }
 
         if (word.Length != 1) throw new FormatException("Unknown word " + word + " in " + _text);
@@ -368,6 +378,11 @@ internal static class Families
     /// <summary><see cref="double.Tan(double)"/>.</summary>
     private static readonly MethodInfo Tan = typeof(double).GetMethod(nameof(double.Tan), [typeof(double)])!;
 
+    /// <summary><see cref="Math.Pow(double, double)"/> (mission FLATTEN-POWER).</summary>
+    private static readonly MethodInfo MathPow = typeof(Math).GetMethod(nameof(Math.Pow), [typeof(double), typeof(double)])!;
+
+    /// <summary><see cref="double.Pow(double, double)"/> (mission FLATTEN-POWER).</summary>
+    private static readonly MethodInfo DoublePow = typeof(double).GetMethod(nameof(double.Pow), [typeof(double), typeof(double)])!;
     /// <summary>A custom multiplication (ordinary product, but a user-defined operator method).</summary>
     /// <param name="left">The left operand.</param>
     /// <param name="right">The right operand.</param>
@@ -512,7 +527,28 @@ internal static class Families
         ("l16far", "Sin(z) * x1 * ... * x(n-1) / Cos(z) (mission FLATTEN-MULT-GROUPS: a distant trigonometric pair, left comb)"),
         ("l16mixed", "Sin(y1) * x1 * Cos(y2) * x2 * ... (mission FLATTEN-MULT-GROUPS: calls of one signature with distinct arguments)"),
         ("l16tan", "x1 * (... * (Cos(z) * Tan(z))) (mission FLATTEN-MULT-GROUPS: Cos * Tan at the bottom of a right comb)"),
-        ("pairsin", "Sin(y1) * ... * Sin(yn) (review of #741, R4: one signature, no common rule: no pair examined)"),
+        ("l16e", "x1 * (... * ((x0 ** 0.5) * Sin(z))) (mission FLATTEN-POWER L-16b family E: a fractional power and a raw call at the bottom)"),
+        ("l16f", "x1 * (... * ((x0 ** y) * Sin(z))) (mission FLATTEN-POWER L-16b family F: a symbolic power and a raw call at the bottom)"),
+        ("l16g", "x1 * (... * (Math.Pow(x0, 0.5) * Sin(z))) (mission FLATTEN-POWER family G: Math.Pow, fractional)"),
+        ("l16h", "x1 * (... * (Math.Pow(x0, y) * Sin(z))) (mission FLATTEN-POWER family H: Math.Pow, symbolic)"),
+        ("l16i", "x1 * (... * (double.Pow(x0, y) * Sin(z))) (mission FLATTEN-POWER family I: double.Pow, symbolic)"),
+        ("l16j", "x1 * (... * (Math.Pow(x0, 2) * Sin(z))) (mission FLATTEN-POWER L-21: Math.Pow, integer)"),
+        ("l16eL", "(((x0 ** 0.5) * Sin(z)) * x1) * ... (family E, left-associated)"),
+        ("l16fL", "(((x0 ** y) * Sin(z)) * x1) * ... (family F, left-associated)"),
+        ("l16eB", "balanced product of x1 ... x(n-1) and (x0 ** 0.5) * Sin(z) (family E, balanced)"),
+        ("l16fB", "balanced product of x1 ... x(n-1) and (x0 ** y) * Sin(z) (family F, balanced)"),
+        ("powdistinct", "x1 ** y1 * x2 ** y2 * ... (mission FLATTEN-POWER: n distinct symbolic powers, left comb)"),
+        ("powsame", "x ** y1 * x1 * x ** y2 * x2 * ... (mission FLATTEN-POWER: n symbolic powers of one base among parameters)"),
+        ("powfrac", "x1 ** 0.5 * x2 ** 1.5 * ... * x1 (mission FLATTEN-POWER: fractional powers, a repeated base)"),
+        ("powcomposite", "(x1 + x2) ** y1 * z * (x1 + x2) ** y2 * ... (mission FLATTEN-POWER: powers of one composite base)"),
+        ("powmixed", "x ** 2 * y1 * x ** y1 * Sin(z) * x ** 3 * ... (mission FLATTEN-POWER: integer and symbolic powers of one base)"),
+        ("powcalls", "Math.Pow(x, y1) * x1 * double.Pow(x, y2) * x2 * ... (mission FLATTEN-POWER: Pow calls of one base)"),
+        ("powexp", "x ** (y1 + y2) * x1 * x ** (y2 + y3) * ... (mission FLATTEN-POWER: composite exponents of one base)"),
+        ("powint", "x1 ** 2 * x2 ** 3 * ... (mission FLATTEN-POWER I5 control: integer powers only)"),
+        ("powearly", "x ** (y0 * z) * x1 * x ** y1 * x2 * ... (review of #742, R1: a non-linear exponent first, the collection stops at once)"),
+        ("powlate", "x ** y1 * x1 * ... * x ** yn * x ** (y0 * z) (review of #742, R1: a non-linear exponent last, every term collected first)"),
+        ("powshared", "x ** (s + y1) * x1 * x ** (s + y2) * ... with one shared sum s (review of #742, R1: a shared sub-sum, never developed)"),
+        ("powbig", "x ** 2^53 * x1 * x * x2 * x ** y1 * ... (review of #742, R4: an integer part beyond 2^53, the merge refused)"),        ("pairsin", "Sin(y1) * ... * Sin(yn) (review of #741, R4: one signature, no common rule: no pair examined)"),
         ("pairsincos", "Sin(y1) * ... * Sin(yn) * Cos(w1) * ... * Cos(wn), all direct (R4: n² compatible pairs examined, no dispatch)"),
         ("pairdiv", "(Sin(y1) * ... * Sin(yk)) / (Cos(w1) * ... * Cos(wk)), k = sqrt(n) rounded (R1, R3: k² dispatches, all declined)"),
         ("pairmatch", "(Sin(y1) * ... * Sin(yn)) / (Cos(y1) * ... * Cos(yn)) (R4: n matching pairs, n Tan)"),
@@ -690,7 +726,34 @@ internal static class Families
             "l16far" => Expression.Divide(LeftChain(xs.Skip(1).Cast<Expression>().Prepend(Expression.Call(Sin, Z)), Expression.Multiply), Expression.Call(Cos, Z)),
             "l16mixed" => LeftChain(Ys(n).SelectMany((y, i) => new Expression[] { Expression.Call(i % 2 == 0 ? Sin : Cos, y), xs[Math.Min(i + 1, xs.Length - 1)] }), Expression.Multiply),
             "l16tan" => RightProduct(xs.Skip(1), Expression.Multiply(Expression.Call(Cos, Z), Expression.Call(Tan, Z))),
-            "pairsin" => LeftChain(Ys(n).Select(y => (Expression)Expression.Call(Sin, y)), Expression.Multiply),
+            "l16e" => RightProduct(xs.Skip(1), Expression.Multiply(Expression.Power(x, Expression.Constant(0.5)), Expression.Call(Sin, Z))),
+            "l16f" => RightProduct(xs.Skip(1), Expression.Multiply(Expression.Power(x, Y), Expression.Call(Sin, Z))),
+            "l16g" => RightProduct(xs.Skip(1), Expression.Multiply(Expression.Call(MathPow, x, Expression.Constant(0.5)), Expression.Call(Sin, Z))),
+            "l16h" => RightProduct(xs.Skip(1), Expression.Multiply(Expression.Call(MathPow, x, Y), Expression.Call(Sin, Z))),
+            "l16i" => RightProduct(xs.Skip(1), Expression.Multiply(Expression.Call(DoublePow, x, Y), Expression.Call(Sin, Z))),
+            "l16j" => RightProduct(xs.Skip(1), Expression.Multiply(Expression.Call(MathPow, x, Expression.Constant(2.0)), Expression.Call(Sin, Z))),
+            "l16eL" => LeftChain(xs.Skip(1).Cast<Expression>().Prepend(Expression.Multiply(Expression.Power(x, Expression.Constant(0.5)), Expression.Call(Sin, Z))), Expression.Multiply),
+            "l16fL" => LeftChain(xs.Skip(1).Cast<Expression>().Prepend(Expression.Multiply(Expression.Power(x, Y), Expression.Call(Sin, Z))), Expression.Multiply),
+            "l16eB" => BalancedProduct(xs.Skip(1).Cast<Expression>().Append(Expression.Multiply(Expression.Power(x, Expression.Constant(0.5)), Expression.Call(Sin, Z))).ToList()),
+            "l16fB" => BalancedProduct(xs.Skip(1).Cast<Expression>().Append(Expression.Multiply(Expression.Power(x, Y), Expression.Call(Sin, Z))).ToList()),
+            "powdistinct" => LeftChain(xs.Zip(Ys(n), (v, y) => (Expression)Expression.Power(v, y)), Expression.Multiply),
+            "powsame" => LeftChain(Ys(n).Zip(xs, (y, v) => new Expression[] { Expression.Power(x, y), v }).SelectMany(p => p), Expression.Multiply),
+            "powfrac" => LeftChain(xs.Skip(1).DefaultIfEmpty(x).Select((v, i) => (Expression)Expression.Power(v, Expression.Constant(i % 2 == 0 ? 0.5 : 1.5))).Append(xs[Math.Min(1, xs.Length - 1)]), Expression.Multiply),
+            "powcomposite" => Expression.Add(xs[Math.Min(1, xs.Length - 1)], xs[Math.Min(2, xs.Length - 1)]) is var powBase
+                ? LeftChain(Ys(n).SelectMany(y => new Expression[] { Expression.Power(powBase, y), Z }), Expression.Multiply) : x,
+            "powmixed" => LeftChain(Ys(n).Select((y, i) => (i % 3) switch
+            {
+                0 => (Expression)Expression.Power(x, Expression.Constant(2.0)),
+                1 => Expression.Multiply(Expression.Power(x, y), y),
+                _ => Expression.Multiply(Expression.Call(Sin, Z), Expression.Power(x, Expression.Constant(3.0))),
+            }), Expression.Multiply),
+            "powcalls" => LeftChain(Ys(n).Zip(xs, (y, v) => (y, v)).SelectMany((p, i) => new Expression[] { Expression.Call(i % 2 == 0 ? MathPow : DoublePow, x, p.y), p.v }), Expression.Multiply),
+            "powexp" => Ys(n + 1).ToArray() is var powYs ? LeftChain(Enumerable.Range(0, n).SelectMany(i => new Expression[] { Expression.Power(x, Expression.Add(powYs[i], powYs[i + 1])), xs[Math.Min(i + 1, xs.Length - 1)] }), Expression.Multiply) : x,
+            "powint" => LeftChain(xs.Skip(1).DefaultIfEmpty(x).Select((v, i) => (Expression)Expression.Power(v, Expression.Constant(i % 2 == 0 ? 2.0 : 3.0))), Expression.Multiply),
+            "powearly" => LeftChain(Ys(n).Zip(xs, (y, v) => new Expression[] { Expression.Power(x, y), v }).SelectMany(p => p).Prepend(Expression.Power(x, Expression.Multiply(Ys(n + 1).Last(), Z))), Expression.Multiply),
+            "powlate" => LeftChain(Ys(n).Zip(xs, (y, v) => new Expression[] { Expression.Power(x, y), v }).SelectMany(p => p).Append(Expression.Power(x, Expression.Multiply(Ys(n + 1).Last(), Z))), Expression.Multiply),
+            "powshared" => Expression.Add(Ys(n + 1).Last(), Z) is var powShared ? LeftChain(Ys(n).Zip(xs, (y, v) => new Expression[] { Expression.Power(x, Expression.Add(powShared, y)), v }).SelectMany(p => p), Expression.Multiply) : x,
+            "powbig" => LeftChain(Ys(n).Zip(xs, (y, v) => new Expression[] { Expression.Power(x, y), v }).SelectMany(p => p).Prepend(x).Prepend(Expression.Power(x, Expression.Constant(9007199254740992.0))), Expression.Multiply),            "pairsin" => LeftChain(Ys(n).Select(y => (Expression)Expression.Call(Sin, y)), Expression.Multiply),
             "pairsincos" => Expression.Multiply(LeftChain(Ys(n).Select(y => (Expression)Expression.Call(Sin, y)), Expression.Multiply), LeftChain(xs.Select(w => (Expression)Expression.Call(Cos, w)), Expression.Multiply)),
             "pairdiv" => (int)Math.Max(1, Math.Round(Math.Sqrt(n))) is var k
                 ? Expression.Divide(LeftChain(Ys(k).Select(y => (Expression)Expression.Call(Sin, y)), Expression.Multiply), LeftChain(xs.Take(k).Select(w => (Expression)Expression.Call(Cos, w)), Expression.Multiply)) : x,
@@ -774,6 +837,9 @@ internal static class Families
 
     /// <summary>The parameter <c>z</c> of the mission B families.</summary>
     private static readonly ParameterExpression Z = Expression.Parameter(typeof(double), "z");
+
+    /// <summary>The parameter <c>y</c> of the power families (mission FLATTEN-POWER).</summary>
+    private static readonly ParameterExpression Y = Expression.Parameter(typeof(double), "y");
 
     /// <summary>The parameter <c>a</c> of the mission FLATTEN-SUBCACHE families.</summary>
     private static readonly ParameterExpression A = Expression.Parameter(typeof(double), "a");

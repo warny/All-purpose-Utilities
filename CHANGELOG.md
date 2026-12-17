@@ -4,6 +4,29 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed — `omy.Utils` (`ExpressionSimplifier`, coherent treatment of powers, mission FLATTEN-POWER)
+- L-20: the observed comparison memo (P15) admits the ordinary power (`x ** y`, whose method is `Math.Pow`) and the predefined `decimal`
+  operators, the provenance of the method checked before anything is read; a user-defined or impersonated operator is still refused.
+  `(x0 ** 2) * Sin(z)` on the levels of a long product no longer escapes both comparison memos (16,400 → 222 transformation visits at
+  12 factors with the multiplicative rule groups off).
+- L-21: `Math.Pow(a, b)` and `double.Pow(a, b)` are converted into the power node on their prepared arguments, never prepared a second
+  time; the three representations of a power give the same results (they were already inert for the effect analysis).
+- L-16b: a raw ordinary power of a fractional or symbolic exponent (`x ** 0.5`, `x ** y`, `Math.Pow(x, y)`) is an atomic factor of the
+  multiplicative normal form instead of refusing its chain, and the factors of one base are merged wherever they stand:
+  `x ** a * Sin(z) * x ** b` gives `(x ** (a + b)) * Sin(z)` in one call, `x * y * x ** 0.5` gives `y * (x ** 1.5)`. The merges are those
+  the binary rule made for adjacent factors; a power of a power is never merged with its base (`(x ** a) ** 2` stays), the two sides of a
+  quotient are never merged (`x ** a / x ** b` stays), a power of a product by a non-integer exponent is never distributed, and a
+  power of a composite base (a product, a quotient, a negation, a power) keeps the levels and their merges (`(z / w) * (z / w) ** x`
+  gives `(z / w) ** (1 + x)` as before). Families
+  `(x0 ** 0.5) * Sin(z)` on the levels of a long product: 16,400 transformation visits at 12 factors (exponential) → 6, constant up to
+  512 factors; long products of powers of one base sum their exponents once (linear). `docs/expressions/SimplifierFlatten.md` §41.
+- Review of the mission (§41.10): the powers of one base are merged once per form (a second merge of the rebuilt form rounded
+  multiplicities beyond `2^53`); an occurrence kept apart at the `2^53` bound joins the group of its base, and a group whose integer part
+  (the constants of its exponents included) would exceed `2^53` keeps its factors apart, so no integer multiplicity is ever rounded
+  (`x ** 2^53 * x * x ** a` stays `(x ** 2^53) * (x ** (1 + a))`, where the binary rules gave `x ** (2^53 + a)`); the walk of the merged
+  exponents is bounded (4,096 nodes), charged node by node and stops collecting at the first non-linear term; a merge result that is not
+  a power of its base meets the equal factors and the pair rules in the same call (`Sin ** a * Sin ** (1 - a) / Cos` gives `Tan`).
+
 ### Changed — `omy.Utils` (`ExpressionSimplifier`, multiplicative rule groups, mission FLATTEN-MULT-GROUPS)
 - A product or quotient of `double` factors holding inert calls (`Sin`, `Cos`, `Tan`, …) is normalized once instead of level by level:
   `x1 * (x2 * (… * ((x0 ** 2) * Sin(z))))` no longer takes exponential time (L-16: 16,400 transformation visits at 12 factors before,

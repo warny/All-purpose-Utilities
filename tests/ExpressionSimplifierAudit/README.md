@@ -137,6 +137,21 @@ The review of #741 adds the counter `PairExaminations` and the families `pairsin
 cosines, all direct: `n²` examinations, no dispatch), `pairdiv` (`k²` sines over cosines of distinct arguments, `k = √n`: the dispatch
 bound and the oversized groups of R3), `pairmatch` (`n` matching `Sin / Cos` pairs) and `pairmulti` (`Sin`, `Cos`, `Tan` of one argument,
 interleaved: transformations in sequence).
+Mission FLATTEN-POWER (`SimplifierFlatten.md` §41) adds two-argument functions to the templates, `pow(a, b)` (`Math.Pow`) and
+`dpow(a, b)` (`double.Pow`), next to `a ^ b` (the power node); the internal switches `ObservedComparisonMemoDisabled` (P15 off, the
+comparison of L-20) and `MultiplicativeRawPowersDisabled` (raw fractional and symbolic powers refuse their chain and only the merge of
+mission FLATTEN-SUBCACHE runs: the engine before L-16b; also `S5_REFERENCE_SWITCH=MultiplicativeRawPowersDisabled`); the counters
+`RawPowerAdmissions`, `PowerBaseComparisons` and `PowerBaseMerges` of `admission`; and the families `l16e` to `l16i` (the families E to I of
+the mission at the bottom of a right comb: `x0 ** 0.5`, `x0 ** y`, `Math.Pow(x0, 0.5)`, `Math.Pow(x0, y)`, `double.Pow(x0, y)`, each times
+`Sin(z)`), `l16j` (`Math.Pow(x0, 2) * Sin(z)`), `l16eL`, `l16fL`, `l16eB`, `l16fB` (left and balanced associations), `powdistinct`
+(distinct symbolic powers), `powsame` (symbolic powers of one base among parameters), `powfrac` (fractional powers, a repeated base),
+`powcomposite` (powers of one composite base), `powmixed` (integer and symbolic powers of one base), `powcalls` (`Math.Pow` and
+`double.Pow` of one base), `powexp` (composite exponents of one base) and `powint` (integer powers only, the control of the optimized
+path). On `master`, `l16e`, `l16f` and the second call of `l16g` to `l16i` are exponential: bound their profiles.
+The review of #742 (§41.10) adds the counters `PowerMergeClassifications`, `PowerMergeReintegrations`, `ExponentTermVisits`,
+`ExponentLinearTerms`, `ExponentLinearSums`, `ExponentExactnessRefusals` and `ExponentWalkRefusals` of `admission`, and the families
+`powearly` (a non-linear exponent first: the linear collection stops at once), `powlate` (a non-linear exponent last), `powshared`
+(exponents sharing one sub-sum, never developed) and `powbig` (an integer part beyond `2^53`, the merge refused).
 Exit codes: `0` no anomaly, `1` anomalies found, `2` usage error, `3` harness failure, `5` a case exceeded `--timeout`, `6` the
 managed heap exceeded `--memory` (MB). On `5` and `6` the case is appended to `<campaign>-aborted.txt`; `run-audit.ps1` resumes
 the campaign after it (`--start`, `--resume`).

@@ -19,7 +19,7 @@ public partial class ExpressionSimplifier
     [ExpressionCallSignature(typeof(double), nameof(IPowerFunctions<double>.Pow))]
     protected Expression PowerConvertionNumber1(Expression e, Expression left, Expression right)
     {
-        return TransformCore(Expression.Power(left, right));
+        return ConvertPowerCall(left, right);
     }
 
     /// <summary>
@@ -32,7 +32,29 @@ public partial class ExpressionSimplifier
     [ExpressionCallSignature(typeof(Math), nameof(Math.Pow))]
     protected Expression PowerConvertionNumber2(Expression e, Expression left, Expression right)
     {
-        return TransformCore(Expression.Power(left, right));
+        return ConvertPowerCall(left, right);
+    }
+
+    /// <summary>
+    /// The conversion shared by the three power call rules (<see cref="PowerConvertionNumber1"/>, <see cref="PowerConvertionNumber2"/>,
+    /// <see cref="PowerConversionMath"/>): the call <c>Pow(left, right)</c> becomes the ordinary power <c>left ** right</c>, whose rules and
+    /// finishing run on the arguments the call already prepared (mission FLATTEN-POWER, L-21).
+    /// </summary>
+    /// <param name="left">The prepared base argument of the call.</param>
+    /// <param name="right">The prepared exponent argument of the call.</param>
+    /// <returns>The transformed power.</returns>
+    /// <remarks>
+    /// The arguments a call rule receives are the call's prepared arguments, so the power is transformed with
+    /// <see cref="ExpressionTransformer.TransformCoreWithPreparedOperands"/>: the rules of <see cref="ExpressionType.Power"/> and
+    /// <see cref="ExpressionTransformer.FinalizeExpression"/> run exactly as <c>TransformCore(Expression.Power(left, right))</c> ran them,
+    /// without preparing the two arguments a second time (the former form walked both again, a second preparation whose result the
+    /// rules could only meet unchanged). The method is the call's own (the signature attributes check its provenance), the arguments are
+    /// evaluated once, in the same order, by the power node as by the call.
+    /// </remarks>
+    private Expression ConvertPowerCall(Expression left, Expression right)
+    {
+        BinaryExpression power = Expression.Power(left, right);
+        return TransformCoreWithPreparedOperands(power, left, right);
     }
     #endregion
 

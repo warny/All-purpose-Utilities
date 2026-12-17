@@ -8809,9 +8809,12 @@ admission of their call products).
 ### 40.11 Limits
 
 - **L-16b.** A fractional or symbolic power next to the call (`(x0 ** 0.5) * Sin(z)`) keeps the chain refused and the exponential of
-  `master` (32,785 visits at n = 12, both engines): the raw non-integer powers keep the adjacent merges of the levels.
-- **L-20.** P15 refuses the ordinary power (owner decision, 40.1); the experiment is on `exp/l16-p15-power`.
-- **L-21.** `Math.Pow(a, 2)` is not proven inert: its product keeps the levels and two calls, as on `master`.
+  `master` (32,785 visits at n = 12, both engines): the raw non-integer powers keep the adjacent merges of the levels. **Fixed** by mission
+  FLATTEN-POWER (§41.4).
+- **L-20.** P15 refuses the ordinary power (owner decision, 40.1); the experiment is on `exp/l16-p15-power`. **Fixed** by mission
+  FLATTEN-POWER (§41.2).
+- **L-21.** `Math.Pow(a, 2)` is not proven inert: its product keeps the levels and two calls, as on `master`. **Premise disproved** by
+  mission FLATTEN-POWER (§41.1, §41.3): `Pow` was inert; the defect was a second preparation of the arguments, fixed.
 - **Canonical form.** The normal form keeps a coefficient on each side of a quotient (§37.7: constants never cross the bar), so a chain
   that now holds a call takes the forms `master` already gives with parameters: `-(-2 * (Tan(x) * (-1 / -2)))` gives
   `-((2 * Tan(x)) / -2)` (`master`: `Tan(x)`, through the levels), exactly as `0 - (-2 * (x * (-1 / -2)))` gives `-((2 * x) / -2)` on
@@ -8978,3 +8981,584 @@ unit in the last place (`0.21403087197811022` against `…24`), a reassociation 
 **Documentation.** The roadmap's diff of `e9e4189e` (5,706 / 5,694 lines) was a change of line endings (the historical blob is CRLF) made by
 the edit of the mission, with a BOM and a split line; the file is restored from its blob and only the two new sections are added (CRLF).
 The BOMs added to eight other files are removed.
+
+## 41. Coherent treatment of powers (mission FLATTEN-POWER, L-20, L-21, L-16b)
+
+From `master` `83a36585` (PR #741 merged). Branch `feature/expression-flatten-power`, one PR, one commit per limit. Guiding principle: a
+power is recognized the same way whatever its representation (`x ** y`, `Math.Pow(x, y)`, `double.Pow(x, y)`); the effect analysis, the
+Flatten admission and the comparison memos keep distinct but compatible contracts; the integer powers keep their optimized path; a power
+of a non-integer exponent is an atomic factor when it is not distributable; the compatible bases are merged before the chain is rebuilt;
+the existing rules validate the transformations. No numeric contract and no effect guarantee is widened.
+
+### 41.1 Audit (phase A)
+
+Harness families (`profile <family> <n>`, `master` `83a36585`; transformation visits, first / second call; the templates gain the
+functions `pow(a, b)`, `Math.Pow`, and `dpow(a, b)`, `double.Pow`):
+
+| Family | n | `master` 83a36585 |
+|---|---:|---:|
+| `l16a` | 4 | 3 / 3 |
+| `l16a` | 8 | 3 / 3 |
+| `l16a` | 12 | 3 / 3 |
+| `l16a` | 16 | 3 / 3 |
+| `l16b` | 4 | 1 / 1 |
+| `l16b` | 8 | 1 / 1 |
+| `l16b` | 12 | 1 / 1 |
+| `l16b` | 16 | 1 / 1 |
+| `l16c` | 4 | 3 / 3 |
+| `l16c` | 8 | 3 / 3 |
+| `l16c` | 12 | 3 / 3 |
+| `l16c` | 16 | 3 / 3 |
+| `l16d` | 4 | 1 / 1 |
+| `l16d` | 8 | 1 / 1 |
+| `l16d` | 12 | 1 / 1 |
+| `l16d` | 16 | 1 / 1 |
+| `l16e` | 4 | 72 / 72 |
+| `l16e` | 8 | 1,036 / 1,036 |
+| `l16e` | 12 | 16,400 / 16,400 |
+| `l16e` | 16 | killed |
+| `l16f` | 4 | 72 / 72 |
+| `l16f` | 8 | 1,036 / 1,036 |
+| `l16f` | 12 | 16,400 / 16,400 |
+| `l16f` | 16 | killed |
+| `l16g` | 4 | 9 / 72 |
+| `l16g` | 8 | 9 / 1,036 |
+| `l16g` | 12 | 9 / 16,400 |
+| `l16g` | 16 | 9 / 262,164 |
+| `l16h` | 4 | 9 / 72 |
+| `l16h` | 8 | 9 / 1,036 |
+| `l16h` | 12 | 9 / 16,400 |
+| `l16h` | 16 | 9 / 262,164 |
+| `l16i` | 4 | 9 / 72 |
+| `l16i` | 8 | 9 / 1,036 |
+| `l16i` | 12 | 9 / 16,400 |
+| `l16i` | 16 | 9 / 262,164 |
+| `l16j` | 4 | 9 / 3 |
+| `l16j` | 8 | 9 / 3 |
+| `l16j` | 12 | 9 / 3 |
+| `l16j` | 16 | 9 / 3 |
+| `powdistinct` | 4 | 46 / 40 |
+| `powdistinct` | 8 | 328 / 144 |
+| `powdistinct` | 12 | 1,106 / 312 |
+| `powdistinct` | 16 | 2,636 / 544 |
+| `powsame` | 4 | 132 / 43 |
+| `powsame` | 8 | 814 / 151 |
+| `powsame` | 12 | 2,568 / 323 |
+| `powsame` | 16 | 5,906 / 559 |
+| `powfrac` | 4 | 45 / 23 |
+| `powfrac` | 8 | 302 / 112 |
+| `powfrac` | 12 | 995 / 264 |
+| `powfrac` | 16 | 2,348 / 480 |
+| `powcomposite` | 4 | 177 / 17 |
+| `powcomposite` | 8 | 777 / 21 |
+| `powcomposite` | 12 | 2,049 / 25 |
+| `powcomposite` | 16 | 4,249 / 29 |
+| `powmixed` | 4 | 101 / 25 |
+| `powmixed` | 8 | 3,398 / 472 |
+| `powmixed` | 12 | 170,143 / 1,897 |
+| `powmixed` | 16 | killed |
+| `powcalls` | 4 | 27 / 88 ¹ |
+| `powcalls` | 8 | 51 / 284 ¹ |
+| `powcalls` | 12 | 75 / 576 ¹ |
+| `powcalls` | 16 | 99 / 964 ¹ |
+| `powexp` | 4 | 279 / 71 |
+| `powexp` | 8 | 1,477 / 207 |
+| `powexp` | 12 | 4,003 / 407 |
+| `powexp` | 16 | 8,369 / 671 |
+| `powint` | 4 | 1 / 1 |
+| `powint` | 8 | 1 / 1 |
+| `powint` | 12 | 1 / 1 |
+| `powint` | 16 | 1 / 1 |
+
+**Findings.**
+- Families A to D (a call, an integer power, both, a parameter) are linear since #741. Families E and F (a fractional or symbolic power
+  next to the call) are exponential in the first call: the raw power refused the chain (`WalkMultiplicativeTree`: a raw power of a
+  non-admissible exponent was a leaf only once prepared), so the chain was simplified level by level, each level comparing a factor with
+  its prepared suffix (§40.1), and `(x0 ** 0.5) * Sin(z)` escapes both comparison memos (P9 refuses calls, P15 refused every operator
+  node carrying a method, `Math.Pow` included: L-20).
+- Families G to I (`Math.Pow`, `double.Pow`) take 9 visits in the first call (the call is inert and admitted as a raw call since #741)
+  and are exponential in the **second** call: the first call converts the call into a power node of symbolic exponent, which the next
+  chain refuses (the same refusal as E and F). The exponential of G to I is L-16b, not a classification defect.
+- The premise of L-21 (`Math.Pow(a, 2)` not proven inert) is false: `Pow` is in `TotalFloatingFunctions` (`ExpressionEffectAnalysis`), the
+  three representations are inert for an inert argument, and `a * Math.Pow(a, 2)` already takes one call on `master`. The real defect of
+  L-21 is the preparation: the conversion rules returned `TransformCore(Expression.Power(left, right))`, which transformed the two
+  prepared arguments a second time (`Math.Pow(x0, 2) * Sin(z)`: 9 visits instead of 7, first call).
+- Traces on `master` (one call unless stated): `x ** a * Sin(z) * x ** b` gives `(x ** a) * ((x ** b) * Sin(z))` (the distant merge is
+  lost, the levels only merge adjacent factors); `x ** a * x ** a` gives `x ** (2 * a)`, `x ** 0.5 * x ** 0.5` gives `x`;
+  `(x ** a) ** 2` stays; `x ** a / x ** b`, `x ** a / x`, `x / x ** a` stay; `x ** a / x ** a` gives `1`;
+  `(x + y) ** a * (x + y) ** b` gives `(x + y) ** (a + b)`.
+
+### 41.2 L-20: the observed comparison memo admits the predefined operator methods (phase B)
+
+Decision D3 of #741 (approved in principle, independent PR). `ObservedComparisonMemo.HashBinary` refused every binary node whose `Method`
+was set; it now refuses only an operator method that is not the predefined operator of the runtime: `IsOrdinaryBinaryArithmetic` (the
+`double` power and its `Math.Pow`, the `decimal` arithmetic operators, whose methods the framework attaches itself) and, for a negation,
+`IsOrdinaryUnaryNegate`. Both read the provenance first (`ExpressionReflectionProvenance.IsRuntime`): a method that impersonates
+`Math.Pow` or a `decimal` operator is refused before any of its members is read, so the key never hashes or compares it. Unchanged:
+conversions, lifted operators, user-defined operators, `Quote` and `Throw` refuse the key; the strict key (oriented, parameters by
+reference, constants by exact bits), the 511-node budget and the user-code counter are those of P15.
+
+| Measure (`S5_SWITCHES=MultiplicativeCallGroupsDisabled`, `l16c`) | n = 8 | n = 12 | n = 16 |
+|---|---:|---:|---:|
+| `master` | 1,036 | 16,400 | killed |
+| L-20 | 118 | 222 | 358 |
+
+The experiment of §40.1 (`exp/l16-p15-power`) is reproduced: with the multiplicative rule groups switched off, family C goes back to the
+quadratic profile of family A. With the groups on (the default), C was already linear (#741): L-20 matters for the chains the normal form
+refuses (an observable call, user code reachable, a refused shape), which keep the levels.
+
+Tests: `ExpressionSimplifierObservedPowerMemoTests` (Unit: eligibility table of P9 and P15, predefined and custom operator methods, strict
+keys, node budget, family C with and without the memo, reuse in an activated session); `ObservedComparisonMemoKeys_NeverRunImpersonatingOperators`
+(Security: traps armed, impersonated `Math.Pow`, `decimal` `op_Addition` and `op_UnaryNegation`, 0 armed call; positive controls). Switch
+`ObservedComparisonMemoDisabled` (audits and tests).
+
+### 41.3 L-21: the `Pow` calls (phase C)
+
+- **C1, classification.** `Math.Pow`, `double.Pow`, `MathF.Pow`, `float.Pow` are total floating functions, classified by provenance
+  (`ExpressionEffectAnalysis.ClassifyMethod`), never by name: a user method `Pow(double, double)` is observable, a power node over a user
+  method is observable. No second list of `Pow` methods is added (D2).
+- **C2, conversion.** The three conversion rules (`PowerConvertionNumber1`: `double.Pow` through `IPowerFunctions<double>`;
+  `PowerConvertionNumber2`: `Math.Pow`; `PowerConversionMath`: `double.Pow`) share `ConvertPowerCall`, which builds the power node on the
+  prepared arguments of the call and runs its rules through `TransformCoreWithPreparedOperands`. The arguments are evaluated once, in the
+  same order. `PowerConvertionNumber1` and `PowerConversionMath` match the same method (`double.Pow`): the first one in plan order applies,
+  so the second is redundant; both are `protected` members a derived simplifier may see, so they are kept (an owner decision to remove one).
+- **C3, effects.** An observable argument makes the call observable; the conversion keeps the evaluations (count and order) of the
+  arguments (`PowArguments_KeepTheirEffects`).
+- **C4, the `float` calls** stay calls: the conversion rules are declared for `double` only (no `float` power node is built).
+- **C5, measure.** `l16j` (`Math.Pow(x0, 2) * Sin(z)`) first call 9 → 7 visits, second call 3; `l16g` first call 9 → 7.
+
+Tests: `ExpressionSimplifierFlattenPowerTests` (`PowMethods_AreClassifiedByProvenanceNotByName`, `PowArguments_KeepTheirEffects`,
+`PowCalls_PrepareTheirArgumentsOnce`: the prepared arguments are transformed exactly as often as the operands of the power node,
+`PowRepresentations_AreTreatedAlike`: the three representations give the same fixed point after one call).
+
+### 41.4 L-16b: raw fractional and symbolic powers (phases D, E, F)
+
+**Admission (D).** `WalkMultiplicativeTree` admits a raw power whose exponent is not an admissible integer as an atomic leaf when
+`IsAdmissibleRawPower` holds: the treatment is on (`MultiplicativeRawPowersDisabled` off), the node is the ordinary `double` power
+(`IsOrdinaryBinaryArithmetic`, provenance first), its base is not a composite factor tree (a product, a quotient, a negation or a
+power: the chain would cross the factors of a base equal to another factor, `(z / w) * (z / w) ** x`, and lose the merge of the
+binary rule, `(z / w) ** (1 + x)`; campaign `gen#2609`) and its whole evaluation is inert (`IsInertAtomicFactor`: base and exponent included),
+and the chain admits raw calls (`AdmitsRawCalls`: the preselection of the group is complete, the condition of #741). It is a
+restructuring, so an operation that may reach user code keeps the levels (`UserCodeReachable`, PR #732). The analysis prepares it once,
+like a raw call (`AccumulateMultiplicativeFactor`); the base of a non-distributable power is never crossed (a fractional power of a
+product is not the product of the powers, D4). The integer path is unchanged: a power of an admissible integer exponent still
+distributes into `DirectExponents` / `InverseExponents` (D3), bounded by `2^53` (R13). Counter `RawPowerAdmissions`.
+
+**Merges by base (E).** `MergeEqualBasePowers` generalizes `MergeParameterPowers` (mission FLATTEN-SUBCACHE, kept as the path of the
+switch) instead of adding a second infrastructure. It runs only when the form holds a mergeable atomic power (an ordinary `double` power
+that is not raised, below), once per side of the form after the cancellation of §37.9:
+
+- **Groups.** Parameters by identity (a dictionary; the parameter's own exponent joins its powers), other bases preselected by
+  `AtomicParameterSignature` then canonical key (neither is a proof) and compared by `MultiplicationBasesEqual`, the comparison of the
+  binary rule, after the user-code guard (read once, before the first comparison) and charged one structural visit each
+  (`PowerBaseComparisons`). Only a power is ever compared (two equal atomic factors that are not powers were merged by
+  `MergeAtomicFactors`). A group holds at least one power and two occurrences (a power of multiplicity 2, one shared node or two
+  copies, is a group of its own: `x ** a * x ** a` gives `x ** (2 * a)`, `(x + y) ** a * z * (x + y) ** a` gives `z * ((x + y) ** (2 * a))`).
+- **Exponent (E11).** The integer part (the parameter's exponent, the multiplicity of a non-power factor) first, then each exponent
+  times its multiplicity, in the order of the form (`SumGroupExponents`): two pieces by the binary rule from prepared operands; more
+  pieces that are distinct parameters and finite constants by one canonicalization of a linear chain (`CanonicalizeAdditiveTerms`, as
+  `FlattenAdditiveChain`); any other set by one simplification of the whole sum (its pieces, already prepared, visited once more), so its
+  global treatment is the next call's (`(a + b) + (b + c) + (c + d)` gives `a + (d + 2 * (b + c))`; built piece by piece it missed the
+  factoring and took two calls).
+- **Result (E12).** `base ** exponent` by the power rules from prepared operands (`PowerByZeroOrOne`, `PowerOfConstants`...). A parameter,
+  an admissible constant or an admissible tree (an integer power of a parameter, a quotient from a negative exponent) is analyzed in a
+  form of its own and absorbed; any other result is an atomic factor in the place of the group's first power. A result that folds to a
+  zero, an infinity or a `NaN` enters the raw chain as a special constant before its special-constant checks (it is finished by
+  `FinishSpecialProduct`, the binary rules and the `NaN` policy deciding, as the binary merge of the adjacent factors was); elsewhere it
+  declines the normalization, the binary rules merging the factors. An integer part beyond `2^53` keeps the factors apart. Counter
+  `PowerBaseMerges`.
+- **Never (E9, E10, D4, D5).** No merge across the fraction bar (`x ** a / x ** b`, `x ** a / x`, `x / x ** a` stay; equal factors of the
+  two sides still cancel by §37.9: `x ** a / x ** a` gives `1`); no power of a power merged with its base (a power entering the form under
+  an integer exponent of magnitude above 1, `(x ** a) ** 2`, is recorded in `RaisedPowers`; `(x ** a) ** 2 * x ** a` gives
+  `(x ** a) ** 3` as on `master`, never `x ** (3 * a)`); no distribution of a non-integer power over a product (`(x * y) ** a`,
+  `((-1) * (-1) * x) ** 0.5` stay); no merge of quotients, of non-finite exponents, of custom operators or of observable arguments.
+
+**Results.**
+
+| Source | `master` | Branch |
+|---|---|---|
+| `x ** a * Sin(z) * x ** b` (any representation) | `(x ** a) * ((x ** b) * Sin(z))` | `(x ** (a + b)) * Sin(z)` |
+| `x * y * x ** 0.5` | `y * (x ** 1.5)` | the same |
+| `x ** 0.5 * Sin(z) * x` | `(x ** 1.5) * Sin(z)` | the same |
+| `x ** a * y * x ** b * z * x ** c` | `y * (z * (x ** (c + (a + b))))` | `y * (z * (x ** (a + (b + c))))` |
+| `x ** a * x ** b * y / x ** a` | `(y * (x ** (a + b))) / (x ** a)` | `y * (x ** b)` |
+| `((x ** a * y) / (x ** b * z)) * x ** c` | `(y * ((x ** a) * (x ** c))) / (z * (x ** b))`, two calls | `(y * (x ** (a + c))) / (z * (x ** b))`, one call |
+| `x ** (a + b) * y * x ** (b + c) * z * x ** (c + d)` | `y * (z * (x ** (d + (a + (2 * (c + b))))))` | `y * (z * (x ** (a + (d + (2 * (b + c))))))` |
+| `(x ** a) ** 2`, `(x ** 0.5) ** 2`, `(x ** 2) ** 0.5` | unchanged | unchanged |
+| `x ** a / x ** b`, `x ** a / x`, `x / x ** a` | unchanged | unchanged |
+
+The adjacent merges are the historical ones (`AdjacentPowers_KeepTheHistoricalMerges` compares each with the engine under
+`MultiplicativeRawPowersDisabled`).
+
+**Pair rules (F).** The trigonometric pairs of #741 are unchanged: a power of a call is an atomic factor, never offered to a pair rule as
+a call (`Sin(x) ** y / Cos(x) ** y` stays, no `Tan(x) ** y`); its merges with the call of the same base are those of the rule
+(`Sin(z) * Sin(z) ** a` gives `Sin(z) ** (1 + a)`). The bounds (256 dispatches, 65,536 examinations) and their order are unchanged; L-22
+is not touched.
+
+### 41.5 Numeric contracts and security (phases G, H)
+
+**Numeric contracts (G).** A merge never changes the value class the binary rules give: the sum of the exponents and the merged power
+are built by the same rules (`AdditionOfConstants`, `PowerOfConstants`, `PowerByZeroOrOne`) from prepared operands, and a result that
+folds to a special constant is finished as the binary merge of the adjacent factors was (`FinishSpecialProduct`, R11, the `NaN` policy).
+Traces, `master` and branch identical: `x ** 9007199254740992 * y * x ** a` gives `y * (x ** (9007199254740992 + a))` (the integer part
+stays below `2^53`, the merge is refused beyond and the binary rules decide); `((-1) * (-1) * x) ** 0.5` stays (no distribution, D4);
+`x ** 0.5 * y * x ** 0.5` gives `y * x`, as the adjacent merge; `0 ** a * y * 0 ** b` gives `0`; `x ** (1 / 0) * y * x ** a` gives
+`y * (x ** (Infinity + a))`; `0.5 ** x * y * 0.5 ** (2000 - x)` gives the product of `y` by the folded `0` as `master`
+(`MergedPowers_FoldedAgain_FollowTheNaNPolicy`, unchanged). The `MergedPowers_EvaluateAsTheHistoricalMerge` table compares the evaluation of
+each merge with the engine under `MultiplicativeRawPowersDisabled` on zeros, negatives, `NaN`, infinities, subnormals and `2^53`; the
+differential campaign is identical to the reference (41.7).
+
+**Security (H).** The admission reads the provenance before any member of the operator method (`IsOrdinaryBinaryArithmetic`), then the
+effects of the whole power (`IsInertAtomicFactor`, which classifies the method by provenance as well: the two guards are redundant on
+purpose, mutation B2). A chain that may reach user code keeps the levels (the caller's `UserCodeReachable`, read again before the first
+base comparison); each base comparison is charged one structural visit; the sum of the exponents and the merged power are built by the
+rules, under the session's budgets. `RawPowerAdmission_NeverAdmitsImpersonatingPowers` (Security): a power node whose method impersonates
+`Math.Pow` is never admitted, compared nor merged, its members are read exactly as often as under the historical engine, it is never
+invoked and the result is the historical one; the real power is admitted and merged (positive control).
+
+### 41.6 Complexity and performance (phases I, K)
+
+Visits of the transformer, first / second call, and the median time of the first call (`profile <family> <n>`, Release, one process per
+point, killed after 120 s; the times were measured with other campaigns running and are indicative, the visits are exact). Columns: `master`
+`83a36585`, L-20 (`b7ad6a4e`), L-20 + L-21 (`a32ec202`), final (the branch head).
+
+| Family | n | `master` | L-20 | L-20 + L-21 | Final |
+|---|---:|---:|---:|---:|---:|
+| `l16c` | 8 | 3 / 3 (0.07 ms) | 3 / 3 (0.06 ms) | 3 / 3 (0.08 ms) | 3 / 3 (0.10 ms) |
+| `l16c` | 16 | 3 / 3 (0.11 ms) | 3 / 3 (0.09 ms) | 3 / 3 (0.12 ms) | 3 / 3 (0.12 ms) |
+| `l16c` | 128 | 3 / 3 (0.44 ms) | 3 / 3 (0.36 ms) | 3 / 3 (0.57 ms) | 3 / 3 (0.58 ms) |
+| `l16c` | 512 | — | — | — | 3 / 3 (3.37 ms) |
+| `l16e` | 8 | 1,036 / 1,036 (18.29 ms) | 118 / 118 (2.30 ms) | 118 / 118 (1.74 ms) | 6 / 6 (0.12 ms) |
+| `l16e` | 16 | killed | 358 / 358 (7.60 ms) | 358 / 358 (9.62 ms) | 6 / 6 (0.15 ms) |
+| `l16e` | 128 | — | 17,158 / 17,158 (1461.58 ms) | 17,158 / 17,158 (407.86 ms) | 6 / 6 (0.43 ms) |
+| `l16e` | 512 | — | — | — | 6 / 6 (23.48 ms) |
+| `l16g` | 8 | 9 / 1,036 (0.15 ms) | 9 / 118 (0.12 ms) | 7 / 118 (0.13 ms) | 7 / 6 (0.16 ms) |
+| `l16g` | 16 | 9 / 262,164 (0.14 ms) | 9 / 358 (0.15 ms) | 7 / 358 (0.14 ms) | 7 / 6 (0.16 ms) |
+| `l16g` | 128 | — | 9 / 17,158 (0.43 ms) | 7 / 17,158 (0.47 ms) | 7 / 6 (0.48 ms) |
+| `l16g` | 512 | — | — | — | 7 / 6 (3.50 ms) |
+| `l16j` | 8 | 9 / 3 (0.10 ms) | 9 / 3 (0.11 ms) | 7 / 3 (0.10 ms) | 7 / 3 (0.12 ms) |
+| `l16j` | 16 | 9 / 3 (0.13 ms) | 9 / 3 (0.13 ms) | 7 / 3 (0.13 ms) | 7 / 3 (0.16 ms) |
+| `l16j` | 128 | 9 / 3 (0.43 ms) | 9 / 3 (0.50 ms) | 7 / 3 (0.57 ms) | 7 / 3 (0.49 ms) |
+| `l16j` | 512 | — | — | — | 7 / 3 (1.83 ms) |
+| `powdistinct` | 8 | 328 / 144 (3.01 ms) | 328 / 144 (4.16 ms) | 328 / 144 (24.50 ms) | 25 / 25 (0.20 ms) |
+| `powdistinct` | 16 | 2,636 / 544 (16.53 ms) | 2,636 / 544 (9.82 ms) | 2,636 / 544 (29.96 ms) | 49 / 49 (0.38 ms) |
+| `powdistinct` | 128 | killed | — | — | 385 / 385 (2.56 ms) |
+| `powdistinct` | 512 | — | — | — | 1,537 / 1,537 (7.37 ms) |
+| `powsame` | 8 | 814 / 151 (11.93 ms) | 814 / 151 (15.81 ms) | 814 / 151 (27.17 ms) | 26 / 13 (0.26 ms) |
+| `powsame` | 16 | 5,906 / 559 (46.85 ms) | 5,906 / 559 (63.75 ms) | 5,906 / 559 (96.28 ms) | 50 / 21 (0.51 ms) |
+| `powsame` | 128 | — | — | — | 386 / 133 (2.94 ms) |
+| `powsame` | 512 | — | — | — | 1,538 / 517 (10.47 ms) |
+| `powfrac` | 8 | 302 / 112 (3.44 ms) | 302 / 112 (6.29 ms) | 302 / 112 (4.20 ms) | 24 / 22 (0.24 ms) |
+| `powfrac` | 16 | 2,348 / 480 (32.50 ms) | 2,348 / 480 (49.72 ms) | 2,348 / 480 (164.67 ms) | 48 / 46 (0.47 ms) |
+| `powfrac` | 128 | killed | — | — | 384 / 382 (4.11 ms) |
+| `powfrac` | 512 | — | — | — | 1,536 / 1,534 (11.88 ms) |
+| `powcomposite` | 8 | 777 / 21 (22.98 ms) | 777 / 21 (18.64 ms) | 777 / 21 (44.44 ms) | 84 / 14 (0.65 ms) |
+| `powcomposite` | 16 | 4,249 / 29 (32.16 ms) | 4,249 / 29 (84.80 ms) | 4,249 / 29 (71.54 ms) | 172 / 22 (1.44 ms) |
+| `powcomposite` | 128 | killed | — | killed | 1,404 / 134 (9.30 ms) |
+| `powcomposite` | 512 | — | — | — | 5,628 / 518 (12.86 ms) |
+| `powmixed` | 8 | 3,398 / 472 (43.69 ms) | 535 / 128 (18.76 ms) | 535 / 128 (7.86 ms) | 19 / 10 (0.27 ms) |
+| `powmixed` | 16 | killed | 4,428 / 280 (100.73 ms) | 4,428 / 280 (93.95 ms) | 43 / 12 (0.49 ms) |
+| `powmixed` | 128 | — | — | — | 379 / 50 (5.23 ms) |
+| `powmixed` | 512 | — | — | — | 1,531 / 178 (10.68 ms) |
+| `powcalls` | 8 | 51 / 284 (0.40 ms) ¹ | 51 / 284 (0.36 ms) ¹ | 35 / 284 (0.28 ms) ¹ | 34 / 13 (0.35 ms) |
+| `powcalls` | 16 | 99 / 964 (0.83 ms) ¹ | 99 / 964 (0.60 ms) ¹ | 67 / 964 (0.51 ms) ¹ | 66 / 21 (0.67 ms) |
+| `powcalls` | 128 | 771 / 50,804 (3.06 ms) ¹ | 771 / 50,804 (3.18 ms) ¹ | 515 / 50,804 (3.34 ms) ¹ | 514 / 133 (18.70 ms) |
+| `powcalls` | 512 | — | — | — | 2,050 / 517 (20.55 ms) |
+| `powexp` | 8 | 1,477 / 207 (21.47 ms) | 1,477 / 207 (148.60 ms) | 1,477 / 207 (21.51 ms) | 59 / 40 (0.77 ms) |
+| `powexp` | 16 | 8,369 / 671 (62.59 ms) | 8,369 / 671 (245.97 ms) | 8,369 / 671 (88.84 ms) | 115 / 64 (1.44 ms) |
+| `powexp` | 128 | — | — | — | 899 / 400 (9.62 ms) |
+| `powexp` | 512 | — | — | — | 3,587 / 1,552 (44.78 ms) |
+| `powint` | 8 | 1 / 1 (0.08 ms) | 1 / 1 (0.09 ms) | 1 / 1 (0.10 ms) | 1 / 1 (0.09 ms) |
+| `powint` | 16 | 1 / 1 (0.16 ms) | 1 / 1 (0.18 ms) | 1 / 1 (0.17 ms) | 1 / 1 (0.19 ms) |
+| `powint` | 128 | 1 / 1 (1.57 ms) | 1 / 1 (3.16 ms) | 1 / 1 (17.40 ms) | 1 / 1 (4.66 ms) |
+| `powint` | 512 | — | — | — | 1 / 1 (11.19 ms) |
+| `atomequal` | 8 | 45 / 3 (0.28 ms) | 45 / 3 (0.33 ms) | 45 / 3 (0.33 ms) | 45 / 3 (0.29 ms) |
+| `atomequal` | 16 | 93 / 3 (0.51 ms) | 93 / 3 (0.61 ms) | 93 / 3 (0.59 ms) | 93 / 3 (0.55 ms) |
+| `atomequal` | 128 | 765 / 3 (7.24 ms) | 765 / 3 (4.65 ms) | 765 / 3 (21.54 ms) | 765 / 3 (6.07 ms) |
+| `atomequal` | 512 | — | — | — | 3,069 / 3 (12.97 ms) |
+| `atomdistinct` | 8 | 17 / 17 (0.34 ms) | 17 / 17 (0.37 ms) | 17 / 17 (0.38 ms) | 17 / 17 (0.33 ms) |
+| `atomdistinct` | 16 | 33 / 33 (0.62 ms) | 33 / 33 (0.74 ms) | 33 / 33 (0.51 ms) | 33 / 33 (0.63 ms) |
+| `atomdistinct` | 128 | 257 / 257 (3.98 ms) | 257 / 257 (28.23 ms) | 257 / 257 (1.91 ms) | 257 / 257 (2.34 ms) |
+| `atomdistinct` | 512 | — | — | — | 1,025 / 1,025 (9.84 ms) |
+
+¹ Not a fixed point after one call (`powcalls` on `master`: the converted powers merge in the second call).
+
+- **L-20 alone** takes the families E and F from the exponential (`master`: 16,400 visits at n = 12, killed at 16) to the quadratic
+  profile of family A (358 at 16, 17,158 at 128); **L-21** removes the second preparation (9 → 7 visits); **L-16b** makes E to I
+  constant (6 visits from n = 4 to 512, both calls) and the power families linear.
+- The families of #741 (`l16a` to `l16d`, `atomequal`, `atomdistinct`, `atomfar`, `topcall`) keep their visits exactly; `powint` (integer
+  powers, D3) takes one visit at every size.
+- Control families of the previous missions (`gffactors`, `gfpow`, `dualquot`, `dualfactored`, `p3grow`, `scfactneg`, `scneg`, `scalt`,
+  `r16coef`, `pairsin`, `pairmatch`, `p3call`, n = 4 to 128): the same visits, first and second call, at every size both engines
+  finished within the time limit (a point killed on one side only was a time limit under the load of the campaigns).
+- Complexity (I): one walk of the chain, one dictionary per side for the parameters, one sort of the canonical keys of the candidate
+  powers (`O(p log p)`), comparisons only within runs of equal keys, one sum of exponents per group (linear canonicalization or one
+  simplification of the sum), one merged power per group. No cache is added (D6); the memo of the flatten rules is unchanged.
+
+### 41.7 Campaigns (phase L)
+
+Campaigns of the reference contract (`gm/launch.ps1`, reference switch `MultiplicativeRawPowersDisabled`, the branch head against the same
+head with L-16b off; `master` `83a36585` as the stability baseline, run of #741):
+
+| Campaign | `master` (#741) | Branch |
+|---|---:|---:|
+| Stability, cases not stable after one call | 50 (0 cycle) | 47 (0 cycle) |
+| Stability, new multi-pass cases | — | 0 |
+| Stability, cases fixed | — | 3 (`(2 * (2 ** a))` family: `2 ** (1 + a)` in one call) |
+| Stability with bound parameters | 50 | 47, 0 new |
+| Convergence (71,130 + 2 cases), `fixed@2` / `fixed@3` / `fixed@4` | 40 / 9 / 1 | 37 / 9 / 1 |
+| Differential (4,000 seeds × 7 types), `double` same / rounding / signedZero / extreme / VALUE | 302 / 28 / 11 / 230 / 1 | identical |
+| Effects (4,000 seeds) | 3,999 same, 1 VALUE | identical |
+| Termination (66,270) | all normal | identical |
+| `NaN` policies (math, trust, aggregate, permissive) | 40 / 9 / 1 each | 37 / 9 / 1 each |
+
+Reference contract (branch against L-16b off): 30 first results differ, all fixed points, no new error. They are:
+- the families `powsame`, `powcomposite`, `powcalls`, `powexp`, `powmixed`: the distant powers are merged (exponents in source order,
+  the levels gave the reverse order);
+- `gen#754`, `gen#1406`, `gen#3779`: the form `master` gives when the power is a parameter (`-(-c / w)`, `-1E+300 * w`; convention
+  §37.7, an atomic power is a factor like a parameter);
+- `gen#1602`: the form `master` gives for the same source with `1 ** w` folded (the factored sum `(1E-300 + …) * (x - y)` is not reached);
+- `gen#759` (and `nested#501` in termination): `0`, by R11 (`w / (x / (0 ** z * y))`: the zero power is a factor of an admitted chain,
+  as `(y - y) * z` already is on `master`);
+- `gen#2432`, `gen#2475`, `effects#3191`: the special constant finishing (`-(z / 0)` gives `-(Infinity * z)`);
+- `gen#2708`: `-0` instead of `0` (`0 ** x * (-1 * y)`: the sign of the product is kept, signed zero);
+- `effects#787`: `NaN`, the value of the source, instead of `-0` (an `ieee` / `extreme` difference fixed).
+
+The functional cases J: `gen#1554` (`-(z ** (1E+300 + x))`), `nested#2106`, `gen#402`, `nested#2586`, `nested#2763`, `diff#3627` give the
+results of `master`; `gen#3666` is unchanged (`fixed@2`, the K bound is not widened).
+
+### 41.8 Mutations (phase M)
+
+`mutations-power.ps1`: one mutant at a time in a detached worktree of the branch head, the targeted Unit and Security classes run in
+Release (`ExpressionSimplifierFlattenPowerTests`, `ExpressionSimplifierObservedPowerMemoTests`, the comparison-memo, flatten and provenance
+classes).
+
+| Mutant | Unit | Security |
+|---|---|---|
+| P1 L-20: every operator method refused again (`master`) | detected (6) | detected (1) |
+| P2 L-20: binary provenance not checked | detected (2) | detected (1) |
+| P3 L-20: unary provenance not checked | detected (2) | detected (1) |
+| C1 L-21: `Pow` arguments prepared again | detected (1) | — |
+| B1 L-16b: raw powers refused again | detected (4) | detected (1) |
+| B2 L-16b: raw power provenance not checked | survives ² | survives ² |
+| B3 L-16b: raw power effects not checked | detected (1) | — |
+| B4 E9: raised powers merged with their base | detected (1) | — |
+| B5 E10: the two sides merged | detected (2) | — |
+| B6 L-16b: user-code guard of the comparisons removed | survives ³ | survives ³ |
+| B7 L-16b: base comparisons not charged | survives ⁴ | survives ⁴ |
+| B8 special merges refused in the raw chain | detected (2) | — |
+| B9 special merges kept in rebuilt forms | detected (1) | — |
+| B10 exponent sums never canonicalized as a linear chain | survives ⁵ | — |
+| B11 composite exponent sums not simplified as a whole | detected (1) | — |
+| B12 repeated power of one node not merged | detected (1) | — |
+| B13 bases not compared (key only) | detected (1) | — |
+| B14 integer part not bounded | survives ⁶ | — |
+| B15 merged power prepared again | survives ⁵ | — |
+| B16 non-power members not grouped (parameters only) | detected (1) | — |
+| B17 historical switch ignored | detected (1) | — |
+| B18 composite bases admitted | detected (1) | — |
+| B19 merged power appended (place lost) | detected (1) | — |
+
+² Redundant guard: `IsInertAtomicFactor` classifies the method by provenance too and refuses the impersonated power first; the two
+checks are kept (defense in depth, provenance before any member read). ³ The bases compared are inert atomic factors (`IsInertAtomicFactor`), and a restructuring chain is
+admitted only when no user code is reachable (`WalkMultiplicativeTree`), so the read before the first comparison is defense in depth that
+no test isolates. ⁴ No observable control
+isolates one structural visit per comparison (any control tree changes the merges); the count is tested (`PowerBaseComparisons`), the
+charge is read in the code. ⁵ Cost only: the linear canonicalization and the single preparation are fast paths, the result is the same
+and stays linear (`ExponentSums_AreLinear`, `LongProductsOfRawPowers_AreTreatedOnce` bound the growth, not the constant). ⁶ Equivalent in
+output: a refused merge leaves the binary rules, which give the same `x ** (2^53 + a)`; the bound keeps the integer part exact.
+Since the review (§41.10) B7, B10, B14 and B15 are detected (cost and exactness tests); B2 and B6 stay defense in depth.
+
+### 41.9 Limits and decisions
+
+**Limits kept (owner arbitration requested; decided by the review, §41.10: D1, D2 accepted, D3 both declarations kept, D4 kept).**
+- **Zero power factor (R11).** `w / (x / (0 ** z * y))` gives `0` (`master`: `w / (x / 0)`): the zero power is now a factor of an admitted
+  chain, finished by R11 as `(y - y) * z` already is on `master` (`gen#759`, `nested#501`). Consistent with R11, but a new reach of it.
+- **Signed zero.** `0 ** x * (-1 * y)` gives `-0` (`master`: `0`, `gen#2708`): the sign of the product is kept.
+- **Pre-existing residue reached by powers.** `-(-c / w)` (`gen#1406`) is the form `master` gives with a parameter `w`; the double negation
+  over a negative coefficient is a finalization residue of `master` (S5A-05 family), now reached with an atomic power as well.
+- **Redundant rule.** `PowerConvertionNumber1` and `PowerConversionMath` match the same `double.Pow`; the second never applies. Both are
+  `protected`; removing one is an API decision.
+- **Not done (out of scope).** No merge across the fraction bar (`x ** a / x ** b`), no distribution of non-integer powers, no merge of
+  powers of powers, no `Sin ** y / Cos ** y` pair, no `float` power node, no new general cache (D6); L-22 and `gen#3666` untouched.
+
+### 41.10 Review of #742 (mission FLATTEN-POWER-REVIEW)
+
+The review of `c0a26a93` found two defects of the merge of the powers of one base (R2, R4), one cost defect (R1), one stability gap
+(C7), and asked for decisions on four numeric or API points (D1–D4) and for the characterization of the composite bases (D5). Every
+change below is in `ExpressionSimplifier.MultiplicativeFlatten.cs`; the counters are in `FlattenAdmissionStatistics`; the tests are
+`ExpressionSimplifierFlattenPowerReviewTests` (`S5-Audit`).
+
+**R2: one merge per form.** `FlattenMultiplicativeChain` merged the powers of one base (`MergeEqualBasePowers`, special constants
+allowed) and then rebuilt the form with `BuildMultiplicativeNormalForm`, which merged it again (special constants refused). The second
+pass met the occurrences `MergeAtomicFactors` had kept apart at the `2^53` bound and merged them with the merged power, rounding the
+multiplicity (`(x + y) ** (2^53) * Sin(z) * (x + y) * (x + y) ** a` gave `((x + y) ** (2^53 + a)) * Sin(z)`, `2^53 + 1` lost). The
+classification and the reconstruction are now two methods: `MergeEqualBasePowers` classifies and merges, `RebuildMultiplicativeNormalForm`
+only reads the form. The raw chain and the special finishing (`FinishSpecialProduct`) merge once then rebuild (`RebuildMergedForm`); the
+other callers of `BuildMultiplicativeNormalForm` (rebuilt forms, refused chains, the power of a chain) merge once with special constants
+refused, as before. No fixed-point loop: one classification per form (`PowerMergeClassifications`, tested on six shapes). Under the
+historical switch (`MultiplicativeRawPowersDisabled`) the reconstruction keeps `MergeParameterPowers`, the engine before L-16b.
+
+**R4: exactness around `2^53`.** Three paths could round an integer multiplicity:
+- the second pass of R2 (above);
+- the residual occurrences of a base: an occurrence `MergeAtomicFactors` left apart was a member of no group, because two non-power
+  members were never compared (`GroupEqualBases` skipped the pair); the residual occurrence then stayed beside the merged power, and the
+  next call merged them (`x ** (2^53) * x * x ** a` gave `x ** (2^53) * x ** (1 + a)`, then `x ** (2^53 + a)`, `2^53 + 1` rounded). Every
+  member of a class that holds a power is now compared, so the residual occurrence joins its group, and the bound of the integer part
+  (`member.Multiplicity > 2^53 - integerPart`, B14) refuses the group as a whole;
+- the constants of the exponents: `x ** (2^53) * x ** (1 + a)`, the form a call leaves, summed `2^53 + 1 + a`. The walk of the exponent
+  pieces (R1) adds the magnitudes `ceil(|c|)` of the finite constants up to `2^53` (and the integer part); beyond `2^53` the group keeps
+  its factors apart (`ExponentExactnessRefusals`). A constant beyond `2^53` itself (`1E+300`, gen#1554) is not counted: it is not an
+  integer multiplicity, and its sum is the rounding of the binary rule (E6).
+
+The oracle is exact: at a base of `-1` (`x = -1`, `y = 0`, `Cos(π) = -1`) and integer values of the symbolic exponents, every source
+and result evaluates to `(-1) ** n`, `n` computed with `BigInteger`; twelve shapes (parameters, sums, calls, quotients, one or several
+symbolic exponents, `2^53 - 1`, `2^53`, `2 * 2^53`) are fixed points after one call and keep the parity.
+
+| Source | `master` | `c0a26a93` | Review |
+|---|---|---|---|
+| `x ** 2^53 * x * x ** a` | `x ** (2^53 + a)` ¹ | two calls, `x ** (2^53 + a)` ¹ | `(x ** 2^53) * (x ** (1 + a))`, stable |
+| `(x + y) ** 2^53 * Sin(z) * (x + y) * (x + y) ** a` | kept apart | `((x + y) ** (2^53 + a)) * Sin(z)` ¹ | kept apart, stable |
+| `(x + y) ** 2^53 * (x + y) * (x + y) ** a / (x + y)` | `(x + y) ** (2^53 + a)` | same | same, one call, exact |
+| `x ** (2^53 - 1) * x * x ** a` | `x ** (2^53 + a)` | same | same (exact) |
+
+¹ `2^53 + 1` rounded to `2^53`, the parity of the multiplicity lost. On `master` the binary rules merge the adjacent occurrences in the
+first call; the review keeps those factors apart instead (an owner-visible correction of exactness, no change of a numeric policy).
+
+**R1: the walk of the exponents.** `SumGroupExponents` collected every term of the exponents before deciding whether the sum was linear,
+and charged nothing for the sums it entered. `WalkExponentPieces` is one iterative walk of the pieces (the integer part, then each
+exponent or `m * e`) through the ordinary sums, differences and negations:
+- each node is counted and charged one structural visit (the sums included) and `ExponentTermVisits`;
+- the walk stops at `ExponentWalkMaxNodes` (`4 * MultiplicativeChainMaxLeaves`) nodes (`ExponentWalkRefusals`): the group keeps its
+  factors apart; the logical size of a shared exponent is never developed (a DAG of `2^20` leaves is refused after 4,096 visits; through
+  the engine the input validation refuses it first);
+- the collection of linear terms (distinct `double` parameters and finite constants) stops at the first term that is not linear: a shared
+  sub-sum, a repeated parameter, any other node (`ExponentLinearTerms` counts what was collected); the walk goes on only for the
+  exactness of the constants (R4), collecting nothing more;
+- a linear sum is canonicalized once (`ExponentLinearSums`), any other sum is prepared as a whole, two pieces are one binary sum of
+  prepared operands.
+
+**C7: reintegration of the merge results.** A merge whose result is not a power of the base (`Sin ** a * Sin ** (1 - a)` gives
+`Sin`) or whose analysis produces atomic factors is offered once to `MergeAtomicFactors` and to the pair rules of #741
+(`MergeAndPairAtomicFactors` with the chain's root), so `Sin ** a * Sin ** (1 - a) / Cos` gives `Tan` in one call (`c0a26a93`: two calls),
+as the engine before L-16b. One round only (`PowerMergeReintegrations`): a pair result is not merged again with a power of its base.
+
+**R3: provenance of the raised powers (kept, documented).** The raised mark is per class (`RaisedPowers` holds the power node, not its
+occurrences): when a power also occurs raised (`(x ** a) ** 2`), its simple occurrences join it as integer multiplicities and are never
+merged with another power of the base. Given up: `x ** b * x ** a * (x ** a) ** 2` gives `(x ** b) * ((x ** a) ** 3)` whatever the order
+(`master` gave `(x ** (a + b)) * ((x ** a) ** 2)` when `x ** b` and `x ** a` were adjacent, a form of the association). Both forms have
+two factors; the values are equal on the finite domain; tracking the provenance per occurrence would only restore an order-dependent
+merge. Pinned by `RaisedPowers_KeepTheirClassWhateverTheOrder` (thirteen shapes, quotients included).
+
+**D1 (zero powers), accepted.** `w / (x / (0 ** z * y))` gives `0` under every `NaNFoldingMode` (`+0` bits): the historical
+`PowerOfZeroOrOne` folds `0 ** z` to `0` for every `z`, and the chain finishes it as R11 finishes `(y - y) * z`. This is the algebraic domain
+of `master`; no IEEE-754 claim for `z ≤ 0`; `PowerOfZeroOrOne` is not changed and the finishing is not generalized.
+
+**D2 (signed zeros), accepted.** `0 ** x * (-1 * y)` gives `-0` (bits of `-0.0`), `1 / (0 ** x * (-1 * y))` gives `-Infinity * (1 / y)`;
+two negative coefficients give `+0`. The sign is that of the coefficient (S3 `signedZero` latitude): the source is `-0` for `y > 0`.
+
+**D3 (redundant rule), kept with both declarations.** `PowerConvertionNumber1` (`[ExpressionCallSignature(typeof(double), "Pow")]`) and
+`PowerConversionMath` match the same `double.Pow` call; the second is never reached. Its candidacy is part of the dispatch plan inventory
+pinned by `ExpressionSimplifierDispatchOrderTests` (the full ordered list, `Number1` before `PowerConversionMath`), an existing test that is
+not wrong; removing the attribute would change that observable inventory. Both protected methods are kept, the redundancy stays recorded
+in the TODO S5 ledger (`DUPLICATE_DISPATCH`); the removal of the candidacy is left to the owner with the inventory test.
+
+**D4 (`-(-c / w)`), kept.** The form `master` gives for a parameter `w` (gen#1406); the finalization residue (S5A-05 family) is not in
+the scope of the review.
+
+**D5 (composite bases), refusal kept; residual domain.** A power of a product, a quotient or a negation is an atomic factor of the chain,
+but its bare base is a composite factor that the chain crosses: an occurrence of the bare base adjacent to the power is merged by the
+binary rules as before L-16b (gen#2609: `(z / w) * (z / w) ** x` gives `(z / w) ** (1 + x)`), a separated bare occurrence stays apart (as
+before L-16b), and two powers of one composite base merge by base wherever they stand (`(a * b) ** y * Sin(z) * (a * b) ** w` gives
+`((a * b) ** (y + w)) * Sin(z)`). Families J (long chains ending with `(a * b) ** 0.5 * Sin(z)`, quotient and negation variants, the three
+representations `**`, `Math.Pow`, `double.Pow`) give the results of the engine before L-16b (`CompositeBases_KeepTheHistoricalDomain`).
+
+**Campaigns.** The campaigns of §41.7 were run again on the review head (`gm/launch.ps1`, reference switch `MultiplicativeRawPowersDisabled`,
+`-Nan`), against the run of `c0a26a93`:
+
+| Campaign | `c0a26a93` | Review |
+|---|---:|---:|
+| Stability, `fixed@2` / `fixed@3` / `fixed@4` (0 cycle, 2 `error@1` resource refusals) | 37 / 9 / 1 | 37 / 9 / 1 |
+| Stability with bound parameters | identical | identical |
+| Convergence, s5 (canon, comparer, differential, effects, S3, termination) | 17 / 0 / 1 / 1 / 1 / 0 anomalies | identical, the same cases |
+| `NaN` policies (math, trust, aggregate, permissive) | 37 / 9 / 1 each | identical, the same anomalies |
+| Signs | 0 | 0 |
+| Reference contract (branch against L-16b off) | 30 first results differ | the same 30, the same results, + 15 |
+
+The 20 additional cases of the review are the four new profile families (5 sizes each), which enter the convergence corpus; the 15 new
+reference differences are those families: `powearly`, `powlate`, `powshared` (exponents in source order, and `3 * (y4 + z)` for the shared
+sub-sum where the levels gave `y4 + (z + (y3 + (2 * (y4 + z))))`), and `powbig` (`(x0 ** 2^53) * (x0 ** (2 + Σ y))` where the levels round
+`x0 ** (2^53 + Σ y)`). Since the historical engine is untouched by the review and the 30 differences are identical, the first results of
+the corpus are those of `c0a26a93`: no expression of the corpus (71,160 cases before the new families) reaches the shapes R2, R4 and C7 change. gen#1554, nested#2106,
+gen#402, nested#2586, nested#2763, diff#3627, gen#2609, effects#787 (`NaN`), gen#1406, gen#2708 are unchanged; gen#3666 stays out of scope.
+
+**Cost.** Profiles of `prof.ps1` (one process per point, 120 s limit), first / second call transformation visits and structural visits:
+- every family of §41.6 (`l16a` to `l16j`, `l16eL` to `l16fB`, `atom*`, `topcall`, `pow*`) has the transformation visits of `c0a26a93` up to
+  512 factors (`l16e`: 6 / 6 at every size); the structural visits are equal except `powexp` (+2.9 % at 512: the sums of the exponents are
+  charged now, R1) and `powfrac` (+2, constant);
+- the control families of the previous missions (`gffactors`, `gfpow`, `dualquot`, `dualfactored`, `p3grow`, `scfactneg`, `scneg`, `scalt`,
+  `r16coef`, `pairsin`, `pairmatch`, `p3call`) keep their visits at 8 to 64 (`dualquot` 64 exceeded the time limit of the run under load, its
+  visits at 8–32 are equal);
+- the new families (first / second call transformation visits, structural visits of the first call):
+
+| Family | 8 | 64 | 256 | 512 |
+|---|---:|---:|---:|---:|
+| `powearly` | 40 / 14 (502) | 264 / 70 (3,950) | 1,032 / 262 (17,790) | above the leaf bound ¹ |
+| `powlate` | 40 / 14 (494) | 264 / 70 (3,788) | 1,032 / 262 (16,430) | above the leaf bound ¹ |
+| `powbig` | 26 / 13 (412) | 194 / 69 (3,700) | 770 / 261 (16,724) | above the leaf bound ¹ |
+| `powshared` | 76 / 129 (856) | 580 / 4,497 (6,880) | 2,308 / 67,089 (29,552) | above the leaf bound ¹ |
+
+¹ At 512 these families have 1,025 or 1,026 leaves, beyond `MultiplicativeChainMaxLeaves` (1,024): the chain is refused and the levels
+treat it (`powlate` 733,174 visits; `powearly` and `powshared` beyond the 120 s limit). This is the bound of #740: `powsame` at 513
+(1,026 leaves) takes 734,143 visits on `c0a26a93` and on the review alike. Below the bound the first call is linear, the position of
+the non-linear exponent (`powearly`, `powlate`) changes nothing, and the shared sub-sum of `powshared` is walked once per occurrence,
+never developed. The second call of `powshared` grows quadratically (129 → 67,089 from 8 to 256): its input is a power whose exponent
+is the right comb `1 + (y1 + (… + (yn + n * (s))))`, and that cost is the additive chain's, not the merge's: the sum alone, with its
+factored last term, takes the same transformation entries on `master`, `c0a26a93` and the review (55 for 9 terms, 56 as an exponent).
+Recorded as **L-23** (open, additive, out of scope).
+
+**Tests** (`ExpressionSimplifierFlattenPowerReviewTests`, 14): the walk charges each node and stops collecting at the first refusal (first,
+middle, last piece), never develops a shared exponent (a DAG of `2^20` leaves stops at 4,096 visits) and its bound is inclusive (R1); the
+linear path is taken once and each exponent parameter is transformed once (B10); one classification per form on six shapes (R2); the
+residual occurrences join their group (R4); twelve exact BigInteger oracles around `2^53` (R4, B14); the reintegration of the merge
+results in one call (C7); the raised powers on thirteen shapes (R3); the zero powers under every `NaN` fold mode (D1); the exact bits of the
+signed zeros (D2); the composite bases on three representations (D5); the charge of the base comparisons, fitted exactly on four sizes
+(one visit beyond `RuleCandidatesEqual`, B7); no transformation of the operands after the merged power is entered (B15).
+
+**Mutations.** `fpr/mutations-review.ps1`: the 23 power mutants of §41.8 with the patterns of the review head, and 12 mutants of the review.
+
+| Mutant | Unit | Security |
+|---|---|---|
+| P1, P2, P3 (L-20) | detected (6, 2, 2) | detected (1 each) |
+| C1 (L-21) | detected (1) | — |
+| B1, B3, B4, B5, B8, B9, B11, B12, B13, B16, B17, B18, B19 | detected | B1 detected |
+| B2 raw power provenance not checked | survives (defense in depth, ² of §41.8) | survives |
+| B6 user-code guard removed | survives (defense in depth, ³ of §41.8) | survives |
+| B7 base comparisons not charged | **detected** (1, was surviving) | — |
+| B10 linear path disabled | **detected** (1, was surviving) | — |
+| B14 integer part not bounded | **detected** (2, was surviving) | — |
+| B15 merged power prepared again | **detected** (2, was surviving) | — |
+| R1a walk nodes not charged | detected (3) | — |
+| R1b no node bound | detected (2) | — |
+| R1c shared sums not refused | detected (1) | — |
+| R1d non-linear terms accepted | detected (1) | — |
+| R1e repeated parameters accepted | detected (2) | — |
+| R1f collection continued after a refusal | detected (1) | — |
+| R2a second classification restored | detected (2) | — |
+| R4a exponent constants not bounded | detected (1) | — |
+| R4b residual non-power members not compared | detected (2) | — |
+| C7a merge results not reintegrated | detected (1) | — |
+| C7b reintegration without the pair rules | detected (1) | — |
+| C7c analyzed results not reintegrated | detected (1) | — |
+
+33 of 35 detected (the power mutants: 21 of 23, 17 before the review). B2 and B6 are guards kept as defense in depth, as decided.
+
+Inherited mutations, run again on the review head with their own scripts (`gm/mutations4.ps1`, `gm-groups/mutations-review3.ps1`):
+- #740 (39): 38 detected, as in its final run; `F6` was already not applicable there (its helper was removed by R16); `M18` and `M22`
+  needed one more line of context (the review's `MergeEqualBasePowers` and `GroupEqualBases` repeat their lines) and are detected; `M13`
+  is now detected by Security as well;
+- #741 (28): 26 detected, the two equivalent mutants `G6` and `R2b` survive as before; `G20` is now detected by Security as well.
+
+**Not done (out of scope, unchanged).** L-22, a composite-base architecture (L-16c), merges across the fraction bar, the distribution of
+fractional powers, general merges of nested powers, a negative-base policy, SIGN-QC, scfactneg, L-17 (gen#3666), L-19, L-11, L-12, L-18
+unlimited, L-23, the sign normalizations, the comparer, any new general cache; no historical numeric policy changed.
