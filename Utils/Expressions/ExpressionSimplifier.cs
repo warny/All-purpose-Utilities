@@ -2372,6 +2372,10 @@ namespace Utils.Mathematics.Expressions
         /// <param name="nodeType"><see cref="ExpressionType.Add"/> or <see cref="ExpressionType.Subtract"/>.</param>
         /// <param name="leftCoefficient">The coefficient of the left term.</param>
         /// <param name="rightCoefficient">The coefficient of the right term.</param>
+        /// <param name="noAggregation">
+        /// Set to <see langword="true"/> when the walk of the coefficient proved it a sum of added terms holding fewer than two constants
+        /// (mission M1, L-19): <see cref="AggregateFactoredCoefficient"/> would find nothing to aggregate, so the caller does not walk it again.
+        /// </param>
         /// <returns>The canonical coefficient, or <see langword="null"/> when the coefficients are not of one <see cref="Types.Number"/> type.</returns>
         /// <remarks>
         /// The coefficient was built with the ordinary factory, so <c>x*y + (1 - x)*y</c> gave <c>y * (x + (1 + (0 - x)))</c> and
@@ -2387,6 +2391,11 @@ namespace Utils.Mathematics.Expressions
         /// atomic terms (<see cref="HasFewCoefficientTerms(Expression, Expression)"/>); a longer coefficient, or one holding a term that is not atomic,
         /// keeps the historical node, so the added work stays constant per factoring and no form the next call would still rewrite
         /// is built.
+        /// </para>
+        /// <para>
+        /// Mission M1 (KM, L-19): the decision is one charged walk (<see cref="ShapeFactoredCoefficient"/>); a small inert composite term
+        /// (<see cref="IsCompositeCoefficientTerm"/>) is admitted as well, the coefficient then merged only (no common-factor search),
+        /// <c>SimplifierFlatten.md</c> §42.3 and §42.4.
         /// </para>
         /// </remarks>
         private Expression? CanonicalizeFactoredCoefficient(ExpressionType nodeType, Expression leftCoefficient, Expression rightCoefficient, out bool noAggregation)

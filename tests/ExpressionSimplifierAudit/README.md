@@ -152,6 +152,11 @@ The review of #742 (§41.10) adds the counters `PowerMergeClassifications`, `Pow
 `ExponentLinearTerms`, `ExponentLinearSums`, `ExponentExactnessRefusals` and `ExponentWalkRefusals` of `admission`, and the families
 `powearly` (a non-linear exponent first: the linear collection stops at once), `powlate` (a non-linear exponent last), `powshared`
 (exponents sharing one sub-sum, never developed) and `powbig` (an integer part beyond `2^53`, the merge refused).
+Mission M1 — CONVERGENCE (`SimplifierFlatten.md` §42) adds the internal switches `UnitDivisorFinishingDisabled` (R2: the `/ 1` left by a
+declined finishing is kept), `ReciprocalMergeDisabled` (R3: the reciprocals prepared from `d ** -1` stay opaque terms) and
+`CompositeCoefficientTermsDisabled` (KM: K admits atomic terms and constant calls only), usable in `S5_SWITCHES` to measure each step
+(`S5_SWITCHES=ReciprocalMergeDisabled,CompositeCoefficientTermsDisabled` is R2 alone); the counters `CoefficientCompositeAdmissions` and
+`CoefficientScanVisits` (the single walk past the K decision, L-19) of `admission` are listed by `profile` with the others.
 Exit codes: `0` no anomaly, `1` anomalies found, `2` usage error, `3` harness failure, `5` a case exceeded `--timeout`, `6` the
 managed heap exceeded `--memory` (MB). On `5` and `6` the case is appended to `<campaign>-aborted.txt`; `run-audit.ps1` resumes
 the campaign after it (`--start`, `--resume`).
