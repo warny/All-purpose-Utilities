@@ -1,0 +1,2299 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Global factoring, canonical forms and SIGN-QC — consolidated audit (mission AUDIT-FACTORING) | omy.Utils Documentation </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Global factoring, canonical forms and SIGN-QC — consolidated audit (mission AUDIT-FACTORING) | omy.Utils Documentation ">
+      
+      
+      <link rel="icon" href="../../favicon.ico">
+      <link rel="stylesheet" href="../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../public/main.css">
+      <meta name="docfx:navrel" content="../../toc.html">
+      <meta name="docfx:tocrel" content="../../toc.html">
+      
+      <meta name="docfx:rel" content="../../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/warny/All-purpose-Utilities/blob/master/docs/expressions/GlobalFactoringAudit.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../index.html">
+            <img id="logo" class="svg" src="../../logo.svg" alt="All-purpose Utilities">
+            All-purpose Utilities
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+
+      <div class="content">
+        <div class="actionbar">
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="global-factoring-canonical-forms-and-sign-qc--consolidated-audit-mission-audit-factoring">Global factoring, canonical forms and SIGN-QC — consolidated audit (mission AUDIT-FACTORING)</h1>
+
+<p>Mission of 2026-12-17. Reference: <code>master</code> <code>2cdb1a7078c2a82e70eef016c995cfc0d4bd5dca</code> (PR #742 merged; #740, #741, #742 all
+merged), checked against <code>origin/master</code> before starting. Branch <code>audit/expression-global-factoring</code>, documentary pull request: <strong>no
+production code is changed</strong>. The prototypes of §N live in a separate local branch (<code>exp/af-prototypes</code>, never pushed with this pull
+request) and are described here only by their hypothesis, their temporary change and their measures.</p>
+<p>The record of the earlier missions stays in <code>SimplifierFlatten.md</code> (§1 to §41) and <code>FlattenArchitecture.md</code>; this document does not
+repeat them. It answers five questions on the engine as it is: what is really broken, what is functionally improvable, what is only an
+optimization, what the last missions already fixed indirectly, and what can share one architecture. It ends with a short plan
+(§I) and the decisions that are really the owner's (§J).</p>
+<p>Every result quoted below was <strong>reproduced on the reference head</strong> in this mission (campaigns, traces or measures), unless it is
+explicitly marked as quoted from an earlier record.</p>
+<h2 id="contents">Contents</h2>
+<ul>
+<li>A — State of the engine (inventory of the analysis structures, responsibilities, duplications)</li>
+<li>B — Remaining anomalies (the 47 cases not stable after one call, their root causes, the open references)</li>
+<li>C — Admissions and refusals</li>
+<li>D — Global factoring (the factor table, what it does and what it cannot see)</li>
+<li>E — Canonicalization and selection of the factors</li>
+<li>F — SIGN-QC re-evaluated</li>
+<li>G — Polynomial factoring (study)</li>
+<li>H — Target architecture</li>
+<li>I — Migration plan</li>
+<li>J — Decisions of the owner</li>
+<li>K — Reproduction</li>
+<li>N — Prototypes</li>
+</ul>
+<hr>
+<h2 id="a-state-of-the-engine">A. State of the engine</h2>
+<h3 id="a1-how-a-sum-is-treated-today">A.1 How a sum is treated today</h3>
+<pre><code class="lang-text">raw additive root
+  │  FlattenAdmission (ExpressionSimplifier.Flatten.cs)
+  ├─ linear chain      → linear canonicalization (terms proven distinct, no merge)
+  ├─ anchored chain    → levels under the effect gate
+  ├─ factorable chain  → FlattenFactorableChain: each term prepared once, then
+  │                       CanonicalizeAdditiveTerms(…, AdditiveFactoring.CommonFactors)
+  │                          MergeIdenticalMonomials (phase A, AdditiveTermAnalysis)
+  │                          FactorCommonFactors     (phase B, FactoringMonomial / FactoringAnalysis / FactoringCandidate)
+  └─ refused           → levels: binary rules on (prepared left, prepared right)
+                            AdditionOfEqualsElements / SubstractionOfEqualsElements (+ P1, F3, S5A-05 doubled product)
+                              BuildFactoredProduct → TryFoldFactoredCoefficient | TryExtractCoefficientFactor (P3)
+                                                     | CanonicalizeFactoredCoefficient (C3d, K) | AggregateFactoredCoefficient
+                            then the finishings of the boundary: FinishRefusedChain
+                              → global factoring of the result if it is factorable (C3c §21)
+                              → FinishRefusedSuffix (M4), FinishRefusedBinaryPair (mission B)
+</code></pre>
+<p>A product is treated by <code>FlattenMultiplicativeChain</code> (<code>ExpressionSimplifier.MultiplicativeFlatten.cs</code>): admission on the raw tree, a
+<code>MultiplicativeNormalForm</code> (parameters with exact integer exponents, folded coefficients, sign, atomic factors), the pair rules of
+<code>ExpressionSimplifier.MultiplicativeRuleGroups.cs</code>, the power merges of FLATTEN-POWER, the canonical product of <code>BuildCanonicalProduct</code>
+(<code>ExpressionSimplifier.ProductPowers.cs</code>, tail merges of Q-R1). Its finishing for a refused chain is <code>FinishRefusedMultiplicativeChain</code>.</p>
+<p>The two paths that <strong>factor</strong> a sum are therefore:</p>
+<ol>
+<li>the <strong>global path</strong> (C3c), which sees all the terms at once but only for an admitted factorable chain;</li>
+<li>the <strong>binary path</strong>, which sees two prepared operands, extracts one common factor, then finishes the coefficient it builds through a
+stack of finishings (P3 extraction, K canonicalization, aggregation), each added by a mission to compensate one limit.</li>
+</ol>
+<p>Most of what follows comes back to this duality.</p>
+<h3 id="a2-inventory-of-the-analysis-structures-brief-c1-c2">A.2 Inventory of the analysis structures (brief C1, C2)</h3>
+<p>All are internal or private; none is part of the public API.</p>
+<table>
+<thead>
+<tr>
+<th>Structure</th>
+<th>Location</th>
+<th>Holds</th>
+<th>Built by / origin</th>
+<th>Lifetime</th>
+<th>Mutability</th>
+<th>Equality</th>
+<th>Resource protections</th>
+<th>Consumers</th>
+<th>Recomputed elsewhere</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>AdditiveTermFamily</code></td>
+<td><code>ExpressionSimplifier.TermAnalysis.cs:13</code></td>
+<td>shape of the factor part (Constant, Parameter, Product, Power, Function, Opaque)</td>
+<td>C3b</td>
+<td>value</td>
+<td>immutable enum</td>
+<td>—</td>
+<td>—</td>
+<td>analysis, merge, factoring</td>
+<td><code>FactoringAnalysis.Build</code> re-derives it after <code>ExpandQuotientFactors</code></td>
+</tr>
+<tr>
+<td><code>AnalyzedAdditiveTerm</code></td>
+<td><code>TermAnalysis.cs:68</code></td>
+<td>prepared term, sign, source index, numeric coefficient (single constant factor of the type), factor slice, family, function-like class, category, raw structural hash, order-independent factor hash, canonicalization state</td>
+<td><code>AdditiveTermAnalysis.Analyze</code> (C3b)</td>
+<td>one canonicalization</td>
+<td>immutable record struct</td>
+<td>hash of factors, confirmed by <code>GroupEquals</code> (multiset)</td>
+<td>one structural hash per term and factor through the C3a metadata</td>
+<td><code>MergeIdenticalMonomials</code>, additive grouping order, <code>FactoringMonomial.FromAnalysis</code></td>
+<td>factors re-expanded by <code>ExpandQuotientFactors</code> (R7)</td>
+</tr>
+<tr>
+<td><code>AdditiveTermAnalysis</code></td>
+<td><code>TermAnalysis.cs:112</code></td>
+<td>arrays of terms, factors, factor hashes; lazy canonical keys</td>
+<td><code>CanonicalizeAdditiveTerms</code> (phase A)</td>
+<td>one canonicalization</td>
+<td>immutable after build (keys lazily cached)</td>
+<td>—</td>
+<td>hashes through the operation's metadata table</td>
+<td>phase A, handed to phase B (C3d)</td>
+<td>phase B rebuilds a <code>FactoringAnalysis</code> per term</td>
+</tr>
+<tr>
+<td><code>FactoringMonomial</code></td>
+<td><code>ExpressionSimplifier.GlobalFactoring.cs:626</code></td>
+<td>term, sign, coefficient, factors, mergeable / constant flags, its <code>FactoringAnalysis</code></td>
+<td><code>FactorCommonFactors</code> (<code>Create</code>, <code>FromAnalysis</code>)</td>
+<td>one factoring (unchanged monomials reused from round to round)</td>
+<td>mutable working value (init-only members)</td>
+<td><code>Holds</code> by key (structural) or by coefficient magnitude</td>
+<td><code>ConsumeStructuralVisit</code> per indexed factor</td>
+<td><code>FindBestCandidate</code>, <code>Residue</code></td>
+<td><code>HasFactoringCandidate</code> (M4) builds monomials again</td>
+</tr>
+<tr>
+<td><code>FactoringAnalysis</code></td>
+<td><code>GlobalFactoring.cs:803</code></td>
+<td>family, coefficient, mergeable, factors, <strong>keys</strong> (integer power of a <strong>parameter</strong> indexed under the parameter), base slots, exponents, bases with their exact multiplicity (R5, R13 capping at 2^53)</td>
+<td>FLATTEN-SUBCACHE R9</td>
+<td>one monomial</td>
+<td>immutable</td>
+<td><code>FactorEqualityComparer</code> (raw structural hash + <code>GroupEquals</code>)</td>
+<td>one pass, table beyond 8 factors</td>
+<td>candidate index, residues</td>
+<td>the multiplicities of <code>MultiplicativeNormalForm</code> (parameters only, see C.4)</td>
+</tr>
+<tr>
+<td><code>FactoringCandidate</code></td>
+<td><code>GlobalFactoring.cs:937</code></td>
+<td>factor or coefficient magnitude, number of holders, min exponent, mixed signs, lazy canonical key</td>
+<td><code>FindBestCandidate</code></td>
+<td>one round</td>
+<td>mutable</td>
+<td>factor structural / magnitude by value</td>
+<td>—</td>
+<td><code>Better</code>, <code>Residue</code>, <code>TryBuildFactoredTerm</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>MultiplicativeNormalForm</code></td>
+<td><code>ExpressionSimplifier.MultiplicativeFlatten.cs:1167</code></td>
+<td>parameters with direct and inverse exponents (exact <code>long</code>, ≤ 2^53), index by reference, direct / inverse <code>double</code> coefficients, sign, <strong>atomic factors</strong> (calls, raw powers, composite atoms) with up / down exponents, raised powers, special-constant flag</td>
+<td><code>FlattenMultiplicativeChain</code>, <code>FinishRefusedMultiplicativeChain</code>, R7 quotient reading</td>
+<td>one multiplicative analysis</td>
+<td><strong>mutable</strong> (accumulation, absorption, merges)</td>
+<td>parameters by reference; atomics by <code>GroupEquals</code> in <code>MergeAtomicFactors</code></td>
+<td>leaf bound 1,024, inner bound 64, exponent walk bounded (R1 of #742)</td>
+<td>rebuild, pair rules, power merges</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>PowerGroupMember</code></td>
+<td><code>MultiplicativeFlatten.cs:1667</code></td>
+<td>atomic index, slot, base, exponent, multiplicity</td>
+<td><code>MergeEqualBasePowersOnSide</code></td>
+<td>one merge</td>
+<td>immutable record struct</td>
+<td>base comparison charged (B7)</td>
+<td>—</td>
+<td><code>GroupEqualBases</code>, <code>MergePowerGroup</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>PairCandidate</code>, <code>PairIndex</code></td>
+<td><code>ExpressionSimplifier.MultiplicativeRuleGroups.cs:76</code>, <code>:392</code></td>
+<td>atomic index + four bit masks of the rule slots it fits; per rule-slot lists</td>
+<td><code>ApplyPairRules</code> (#741)</td>
+<td>one form</td>
+<td>transient</td>
+<td>declarative preselection (<code>FlattenPairRules</code>)</td>
+<td>256 dispatches, 65,536 examinations, all-or-nothing</td>
+<td>pair rules of the multiplicative group only</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>ExpressionCanonicalOrder</code></td>
+<td><code>Utils/Expressions/ExpressionCanonicalOrder.cs:86</code></td>
+<td>canonical keys (<code>KeyNode</code>), scope-aware</td>
+<td>S4</td>
+<td>keys cached per operation (C3a)</td>
+<td>immutable keys</td>
+<td>ties free parameters of one type (L-3)</td>
+<td>—</td>
+<td>ordering, <code>Better</code> tie-break</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Sub-flatten cache</td>
+<td><code>ExpressionTranformer.SubFlattenCache.cs</code></td>
+<td>extractions of a declared group by node identity</td>
+<td>FLATTEN-SUBCACHE</td>
+<td>one outermost activation</td>
+<td>retained arrays copied before use</td>
+<td>node identity</td>
+<td>entry and term bounds, one visit per reused term</td>
+<td>multiplicative group inside additive chains</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="a3-duplicated-responsibilities-brief-c3">A.3 Duplicated responsibilities (brief C3)</h3>
+<table>
+<thead>
+<tr>
+<th>Responsibility</th>
+<th>Where</th>
+<th>Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Extraction of the factors of a term</td>
+<td><code>CollectMultiplicativeFactors</code> (additive analysis: products only, quotients expanded afterwards by R7) and <code>WalkMultiplicativeTree</code> / <code>AccumulateMultiplicativeFactor</code> (normal form: products, quotients, integer powers, negations)</td>
+<td><strong>Partly justified.</strong> The additive analysis reads <em>prepared</em> terms whose product part was already normalized by the multiplicative chain, so a shallow walk suffices; the normal form reads raw chains under an admission. The duplication that matters is semantic: the additive side only knows <strong>parameter</strong> bases (below).</td>
+</tr>
+<tr>
+<td>Multiplicity of a base</td>
+<td><code>FactoringAnalysis.Bases</code> (parameters only, <code>IsMultiplicityBase</code> / <code>TryGetIndexedPower</code>) and <code>MultiplicativeNormalForm</code> (parameters and atomic factors, <code>Up</code> / <code>Down</code>)</td>
+<td><strong>Real duplication with a gap</strong>: <code>Sin(x) ** 2</code> and <code>Sin(x)</code> share no candidate in the global factoring (§D.3), although the normal form knows both as the atom <code>Sin(x)</code>.</td>
+</tr>
+<tr>
+<td>Coefficient</td>
+<td><code>AnalyzedAdditiveTerm.Coefficient</code> (one constant of the type), <code>MultiplicativeNormalForm</code> direct / inverse coefficients (folded doubles), the K walks (<code>CountAdditiveConstants</code>)</td>
+<td>Different contracts (a constant node kept as it is vs a folded value); justified.</td>
+</tr>
+<tr>
+<td>Sign</td>
+<td>term sign (<code>IsNegative</code>), <code>MultiplicativeNormalForm.Negated</code>, coefficient magnitude (<code>CoefficientMagnitude</code>), <code>BuildOrientedNegation</code>, <code>NormalizeSubtractedCoefficients</code>, <code>OrientNegativeFactoredProducts</code>, <code>MergeOppositeFactorProducts</code>, the dual convention, <code>TryFoldNegation</code></td>
+<td><strong>Real duplication</strong> (§F.4): five places decide where a sign goes, each for one family of shapes.</td>
+</tr>
+<tr>
+<td>Hashes and keys</td>
+<td><code>GetStructuralHash</code>, <code>GetCanonicalKey</code> (C3a metadata)</td>
+<td>Centralized, not duplicated.</td>
+</tr>
+<tr>
+<td>Factoring itself</td>
+<td>global (<code>FactorCommonFactors</code>) and binary (<code>AdditionOfEqualsElements</code>, <code>SubstractionOfEqualsElements</code>, <code>TryExtractCoefficientFactor</code>, K's <code>CommonFactors</code> mode, F3, P1)</td>
+<td><strong>The main duplication.</strong> The binary path re-implements, piece by piece, what the global factoring does on the whole chain, because the global path refuses the chains it would need (§C).</td>
+</tr>
+<tr>
+<td>Residues</td>
+<td><code>FactoringMonomial.Residue</code> (global) and the coefficient of <code>BuildFactoredProduct</code> (binary)</td>
+<td>Follows from the previous line.</td>
+</tr>
+<tr>
+<td>Reconstruction</td>
+<td><code>BuildCanonicalProduct</code>, <code>BuildFactorProduct</code>, <code>RebuildMultiplicativeNormalForm</code>, <code>BuildAdditiveExpression</code>, <code>CanonicalizeAdditiveTerms</code></td>
+<td>Layered and shared; no duplication worth removing.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="a4-treatments-added-to-compensate-a-limit-brief-phase-a-not-removed">A.4 Treatments added to compensate a limit (brief phase A, not removed)</h3>
+<table>
+<thead>
+<tr>
+<th>Treatment</th>
+<th>Mission</th>
+<th>Limit it compensates</th>
+<th>Still needed on the current engine</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>FinishRefusedChain</code> (global factoring of a refused result)</td>
+<td>C3c §21</td>
+<td>the raw admission refuses chains the levels make factorable</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>FinishRefusedSuffix</code></td>
+<td>M4</td>
+<td>a refused result whose suffix is factorable</td>
+<td>yes (stability campaign uses it)</td>
+</tr>
+<tr>
+<td><code>FinishRefusedBinaryPair</code></td>
+<td>mission B</td>
+<td>a pair the last canonicalization built</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>CanonicalizeFactoredCoefficient</code> (K)</td>
+<td>C3d, K/N/F</td>
+<td>the coefficient of a binary factoring is built raw</td>
+<td>yes; it is the limit of §B.2 (cause R1)</td>
+</tr>
+<tr>
+<td><code>TryExtractCoefficientFactor</code></td>
+<td>SIGN-P3</td>
+<td>a further common factor of the two coefficients</td>
+<td>yes for refused chains; would become redundant if the coefficient were finished by the global factoring (§H)</td>
+</tr>
+<tr>
+<td><code>AggregateFactoredCoefficient</code></td>
+<td>P14 follow-up</td>
+<td>constants of a growing coefficient</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>F3 opposite sum factors, P1 opposite coefficients</td>
+<td>F3, SIGN-P1</td>
+<td>sign forms of one factor</td>
+<td>yes; candidates for an analytical sign (§F.5)</td>
+</tr>
+<tr>
+<td><code>MergeParameterPowers</code></td>
+<td>FLATTEN-POWER</td>
+<td>historical path of <code>MultiplicativeRawPowersDisabled</code></td>
+<td>switch path only</td>
+</tr>
+<tr>
+<td><code>PowerConvertionNumber1</code> / <code>PowerConversionMath</code></td>
+<td>—</td>
+<td>both match <code>double.Pow</code> (D3 of #742)</td>
+<td>one is redundant; removal is an API decision (protected members)</td>
+</tr>
+</tbody>
+</table>
+<p>None of them is removed by this mission (brief §4).</p>
+<hr>
+<h2 id="b-remaining-anomalies">B. Remaining anomalies</h2>
+<h3 id="b1-reference-campaign-brief-b1">B.1 Reference campaign (brief B1)</h3>
+<p><code>gm/launch.ps1</code> on a detached worktree of <code>2cdb1a70</code>, steps <code>stability</code>, <code>stabilitybind</code>, <code>s5</code> (terminate, inventory, converge,
+canon, comparer, diff, effects, s3), <code>signs</code>, then the four other policies (<code>nanmath</code>, <code>nantrust</code>, <code>nanaggr</code>, <code>permissive</code>). Parameters
+of the earlier missions: 4,000 seeds, 4,000 nested, seven types, case timeout 60 s, production budgets.</p>
+<table>
+<thead>
+<tr>
+<th>Campaign</th>
+<th style="text-align: right;"><code>2cdb1a70</code> (this mission)</th>
+<th style="text-align: right;">Review head of #742 (<code>run-rv1</code>, quoted)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Stability, cases not stable after one call (free)</td>
+<td style="text-align: right;"><strong>47</strong> (37 <code>fixed@2</code>, 9 <code>fixed@3</code>, 1 <code>fixed@4</code>), 0 cycle</td>
+<td style="text-align: right;">47, 0 cycle</td>
+</tr>
+<tr>
+<td>Stability, bound parameters</td>
+<td style="text-align: right;"><strong>47</strong>, 0 cycle</td>
+<td style="text-align: right;">47</td>
+</tr>
+<tr>
+<td>Labels new / removed against <code>run-rv1</code></td>
+<td style="text-align: right;">0 / 0 (free and bound)</td>
+<td style="text-align: right;">—</td>
+</tr>
+<tr>
+<td>Convergence, 71,180 cases</td>
+<td style="text-align: right;">identical summary</td>
+<td style="text-align: right;">—</td>
+</tr>
+<tr>
+<td>Differential, <code>double</code> VALUE</td>
+<td style="text-align: right;">1 (<code>0 ** y</code> → <code>0</code>, decision D1 of #742)</td>
+<td style="text-align: right;">identical</td>
+</tr>
+<tr>
+<td>Effects</td>
+<td style="text-align: right;">3,999 same, 1 VALUE (<code>0 ** y</code>, D1)</td>
+<td style="text-align: right;">identical</td>
+</tr>
+<tr>
+<td>Termination</td>
+<td style="text-align: right;">all normal</td>
+<td style="text-align: right;">identical</td>
+</tr>
+<tr>
+<td>Signs</td>
+<td style="text-align: right;">identical; bound parameters: one form per placement on every set (the two forms of <code>int {a, MinValue c, d}</code> are <code>-MinValue = MinValue</code>)</td>
+<td style="text-align: right;">identical</td>
+</tr>
+<tr>
+<td><code>NaN</code> policies</td>
+<td style="text-align: right;">see §K</td>
+<td style="text-align: right;">—</td>
+</tr>
+</tbody>
+</table>
+<p>The count announced by the brief (47) is therefore confirmed on the reference head, label for label.</p>
+<h3 id="b2-the-47-cases-and-their-root-causes-brief-b2-to-b4">B.2 The 47 cases and their root causes (brief B2 to B4)</h3>
+<p>Every case was taken from <code>stability-anomalies.jsonl</code> (first result, second result, first rule of the second call, reduction), and the
+reduced cases were traced again (<code>trace</code>, <code>case --second-pass</code>). They fall into <strong>three root causes</strong>.</p>
+<h4 id="r1--the-coefficient-of-a-binary-factoring-is-not-finished-25-cases-category-b">R1 — the coefficient of a binary factoring is not finished (25 cases, category B)</h4>
+<table>
+<thead>
+<tr>
+<th>Family (cases)</th>
+<th>Reduced example</th>
+<th>First call</th>
+<th>What the second call does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>p3nomatch</code> n = 3, 4, 6, 8 (4)</td>
+<td><code>((2 * (y1 * (1 + x1))) + (2 * zy1)) + 2</code></td>
+<td><code>2 * ((A + B) + (C + D))</code></td>
+<td>flattens the coefficient sum (order only)</td>
+</tr>
+<tr>
+<td><code>p3call</code> n = 2, 3, 4, 6, 8 (5)</td>
+<td><code>((2 * y) + (2 * y1)) + (2 * Sin(y1 + y2))</code></td>
+<td><code>2 * (y * ((Sin(x1) + Sin(y1)) + (Sin(x1) + …)))</code></td>
+<td>merges <code>Sin(x1) + Sin(x1)</code>, flattens</td>
+</tr>
+<tr>
+<td><code>p3calldag</code> n = 2, 3, 4, 6, 8 (5)</td>
+<td><code>(2 + (2 * Sin(x0 + x0))) + (2 * y)</code></td>
+<td>nested coefficient sums</td>
+<td>flattens, merges</td>
+</tr>
+<tr>
+<td><code>p3callsame</code> n = 8 (1)</td>
+<td>(L-12)</td>
+<td><code>2 * ((y * (3 + …)) + …)</code></td>
+<td>extracts <code>y</code>, then <code>2</code> (three calls)</td>
+</tr>
+<tr>
+<td><code>p3sum</code>, <code>p3shared</code>, <code>p3multi</code>, <code>p3wide</code> (4)</td>
+<td><code>(2 + (2 * (y * (1 + x5)))) + (2 * y)</code></td>
+<td><code>2 * ((y * P) + (y * Q))</code></td>
+<td>extracts <code>y</code> from the coefficient</td>
+</tr>
+<tr>
+<td><code>p3grow</code> n = 6, 8 (2)</td>
+<td><code>(2 * y) + (2 + (2 * (y * (1 + y7))))</code></td>
+<td><code>2 * ((y * …) + (y * …))</code></td>
+<td>extracts <code>y</code>, merges</td>
+</tr>
+<tr>
+<td><code>p3nested</code> n = 6, 8 (2)</td>
+<td><code>(2 * (f1 * … * (1 + x0))) + (2 * (f1 * … * f5))</code></td>
+<td><code>2 * (f1 * … * ((f5 * …) + (f5 * …)))</code></td>
+<td>extracts the next common factor</td>
+</tr>
+<tr>
+<td><code>gen#2566</code> (1)</td>
+<td><code>((x - 1) * 1E+300) + ((x ** 2) * 1E+300)</code></td>
+<td><code>1E+300 * ((-1 + Sqrt(2)) + (z / (y * x ** 5)))</code></td>
+<td>orders the coefficient sum</td>
+</tr>
+<tr>
+<td><code>gen#3666</code> (1, L-17)</td>
+<td><code>(x * z) + ((x * z) + (2 * (-1 - z)))</code></td>
+<td><code>2 * ((1 + (z + (x * z))) / z)</code></td>
+<td>factors <code>z</code> in the numerator built by the rule</td>
+</tr>
+</tbody>
+</table>
+<p>Mechanism (traced): the root chain is <strong>refused</strong> by the factorable admission (a term holds a sum factor <code>y * (1 + x)</code>, a call of a sum
+<code>Sin(y1 + y2)</code>, or a linear quotient <code>x0 / q</code>), the levels apply <code>AdditionOfEqualsElements</code>, which builds <code>factor * (u + v)</code>; the
+coefficient <code>u + v</code> is handed to K (<code>CanonicalizeFactoredCoefficient</code>), whose walk (<code>HasFewCoefficientTerms</code>) <strong>refuses any term that
+is not atomic</strong> (a call, a nested sum, a negation: <code>IsAtomicCoefficientTerm</code>), so the historical node is kept and the next call
+finishes it. K was restricted on purpose (diff#3627: canonicalizing a coefficient holding sums let the next factoring take it as a
+factor of the whole chain, §26.13) and bounded (16 atomic terms, p3grow). The result of the second call is always <strong>better</strong> (a merge or
+a factoring), never only another representation, except for <code>p3nomatch</code>, <code>gen#2566</code> and <code>p3calldag</code> where the second call only orders
+the coefficient (a canonical form, not an algebraic gain).</p>
+<p><code>gen#3666</code> belongs here although it is a quotient: the sum <code>1 + (z + x * z)</code> is built by a rule as the numerator of the quotient, and no
+finishing is offered to a sum that is a numerator.</p>
+<p>The main example of the brief is the minimal case of this cause (§D.1).</p>
+<h4 id="r2--a-special-constant-division-leaves--1-19-cases-category-b">R2 — a special-constant division leaves <code>/ 1</code> (19 cases, category B)</h4>
+<table>
+<thead>
+<tr>
+<th>Family (cases)</th>
+<th>Reduced</th>
+<th>First call</th>
+<th>Second call</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>(a / b) / (c / d)</code> with <code>b = 0</code> (18) and <code>nested#3140</code> (1)</td>
+<td><code>(1 / 0) / (-1 / x)</code></td>
+<td><code>-((Infinity * x) / 1)</code></td>
+<td><code>-(Infinity * x)</code> (<code>DivideWithZeroOrOne</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Mechanism (traced): <code>1 / 0</code> folds to <code>Infinity</code>; the multiplicative normalization declines (a special constant is never netted,
+<code>HoldsSpecialConstant</code>, decision of #741: &quot;never net a special constant&quot;), so the binary rules run; <code>DivisionOfDivision</code> builds
+<code>(Infinity * x) / 1</code> and nothing finishes the <code>/ 1</code> of a rule result (historical L-2, here reached through an infinite constant). The value
+is identical; the second form is shorter. One cause, one rule, one finishing.</p>
+<h4 id="r3--admission-of-the-raw-form-treatment-of-the-prepared-form-3-cases-category-b">R3 — admission of the raw form, treatment of the prepared form (3 cases, category B)</h4>
+<table>
+<thead>
+<tr>
+<th>Family (cases)</th>
+<th>Reduced</th>
+<th>First call</th>
+<th>Second call</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>a^b + c^d</code> with <code>b = d = -1</code> (3)</td>
+<td><code>(x ** -1) + (x ** -1)</code></td>
+<td><code>(1 / x) + (1 / x)</code></td>
+<td><code>2 / x</code></td>
+</tr>
+</tbody>
+</table>
+<p>Mechanism (traced): the raw chain is admitted as a <strong>factorable</strong> chain (<code>x ** -1</code> is a power of a parameter by a finite constant); each
+term is then prepared by <code>PowerByZeroOrOne</code> into <code>1 / x</code>, a linear quotient that <code>MergeIdenticalMonomials</code> treats as an opaque term (only
+parameters, products, powers and calls merge), so nothing merges; the next call admits <code>1/x + 1/x</code> in the quotient family and merges it.
+The brief's question D4 (raw against prepared) has here its only observed instance: the admission accepts a term whose prepared form leaves
+the domain of the factoring that was chosen for it.</p>
+<h4 id="summary">Summary</h4>
+<table>
+<thead>
+<tr>
+<th>Root cause</th>
+<th style="text-align: right;">Cases</th>
+<th>Category</th>
+<th>Better result after the second call</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R1 coefficient of a binary factoring not finished</td>
+<td style="text-align: right;">25</td>
+<td>B (C for the three order-only families)</td>
+<td>yes (22), order only (3 families)</td>
+</tr>
+<tr>
+<td>R2 <code>/ 1</code> left by a special-constant division</td>
+<td style="text-align: right;">19</td>
+<td>B</td>
+<td>shorter, same value</td>
+</tr>
+<tr>
+<td>R3 raw admission / prepared treatment</td>
+<td style="text-align: right;">3</td>
+<td>B</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td style="text-align: right;"><strong>47</strong></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>No case is a cycle, a value difference, an effect difference or a contract violation: <strong>none of the 47 is category A</strong>.</p>
+<h3 id="b3-the-open-references-brief-b5">B.3 The open references (brief B5)</h3>
+<p>Each line was reproduced on <code>2cdb1a70</code> (trace, case, measure or campaign).</p>
+<table>
+<thead>
+<tr>
+<th>Reference</th>
+<th>Reproduced</th>
+<th>Concerns</th>
+<th>Nature</th>
+<th>Category</th>
+<th>Status / where it goes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>L-11 lone negated products, two forms per value class</td>
+<td>yes: <code>2 * (0 - x) + -(2 * x)</code> gives <code>-(4 * x)</code>, <code>-(2*x) + (-2)*x</code> gives <code>-4 * x</code></td>
+<td>master</td>
+<td>canonical form</td>
+<td>C</td>
+<td>CANONICAL-FORMS (§F)</td>
+</tr>
+<tr>
+<td>L-12 K keeps non-atomic coefficients</td>
+<td>yes (<code>2 * sin(x) + 2 * (1 + sin(x))</code> two calls; <code>p3callsame</code> n = 8 three calls)</td>
+<td>master</td>
+<td>convergence</td>
+<td>B</td>
+<td>root cause R1, FACTORING-COMPLETENESS</td>
+</tr>
+<tr>
+<td>L-14 residual: powers of one quotient</td>
+<td>yes: <code>(a / b) ** 2 + a / b</code> gives <code>(a / b) + ((a ** 2) / (b ** 2))</code>, nothing factored</td>
+<td>master</td>
+<td>algebraic improvement</td>
+<td>C</td>
+<td>FACTORING-COMPLETENESS (composite bases)</td>
+</tr>
+<tr>
+<td>L-16c composite base apart from its power</td>
+<td>yes: <code>(a * b) ** x * Sin(z) * (a * b)</code> gives <code>a * (b * (((a * b) ** x) * Sin(z)))</code>; adjacent <code>(a * b) * (a * b) ** x</code> merges</td>
+<td>master</td>
+<td>algebraic improvement</td>
+<td>C</td>
+<td>FACTORING-COMPLETENESS (same cause as H.1, §D.5)</td>
+</tr>
+<tr>
+<td>L-17 (<code>gen#3666</code>)</td>
+<td>yes, two calls</td>
+<td>master</td>
+<td>convergence</td>
+<td>B</td>
+<td>R1</td>
+</tr>
+<tr>
+<td>L-18 <code>p3calldag</code> 32 unlimited</td>
+<td>not run (by design, documented: a DAG followed occurrence by occurrence)</td>
+<td>master</td>
+<td>resources by design</td>
+<td>E</td>
+<td>stays documented</td>
+</tr>
+<tr>
+<td>L-19 uncharged <code>HasAdditiveNegation</code> walk</td>
+<td>yes (code read: recursive, unbounded, uncharged, <code>CountAdditiveConstants</code> too)</td>
+<td>master</td>
+<td>cost, not a budget bypass (the walk is linear in a prepared coefficient already visited)</td>
+<td>D</td>
+<td>absorbed by the K rewrite of FACTORING-COMPLETENESS (one bounded walk)</td>
+</tr>
+<tr>
+<td>L-22 pair groups beyond 256 / 65,536</td>
+<td>not reproduced again (bound semantics unchanged since #741)</td>
+<td>master</td>
+<td>limitation by contract</td>
+<td>E</td>
+<td>stays documented</td>
+</tr>
+<tr>
+<td>L-23 quadratic second call of <code>powshared</code></td>
+<td>not re-measured (unchanged code)</td>
+<td>master</td>
+<td>cost</td>
+<td>D</td>
+<td>OPTIMIZATION-BACKLOG</td>
+</tr>
+<tr>
+<td>L-24 (proposed in the brief)</td>
+<td>no reference L-24 exists in the record; nothing to reproduce</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>not created (brief: do not multiply references)</td>
+</tr>
+<tr>
+<td><code>scfactneg</code></td>
+<td>measured: factoring kept on master, cost quadratic (§F.6)</td>
+<td>QC only for the loss; master for the cost</td>
+<td>cost</td>
+<td>D</td>
+<td>OPTIMIZATION-BACKLOG; obsolete as a QC blocker</td>
+</tr>
+<tr>
+<td>effects#3102</td>
+<td>replayed: master <code>… + (2 * z)</code>, values and calls identical</td>
+<td>QC only</td>
+<td>structural</td>
+<td>E</td>
+<td>obsolete</td>
+</tr>
+<tr>
+<td>SIGN-QC</td>
+<td>§F</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>abandoned as a mission, two goals kept in CANONICAL-FORMS</td>
+</tr>
+<tr>
+<td>Review observations of #741 (L-22, free ties of <code>Sin(z)</code> keys) and #742 (L-16c, L-23, redundant power conversion rule)</td>
+<td>as above</td>
+<td></td>
+<td></td>
+<td></td>
+<td>as above</td>
+</tr>
+</tbody>
+</table>
+<p>The two <code>VALUE</code> lines of the differential and effect campaigns (<code>0 ** y</code> → <code>0</code> for <code>y ≤ 0</code>) are the decision D1 of #742, accepted by the
+owner; they are not reopened.</p>
+<hr>
+<h2 id="c-admissions-and-refusals">C. Admissions and refusals</h2>
+<h3 id="c1-the-conditions-and-what-they-protect-brief-d2-d3">C.1 The conditions and what they protect (brief D2, D3)</h3>
+<p>Refusal classes: <strong>Sec</strong> security / provenance (A-10, ETC R4), <strong>Eff</strong> effects, <strong>Num</strong> numeric contract, <strong>Res</strong> resources, <strong>Rule</strong>
+preserves a specialized rule, <strong>Hist</strong> historical, possibly obsolete, <strong>?</strong> justification not found.</p>
+<table>
+<thead>
+<tr>
+<th>Condition</th>
+<th>Where</th>
+<th>Protects</th>
+<th>Class</th>
+<th>Needed on the current engine</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type tests before any member read; extension nodes never read</td>
+<td>every admission</td>
+<td>ETC R4</td>
+<td>Sec</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Method provenance before name / declaring type / return type</td>
+<td><code>IsFactorableCall</code>, <code>IsMergeableFactor</code>, <code>HasFewExtractionNodes</code></td>
+<td>A-10</td>
+<td>Sec</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Ordinary operators only (<code>IsOrdinaryBinaryArithmetic</code>, <code>IsOrdinaryUnaryNegate</code>)</td>
+<td>all</td>
+<td>custom / lifted / impersonated operators are user code</td>
+<td>Sec, Eff</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Inert calls only (<code>ExpressionEffectAnalysis.IsInert</code>)</td>
+<td><code>IsFactorableCall</code>, <code>IsInertAtomicFactor</code></td>
+<td>moving or merging a call</td>
+<td>Eff</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Two constant operands refused</td>
+<td><code>IsFactorableChain</code>, suffix nodes</td>
+<td><code>-0.0 + -0.0</code> folds to <code>-0.0</code> on the levels</td>
+<td>Num</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Finite constants only (<code>IsFactorableConstant</code>)</td>
+<td>factor, exponent, argument</td>
+<td><code>NaN</code> policies, infinities</td>
+<td>Num</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>double</code> only for quotients, multiplicative chain</td>
+<td><code>IsFactorableQuotient</code>, multiplicative admission</td>
+<td>field division, integral truncation</td>
+<td>Num</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Divisor not a zero constant; linear quotients left to their family</td>
+<td><code>IsFactorableQuotient</code></td>
+<td>division by zero; the quotient families of §15, §16</td>
+<td>Num, Rule</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Shared revisits ≤ <code>max(16, distinct)</code></td>
+<td>chain and product walks</td>
+<td>DAG terms extracted once per path</td>
+<td>Res</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>64 plain product occurrences, then distinct-node walk</td>
+<td><code>IsFactorableProduct</code></td>
+<td>DAG products</td>
+<td>Res</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Leaf bound 1,024, inner bound 64, exponents ≤ 2^53</td>
+<td>multiplicative admission</td>
+<td>size and exactness</td>
+<td>Res, Num</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>FactorableFunctionNames</code> excludes <code>Log</code>, <code>Log10</code>, <code>Pow</code></td>
+<td><code>IsFactorableCall</code></td>
+<td><code>LogarithmSimplificationAddNumber</code> combines two logarithms; <code>Pow</code> is turned into a power node</td>
+<td>Rule</td>
+<td><strong>partly</strong>: <code>Pow</code> is handled since L-21 (<code>ConvertPowerCall</code> prepares once); the logarithm reason stands</td>
+</tr>
+<tr>
+<td>At most one call per product</td>
+<td><code>IsFactorableProduct</code></td>
+<td><code>AdditionOfCos2andSin2Number</code> reads powers of calls; a product <code>Sin * Sin</code> never becomes <code>Sin ** 2</code> on the levels</td>
+<td>Rule</td>
+<td><strong>to re-evaluate</strong>: since #741 the multiplicative group normalizes <code>Sin(x) * Sin(x)</code> and the pair rules are declarative (§C.3)</td>
+</tr>
+<tr>
+<td>Call arguments: parameters and finite constants only</td>
+<td><code>IsFactorableCall</code></td>
+<td>the argument would be prepared inside the term; probes compare it</td>
+<td>Rule, Res</td>
+<td><strong>to re-evaluate</strong>: it is the reason <code>Sin(y1 + y2)</code> keeps the p3call chains refused (R1)</td>
+</tr>
+<tr>
+<td><strong>A sum is never a factor</strong> (<code>IsFactorableFactor</code> returns <code>false</code> for <code>Add</code> / <code>Subtract</code>)</td>
+<td><code>IsFactorableFactor</code></td>
+<td>the proof of §13.5: a sub-sum only matches another sub-sum in the binary rules, so the global factoring applies every identity the levels apply</td>
+<td>Rule</td>
+<td><strong>yes, demonstrated by prototype S</strong> (§N.2): admitting sums naively loses factorings master does today</td>
+</tr>
+<tr>
+<td><code>IsMergeableMonomial</code>: Parameter, Product, Power, Function families only</td>
+<td><code>MergeIdenticalMonomials</code>, <code>FactoringAnalysis</code></td>
+<td>opaque terms (division, conversion, extension) keep the historical grouping</td>
+<td>Sec, Rule</td>
+<td>yes for opaque nodes; <strong>the linear quotient <code>1 / x</code> is a gap</strong> (R3)</td>
+</tr>
+<tr>
+<td>K: at most 16 atomic terms, atomic = parameter, constant, product / quotient of them (depth 3)</td>
+<td><code>HasFewCoefficientTerms</code>, <code>IsAtomicCoefficientTerm</code></td>
+<td>constant work per factoring on growing coefficients (p3grow) <strong>and</strong> diff#3627 (common factors searched in a coefficient holding sums)</td>
+<td>Res, Rule</td>
+<td>the size bound yes; <strong>the refusal of calls and nested sums is wider than diff#3627 requires</strong> (§N.1, §N.3)</td>
+</tr>
+<tr>
+<td>K constant calls (gen#402, R16)</td>
+<td>same walk</td>
+<td>constant calls ordered and merged without a factor search</td>
+<td>Rule</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>P3 extraction ≤ 32 nodes, depth 4, F3 pairs refused</td>
+<td><code>TryExtractCoefficientFactor</code></td>
+<td>p3grow comparer growth; F3 merge order</td>
+<td>Res, Rule</td>
+<td>yes while the binary path factors coefficients</td>
+</tr>
+<tr>
+<td>User code reachable → historical results</td>
+<td>P1, P3, DUAL, OCE-I, K</td>
+<td>the public comparer's contract (#732)</td>
+<td>Eff</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table>
+<p>No refusal was found without a recorded justification (class <strong>?</strong> is empty). Two refusals are <strong>historical and candidates for
+re-evaluation</strong> (class <strong>Hist</strong>): the single call per product and the parameter-only call arguments, both older than the declarative
+pair rules of #741; neither is proposed for removal without the proof of §H.</p>
+<h3 id="c2-raw-against-prepared-brief-d4">C.2 Raw against prepared (brief D4)</h3>
+<p>The admission decides on the raw tree; the treatment reads the prepared terms. #741 and #742 showed the safe pattern: admit a raw leaf
+only when its preparation is proved to stay in the domain (inert call, inert raw power), prepare it <strong>once</strong>
+(<code>TransformCoreWithPreparedOperands</code>, <code>ConvertPowerCall</code>), never prepare a prepared factor again. R3 is the only observed divergence:
+<code>x ** k</code> with <code>k</code> a negative integer is admitted as a power factor and prepared into a linear quotient. Two equivalent fixes: refuse a
+negative integer exponent in <code>IsFactorableFactor</code> (the next family then treats <code>1/x + 1/x</code> in the same call), or let
+<code>MergeIdenticalMonomials</code> merge identical linear quotients (<code>1 / x</code> is a monomial of factor <code>x ** -1</code>). The first is a one-line admission
+change with no new form; the second changes forms the quotient families already give. Recommended: the first.</p>
+<p>A raw chain refused only because one term holds a sum factor could be analyzed globally <strong>after</strong> preparation without losing the
+historical rules only if the global factoring recognizes sub-sums as composite factors (§D.5): otherwise the binary rules that match
+<code>(x + y)</code> against <code>a * (x + y)</code> are lost (prototype S).</p>
+<h3 id="c3-specialized-additive-rules-brief-d5">C.3 Specialized additive rules (brief D5)</h3>
+<p>The dispatch plan of the additive group holds two rules that explain the call restrictions: <code>LogarithmSimplificationAddNumber</code> (two
+logarithms) and <code>AdditionOfCos2andSin2Number</code> (two powers of calls). They are the additive counterpart of the multiplicative pair rules of
+#741, which are now preselected declaratively (<code>FlattenPairRules</code>: selective, generic, unselectable; <code>IsComplete</code> lets a group admit raw
+calls). The same classification can be applied to the additive group: if its pair rules are all selective, a factorable chain may admit
+any inert call (logarithms and powers of calls included) and run the preselected additive pair rules on the atoms of the term table, as
+<code>ApplyPairRules</code> does for products. This needs <strong>no new engine infrastructure</strong>: <code>FlattenPairRules</code> is generic over the group; only the
+additive simplifier's consumer is missing. It is part of the FACTORING-COMPLETENESS mission, not a mission of its own.</p>
+<hr>
+<h2 id="d-global-factoring">D. Global factoring</h2>
+<h3 id="d1-the-main-example-2--sinx--2--1--sinx-brief-e1-e2">D.1 The main example <code>2 * Sin(x) + 2 * (1 + Sin(x))</code> (brief E1, E2)</h3>
+<p>Trace on <code>2cdb1a70</code> (<code>trace &quot;2 * sin(x) + 2 * (1 + sin(x))&quot;</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Observation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Admission of the root</td>
+<td>refused: <code>2 * (1 + Sin(x))</code> holds a sum factor, <code>IsFactorableFactor</code> returns <code>false</code> for <code>Add</code></td>
+</tr>
+<tr>
+<td>Operands</td>
+<td>each prepared alone (<code>FlattenMultiplicativeChain</code> on <code>2 * Sin(x)</code> and <code>2 * (1 + Sin(x))</code>, <code>FlattenAdditiveChain</code> on <code>1 + Sin(x)</code>)</td>
+</tr>
+<tr>
+<td>Rule of the level</td>
+<td><code>AdditionOfEqualsElements</code> recognizes the coefficient <code>2</code> and builds <code>2 * (Sin(x) + (1 + Sin(x)))</code></td>
+</tr>
+<tr>
+<td><code>BuildFactoredProduct</code></td>
+<td>no constant fold, no P3 extraction (no product coefficient), then K</td>
+</tr>
+<tr>
+<td>K (<code>CanonicalizeFactoredCoefficient</code>)</td>
+<td><code>added</code> is true (a sum, no negation, fewer than two constants); <code>HasFewCoefficientTerms</code> meets <code>Sin(x)</code>, which is neither atomic nor a constant call: <strong>refused</strong>, the historical node is kept</td>
+</tr>
+<tr>
+<td><code>FactorCommonFactors</code></td>
+<td>never reached for the root (refused chain); <code>FinishRefusedChain</code> sees a product, not a sum, and returns it</td>
+</tr>
+<tr>
+<td>First call</td>
+<td><code>2 * (Sin(x) + (1 + Sin(x)))</code></td>
+</tr>
+<tr>
+<td>Second call</td>
+<td>the coefficient is now an admitted factorable chain: merged into <code>1 + 2 * Sin(x)</code>: <code>2 * (1 + (2 * Sin(x)))</code></td>
+</tr>
+</tbody>
+</table>
+<p>The variants (brief E3), first call / number of calls:</p>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th><code>2cdb1a70</code></th>
+<th style="text-align: right;">Calls</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>2 * x + 2 * (1 + x)</code></td>
+<td><code>2 * (1 + (2 * x))</code></td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td><code>2 * Sin(x) + 2 * (1 + Sin(x))</code></td>
+<td><code>2 * (Sin(x) + (1 + Sin(x)))</code> → <code>2 * (1 + (2 * Sin(x)))</code></td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr>
+<td><code>2 * Cos(x) + 2 * (1 + Cos(x))</code></td>
+<td>same shape as <code>Sin</code></td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr>
+<td><code>a * x + a * (1 + x)</code></td>
+<td><code>a * (1 + (2 * x))</code></td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td><code>a * Sin(x) + a * (1 + Sin(x))</code></td>
+<td><code>a * (Sin(x) + (1 + Sin(x)))</code></td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr>
+<td><code>2 * (x + y) + 2 * (x + z)</code></td>
+<td><code>2 * (y + (z + (2 * x)))</code></td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td><code>2 * Sin(x) - 2 * (1 + Sin(x))</code></td>
+<td><code>-2</code></td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td><code>2 * (1 + Sin(x)) - 2 * Sin(x)</code></td>
+<td><code>2</code></td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td><code>2 * (1 + Sin(x)) + 2 * Sin(x)</code>, <code>(2 * (1 + Sin(x))) + (Sin(x) * 2)</code>, <code>2 * (Sin(x) + 1) + 2 * Sin(x)</code>, <code>Sin(x) * 2 + (1 + Sin(x)) * 2</code></td>
+<td>not finished</td>
+<td style="text-align: right;">2 each</td>
+</tr>
+<tr>
+<td><code>2 * Sin(x) + (2 + 2 * Sin(x))</code></td>
+<td><code>2 + (4 * Sin(x))</code></td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td><code>3 * Sin(x) + 3 * (y + Sin(x))</code></td>
+<td>not finished</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr>
+<td><code>2 * Sin(x) + (2 * (1 + Sin(x)) + 5)</code></td>
+<td>not finished</td>
+<td style="text-align: right;">2</td>
+</tr>
+</tbody>
+</table>
+<p>The hypotheses of E2, separately:</p>
+<table>
+<thead>
+<tr>
+<th>Hypothesis</th>
+<th>Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a sum used as a factor is refused</td>
+<td>true, but it only sends the chain to the levels; the levels <strong>do</strong> factor <code>2</code></td>
+</tr>
+<tr>
+<td>the binary rule runs before the global grouping</td>
+<td>true and harmless: it finds the right factor</td>
+</tr>
+<tr>
+<td>the treatment of the coefficients is limited</td>
+<td><strong>the cause</strong>: K refuses the call <code>Sin(x)</code> as a coefficient term</td>
+</tr>
+<tr>
+<td>a residue is badly represented</td>
+<td>no</td>
+</tr>
+<tr>
+<td>no reintegration</td>
+<td>no: the coefficient is the whole residue; it is only left unfinished</td>
+</tr>
+<tr>
+<td>restriction on calls</td>
+<td>yes, but in K (<code>IsAtomicCoefficientTerm</code>), not in <code>IsFactorableCall</code></td>
+</tr>
+</tbody>
+</table>
+<p>The subtraction variants converge in one call because K is not asked for a coefficient holding a subtraction (<code>added</code> is false): the
+coefficient is canonicalized whatever its terms. The asymmetry between <code>+</code> and <code>-</code> is itself a sign that the call refusal of K is not a
+requirement of the factoring.</p>
+<p><strong>Conclusion.</strong> The smallest common cause is the domain of K, not the admission and not the factoring algorithm. Prototype K (§N.1)
+admits in K the inert calls <code>IsFactorableCall</code> already admits, with the coefficient only ordered and merged (no common-factor search, the
+search diff#3627 forbids): every call variant converges in one call, and the reference campaign shows no new multi-pass case and identical
+differential, effect, convergence and termination summaries.</p>
+<h3 id="d2-the-factor-table-today-brief-f1-f2">D.2 The factor table today (brief F1, F2)</h3>
+<p>For a sum <code>T1 + … + Tn</code> the engine already holds, per term, in <code>FactoringAnalysis</code> and <code>AnalyzedAdditiveTerm</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Conceptual column (brief F1)</th>
+<th>Held today</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>identity of the term</td>
+<td>the prepared node, source index, structural hash</td>
+<td><code>AnalyzedAdditiveTerm</code></td>
+</tr>
+<tr>
+<td>numeric type</td>
+<td>the chain's type</td>
+<td>analysis</td>
+</tr>
+<tr>
+<td>coefficient</td>
+<td>one constant of the type, or implicit 1</td>
+<td><code>Coefficient</code></td>
+</tr>
+<tr>
+<td>sign / additive orientation</td>
+<td><code>IsNegative</code>; coefficient magnitude in the candidate index</td>
+<td>monomial, candidate</td>
+</tr>
+<tr>
+<td>direct factors</td>
+<td><code>Factors</code> (products crossed, quotients expanded by R7)</td>
+<td><code>FactoringAnalysis</code></td>
+</tr>
+<tr>
+<td>inverse factors</td>
+<td>only through R7 quotient expansion (orientation), never as negative multiplicities</td>
+<td><code>ExpandQuotientFactors</code></td>
+</tr>
+<tr>
+<td>multiplicities</td>
+<td><strong>parameters only</strong> (<code>Bases</code>, exact, capped at 2^53)</td>
+<td><code>FactoringAnalysis</code></td>
+</tr>
+<tr>
+<td>composite factors kept</td>
+<td>yes, as opaque factors compared structurally (a sum, a call of a sum, a composite power)</td>
+<td><code>Factors</code></td>
+</tr>
+<tr>
+<td>useful provenance</td>
+<td>none beyond the node (no source position of a factor)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>effects</td>
+<td>implied by the admission (every term inert)</td>
+<td>admission</td>
+</tr>
+</tbody>
+</table>
+<p>It is a sparse inverted index rebuilt per round: <code>FindBestCandidate</code> maps each key (a factor, or the base of an indexed power) and each
+coefficient magnitude to the terms that hold it. No dense matrix is needed.</p>
+<p>Reference example <code>6*a**2*b + 9*a*b**2 + 3*a*c</code> (<code>2cdb1a70</code>): <code>a * ((3 * c) + (b * ((6 * a) + (9 * b))))</code> in one call. The table of
+the brief is exactly what the analysis builds (<code>a</code> with multiplicities 2, 1, 1, <code>b</code> with 1, 2, 0, <code>c</code> with 0, 0, 1); the factor <code>a</code>
+(three holders) wins, then <code>b</code> among the residues. The numeric common factor <strong>3</strong> is never extracted: the result is correct and stable
+but less factored than <code>3 * a * (c + b * (2 * a + 3 * b))</code>.</p>
+<h3 id="d3-numeric-coefficients-brief-f3">D.3 Numeric coefficients (brief F3)</h3>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th><code>2cdb1a70</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>6 * x + 9 * y</code></td>
+<td>unchanged</td>
+</tr>
+<tr>
+<td><code>12 * x + 18 * y + 30 * z</code></td>
+<td>unchanged</td>
+</tr>
+<tr>
+<td><code>0.5 * x + 1.5 * y</code></td>
+<td>unchanged</td>
+</tr>
+<tr>
+<td><code>-6 * x + 9 * y</code></td>
+<td>unchanged</td>
+</tr>
+<tr>
+<td><code>2 * x - 2 * y</code></td>
+<td><code>2 * ((0 - y) + x)</code> (magnitude index)</td>
+</tr>
+<tr>
+<td><code>6 * x + 6 * y + 4 * z</code></td>
+<td><code>(4 * z) + (6 * (x + y))</code></td>
+</tr>
+<tr>
+<td><code>3 * a * c + 3 * b * c + 3 * a * d</code></td>
+<td><code>3 * ((b * c) + (a * (c + d)))</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>FindBestCandidate</code> indexes coefficients by <strong>equal magnitude</strong>; it never computes a greatest common divisor. Exact domain in which a GCD
+may be extracted:</p>
+<table>
+<thead>
+<tr>
+<th>Coefficients</th>
+<th>GCD extraction</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>int</code>, <code>long</code>, <code>uint</code>, <code>ulong</code></td>
+<td><strong>no</strong>, as for any reordering of integral sums with overflow: <code>3 * (2x + 3y)</code> and <code>6x + 9y</code> agree modulo 2^n, so the value is the same in unchecked arithmetic; but division is truncated, so the residues <code>6/3</code> must be exact (they are, by definition of the GCD). Allowed in principle, but the integral chains are not factorable chains today (only <code>double</code> quotients; integral sums are linear or levels)</td>
+<td>owner decision</td>
+</tr>
+<tr>
+<td><code>double</code> / <code>float</code> holding integers of magnitude ≤ 2^53 (2^24)</td>
+<td><strong>yes, exactly</strong>: the GCD of the integer values is computed on <code>long</code> (or <code>BigInteger</code>), the residues <code>c / g</code> are exact integers, <code>g * (c / g)</code> is exactly <code>c</code>; the only change is the reassociation of the sum, the latitude S3 already grants to the global factoring</td>
+<td>owner decision (canonical form)</td>
+</tr>
+<tr>
+<td><code>double</code> exactly representable rationals (dyadic: <code>0.5</code>, <code>1.5</code>)</td>
+<td>possible on the dyadic scale (<code>0.5 * (x + 3 * y)</code>) but it introduces a non-integer factor; not recommended initially</td>
+<td></td>
+</tr>
+<tr>
+<td>arbitrary floating values</td>
+<td><strong>no</strong>: divisibility cannot be proved</td>
+<td></td>
+</tr>
+<tr>
+<td>non-finite</td>
+<td>never (already refused)</td>
+<td></td>
+</tr>
+<tr>
+<td><code>decimal</code></td>
+<td>never (decimal chains are not canonicalized)</td>
+<td></td>
+</tr>
+<tr>
+<td>symbolic coefficients</td>
+<td>handled as factors (already)</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>The choice between <code>6 * (x + y) + 4 * z</code> and <code>2 * (3 * x + 3 * y + 2 * z)</code> is a canonical-form decision (§J, D-3); a GCD over <strong>all</strong> the
+terms changes the result of many existing cases and must be measured by the reference campaign before any decision.</p>
+<h3 id="d4-symbolic-factors-brief-f4">D.4 Symbolic factors (brief F4)</h3>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th><code>2cdb1a70</code></th>
+<th>Supported</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>a * b + a * c</code></td>
+<td><code>a * (b + c)</code></td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>a ** 2 * b + a * b ** 2</code></td>
+<td><code>b * (a * (a + b))</code></td>
+<td>yes (multiplicities)</td>
+</tr>
+<tr>
+<td><code>Sin(x) * a + Sin(x) * b</code></td>
+<td><code>(a + b) * Sin(x)</code></td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>(a + b) * c + (a + b) * d</code></td>
+<td><code>(c + d) * (a + b)</code></td>
+<td>yes, <strong>by the binary rule</strong> (the chain is refused: sum factors)</td>
+</tr>
+<tr>
+<td><code>(a / b) * c + (a / b) * d</code></td>
+<td><code>(a * (c + d)) / b</code></td>
+<td>yes (R7, #740)</td>
+</tr>
+<tr>
+<td><code>(a / b) ** 2 + (a / b)</code></td>
+<td><code>(a / b) + ((a ** 2) / (b ** 2))</code></td>
+<td><strong>no</strong> (L-14 residual: the power of a quotient is distributed, then the two terms share no key)</td>
+</tr>
+<tr>
+<td><code>a * b * x + a * b * y + a * b * z</code></td>
+<td><code>a * (b * (x + (y + z)))</code></td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>Sin(x) ** 2 - 3 * Sin(x) + 2</code></td>
+<td>unchanged</td>
+<td><strong>no</strong>: the chain is refused (a power of a call is not a factorable factor) and the levels find no common factor (<code>Sin(x) ** 2</code> and <code>Sin(x)</code> share no factor structurally)</td>
+</tr>
+<tr>
+<td><code>(a + b) ** 2 - 3 * (a + b) + 2</code></td>
+<td>unchanged</td>
+<td><strong>no</strong>: same, with a composite base</td>
+</tr>
+</tbody>
+</table>
+<p>Limitations found: (1) multiplicities exist for parameters only, (2) a power of an atom (call, sum) is one opaque factor, (3) the chains
+holding them are refused and the binary rules cannot relate <code>u ** 2</code> and <code>u</code>.</p>
+<h3 id="d5-composite-factors-and-sums-that-are-factors-brief-h">D.5 Composite factors and sums that are factors (brief H)</h3>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th><code>2cdb1a70</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>(x + y) + a * (x + y)</code> (sub-sum grouped in the source)</td>
+<td><code>(1 + a) * (x + y)</code> (binary rule)</td>
+</tr>
+<tr>
+<td><code>x + (y + a * (x + y))</code></td>
+<td><strong>unchanged</strong></td>
+</tr>
+<tr>
+<td><code>y + a * (x + y) + x</code></td>
+<td><strong>unchanged</strong></td>
+</tr>
+<tr>
+<td><code>a * (x + y) + x + y</code></td>
+<td><strong>unchanged</strong></td>
+</tr>
+<tr>
+<td><code>x + y - a * (x + y)</code></td>
+<td><code>(1 + (0 - a)) * (x + y)</code></td>
+</tr>
+<tr>
+<td><code>(x + y) * a - (x + y)</code></td>
+<td><code>(0 - x) + ((0 - y) + (a * (x + y)))</code> (<strong>not factored</strong>: <code>SubstractionWithAddition</code> distributes the subtracted sum before <code>SubstractionOfEqualsElements</code> is tried; the <code>+</code> form is factored)</td>
+</tr>
+<tr>
+<td><code>2 * x + 2 * y + a * (x + y)</code></td>
+<td><code>(2 + a) * (x + y)</code></td>
+</tr>
+<tr>
+<td><code>a * x + a * y + x + y</code></td>
+<td><code>x + (y + (a * (x + y)))</code> (the reintegration of §G.6 finds no factor)</td>
+</tr>
+<tr>
+<td><code>x * y + x + y + 1</code></td>
+<td><code>1 + (y + (x * (1 + y)))</code></td>
+</tr>
+<tr>
+<td><code>a * x + b * x + a * y + b * y + a + b</code></td>
+<td><code>(1 + (x + y)) * (a + b)</code></td>
+</tr>
+<tr>
+<td><code>(a * b) ** x * Sin(z) * (a * b)</code> (L-16c)</td>
+<td><code>a * (b * (((a * b) ** x) * Sin(z)))</code></td>
+</tr>
+<tr>
+<td><code>(a * b) * (a * b) ** x</code></td>
+<td><code>(a * b) ** (1 + x)</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Common cause (brief H3).</strong> In both the additive and the multiplicative case, a composite group (a sum <code>x + y</code>, a product <code>a * b</code>) is
+recognized <strong>only when it is a node of the source</strong>: the binary rules compare two prepared operands, so <code>(x + y)</code> as an operand meets
+<code>a * (x + y)</code>, while the flattened terms <code>x</code>, <code>y</code> never form the group again. Flatten extracts the terms and forgets the grouping; the
+sub-flatten cache keeps extractions by node identity, not the identity of a group inside a normalized form. So the result <strong>depends on the
+association of the source</strong> (H1 is a canonical-form defect as well as a factoring limit), and it is the same responsibility as L-16c:
+<em>recognizing, inside a normalized chain, a group equal to a composite factor present elsewhere</em>.</p>
+<p><strong>Directed search (brief H4).</strong> No exhaustive search of sub-sums is needed: the candidates are the composite factors <strong>already present</strong>
+in the terms (the sum factors of the factor table). For each such sum <code>S = s1 + … + sk</code> held by some term, look up its terms in the index of
+the other terms of the chain (by structural hash, confirmed), with one common coefficient ratio; when all <code>k</code> are present, replace them by
+<code>c * S</code> and let the ordinary factoring merge it with the holder. Cost: <code>O(k)</code> lookups per composite factor, at most the number of composite
+factors of the chain, bounded like the other indexes. The multiplicative counterpart (L-16c) is the same lookup over the atoms of a
+<code>MultiplicativeNormalForm</code>. Effects: the terms are inert (admission), and the recognition only regroups terms that are evaluated anyway; a
+term pinned by <code>SplitPinnedTerms</code> never takes part (H5).</p>
+<h3 id="d6-multiplicities-brief-f5">D.6 Multiplicities (brief F5)</h3>
+<p>The exact integer multiplicities and the 2^53 caps of R13 (<code>FactoringAnalysis</code>) and of #742 (<code>MergeEqualBasePowers</code>, B14, the BigInteger
+oracles) apply to parameters. Extending them to inert atomic bases (calls, composite atoms of the normal form) needs only the base equality
+the normal form already uses (<code>GroupEquals</code>, charged as B7 charges it) and the same capping; powers are never expanded into occurrences.
+Fractional and symbolic powers stay outside (no identity <code>x**a * x**b</code> across the fraction bar, as decided in #742).</p>
+<hr>
+<h2 id="e-canonicalization-and-selection-of-the-factors">E. Canonicalization and selection of the factors</h2>
+<h3 id="e1-the-current-strategy-brief-g1">E.1 The current strategy (brief G1)</h3>
+<p><code>Better</code> orders the candidates by (1) number of holders, (2) symbolic before numeric, (3) canonical key. Observed (<code>2cdb1a70</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Result</th>
+<th>Assessment</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>a * x + a * y + b * x</code></td>
+<td><code>(b * x) + (a * (x + y))</code></td>
+<td>tie <code>a</code> / <code>x</code> broken by the key; optimal size either way</td>
+</tr>
+<tr>
+<td><code>x * y + x * z + y * z</code></td>
+<td><code>(y * z) + (x * (y + z))</code></td>
+<td>fine</td>
+</tr>
+<tr>
+<td><code>2 * a + 2 * b + a * c</code></td>
+<td><code>(2 * b) + (a * (2 + c))</code></td>
+<td>symbolic preferred; <code>2 * (a + b) + a * c</code> has the same size</td>
+</tr>
+<tr>
+<td><code>a * b * c + a * b * d + a * e</code></td>
+<td><code>a * (e + (b * (c + d)))</code></td>
+<td>optimal</td>
+</tr>
+<tr>
+<td><code>x ** 2 * y + x ** 2 * z + x * w</code></td>
+<td><code>x * (w + (x * (y + z)))</code></td>
+<td>optimal</td>
+</tr>
+<tr>
+<td><code>6 * a ** 2 * b + 9 * a * b ** 2 + 3 * a * c</code></td>
+<td><code>a * ((3 * c) + (b * ((6 * a) + (9 * b))))</code></td>
+<td><strong>less complete</strong>: the GCD 3 of all the holders is missed (§D.3)</td>
+</tr>
+<tr>
+<td>polynomials in one variable</td>
+<td>Horner nesting (<code>x * (12 + (x * (-18 + (6 * x))))</code>)</td>
+<td>correct, but it <strong>destroys the polynomial shape</strong> that a recognizer would need (§G)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="e2-overlapping-groups-brief-g2">E.2 Overlapping groups (brief G2)</h3>
+<p><code>a * b + a * c + d * b + d * c</code> gives <code>(b + c) * (a + d)</code> in one call, and so do its permutations (<code>d * c + a * b + d * b + a * c</code> gives
+<code>(c + b) * (d + a)</code>: the same factoring, the order of free parameters inside the sums following the source, L-3). The mechanism already
+works: after <code>a</code> is factored, the holder <code>a * (b + c)</code> is reanalyzed and shares <code>(b + c)</code> with <code>d * (b + c)</code> once <code>d</code> is factored. <strong>No
+limitation found</strong> for groups whose overlap appears as a composite factor; the limitation is §D.5 (a group spread over flattened terms).</p>
+<h3 id="e3-classification-before-canonical-order-brief-g3">E.3 Classification before canonical order (brief G3)</h3>
+<p>The selection is already independent of adjacency: the index covers every term of the chain. The only order dependence observed is the L-3
+tie of free parameters (canonical keys do not tell them apart), which decides between equal candidates and the order of the residues; with
+bound parameters every tested permutation gives one form. The canonical order must keep serving the output; the classification of
+candidates should keep using the index (counts, multiplicities), never the order of the terms. No change is proposed to the comparer or to
+the S4 order.</p>
+<h3 id="e4-choosing-the-best-group-brief-g4-g5">E.4 Choosing the best group (brief G4, G5)</h3>
+<p>Measured, not scored:</p>
+<ul>
+<li><em>number of holders</em> — already the first criterion; it gives the complete factorings of E.1;</li>
+<li><em>common multiplicity</em> — already used (<code>MinExponent</code>), it gives <code>x ** 2 * (…)</code>;</li>
+<li><em>GCD of the coefficients of the holders</em> — missing (D-3);</li>
+<li><em>intersection of factors</em> (<code>a * b</code> at once for <code>a*b*x + a*b*y + a*b*z</code>) — the current result <code>a * (b * (x + (y + z)))</code> is the same
+expression as the intersection would give (the canonical product is right-associated), at the cost of one more round and one more
+reanalysis of a monomial. <strong>Negligible, no functional interest</strong>: not proposed (brief G5);</li>
+<li><em>operations removed, residue potential</em> — no case of this audit is improved by them beyond what the holder count gives; not proposed.</li>
+</ul>
+<h3 id="e5-reintegration-brief-g6">E.5 Reintegration (brief G6)</h3>
+<p><code>FactorCommonFactors</code> replaces the holders by one monomial built with <code>FactoringMonomial.Create</code> and keeps every other monomial: a targeted
+reintegration with an explicit progression (each round removes at least one term). It suffices for factors present in the terms
+(overlapping groups work, §E.2); it cannot see a group of flattened terms equal to a composite factor (<code>a * x + a * y + x + y</code>). The fix is
+the directed search of §D.5, invoked on the new monomial's composite factors, not a fixed-point loop.</p>
+<hr>
+<h2 id="f-sign-qc-re-evaluated">F. SIGN-QC re-evaluated</h2>
+<h3 id="f1-history-brief-j1">F.1 History (brief J1)</h3>
+<table>
+<thead>
+<tr>
+<th>Mission</th>
+<th>Goal</th>
+<th>Outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DUAL (#732)</td>
+<td>one sign convention for subtracted terms and coefficients</td>
+<td>merged; user-code guard kept</td>
+</tr>
+<tr>
+<td>SIGN-C (#735, audit)</td>
+<td>lone negated products (C1, C2)</td>
+<td>not integrated; prerequisites P1–P4</td>
+</tr>
+<tr>
+<td>SIGN-P1 (#736)</td>
+<td>opposite coefficients in a binary sum</td>
+<td>merged</td>
+</tr>
+<tr>
+<td>SIGN-P3 (#737)</td>
+<td>factored coefficients finished in one call</td>
+<td>merged (P3 extraction)</td>
+</tr>
+<tr>
+<td>SIGN-QC (#738, audit)</td>
+<td>unified multiplicative sign convention: P2 quotient signs + C2-F negated products</td>
+<td>audit only; variants on <code>exp/qc-variants</code> (candidate <code>635aea52</code>); blocked by L-3q, Q-R1, <code>scfactneg</code>, effects#3102</td>
+</tr>
+<tr>
+<td>FLATTEN-MULT (#739)</td>
+<td>L-3 tie order, Q-R1 tail merge</td>
+<td>merged; QC replayed: converges, blocked by <code>scfactneg</code></td>
+</tr>
+<tr>
+<td>FLATTEN-MULT-GLOBAL, -SUBCACHE (#740)</td>
+<td>global multiplicative normal form</td>
+<td>merged; <code>scfactneg</code> identical with or without QC</td>
+</tr>
+<tr>
+<td>FLATTEN-MULT-GROUPS (#741), FLATTEN-POWER (#742)</td>
+<td>pair rules, powers</td>
+<td>merged; no sign goal</td>
+</tr>
+</tbody>
+</table>
+<p><code>exp/qc-variants</code> was inspected (README, scripts, candidate patch); it was <strong>not</strong> rebased nor merged, and it is not needed for the
+conclusions below (every goal is measured on master).</p>
+<h3 id="f2-the-goals-and-their-state-on-master-brief-j2-j3">F.2 The goals and their state on master (brief J2, J3)</h3>
+<p>Replayed with the reproducibility scripts of <code>exp/qc-variants</code> (<code>named-labels.txt</code>, <code>residue-labels.txt</code>) against the <code>2cdb1a70</code> harness:</p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>Master, first result</th>
+<th style="text-align: right;">Calls</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nested#80</code>, <code>nested#1485</code>, <code>nested#1670</code>, <code>nested#1888</code>, <code>nested#3002</code>, <code>nested#3713</code>, <code>p1extra</code> n = 2, <code>gen#187</code>, <code>gen#442</code>, <code>gen#821</code>, <code>gen#1499</code>, <code>gen#2814</code>, <code>gen#3759</code>, <code>gen#3891</code>, <code>nested#21</code>, <code>nested#1511</code>, <code>nested#2073</code>, <code>nested#2506</code>, <code>nested#2689</code>, <code>gen#3171</code></td>
+<td>converged</td>
+<td style="text-align: right;">1 each</td>
+</tr>
+<tr>
+<td><code>gen#3458</code></td>
+<td><code>-((2 * (y * z)) / -0.5)</code></td>
+<td style="text-align: right;">1 (sign residue, QC target)</td>
+</tr>
+<tr>
+<td><code>p3callsame</code> n = 8</td>
+<td>three calls</td>
+<td style="text-align: right;">3 (R1)</td>
+</tr>
+<tr>
+<td><code>gen#3666</code></td>
+<td>two calls</td>
+<td style="text-align: right;">2 (R1)</td>
+</tr>
+<tr>
+<td><code>(0 - x) + ((0 - y) + (z / w))</code> (L-3q)</td>
+<td>unchanged, fixed point</td>
+<td style="text-align: right;">1</td>
+</tr>
+</tbody>
+</table>
+<h3 id="f3-decision-table-brief-j8">F.3 Decision table (brief J8)</h3>
+<table>
+<thead>
+<tr>
+<th>Historical goal</th>
+<th>Master</th>
+<th>Still needed</th>
+<th>Proposed solution</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>no cycle on free ties (L-3, L-3q)</td>
+<td>0 cycle, free and bound</td>
+<td>no</td>
+<td><strong>Already fixed</strong> (FLATTEN-MULT)</td>
+</tr>
+<tr>
+<td>Q-R1 tail merge</td>
+<td>fixed in one call (bound residue documented)</td>
+<td>no</td>
+<td><strong>Already fixed</strong></td>
+</tr>
+<tr>
+<td>sign equivariance of additive placements</td>
+<td><code>signs</code> campaign: one form per placement for every bound set</td>
+<td>no</td>
+<td><strong>Fixed indirectly</strong> (DUAL, K/N/F, F3, P1, P3)</td>
+</tr>
+<tr>
+<td>no new multi-pass case from the sign work</td>
+<td>47 multi-pass, none from signs</td>
+<td>no</td>
+<td><strong>Fixed indirectly</strong></td>
+</tr>
+<tr>
+<td>lone negated product vs coefficient sign (L-11, C2-F): <code>-(4 * x)</code> vs <code>-4 * x</code></td>
+<td>two forms per value class remain</td>
+<td>yes, canonical only</td>
+<td><strong>Desirable improvement</strong> (CANONICAL-FORMS)</td>
+</tr>
+<tr>
+<td>quotient signs (P2): <code>x / -2</code>, <code>(z ** 2) / -4</code>, <code>-((2 * (y * z)) / -0.5)</code></td>
+<td>residues present, stable</td>
+<td>yes, canonical only</td>
+<td><strong>Desirable improvement</strong> (CANONICAL-FORMS)</td>
+</tr>
+<tr>
+<td><code>scfactneg</code> factoring</td>
+<td>kept on master; lost only under the QC variant</td>
+<td>no</td>
+<td><strong>Obsolete</strong> as a blocker</td>
+</tr>
+<tr>
+<td><code>scfactneg</code> cost</td>
+<td>quadratic on master (below)</td>
+<td>as optimization</td>
+<td>OPTIMIZATION-BACKLOG</td>
+</tr>
+<tr>
+<td>effects#3102</td>
+<td>master gives <code>… + (2 * z)</code>; QC gave <code>… + (0 - (-2 * z))</code>; values, calls, order, exceptions identical</td>
+<td>no</td>
+<td><strong>Obsolete</strong> (structural, no contract violated)</td>
+</tr>
+<tr>
+<td><code>nested#1888</code>, <code>gen#3759</code></td>
+<td>one call</td>
+<td>no</td>
+<td><strong>Already fixed</strong></td>
+</tr>
+</tbody>
+</table>
+<h3 id="f4-sign-representations-today-brief-j4">F.4 Sign representations today (brief J4)</h3>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Additive sign</th>
+<th>Negative coefficient</th>
+<th>Outer negation</th>
+<th>Sign in numerator</th>
+<th>Sign in denominator</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CanonicalizeAdditiveTerms</code></td>
+<td><code>IsNegative</code> per term, <code>0 - t</code> form</td>
+<td>magnitude grouping (DUAL)</td>
+<td><code>IsNegatedSum</code> → <code>BuildNegation</code> of the sum</td>
+<td>opaque</td>
+<td>opaque</td>
+</tr>
+<tr>
+<td><code>NormalizeSubtractedCoefficients</code></td>
+<td>moves a subtraction into the coefficient</td>
+<td>yes</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>OrientNegativeFactoredProducts</code>, <code>MergeOppositeFactorProducts</code> (N, F3)</td>
+<td>orientation of factored products</td>
+<td>yes</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>BuildOrientedNegation</code>, <code>BuildNegation</code>, <code>TryFoldNegation</code></td>
+<td>—</td>
+<td>folds a negation into a constant coefficient</td>
+<td>yes</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>NormalizeProductFactors</code>, <code>MultiplicativeNormalForm</code></td>
+<td>—</td>
+<td>folded into <code>DirectCoefficient</code></td>
+<td><code>Negated</code> flag</td>
+<td>folded</td>
+<td>folded (<code>InverseCoefficient</code> sign)</td>
+</tr>
+<tr>
+<td><code>RebuildMultiplicativeNormalForm</code></td>
+<td>—</td>
+<td>rebuilds <code>c * …</code> or <code>-(…)</code> by convention §37.7</td>
+<td>yes</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>The multiplicative normal form already treats <code>-(2 * x)</code>, <code>(-2) * x</code> and <code>2 * (-x)</code> as one analytical sign (<code>Negated</code> xor coefficient
+sign); the additive analysis treats <code>-2 * x</code> and <code>0 - 2 * x</code> as one (magnitude index). What differs is the <strong>reconstruction</strong>: a lone
+negated product rebuilt by <code>BuildNegation</code> keeps <code>-(…)</code>, a coefficient keeps its sign. The duplication is in the five places that decide the
+reconstruction, not in the analysis.</p>
+<h3 id="f5-analytical-sign-brief-j5">F.5 Analytical sign (brief J5)</h3>
+<p>Recognizing <code>-(2 * x)</code>, <code>(-2) * x</code> and <code>2 * (-x)</code> as the same monomial needs no tree rewrite: the term analysis can carry a sign bit
+computed from the term's negations and the coefficient's sign (the multiplicative form already computes it), and the factoring can compare
+magnitudes (it already does for coefficients). Prototype not needed: J3 shows that every sign form already <strong>factors</strong> alike on master
+(<code>2 * (0 - x) + -(2 * x)</code> gives <code>-(4 * x)</code>; <code>(-2) * x - 2 * (0 - x)</code> gives <code>0</code>); only the <strong>printed</strong> form differs. The open question is
+therefore only the reconstruction contract (where the sign of a lone product goes), which is D-4.</p>
+<h3 id="f6-scfactneg-brief-j6">F.6 <code>scfactneg</code> (brief J6)</h3>
+<p><code>measure scfactneg n --unlimited</code> on <code>2cdb1a70</code>:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">n</th>
+<th style="text-align: right;">visits</th>
+<th style="text-align: right;">rule applications</th>
+<th style="text-align: right;"><code>FlattenAdditiveChain</code> re-entries</th>
+<th style="text-align: right;">median ms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">111</td>
+<td style="text-align: right;">50</td>
+<td style="text-align: right;">54</td>
+<td style="text-align: right;">2.2</td>
+</tr>
+<tr>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">391</td>
+<td style="text-align: right;">130</td>
+<td style="text-align: right;">246</td>
+<td style="text-align: right;">6.4</td>
+</tr>
+<tr>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">1,335</td>
+<td style="text-align: right;">290</td>
+<td style="text-align: right;">1,014</td>
+<td style="text-align: right;">17.4</td>
+</tr>
+<tr>
+<td style="text-align: right;">32</td>
+<td style="text-align: right;">4,759</td>
+<td style="text-align: right;">610</td>
+<td style="text-align: right;">4,086</td>
+<td style="text-align: right;">39.1</td>
+</tr>
+<tr>
+<td style="text-align: right;">64</td>
+<td style="text-align: right;">17,751</td>
+<td style="text-align: right;">1,250</td>
+<td style="text-align: right;">16,374</td>
+<td style="text-align: right;">55.4</td>
+</tr>
+</tbody>
+</table>
+<p>The factoring is <strong>kept</strong> on master (<code>n = 4</code>: <code>(x0 / q) + (-2 * (x3 + (y3 + (x1 + (y1 + (x2 + y2))))))</code>, one call); the visits grow
+quadratically (re-entries of the additive chain ≈ 4n², the refused root offering each crossed node as a chain of its own). The QC variant
+lost the factoring at n = 64 and multiplied the visits by about 5.5 (97,906, quoted from §36.7). Functional loss: <strong>QC only</strong>. Cost:
+<strong>master</strong>, same nature as L-23 (additive comb whose root is refused), optimization backlog.</p>
+<h3 id="f7-effects3102-brief-j7">F.7 effects#3102 (brief J7)</h3>
+<p><code>replay effects 3102</code>: source <code>2 + ((x - Next()) - ((1E+300 - 1E+300) - ((z * 1) - (z / -1))))</code>, master
+<code>2 + (x + ((0 - Next()) + (2 * z)))</code>: values identical on every assignment, <code>Next()</code> called once, in the same order, no exception. The QC
+form <code>… + (0 - (-2 * z))</code> differed only structurally. No contract (S3, effects, exceptions, #732) is violated in either.</p>
+<h3 id="f8-conclusion-brief-j9">F.8 Conclusion (brief J9)</h3>
+<p><strong>SIGN-QC is abandoned as an independent mission.</strong> Its convergence goals are met by FLATTEN-MULT and the later missions; its blockers are
+fixed or obsolete; its two remaining goals (L-11 lone negated products, P2 quotient signs) are canonical-form goals of category C, which
+belong to the CANONICAL-FORMS axis and should be built on the factor table of §H (an analytical sign at analysis time, one reconstruction
+rule), not on the QC candidate, whose cost (<code>scfactneg</code>) and review points (§35.10) are tied to rewriting trees. <code>exp/qc-variants</code> stays
+archived as a record; it should not be rebased.</p>
+<hr>
+<h2 id="g-polynomial-factoring-study-no-contract-is-widened">G. Polynomial factoring (study; no contract is widened)</h2>
+<h3 id="g1-what-the-engine-does-today-brief-k3-to-k9">G.1 What the engine does today (brief K3 to K9)</h3>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th><code>2cdb1a70</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>6 * x ** 3 - 18 * x ** 2 + 12 * x</code></td>
+<td><code>x * (12 + (x * (-18 + (6 * x))))</code> (Horner; neither <code>6</code> nor <code>(x - 1)(x - 2)</code>)</td>
+</tr>
+<tr>
+<td><code>x ** 2 - y ** 2</code></td>
+<td><code>(0 - (y ** 2)) + (x ** 2)</code></td>
+</tr>
+<tr>
+<td><code>x ** 2 + 2 * x * y + y ** 2</code></td>
+<td><code>(x * (x + (2 * y))) + (y ** 2)</code></td>
+</tr>
+<tr>
+<td><code>x ** 2 - 2 * x * y + y ** 2</code></td>
+<td><code>(x * (x + (-2 * y))) + (y ** 2)</code></td>
+</tr>
+<tr>
+<td><code>x ** 3 - y ** 3</code>, <code>x ** 3 + y ** 3</code></td>
+<td>unchanged</td>
+</tr>
+<tr>
+<td><code>x ** 3 + 3 * x ** 2 * y + 3 * x * y ** 2 + y ** 3</code></td>
+<td><code>(x * ((3 * (y ** 2)) + (x * (x + (3 * y))))) + (y ** 3)</code></td>
+</tr>
+<tr>
+<td><code>(x - y) * (x + y)</code>, <code>(x + y) ** 2</code>, <code>(x - 1) * (x - 2)</code></td>
+<td>kept factored (no expansion rule)</td>
+</tr>
+<tr>
+<td><code>2 * x ** 2 - 6 * x + 4</code></td>
+<td><code>4 + (x * (-6 + (2 * x)))</code></td>
+</tr>
+<tr>
+<td><code>x ** 2 - 5 * x + 6</code>, <code>x ** 2 - 2 * x + 1</code></td>
+<td>Horner</td>
+</tr>
+<tr>
+<td><code>4 * x ** 2 - 1</code>, <code>x ** 2 - 2</code>, <code>x ** 2 + 1</code></td>
+<td>ordered only</td>
+</tr>
+<tr>
+<td><code>a * x ** 2 + b * x + c</code></td>
+<td><code>c + (x * (b + (a * x)))</code></td>
+</tr>
+<tr>
+<td><code>x ** 3 - 6 * x ** 2 + 11 * x - 6</code>, <code>x ** 3 - 3 * x + 2</code></td>
+<td>Horner</td>
+</tr>
+<tr>
+<td><code>x ** 3 - 1</code>, <code>x ** 3 + 8</code></td>
+<td>ordered only</td>
+</tr>
+<tr>
+<td><code>x ** 4 - 5 * x ** 2 + 4</code></td>
+<td><code>4 + ((-5 + (x ** 2)) * (x ** 2))</code> (Horner in <code>x ** 2</code>)</td>
+</tr>
+<tr>
+<td><code>x ** 6 - 9 * x ** 3 + 8</code>, <code>x ** 6 - 6 * x ** 4 + 11 * x ** 2 - 6</code></td>
+<td>Horner in <code>x ** 3</code>, <code>x ** 2</code></td>
+</tr>
+<tr>
+<td><code>Sin(x) ** 2 - 3 * Sin(x) + 2</code>, <code>(a + b) ** 2 - 3 * (a + b) + 2</code></td>
+<td>ordered only (refused chain, §D.4)</td>
+</tr>
+<tr>
+<td><code>a * x ** 2 + (a + b) * x + b</code></td>
+<td><code>b + ((x * (a + b)) + (a * (x ** 2)))</code></td>
+</tr>
+<tr>
+<td><code>a ** 2 * x ** 2 - b ** 2</code></td>
+<td><code>((a ** 2) * (x ** 2)) + (0 - (b ** 2))</code></td>
+</tr>
+</tbody>
+</table>
+<p>No identity of K4 is covered. The engine has <strong>no rule that expands</strong> a product of sums or a power of a sum (<code>(x - 1) * (x - 2)</code> and
+<code>(x + y) ** 2</code> are kept), so a factored polynomial is stable (brief K12); the risks of cycles come from the other direction: the global
+factoring itself rewrites an expanded polynomial into a Horner form before any recognizer could read it.</p>
+<h3 id="g2-detection-and-representation-brief-k1-k2-k8">G.2 Detection and representation (brief K1, K2, K8)</h3>
+<p>The factor table already gives, per term, the coefficient and the multiplicity of each parameter base. A univariate polynomial in <code>u</code> is a
+chain whose every term is <code>c_k * u ** k</code> with <code>c_k</code> free of <code>u</code>; its sparse representation <code>k → c_k</code> is a projection of the table (no new
+analysis), built only when one base appears in every non-constant term with distinct multiplicities. With atomic bases (§D.6) <code>u</code> may be a
+call or a composite atom (<code>Sin(x)</code>, <code>(a + b)</code>). Independence of a symbolic coefficient from <code>u</code> is proved structurally (the base does not
+occur in the coefficient's factors, compared by <code>GroupEquals</code>), never by a parameter name.</p>
+<p>Substitution (K8): the GCD <code>g</code> of the non-zero exponents gives <code>v = u ** g</code>; the polynomial in <code>v</code> is factored and <code>u ** g</code> restored. Exact
+integer exponents only (the multiplicities are exact <code>long</code> values ≤ 2^53).</p>
+<p>Ordering (K3): the polynomial recognizer must run <strong>before</strong> <code>FactorCommonFactors</code> picks a base (or on the table, not on the Horner
+result); the common factors (numeric GCD, minimal power <code>u ** m</code>) are extracted first and the remaining polynomial is tested.</p>
+<h3 id="g3-exactness-brief-k5-k6-l3-l4">G.3 Exactness (brief K5, K6, L3, L4)</h3>
+<ul>
+<li><strong>Rational roots (degree 2 and 3).</strong> With integer coefficients (doubles holding integers of magnitude ≤ 2^53, converted to <code>long</code> or
+<code>BigInteger</code>), the rational root theorem gives a finite candidate set <code>p / q</code> (divisors of <code>c_0</code> and <code>c_n</code>); each candidate is tested by
+exact evaluation in <code>BigInteger</code> rationals, and the quotient by <code>(q u - p)</code> is computed by exact synthetic division. Never a <code>double</code>
+root, never a tolerance.</li>
+<li><strong>Discriminant (degree 2).</strong> <code>b² - 4ac</code> in <code>BigInteger</code>; a perfect square gives rational roots, a non-square positive gives irrational
+real roots (<code>Sqrt</code>), negative gives complex ones. Only the rational case is factored initially; <code>Sqrt</code> introduces a new expression and
+rounding, complex roots a new domain: both are owner decisions (K13 levels 6, 7).</li>
+<li><strong>Symbolic coefficients.</strong> <code>a * x ** 2 + b * x + c</code> may change degree when <code>a = 0</code>; dividing by <code>a</code> or taking <code>Sqrt(b² - 4ac)</code> silently
+assumes <code>a ≠ 0</code> and a non-negative discriminant: never done without a conditional contract.</li>
+<li><strong>Floating evaluation.</strong> <code>(x - 1) * (x - 2)</code> and <code>x ** 2 - 3 * x + 2</code> differ in rounding near the roots (the factored form is more
+accurate), at <code>x = 1</code> the factored form gives <code>-0.0</code> where the expanded one gives <code>+0.0</code> (a <code>signedZero</code> difference), and overflow happens
+at different magnitudes (<code>x ** 2</code> overflows at <code>1.3e154</code>, <code>x - 1</code> does not). These are new differences of the S3 classes <code>rounding</code>,
+<code>signedZero</code> and <code>extreme</code>; S3 grants the reassociation latitude to factoring, but a polynomial factorization is a stronger rewrite than a
+reassociation and must be accepted explicitly (D-5).</li>
+<li><strong>Types.</strong> Initially <code>double</code> only (the factorable family is <code>double</code>-centric for quotients; integral division truncates; <code>decimal</code>
+throws on overflow; checked, lifted, custom operators are never admitted).</li>
+</ul>
+<h3 id="g4-degree-3-brief-k7">G.4 Degree 3 (brief K7)</h3>
+<p>Strategy: common factors, then the identities <code>u ** 3 ± v ** 3</code>, then the rational root test, exact division, and the degree-2 factoring of
+the quotient. Cardano's formulas are <strong>not</strong> proposed: they introduce cube roots of possibly complex values and nested radicals, they do not
+improve a symbolic simplifier's results on the cases that matter (rational roots), and they would add a numeric contract of their own.</p>
+<h3 id="g5-factoring-is-not-solving-brief-k11">G.5 Factoring is not solving (brief K11)</h3>
+<p>Solving <code>P(x) = 0</code> needs domains, multiplicities, complex roots and conditions on symbolic coefficients; it is a separate feature, outside
+<code>ExpressionSimplifier</code>. Nothing in this study adds an API.</p>
+<h3 id="g6-levels-for-the-owner-brief-k13">G.6 Levels for the owner (brief K13)</h3>
+<table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Scope</th>
+<th>Types</th>
+<th>Hypotheses</th>
+<th>Risks</th>
+<th>Depends on</th>
+<th>Tests</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 Common factors (numeric GCD + minimal powers)</td>
+<td>all factorable chains</td>
+<td><code>double</code> (integral values ≤ 2^53), possibly integral types</td>
+<td>exact integer GCD</td>
+<td>many changed outputs</td>
+<td>§H step 2</td>
+<td>campaign diff, BigInteger oracles</td>
+</tr>
+<tr>
+<td>2 Remarkable identities (<code>u² - v²</code>, <code>(u ± v)²</code>, <code>u³ ± v³</code>, cube of a sum)</td>
+<td>atoms and parameters</td>
+<td><code>double</code></td>
+<td>exact integer coefficients</td>
+<td>rounding, signed zero at roots</td>
+<td>level 1, atomic bases</td>
+<td>S3 matrix per identity</td>
+</tr>
+<tr>
+<td>3 Degree 2 exact (rational roots)</td>
+<td>univariate, integer coefficients</td>
+<td><code>double</code></td>
+<td>BigInteger discriminant</td>
+<td>as level 2</td>
+<td>level 1</td>
+<td>rational-root oracle</td>
+</tr>
+<tr>
+<td>4 Degree 3 exact</td>
+<td>univariate, integer coefficients</td>
+<td><code>double</code></td>
+<td>rational root + exact division</td>
+<td>as level 2</td>
+<td>level 3</td>
+<td>idem</td>
+</tr>
+<tr>
+<td>5 Substitution <code>u ** g</code></td>
+<td>as 3 and 4</td>
+<td><code>double</code></td>
+<td>exact exponents</td>
+<td>restoring <code>u ** g</code></td>
+<td>levels 3/4</td>
+<td>idem</td>
+</tr>
+<tr>
+<td>6 Symbolic conditional factoring</td>
+<td>symbolic coefficients</td>
+<td>—</td>
+<td>conditions (<code>a ≠ 0</code>)</td>
+<td>silent domain change</td>
+<td>a conditional contract</td>
+<td>—</td>
+</tr>
+<tr>
+<td>7 Equation solving</td>
+<td>separate feature</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>out of scope</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>Recommended: levels 1 and 2 with the FACTORING-COMPLETENESS mission's table; 3 to 5 as one optional POLYNOMIAL-FACTORING mission after an
+explicit acceptance of the numeric differences; 6 and 7 not now.</p>
+<hr>
+<h2 id="h-target-architecture">H. Target architecture</h2>
+<h3 id="h1-solutions-compared-brief-m1-m2">H.1 Solutions compared (brief M1, M2)</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>A — evolve the existing</th>
+<th>B — partial sharing</th>
+<th>C — new central structure</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kept</td>
+<td><code>AdditiveTermAnalysis</code>, <code>FactoringAnalysis</code>, <code>FactorCommonFactors</code>, <code>MultiplicativeNormalForm</code>, pair rules, caches</td>
+<td>the same</td>
+<td>the normal form; the rest rewritten</td>
+</tr>
+<tr>
+<td>Modified</td>
+<td><code>FactoringAnalysis</code> bases (parameters → inert atomic bases), K walk and domain, admission of sum factors with sub-sum recognition</td>
+<td>plus an immutable <em>term factor summary</em> produced by the multiplicative normalization of a prepared term and read by the additive analysis</td>
+<td>everything that reads factors</td>
+</tr>
+<tr>
+<td>Removable after proof</td>
+<td>P3 extraction, K's <code>CommonFactors</code> mode, parts of F3/P1 orientation, possibly M4 / mission B finishings</td>
+<td>same</td>
+<td>all binary factoring compensations</td>
+</tr>
+<tr>
+<td>Analyses avoided</td>
+<td>the second call's work (R1)</td>
+<td>one re-walk of the products of prepared terms</td>
+<td>all duplicated walks</td>
+</tr>
+<tr>
+<td>Contracts affected</td>
+<td>S3 latitude (same as C3c), #732 guard reused</td>
+<td>same</td>
+<td>every one, re-proved</td>
+</tr>
+<tr>
+<td>Migration risk</td>
+<td>low to medium, step by step, each step campaign-checked</td>
+<td>medium (lifetime and mutability of a shared summary vs rollback and budgets: the normal form is mutable and charged per analysis)</td>
+<td>high</td>
+</tr>
+<tr>
+<td>Declarative rules</td>
+<td>kept; additive pair rules use <code>FlattenPairRules</code></td>
+<td>kept</td>
+<td>to rebuild</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Recommended: A, with one element of B deferred.</strong> The structures needed exist; the gaps are domains (K, atomic bases, sum factors) and
+one missing recognition (composite groups). A shared mutable normal form is not justified: prepared terms are already in canonical product
+shape, so the shallow re-walk of <code>CollectMultiplicativeFactors</code> is cheap, and sharing would tie the additive rollback to the multiplicative
+budgets. The immutable summary of B becomes worthwhile only if measurements of step 2 show the re-walk matters.</p>
+<h3 id="h2-order-of-the-phases-brief-m3">H.2 Order of the phases (brief M3)</h3>
+<pre><code class="lang-text">Extraction (Flatten additive, admission of sum factors and atomic bases)
+  ↓
+Analysis of each prepared term (FactoringAnalysis: coefficient, sign bit, factors, multiplicities of parameters and atomic bases)
+  ↓
+Additive pair rules on the atoms (declarative preselection, Log, Sin² + Cos²)        ← must run before merging, as on the levels
+  ↓
+Merge of identical monomials (phase A, linear quotients included)
+  ↓
+Recognition of composite groups (directed, from the composite factors present)     ← new, bounded
+  ↓
+Polynomial recognition (optional mission; on the table, before any base is extracted)
+  ↓
+Extraction of common factors (phase B, numeric GCD if accepted)
+  ↓
+Targeted reintegration of the new monomial (existing; plus the directed search on its composite factors)
+  ↓
+Canonical reconstruction (existing; one sign reconstruction rule, CANONICAL-FORMS)
+</code></pre>
+<p>The order of the brief is kept, with two changes: the specialized pair rules come <strong>before</strong> the merge (they need the atoms, as the levels
+apply them to two operands before any factoring), and the composite-group recognition comes before the common-factor extraction (it creates
+the holders the extraction then merges).</p>
+<h3 id="h3-what-it-reduces-brief-m4-m5">H.3 What it reduces (brief M4, M5)</h3>
+<ul>
+<li>one admission family for coefficients and chains (the coefficient of a binary factoring is finished by the same canonicalization as a
+chain, within the same bounds), so K's special domain, its <code>CommonFactors</code> mode and the P3 extraction become redundant for the shapes the
+chain admission covers;</li>
+<li>one sign reconstruction rule instead of five orientation places (CANONICAL-FORMS);</li>
+<li>the second call of 25 of the 47 cases.</li>
+</ul>
+<p>No new compensating layer is proposed: every step replaces a compensation by a domain of the existing global path.</p>
+<hr>
+<h2 id="i-migration-plan">I. Migration plan</h2>
+<p>Three development missions and one optional mission; each is one pull request (or a short series), each is validated by the reference
+campaign (<code>stability</code>, <code>stabilitybind</code>, <code>s5</code>, <code>signs</code>, four policies) against the previous head, the families of §K and mutations of its
+own decisions.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Mission</th>
+<th>Axis</th>
+<th>Content</th>
+<th>References closed</th>
+<th>Depends on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><strong>CONVERGENCE</strong></td>
+<td>CORRECTNESS / FACTORING-COMPLETENESS</td>
+<td>R2 (<code>/ 1</code> of special-constant divisions, one finishing), R3 (refuse negative integer exponents in the factorable admission), K rewritten as one bounded walk (absorbs L-19) admitting inert calls and small non-atomic inert terms with an order-and-merge finishing (prototypes K and KM, §N), common-factor search kept to atomic terms (diff#3627), quotient numerators offered to the same finishing (gen#3666)</td>
+<td>47 → 39 with KM (§N.3), L-12 partly, L-17, L-19, E family</td>
+<td>none</td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>FACTORING-COMPLETENESS</strong></td>
+<td>FACTORING-COMPLETENESS</td>
+<td>atomic bases with multiplicities in <code>FactoringAnalysis</code>; sum factors admitted <strong>with</strong> the directed composite-group recognition (§D.5) and its multiplicative counterpart (L-16c); additive pair rules preselected by <code>FlattenPairRules</code> (relaxes the one-call and parameter-argument refusals); <code>(x + y) * a - (x + y)</code> parity; optional numeric GCD (D-3); then the proof-based removal of the compensations of §H.3</td>
+<td>L-12, L-14 residual, L-16c, H1, the p3 families needing common factors</td>
+<td>1</td>
+</tr>
+<tr>
+<td>3</td>
+<td><strong>CANONICAL-FORMS</strong></td>
+<td>CANONICAL-FORMS</td>
+<td>analytical sign in the term analysis, one reconstruction rule for lone negated products and quotient signs</td>
+<td>L-11, P2 (SIGN-QC goals)</td>
+<td>2 (table), D-4</td>
+</tr>
+<tr>
+<td>(4)</td>
+<td><strong>POLYNOMIAL-FACTORING</strong> (optional)</td>
+<td>POLYNOMIAL-FACTORING</td>
+<td>levels 1–2 can ride on mission 2; levels 3–5 here</td>
+<td>—</td>
+<td>2, D-5</td>
+</tr>
+</tbody>
+</table>
+<p><strong>OPTIMIZATION-BACKLOG</strong> (no mission planned): <code>scfactneg</code> quadratic re-entries, L-23, L-18 (by design), L-22 (needs an argument index per
+rule), the p3calldag unlimited case; L-19 if mission 1 does not absorb it.</p>
+<hr>
+<h2 id="j-decisions-of-the-owner">J. Decisions of the owner</h2>
+<p>Only the arbitrations the engine cannot make by itself:</p>
+<ul>
+<li><strong>D-1 (mission 1).</strong> Accept that the coefficient of a binary factoring holding calls or small nested sums is ordered and merged in the
+same call (the second call's result now in one call, §N), the common-factor search staying restricted to atomic terms. With small
+nested sums admitted (KM), one differential seed (diff#3627, <code>float</code>) moves from <code>same</code> to <code>extreme</code>: the result is the exact algebraic
+value and no longer overflows where the source does. Options: accept KM (39 multi-pass cases), keep calls only (K: 47 cases, E family
+fixed, no differential change), or keep today's K.</li>
+<li><strong>D-2 (mission 2).</strong> Make sums first-class factors of the global factoring, <strong>together with</strong> the directed composite-group recognition
+(prototype S shows that one without the other regresses). This changes the proof of §13.5 of <code>SimplifierFlatten.md</code>.</li>
+<li><strong>D-3.</strong> Numeric GCD of coefficients: none (today), over the holders of a symbolic candidate, or over the whole chain; domain: integer-valued
+<code>double</code> ≤ 2^53 only, or the integral types too.</li>
+<li><strong>D-4.</strong> Canonical place of the sign of a lone negated product and of a quotient (<code>-4 * x</code> or <code>-(4 * x)</code>; <code>-(x / 2)</code>, <code>-0.5 * x</code> or
+<code>x / -2</code>), on which CANONICAL-FORMS depends. SIGN-QC is not resumed.</li>
+<li><strong>D-5.</strong> Polynomial levels to open (G.6) and acceptance of their new <code>rounding</code> / <code>signedZero</code> / <code>extreme</code> differences.</li>
+<li><strong>D-6.</strong> Whether the global factoring of a univariate polynomial should keep producing Horner nests when no polynomial factoring applies
+(today's behaviour) or keep the expanded sum.</li>
+</ul>
+<hr>
+<h2 id="k-reproduction">K. Reproduction</h2>
+<p><strong>Environment:</strong> Windows PowerShell 5.1 (the campaign scripts are those of the earlier missions, outside the repository, under
+<code>E:\projets\gm</code> on the machine of the mission).</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Command / location</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reference campaigns</td>
+<td><code>gm\launch.ps1 -Root &lt;worktree of 2cdb1a70&gt; -Tag af-master -Steps 'stability,stabilitybind,s5,signs' -Nan -NoBuild</code> (build the harness first: the watchdog of <code>drive.ps1</code> reports an empty exit code under this shell)</td>
+</tr>
+<tr>
+<td>Comparison with #742</td>
+<td><code>python gm\compare.py gm\run-rv1 gm\run-af-master</code></td>
+</tr>
+<tr>
+<td>One case</td>
+<td><code>ExpressionSimplifierAudit.exe trace &quot;2 * sin(x) + 2 * (1 + sin(x))&quot;</code>, <code>… case &quot;family:p3call \| n=2&quot;</code></td>
+</tr>
+<tr>
+<td>SIGN-QC named cases</td>
+<td>the label files of <code>exp/qc-variants:tests/ExpressionSimplifierAudit/sign-qc/</code> with the <code>case</code> command (<code>--seeds 4000 --nested 4000</code>)</td>
+</tr>
+<tr>
+<td><code>scfactneg</code></td>
+<td><code>ExpressionSimplifierAudit.exe measure scfactneg &lt;n&gt; --unlimited</code></td>
+</tr>
+<tr>
+<td>Probe corpora of this audit</td>
+<td><code>E:\projets\af\cases*.txt</code>, results <code>probe-*.md</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>NaN</code> policies (<code>nanmath</code>, <code>nantrust</code>, <code>nanaggr</code>, <code>permissive</code>): see §N.4.</p>
+<hr>
+<h2 id="n-prototypes">N. Prototypes</h2>
+<p>All prototypes are local changes on branch <code>exp/af-prototypes</code> (worktree <code>E:\wt\af-proto</code>), switched on by the environment variable
+<code>AF_PROTO</code>, never part of this pull request.</p>
+<h3 id="n1-prototype-k--inert-calls-admitted-by-k">N.1 Prototype K — inert calls admitted by K</h3>
+<ul>
+<li><strong>Hypothesis.</strong> The main example needs two calls only because K refuses calls as coefficient terms.</li>
+<li><strong>Change.</strong> In <code>HasFewCoefficientTerms</code>, a term that is a call accepted by <code>IsFactorableCall</code> is admitted with the order-and-merge
+finishing (the gen#402 path: no common-factor search).</li>
+<li><strong>Results.</strong> Every call variant of §D.1 converges in one call (10 templates); the reference campaign: 47 not stable (the same 47), 0 new,
+0 cycle, free and bound; differential, effects, convergence and termination summaries identical to master.</li>
+<li><strong>Limits.</strong> None of the 47 corpus cases is reached: their coefficients hold calls of sums (<code>Sin(y1 + y2)</code>) or products of sums.</li>
+<li><strong>Conclusion.</strong> The E family is a pure K-domain limit; the fix is safe for that domain.</li>
+</ul>
+<h3 id="n2-prototype-s--sums-admitted-as-factors">N.2 Prototype S — sums admitted as factors</h3>
+<ul>
+<li><strong>Hypothesis.</strong> Admitting a sum factor in <code>IsFactorableFactor</code> lets the global factoring solve E and H at once.</li>
+<li><strong>Change.</strong> <code>IsFactorableFactor</code> accepts an ordinary <code>Add</code> / <code>Subtract</code> of factorable terms (no constant pair).</li>
+<li><strong>Results.</strong> Regressions on the probe corpus: <code>2 * x + 2 * (1 + x)</code> is no longer factored, <code>2 * Sin(x) - 2 * (1 + Sin(x))</code> no longer
+gives <code>-2</code>, <code>(x + y) + a * (x + y)</code> and <code>2 * x + 2 * y + a * (x + y)</code> lose their factoring (the binary rules that matched the sub-sum
+are no longer reached), while only one form improves.</li>
+<li><strong>Conclusion.</strong> The refusal of sums protects the binary rules (§13.5 holds); admitting sums requires the composite-group recognition of
+§D.5 in the same step (D-2).</li>
+</ul>
+<h3 id="n3-prototype-km--small-non-atomic-inert-terms-ordered-and-merged">N.3 Prototype KM — small non-atomic inert terms ordered and merged</h3>
+<ul>
+<li><p><strong>Hypothesis.</strong> Most of the 25 R1 cases only need the coefficient to be ordered and merged, not searched for common factors.</p>
+</li>
+<li><p><strong>Change.</strong> In <code>HasFewCoefficientTerms</code>, a term of at most 32 nodes of framework arithmetic and runtime calls
+(<code>HasFewExtractionNodes</code>) is admitted with the order-and-merge finishing (with K).</p>
+</li>
+<li><p><strong>Results.</strong> Reference campaign with <code>AF_PROTO=KM</code> against <code>2cdb1a70</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Campaign</th>
+<th style="text-align: right;">Master</th>
+<th style="text-align: right;">KM</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Not stable after one call, free / bound</td>
+<td style="text-align: right;">47 / 47</td>
+<td style="text-align: right;"><strong>39 / 39</strong>, 0 new, 0 cycle</td>
+</tr>
+<tr>
+<td>Removed</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;"><code>p3nomatch</code> n = 3, 4, 6, 8; <code>p3call</code> (2); <code>p3calldag</code> (1); <code>gen#2566</code></td>
+</tr>
+<tr>
+<td>Differential</td>
+<td style="text-align: right;"><code>float</code> 301 <code>same</code>, 220 <code>extreme</code></td>
+<td style="text-align: right;"><code>float</code> 300 <code>same</code>, 221 <code>extreme</code>: one seed changes, <strong>diff#3627</strong></td>
+</tr>
+<tr>
+<td>Effects, termination, S3, canon</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">identical</td>
+</tr>
+</tbody>
+</table>
+<p>diff#3627 (<code>float</code>): master <code>-1f + (y + ((y / -0f) + (z * ((z * (1f + (0f - x))) + (1f + (z * (-1f + x)))))))</code>, KM
+<code>-1f + (z + (y + (y / -0f)))</code>. The KM form is the exact algebraic value (<code>(z - x z) z + (1 - (z - x z)) z = z</code>), so the new difference
+is of the <code>extreme</code> class (the source overflows for large <code>z</code>, the simplified form does not), inside the latitude S3 grants to the
+global factoring, not a <code>VALUE</code> difference. It is exactly the case that made K refuse non-atomic terms: the merged coefficient is
+factored by the next canonicalization of the chain in the same call. Whether this <code>extreme</code> difference is acceptable is D-1.</p>
+</li>
+<li><p><strong>Limits.</strong> The remaining R1 cases (<code>p3call</code> n ≥ 3, <code>p3calldag</code>, <code>p3sum</code>, <code>p3shared</code>, <code>p3multi</code>, <code>p3wide</code>, <code>p3grow</code>, <code>p3nested</code>,
+<code>p3callsame</code>, <code>gen#3666</code>) need a <strong>common factor</strong> of the coefficient (<code>y</code>, the next <code>f_k</code>), which KM deliberately does not search;
+they belong to mission 2 (sum factors with composite-group recognition, so that the coefficient is factored by the chain's own global
+factoring rather than by K).</p>
+</li>
+<li><p><strong>Conclusion.</strong> Ordering and merging a small inert coefficient in the same call is safe for values and effects and removes 8 of the 25 R1 cases;
+it is the content of mission 1, subject to D-1 for the single xtreme difference.</p>
+</li>
+</ul>
+<h3 id="n4-nan-policies">N.4 <code>NaN</code> policies</h3>
+<p>The four other policies (<code>nanmath</code>, <code>nantrust</code>, <code>nanaggr</code>, <code>permissive</code>) were replayed on <code>2cdb1a70</code>: their stability summaries, free and
+bound, are identical to master's default policy (47 not stable, same distribution) and to the review run of #742. None of the three root
+causes depends on the <code>NaN</code> policy.</p>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/docs/expressions/GlobalFactoringAudit.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          All-purpose Utilities — Apache 2.0
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
