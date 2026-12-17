@@ -9742,7 +9742,19 @@ result asserted alongside.
 
 **Mutations** (`E:\projets\m1\mutations.ps1`, targeted Unit and Security classes):
 
-*(Run in progress; the table is added by the next commit of this pull request.)*
+Mutation campaign (clean runs: targeted Unit and Security classes of the factoring and of M1, `E:\projets\m1\mutations.ps1`): **21 of 30**
+detected. A first run collided with a second one on the same worktree and was discarded; the survivors of the first clean pass led to the
+follow-up cases of the convergence tests (separated quotients, a user division operator, an opaque node elsewhere in the operation, a deeper
+spine sub-sum, an effectful call, a composite term past the bound, a pinned common factor), which kill R3b, KMa, KMd and KMi.
+
+| Change | Detected | Not detected (reason) |
+|---|---|---|
+| R2 (4) | R2a removal, R2c switch | R2b any constant divisor (`DivideWithZeroOrOne` acts on ±1 only, declines 0); R2d derived simplifiers (their path never leaves `/ 1`: redundant guard) |
+| R3 (8) | R3a, R3b numerator, R3f switch, R3g rebuild, R3h mergeability | R3c type (the pattern `{ Value: 1.0 }` matches a boxed `double` only); R3d constant denominator (`1 / c` is folded before phase A); R3e provenance (a user operator is refused before phase A: defense in depth) |
+| KM (9) | KMa user-code guard, KMb sub-sum guard, KMd size bound, KMg switch, KMh calls only, KMi deep sub-sum | KMc inertness (a coefficient with an effect never reaches K: defense in depth); KMe common factors, KMf power switch (no case found where they change an admitted composite coefficient) |
+| L-19 (9) | L19a–L19g, L19i | L19h aggregation walked again (cost only: the aggregation finds nothing, the result is identical by construction) |
+
+Prior campaigns for comparison: #740 38/39, #741 26/28, #742 33/35.
 
 **Code (phase O).** `HasAdditiveNegation` is removed (its decision is `IsAdditiveNegation` in the walk); `CountAdditiveConstants` is still
 used by `AggregateFactoredCoefficient` for the coefficients K does not decide; `HasFewCoefficientTerms` is the K part of
