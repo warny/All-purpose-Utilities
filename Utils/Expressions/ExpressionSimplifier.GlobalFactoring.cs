@@ -204,10 +204,15 @@ public partial class ExpressionSimplifier
     /// <param name="analysis">The analysis of the sum.</param>
     /// <param name="index">The index of the term.</param>
     /// <returns><see langword="true"/> for a mergeable term.</returns>
+    /// <remarks>
+    /// Mission M1 (R3): a reciprocal <c>1 / d</c> is merged too (<see cref="AdditiveTermFamily.Reciprocal"/>), so that the terms the
+    /// preparation gives <c>x ** -1 + x ** -1</c> (<c>1 / x</c> twice) merge in the call that prepared them, as the next call's binary
+    /// rule merged them; the global factoring (<see cref="FactoringAnalysis.Build"/>) still treats it as before, as an opaque term.
+    /// </remarks>
     private static bool IsMergeableMonomial(AdditiveTermAnalysis analysis, int index)
     {
         ref readonly AnalyzedAdditiveTerm term = ref analysis[index];
-        if (term.Family is not (AdditiveTermFamily.Parameter or AdditiveTermFamily.Product or AdditiveTermFamily.Power or AdditiveTermFamily.Function)) return false;
+        if (term.Family is not (AdditiveTermFamily.Parameter or AdditiveTermFamily.Product or AdditiveTermFamily.Power or AdditiveTermFamily.Function or AdditiveTermFamily.Reciprocal)) return false;
         foreach (Expression factor in analysis.GetFactors(index))
         {
             if (!IsMergeableFactor(factor)) return false;
@@ -310,6 +315,12 @@ public partial class ExpressionSimplifier
         {
             isNegative = true;
             return factorPart;
+        }
+
+        // Mission M1 (R3): c times a reciprocal 1 / d is the quotient c / d, the normal form the multiplicative chain gives c * (1 / d).
+        if (analysis[member].Family == AdditiveTermFamily.Reciprocal && factorPart is BinaryExpression { NodeType: ExpressionType.Divide } reciprocal)
+        {
+            return Expression.Divide(Expression.Constant(sum), reciprocal.Right);
         }
 
         return Expression.Multiply(Expression.Constant(sum), factorPart);

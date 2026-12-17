@@ -2281,10 +2281,12 @@ namespace Utils.Mathematics.Expressions
 
             // Mission SIGN-P3: two product coefficients sharing a further factor are factored by their rule in the same call.
             Expression? extracted = foldedCoefficient is null ? TryExtractCoefficientFactor(nodeType, leftCoefficient, rightCoefficient) : null;
+            // Mission M1 (L-19): a coefficient the K walk proved to hold fewer than two constants is not walked again for the aggregation.
+            bool noAggregation = false;
             Expression coefficient = foldedCoefficient
                 ?? extracted
-                ?? (StabilizesRebuiltForms ? CanonicalizeFactoredCoefficient(nodeType, leftCoefficient, rightCoefficient) : null)
-                ?? AggregateFactoredCoefficient(nodeType, leftCoefficient, rightCoefficient)
+                ?? (StabilizesRebuiltForms ? CanonicalizeFactoredCoefficient(nodeType, leftCoefficient, rightCoefficient, out noAggregation) : null)
+                ?? (noAggregation ? null : AggregateFactoredCoefficient(nodeType, leftCoefficient, rightCoefficient))
                 ?? (nodeType == ExpressionType.Add ? Expression.Add(leftCoefficient, rightCoefficient) : Expression.Subtract(leftCoefficient, rightCoefficient));
 
             if (coefficient is not ConstantExpression && MergesMonomials)
@@ -2387,8 +2389,10 @@ namespace Utils.Mathematics.Expressions
         /// is built.
         /// </para>
         /// </remarks>
-        private Expression? CanonicalizeFactoredCoefficient(ExpressionType nodeType, Expression leftCoefficient, Expression rightCoefficient)
+        private Expression? CanonicalizeFactoredCoefficient(ExpressionType nodeType, Expression leftCoefficient, Expression rightCoefficient, out bool noAggregation)
         {
+            noAggregation = false;
+
             // Decimal sums are never canonicalized (their operators throw on overflow, CanonicalizesOperator).
             Type type = leftCoefficient.Type;
             if (rightCoefficient.Type != type || !IsInertArithmeticType(type)) return null;
@@ -2399,36 +2403,64 @@ namespace Utils.Mathematics.Expressions
             // grows by one term per level, and canonicalizing it at every level made the factoring quadratic in allocations.
             // Mission C3c (§21.3): a sum of two single terms is canonicalized all the same, at a constant cost (z*x + z gave
             // z * (x + 1), ordered 1 + x by the next call); only a coefficient that is already a sum keeps the historical node.
-            bool added = nodeType != ExpressionType.Subtract
-                && !HasAdditiveNegation(leftCoefficient)
-                && !HasAdditiveNegation(rightCoefficient)
-                && CountAdditiveConstants(rightCoefficient, type, CountAdditiveConstants(leftCoefficient, type, 0)) < 2
-                && (IsOrdinaryAdditiveNode(leftCoefficient) || IsOrdinaryAdditiveNode(rightCoefficient));
+            // Mission M1 (L-19): the added condition and the K admission are decided by one charged walk of the coefficient
+            // (ShapeFactoredCoefficient), which replaces the two recursive, uncharged walks of each coefficient (a negation, the constants)
+            // that ran over the whole spine before the bounded K walk; the decisions are the same. A difference (nodeType Subtract) and a
+            // coefficient of two single terms are decided without a walk, as the former conditions decided them first.
+            CoefficientShape shape = default;
+            bool added = false;
+            if (nodeType != ExpressionType.Subtract && (IsOrdinaryAdditiveNode(leftCoefficient) || IsOrdinaryAdditiveNode(rightCoefficient)))
+            {
+                // Mission M1 (R1, KM): a small inert composite term (a call of any inert arguments, a product or a quotient holding a sum)
+                // is admitted too, never while user code is reachable in the operation.
+                bool composites = !t_compositeCoefficientTermsDisabled && !t_multiplicativeFlattenDisabled && !ExpressionResourceBudget.UserCodeReachable;
+                shape = ShapeFactoredCoefficient(leftCoefficient, rightCoefficient, type, !t_multiplicativeFlattenDisabled, composites);
+                added = shape.Added;
+            }
 
             // Mission K/N/F (K): a small coefficient of added terms is finished all the same, its common factors included, since it
             // is the whole chain of the coefficient (2*(b + z) + 2*(c + z) gave 2 * ((b + z) + (c + z)), merged into
             // 2 * (b + (c + (2 * z))) by the next call); past the bound the historical node is kept, so the work added per
             // factoring stays constant on a coefficient that grows level by level.
-            bool hasProducts = false;
-            bool constantCalls = false;
             // Mission FLATTEN-SUBCACHE-FINAL (multi-pass gen#402): a coefficient whose only non-atomic terms are inert calls of constant
             // arguments ((1.5 + 2 * x) + Cos(0.5), the call being a constant) is ordered and its monomials merged, as the next call's
             // canonicalization did; no common factor is searched (the probes the K refusal of calls protects, diff#3627, never run). Both
             // admissions share one bounded walk (R16): a refused coefficient costs at most CoefficientWalkNodes visits, whatever its size.
+            // Mission M1 (KM): the same holds for a coefficient holding small inert composite terms (2 * sin(x) + 2 * (1 + sin(x)) gave
+            // 2 * (Sin(x) + (1 + Sin(x))), finished into 2 * (1 + (2 * Sin(x))) by the next call): ordered and merged, never factored.
             if (added)
             {
-                if (t_factoredCoefficientFinishingDisabled) return null;
-                bool admitted = HasFewCoefficientTerms(leftCoefficient, rightCoefficient, !t_multiplicativeFlattenDisabled, out int visited, out hasProducts, out constantCalls);
+                if (t_factoredCoefficientFinishingDisabled)
+                {
+                    noAggregation = true;
+                    return null;
+                }
+
                 if (t_admissionStatistics is { } statistics)
                 {
                     statistics.CoefficientAdmissions++;
-                    statistics.CoefficientAdmissionVisits += visited;
-                    if (admitted) statistics.CoefficientAdmitted++;
-                    if (admitted && constantCalls) statistics.CoefficientConstantCallAdmissions++;
+                    statistics.CoefficientAdmissionVisits += shape.AdmissionVisits;
+                    statistics.CoefficientScanVisits += shape.ScanVisits;
+                    if (shape.Admitted) statistics.CoefficientAdmitted++;
+                    if (shape.Admitted && shape.HasConstantCalls) statistics.CoefficientConstantCallAdmissions++;
+                    if (shape.Admitted && shape.HasCompositeTerms) statistics.CoefficientCompositeAdmissions++;
                 }
 
-                if (!admitted) return null;
+                if (!shape.Admitted)
+                {
+                    // Fewer than two constants: the aggregation of the caller has nothing to aggregate and need not walk them again.
+                    noAggregation = true;
+                    return null;
+                }
             }
+            else if (shape.AdmissionVisits + shape.ScanVisits > 0 && t_admissionStatistics is { } scanStatistics)
+            {
+                // A coefficient with a negation or two constants: the whole walk only decided that it is not a sum of added terms.
+                scanStatistics.CoefficientScanVisits += shape.AdmissionVisits + shape.ScanVisits;
+            }
+
+            bool hasProducts = shape.HasProducts;
+            bool constantCalls = shape.HasConstantCalls || shape.HasCompositeTerms;
 
             // A coefficient of parameters and constants only has no common factor to find: only its monomials are merged.
             AdditiveFactoring factoring = added && hasProducts && !constantCalls ? AdditiveFactoring.CommonFactors : AdditiveFactoring.Monomials;
@@ -2449,7 +2481,8 @@ namespace Utils.Mathematics.Expressions
             // Mission FLATTEN-SUBCACHE (multi-pass nested#3519): a small coefficient whose terms hold an integer power of a parameter or an
             // expandable quotient (2.5 + y + (y ** 2) / x) is factored as the global factoring of the next call factored it, whatever the
             // shape of the two coefficients; past the bound of the K finishing it keeps the monomials, as before.
-            if (factoring == AdditiveFactoring.Monomials && !t_powerFactoringDisabled && !t_multiplicativeFlattenDisabled
+            // Mission M1 (KM): never for a coefficient holding a composite term, whose common factors are not searched.
+            if (factoring == AdditiveFactoring.Monomials && !t_powerFactoringDisabled && !t_multiplicativeFlattenDisabled && !shape.HasCompositeTerms
                 && terms.Count <= FinishedCoefficientTerms && terms.Exists(static term => HoldsIndexedPower(term.Term) || HoldsExpandableQuotient(term.Term)))
             {
                 factoring = AdditiveFactoring.CommonFactors;
@@ -2873,11 +2906,26 @@ namespace Utils.Mathematics.Expressions
         /// <see cref="ExpressionTransformer.TransformCoreWithPreparedOperands"/> (rules and finalization, one transformation
         /// visit, no second preparation of the operands). It may match a nested-division rule again (a dividend transformed into
         /// a division), but each application removes one division node of the operands, so the re-entries terminate.
+        /// <para>
+        /// <b>Mission M1 (R2).</b> Operands that the finishing does not take (an infinite constant left by the fold of <c>1 / 0</c>, which
+        /// the multiplicative normalization never nets, so that <c>(1 / 0) / (-1 / x)</c> reached <see cref="DivisionOfDivision(BinaryExpression, Expression, BinaryExpression)"/>)
+        /// still lose a divisor equal to the constant <c>1</c>: the rule built <c>(Infinity * x) / 1</c>, which only the next call's
+        /// <see cref="DivideWithZeroOrOne"/> rewrote. That rule is applied here, to the division as built, and to nothing else: its own
+        /// guards decide (an ordinary operator, a non-constant dividend, the exact value <c>1</c>, so <c>t / 1</c> is <c>t</c> in every
+        /// numeric type and for every value of <c>t</c>, <c>NaN</c>, infinities and signed zeros included), no operand is prepared or
+        /// compared again, and the special constant is neither folded nor netted (its fold stays the business of the next preparation,
+        /// as the finishing leaves it).
+        /// </para>
         /// </remarks>
         private Expression FinishDivision(Expression dividend, Expression divisor)
         {
             BinaryExpression division = Expression.Divide(dividend, divisor);
-            if (!FinishesRebuilt(dividend, divisor)) return division;
+            if (!FinishesRebuilt(dividend, divisor))
+            {
+                return StabilizesRebuiltForms && !t_unitDivisorFinishingDisabled && divisor is ConstantExpression unit && NumericValueEquals(unit.Value, 1)
+                    ? DivideWithZeroOrOne(division, dividend, unit) ?? division
+                    : division;
+            }
 
             // Mission FLATTEN-SUBCACHE (multi-pass nested#2498): a division of products and quotients (the reciprocal of a distributed
             // power) is the normal form the next call's multiplicative chain gives it; otherwise the rules finish it as before.
@@ -3511,26 +3559,6 @@ namespace Utils.Mathematics.Expressions
         }
 
         /// <summary>
-        /// Whether an ordinary subtraction or negation is reachable from <paramref name="expression"/> through ordinary
-        /// additions, without allocating (mission C3d, <see cref="CanonicalizeFactoredCoefficient"/>).
-        /// </summary>
-        /// <param name="expression">A coefficient of a factored sum.</param>
-        /// <returns><see langword="true"/> when a term of the coefficient is subtracted or negated.</returns>
-        private static bool HasAdditiveNegation(Expression expression)
-        {
-            // Recursive helper: guard the execution stack (ETC R1a-Security).
-            ExpressionResourceBudget.EnsureStack();
-            return expression switch
-            {
-                BinaryExpression { NodeType: ExpressionType.Subtract } subtraction when IsOrdinaryBinaryArithmetic(subtraction) => true,
-                BinaryExpression { NodeType: ExpressionType.Add } addition when IsOrdinaryBinaryArithmetic(addition)
-                    => HasAdditiveNegation(addition.Left) || HasAdditiveNegation(addition.Right),
-                UnaryExpression unary => IsOrdinaryUnaryNegate(unary),
-                _ => false,
-            };
-        }
-
-        /// <summary>
         /// Counts, up to two, the numeric constants of <paramref name="type"/> reachable from <paramref name="expression"/>
         /// through ordinary additions, subtractions and negations, without allocating.
         /// </summary>
@@ -3538,11 +3566,18 @@ namespace Utils.Mathematics.Expressions
         /// <param name="type">The coefficient type.</param>
         /// <param name="count">The running count.</param>
         /// <returns>The updated count, capped at two.</returns>
+        /// <remarks>
+        /// Used by <see cref="AggregateFactoredCoefficient"/> only: for the coefficients the K walk does not decide (a derived simplifier,
+        /// a <see cref="decimal"/> coefficient, a coefficient whose canonicalization declines). Mission M1 (L-19): each node it visits
+        /// consumes one structural visit, and it stops at the second constant; the walk of the built-in coefficients it duplicated,
+        /// with <c>HasAdditiveNegation</c>, is now <see cref="ShapeFactoredCoefficient"/>.
+        /// </remarks>
         private static int CountAdditiveConstants(Expression expression, Type type, int count)
         {
             // Recursive helper: guard the execution stack (ETC R1a-Security).
             ExpressionResourceBudget.EnsureStack();
             if (count >= 2) return count;
+            ExpressionResourceBudget.ConsumeStructuralVisit();
             return expression switch
             {
                 BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.Subtract } binary when IsOrdinaryBinaryArithmetic(binary)

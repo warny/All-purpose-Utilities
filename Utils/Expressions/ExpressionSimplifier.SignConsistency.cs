@@ -164,42 +164,308 @@ public partial class ExpressionSimplifier
     /// </remarks>
     internal static bool HasFewCoefficientTerms(Expression left, Expression right, bool admitsConstantCalls, out int visited, out bool hasProducts, out bool hasConstantCalls)
     {
-        visited = 0;
-        hasProducts = false;
-        hasConstantCalls = false;
+        CoefficientShape shape = ShapeFactoredCoefficient(left, right, null, admitsConstantCalls, admitsCompositeTerms: false);
+        visited = shape.AdmissionVisits;
+        hasProducts = shape.HasProducts;
+        hasConstantCalls = shape.HasConstantCalls;
+        return shape.Admitted;
+    }
+
+    /// <summary>
+    /// What the single walk of a factored coefficient (<see cref="ShapeFactoredCoefficient"/>) proves about it (mission M1, L-19). Data
+    /// only.
+    /// </summary>
+    internal readonly record struct CoefficientShape
+    {
+        /// <summary>
+        /// Gets whether the coefficient is a sum of added terms: no ordinary subtraction or negation is reachable through its ordinary
+        /// additions and it holds fewer than two constants of its type (the <c>added</c> condition of
+        /// <see cref="CanonicalizeFactoredCoefficient"/>). Always <see langword="true"/> when the walk does not scan for them.
+        /// </summary>
+        public bool Added { get; init; }
+
+        /// <summary>
+        /// Gets whether the K admission accepts the coefficient: at most <see cref="FinishedCoefficientTerms"/> terms, each admitted, within
+        /// <see cref="CoefficientWalkNodes"/> visits. Meaningful only when <see cref="Added"/> holds.
+        /// </summary>
+        public bool Admitted { get; init; }
+
+        /// <summary>Gets the nodes the K admission visited, up to its decision (never more than <see cref="CoefficientWalkNodes"/>).</summary>
+        public int AdmissionVisits { get; init; }
+
+        /// <summary>Gets the nodes visited after the K decision to establish <see cref="Added"/> (the work of the former separate walks).</summary>
+        public int ScanVisits { get; init; }
+
+        /// <summary>Gets whether an atomic term is a product or a quotient.</summary>
+        public bool HasProducts { get; init; }
+
+        /// <summary>Gets whether a term is an inert call of constant arguments (gen#402).</summary>
+        public bool HasConstantCalls { get; init; }
+
+        /// <summary>Gets whether a term is a small inert composite term (KM, <see cref="IsCompositeCoefficientTerm"/>).</summary>
+        public bool HasCompositeTerms { get; init; }
+    }
+
+    /// <summary>
+    /// The single walk of the coefficient <c>left + right</c> of a binary factoring (mission M1, L-19): whether it is a sum of added terms
+    /// (no subtraction, no negation, fewer than two constants) and whether the K admission accepts it, in one pass, each visit charged.
+    /// </summary>
+    /// <param name="left">The left coefficient.</param>
+    /// <param name="right">The right coefficient.</param>
+    /// <param name="type">
+    /// The type of the coefficient, whose constants are counted, when the walk also establishes <see cref="CoefficientShape.Added"/>;
+    /// <see langword="null"/> for the K admission alone (<see cref="HasFewCoefficientTerms(Expression, Expression, bool, out int, out bool, out bool)"/>).
+    /// </param>
+    /// <param name="admitsConstantCalls">Whether a term may be an inert call whose arguments are all constants (<see cref="IsConstantCallTerm"/>).</param>
+    /// <param name="admitsCompositeTerms">Whether a term may be a small inert composite term (KM, <see cref="IsCompositeCoefficientTerm"/>).</param>
+    /// <returns>The shape of the coefficient.</returns>
+    /// <remarks>
+    /// <para>
+    /// <b>Why.</b> <see cref="CanonicalizeFactoredCoefficient"/> walked the coefficient four times before its bounded K walk: two
+    /// recursive, uncharged walks of <c>HasAdditiveNegation</c> and two of <c>CountAdditiveConstants</c>, over the whole additive spine
+    /// whatever its size, occurrence by occurrence on a shared spine (L-19). The decision is now one walk. The K admission is decided in
+    /// its first <see cref="CoefficientWalkNodes"/> visits exactly as before (the same order, the same refusals, the same visit count,
+    /// <see cref="CoefficientShape.AdmissionVisits"/>); the walk goes on past that decision only while <see cref="CoefficientShape.Added"/>
+    /// is still unknown, and stops at the first subtraction, negation or second constant, which settle it.
+    /// </para>
+    /// <para>
+    /// <b>Historical decision kept.</b> The walk does not refuse a long coefficient it has not fully scanned: a sum whose subtraction lies
+    /// past the K bound is still a coefficient with a negation, canonicalized as before; a sum without one is still kept as built past the
+    /// bound. So the decisions are those of the former walks; only their cost changes.
+    /// </para>
+    /// <para>
+    /// <b>Cost.</b> Every visit consumes one structural visit of the operation (the former walks consumed none; the visits are the work
+    /// they did). Past <see cref="CoefficientWalkNodes"/> visits the scan memoizes the additions it has crossed (by reference, with
+    /// whether they hold a constant): a shared addition met again is decided at once (it holds no negation, or the walk would have
+    /// stopped; a constant it holds would be the second), so a DAG is scanned in time linear in its distinct nodes, never expanded. The
+    /// first part runs on the inline stack (no allocation); the scan allocates its stack and memo only when it is reached.
+    /// </para>
+    /// <para>
+    /// Only node types and runtime reflection objects are read (<see cref="IsOrdinaryBinaryArithmetic(BinaryExpression)"/>,
+    /// <see cref="IsOrdinaryUnaryNegate"/>); a term is classified by <see cref="IsAtomicCoefficientTerm"/>, <see cref="IsConstantCallTerm"/>
+    /// and <see cref="IsCompositeCoefficientTerm"/>, the last two only while the K admission is undecided.
+    /// </para>
+    /// </remarks>
+    internal static CoefficientShape ShapeFactoredCoefficient(Expression left, Expression right, Type? type, bool admitsConstantCalls, bool admitsCompositeTerms)
+    {
+        bool scans = type is not null;
+        int visited = 0;
+        int admissionVisits = 0;
+        bool pending = true;
+        bool admitted = false;
+        bool hasProducts = false;
+        bool hasConstantCalls = false;
+        bool hasCompositeTerms = false;
+        int terms = 0;
+        int constants = 0;
         var stack = new CoefficientWalkStack();
         int count = 0;
         stack[count++] = right;
         stack[count++] = left;
-        int terms = 0;
+        Expression? overflow = null;
         while (count > 0)
         {
+            if (pending && visited == CoefficientWalkNodes)
+            {
+                // The historical visit cap: the K admission refuses before visiting one more node.
+                pending = false;
+                admissionVisits = visited;
+            }
+
+            if (!pending && (!scans || visited >= CoefficientWalkNodes)) break;
+
             Expression node = stack[--count]!;
             stack[count] = null;
-            if (visited == CoefficientWalkNodes) return false;
             visited++;
+            ExpressionResourceBudget.ConsumeIterativeStructuralVisits(1);
             if (node is BinaryExpression { NodeType: ExpressionType.Add } addition && IsOrdinaryBinaryArithmetic(addition))
             {
-                // Both operands wait on the stack; the visit cap keeps its depth within its capacity.
-                if (count + 2 > CoefficientWalkNodes + 2) return false;
+                // Both operands wait on the stack; past its capacity the K admission refuses and the scan goes on from this node.
+                if (count + 2 > CoefficientWalkNodes + 2)
+                {
+                    if (pending)
+                    {
+                        pending = false;
+                        admissionVisits = visited;
+                    }
+
+                    overflow = addition;
+                    break;
+                }
+
                 stack[count++] = addition.Right;
                 stack[count++] = addition.Left;
                 continue;
             }
 
-            if (++terms > FinishedCoefficientTerms) return false;
+            if (scans && IsAdditiveNegation(node)) return NotAdded(visited, admissionVisits, pending);
+            if (scans && IsAggregatableConstant(node, type!) && ++constants >= 2) return NotAdded(visited, admissionVisits, pending);
+            if (!pending) continue;
+
+            if (++terms > FinishedCoefficientTerms)
+            {
+                pending = false;
+                admissionVisits = visited;
+                continue;
+            }
+
             if (IsAtomicCoefficientTerm(node, AtomicTermDepth))
             {
                 hasProducts |= node is BinaryExpression;
                 continue;
             }
 
-            if (!admitsConstantCalls || !IsConstantCallTerm(node)) return false;
-            hasConstantCalls = true;
+            if (admitsConstantCalls && IsConstantCallTerm(node))
+            {
+                hasConstantCalls = true;
+                continue;
+            }
+
+            if (admitsCompositeTerms && IsCompositeCoefficientTerm(node))
+            {
+                hasCompositeTerms = true;
+                continue;
+            }
+
+            pending = false;
+            admissionVisits = visited;
+        }
+
+        if (pending)
+        {
+            // The whole coefficient was walked within the bounds: every term is admitted.
+            admitted = true;
+            admissionVisits = visited;
+        }
+
+        int scanVisits = 0;
+        if (scans && (count > 0 || overflow is not null))
+        {
+            // The rest of the spine, past the K decision: scanned for a negation or a second constant only.
+            var rest = new List<Expression>(count + 1);
+            if (overflow is not null) rest.Add(overflow);
+            for (int index = count - 1; index >= 0; index--) rest.Add(stack[index]!);
+            if (!ScanAdditiveSpine(rest, type!, ref constants, ref scanVisits)) return NotAdded(visited + scanVisits, admissionVisits, false);
+        }
+
+        return new CoefficientShape
+        {
+            Added = true,
+            Admitted = admitted,
+            AdmissionVisits = admissionVisits,
+            ScanVisits = Math.Max(0, visited - admissionVisits) + scanVisits,
+            HasProducts = hasProducts,
+            HasConstantCalls = hasConstantCalls,
+            HasCompositeTerms = hasCompositeTerms,
+        };
+
+        static CoefficientShape NotAdded(int visited, int admissionVisits, bool pending)
+        {
+            int admission = pending ? visited : admissionVisits;
+            return new CoefficientShape { Added = false, AdmissionVisits = admission, ScanVisits = visited - admission };
+        }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="node"/> is an ordinary subtraction or negation, the operators that make a coefficient not a sum of added
+    /// terms (the former <c>HasAdditiveNegation</c>), by type tests and provenance only.
+    /// </summary>
+    /// <param name="node">A node of the additive spine of a coefficient, not an ordinary addition.</param>
+    /// <returns><see langword="true"/> for such a node.</returns>
+    private static bool IsAdditiveNegation(Expression node)
+        => node is BinaryExpression { NodeType: ExpressionType.Subtract } subtraction ? IsOrdinaryBinaryArithmetic(subtraction)
+            : node is UnaryExpression unary && IsOrdinaryUnaryNegate(unary);
+
+    /// <summary>
+    /// Scans the rest of an additive spine for an ordinary subtraction or negation, or for constants of <paramref name="type"/> up to
+    /// a second one (mission M1, L-19): the part of <see cref="ShapeFactoredCoefficient"/> past its bounded first part.
+    /// </summary>
+    /// <param name="roots">The nodes left to scan, in the order of the walk.</param>
+    /// <param name="type">The type of the coefficient.</param>
+    /// <param name="constants">The constants counted so far, updated; the scan stops at two.</param>
+    /// <param name="visits">The nodes visited, updated (memoized additions met again included).</param>
+    /// <returns><see langword="false"/> when a negation or a second constant is found.</returns>
+    /// <remarks>
+    /// Iterative (no recursion, whatever the depth of the spine), one structural visit per node. An addition is memoized once its
+    /// operands are scanned, with whether it holds a constant: met again, it holds no negation (the scan would have stopped), and a
+    /// constant it holds is a second occurrence, so it is decided without being walked again. The memo is by reference, so the scan of a
+    /// shared spine is linear in its distinct additions; the decisions are those of a walk of every occurrence.
+    /// </remarks>
+    private static bool ScanAdditiveSpine(List<Expression> roots, Type type, ref int constants, ref int visits)
+    {
+        var memo = new Dictionary<Expression, bool>(ReferenceEqualityComparer.Instance);
+        var pending = new Stack<(Expression Node, int ConstantsAtEntry, bool Exit)>();
+        for (int index = roots.Count - 1; index >= 0; index--) pending.Push((roots[index], 0, false));
+        while (pending.Count > 0)
+        {
+            (Expression node, int constantsAtEntry, bool exit) = pending.Pop();
+            if (exit)
+            {
+                memo[node] = constants > constantsAtEntry;
+                continue;
+            }
+
+            visits++;
+            ExpressionResourceBudget.ConsumeIterativeStructuralVisits(1);
+            if (node is BinaryExpression { NodeType: ExpressionType.Add } addition && IsOrdinaryBinaryArithmetic(addition))
+            {
+                if (memo.TryGetValue(addition, out bool holdsConstant))
+                {
+                    // Its first occurrence counted at least one constant, so this one makes two.
+                    if (holdsConstant && ++constants >= 2) return false;
+                    continue;
+                }
+
+                pending.Push((addition, constants, true));
+                pending.Push((addition.Right, 0, false));
+                pending.Push((addition.Left, 0, false));
+                continue;
+            }
+
+            if (IsAdditiveNegation(node)) return false;
+            if (IsAggregatableConstant(node, type) && ++constants >= 2) return false;
         }
 
         return true;
     }
+
+    /// <summary>A leaf paired with a single term for the bounded walk of <see cref="HasFewExtractionNodes"/>.</summary>
+    private static readonly Expression s_compositeTermLeaf = Expression.Constant(0.0);
+
+    /// <summary>
+    /// Whether a term of a factored coefficient that is neither atomic nor a constant call is a small inert composite term (mission M1,
+    /// KM): at most <see cref="ExtractionNodes"/> - 1 nodes, each a parameter, a constant, an ordinary arithmetic operator, an ordinary
+    /// negation or a static call of a runtime method (the domain of <see cref="HasFewExtractionNodes"/>), whose whole evaluation the
+    /// effect analysis proves inert (<see cref="ExpressionEffectAnalysis.IsInert"/>), and that is a call: <c>Sin(x)</c>,
+    /// <c>Sin(x + y)</c>, <c>Max(x, 2 * y)</c>.
+    /// </summary>
+    /// <param name="term">A term of the coefficient.</param>
+    /// <returns><see langword="true"/> for such a term.</returns>
+    /// <remarks>
+    /// <para>
+    /// A coefficient holding such a term is canonicalized with <see cref="AdditiveFactoring.Monomials"/> only (ordered, constants
+    /// aggregated, identical monomials merged, opposite terms cancelled): the common factors are not searched, so the factor probes the
+    /// K refusal protects (diff#3627) never compare a composite term. The term is not simplified again: it is a part of a prepared
+    /// operand of the rule.
+    /// </para>
+    /// <para>
+    /// The size walk reads node types and runtime reflection objects only (provenance first, S5 A-10; an extension node, a conversion, a
+    /// member access, an instance call or a call of a foreign method refuses the term without being read further, ETC R4); the effect
+    /// analysis runs only on a term the walk accepted, so on at most that many nodes. The size walk consumes one structural visit per
+    /// node. The caller also refuses such terms while user code is reachable in the operation (the guard of DUAL, OCE-I and SIGN-P3).
+    /// </para>
+    /// <para>
+    /// A product or a quotient is never such a term, even small and inert: its factors may be common to the other terms of the coefficient
+    /// (<c>(a + b) + y * (a + b)</c>, which the binary rules of the next call factor into <c>(1 + y) * (a + b)</c>), and the monomial merge
+    /// alone would order it into a form that loses the factor. A call is one factor: two equal calls are merged as identical monomials, as
+    /// <c>AdditionOfEqualsElements</c> merges them, and a call is never a common factor of an admitted term (a product holding a call is not
+    /// atomic, so it refuses the admission).
+    /// </para>
+    /// </remarks>
+    private static bool IsCompositeCoefficientTerm(Expression term)
+        => term is MethodCallExpression
+            && HasFewExtractionNodes(term, s_compositeTermLeaf, out _)
+            && ExpressionEffectAnalysis.IsInert(ExpressionEffectAnalysis.Analyze(term));
 
     /// <summary>
     /// Whether a term of a factored coefficient is an inert call whose arguments are all constants (gen#402): a constant the canonical

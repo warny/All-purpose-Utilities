@@ -357,10 +357,27 @@ public class ExpressionSimplifierCoefficientAdmissionTests
         Assert.AreEqual(sourceCalls, t_probeCalls, "the number of user calls changed");
 
         Expression callOfParameter = Expression.Add(Expression.Multiply(X, Expression.Add(P(0), Expression.Call(CosMethod, P(1)))), Expression.Multiply(X, ConstantCos));
-        statistics = Measure(callOfParameter, out once);
+        ExpressionSimplifier.CompositeCoefficientTermsDisabled = true;
+        try
+        {
+            statistics = Measure(callOfParameter, out once);
+        }
+        finally
+        {
+            ExpressionSimplifier.CompositeCoefficientTermsDisabled = false;
+        }
+
         Assert.AreEqual(1, statistics.CoefficientAdmissions);
         Assert.AreEqual(0, statistics.CoefficientAdmitted);
         Assert.AreEqual(3, statistics.CoefficientAdmissionVisits, "the walk went on after the call of a parameter");
+        AssertSameValues(callOfParameter, once);
+
+        // Mission M1 (KM): the inert call of a parameter is a composite term, admitted after the same visits, the coefficient merged only.
+        statistics = Measure(callOfParameter, out once);
+        Assert.AreEqual(1, statistics.CoefficientAdmissions);
+        Assert.AreEqual(1, statistics.CoefficientAdmitted);
+        Assert.AreEqual(1, statistics.CoefficientCompositeAdmissions);
+        Assert.AreEqual(1, statistics.CoefficientConstantCallAdmissions, "the other coefficient is a constant call");
         AssertSameValues(callOfParameter, once);
     }
 

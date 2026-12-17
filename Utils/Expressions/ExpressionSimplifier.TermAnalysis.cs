@@ -32,6 +32,14 @@ internal enum AdditiveTermFamily : byte
     /// node. It is never traversed: only type tests classify it (ETC R4).
     /// </summary>
     Opaque = 5,
+
+    /// <summary>
+    /// A single reciprocal <c>1 / d</c> (mission M1, R3): an ordinary <see cref="double"/> division of the constant <c>1</c> by a
+    /// non-constant divisor, the form the preparation gives <c>d ** -k</c> (<c>x ** -1</c> is <c>1 / x</c>) and the inverse factor the
+    /// global factoring reads in a quotient (R7 of #740). Kept whole as one factor, like a power; merged with its identical
+    /// occurrences into <c>c / d</c>, never factored (<see cref="ExpressionSimplifier.MergeIdenticalMonomials"/>).
+    /// </summary>
+    Reciprocal = 6,
 }
 
 /// <summary>
@@ -444,8 +452,30 @@ public partial class ExpressionSimplifier
             ParameterExpression => AdditiveTermFamily.Parameter,
             MethodCallExpression => AdditiveTermFamily.Function,
             BinaryExpression { NodeType: ExpressionType.Power } power when IsOrdinaryBinaryArithmetic(power) => AdditiveTermFamily.Power,
+            BinaryExpression { NodeType: ExpressionType.Divide } reciprocal when IsReciprocalFactor(reciprocal) => AdditiveTermFamily.Reciprocal,
             _ => AdditiveTermFamily.Opaque,
         };
+
+        /// <summary>
+        /// Whether <paramref name="division"/> is a reciprocal factor <c>1 / d</c> (mission M1, R3, <see cref="AdditiveTermFamily.Reciprocal"/>):
+        /// an ordinary <see cref="double"/> division (provenance first, a user or impersonated operator is refused) of the
+        /// <see cref="double"/> constant <c>1</c> by a framework node that is not a constant (a constant divisor is folded by
+        /// <see cref="DivisionOfConstants"/>, the business of the constants). By type tests and framework properties only.
+        /// </summary>
+        /// <param name="division">A division node, the whole factor part of a term.</param>
+        /// <returns><see langword="true"/> for a reciprocal factor.</returns>
+        /// <remarks>
+        /// The divisor is any node a merged term may hold (<see cref="IsMergeableFactor"/>: a parameter, a binary or unary node, a call
+        /// of a runtime method), compared structurally with the divisors of the other reciprocals, never evaluated or read further.
+        /// </remarks>
+        private static bool IsReciprocalFactor(BinaryExpression division)
+            => !t_reciprocalMergeDisabled
+                && division.Left is ConstantExpression { Value: 1.0 } one
+                && ReferenceEquals(one.Type, typeof(double))
+                && ReferenceEquals(division.Type, typeof(double))
+                && division.Right is not ConstantExpression
+                && IsMergeableFactor(division.Right)
+                && IsOrdinaryBinaryArithmetic(division);
 
         /// <summary>Whether <paramref name="constant"/> may be a numeric coefficient of a term of <paramref name="type"/>: a non-null boxed primitive of exactly that type.</summary>
         /// <param name="constant">A constant term or factor.</param>

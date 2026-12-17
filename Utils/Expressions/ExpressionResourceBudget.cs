@@ -500,6 +500,20 @@ internal static class ExpressionResourceBudget
     }
 
     /// <summary>
+    /// Counts <paramref name="count"/> structural visits of an iterative walk, one that never grows the execution stack, so the stack
+    /// is not checked (mission M1, L-19: the walk of a factored coefficient runs on an inline or a heap stack, and keeps working on a
+    /// small thread stack).
+    /// </summary>
+    /// <param name="count">The number of visits, positive.</param>
+    /// <exception cref="ExpressionResourceLimitException">The structural budget is exhausted.</exception>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static void ConsumeIterativeStructuralVisits(int count)
+    {
+        Session? session = _session;
+        if (session is null || (session.StructuralVisits += count) > session.StructuralDeadline) OnStructuralBudgetExceeded();
+    }
+
+    /// <summary>
     /// Materializes an ordered sequence whose comparisons may consume the budget (canonical keys), restoring a resource
     /// failure that the framework's sort wrapped: <c>Array.Sort</c>/<c>OrderBy</c> report any comparer exception as an
     /// <see cref="InvalidOperationException"/> ("Failed to compare two elements") whose inner exception is the original.
