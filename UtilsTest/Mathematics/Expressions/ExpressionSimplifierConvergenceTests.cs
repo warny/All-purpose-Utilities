@@ -343,8 +343,8 @@ public class ExpressionSimplifierConvergenceTests
     // ---------------------------------------------------------------- KM: inert calls of a factored coefficient
 
     /// <summary>
-    /// KM: a factored coefficient holding small inert calls (<c>2 * sin(x) + 2 * (1 + sin(x))</c>) is ordered and merged in the same
-    /// call, the fixed point the engine reached in two calls; free and bound.
+    /// KM: a factored coefficient holding small inert composite terms (<c>2 * sin(x) + 2 * (1 + sin(x))</c>, a product or a quotient of a
+    /// sum) is ordered and merged in the same call, the fixed point the engine reached in two calls; free and bound.
     /// </summary>
     [TestMethod]
     public void KM_InertCallTerms_AreFinishedInOneCall()
@@ -360,21 +360,29 @@ public class ExpressionSimplifierConvergenceTests
             Add(M(K(2), C(Sin, Add(X, Y))), M(K(2), Add(K(1), C(Sin, Add(X, Y))))),
             Add(M(K(3), sin), M(K(3), Add(Y, sin))),
             Add(Add(A, B), C(Sin, Add(Z, Y))),
+            Add(M(K(2), M(Y, Add(K(1), X))), M(K(2), Add(Z, M(Y, Add(K(1), X))))),
         }.Where(source => Off(name, () => FixedPoint(source)).Calls > 1))
         {
             AssertConvergesInOneCall(name, source);
         }
 
         Assert.AreEqual("2 * (1 + (2 * Math.Sin(x)))", Text(S(Add(M(K(2), sin), M(K(2), Add(K(1), sin))))));
+        // A repeated quotient is an opaque monomial: ordered, not merged, so the merge stays the next call's, at the same fixed point.
+        Expression quotients = Add(M(K(2), Div(Z, Add(A, B))), M(K(2), Add(K(1), Div(Z, Add(A, B)))));
+        (Expression quotientFixedPoint, int quotientCalls) = FixedPoint(quotients);
+        (Expression quotientReference, int quotientReferenceCalls) = Off(name, () => FixedPoint(quotients));
+        Assert.IsTrue(StrictlyEqual(quotientReference, quotientFixedPoint), $"{Text(quotientFixedPoint)} against {Text(quotientReference)}");
+        Assert.IsTrue(quotientCalls <= quotientReferenceCalls);
+        AssertSameValues(quotients, quotientFixedPoint);
         LambdaExpression bound = Expression.Lambda(Add(M(K(2), sin), M(K(2), Add(K(1), sin))), Parameters);
         Expression boundOnce = S(bound);
         Assert.IsTrue(StrictlyEqual(boundOnce, S(boundOnce)), Text(boundOnce));
     }
 
     /// <summary>
-    /// KM admits calls only: a product or a quotient holding a sum is never a composite term, since its factors may be common to the
-    /// other terms (<c>(a + b) + y * (a + b)</c> keeps its factoring into <c>(1 + y) * (a + b)</c>); a call of a user method is never
-    /// admitted, and the simplification does not call it.
+    /// KM refuses a product whose sum factor is also a sub-sum of the coefficient, since the merge would flatten it
+    /// (<c>(a + b) + y * (a + b)</c> keeps its factoring into <c>(1 + y) * (a + b)</c>); a call of a user method is never admitted, and
+    /// the simplification does not call it.
     /// </summary>
     [TestMethod]
     public void KM_ProductsAndUserCalls_KeepTheHistoricalResult()
@@ -384,7 +392,6 @@ public class ExpressionSimplifierConvergenceTests
         foreach (Expression source in new[]
         {
             Add(M(K(2), Add(A, B)), M(K(2), M(Y, Add(A, B)))),
-            Add(M(K(2), Div(Z, Add(A, B))), M(K(2), Add(K(1), Div(Z, Add(A, B))))),
             Add(M(K(2), probe), M(K(2), Add(K(1), probe))),
             Add(M(K(2), C(Sin, probe)), M(K(2), Add(K(1), C(Sin, probe)))),
         })
@@ -397,6 +404,64 @@ public class ExpressionSimplifierConvergenceTests
         }
     }
 
+    /// <summary>
+    /// Decision D-1 (phase G): diff#3627 (<c>float</c>), the one differential seed KM changes. Its whole source, simplified under the four
+    /// <c>NaN</c> fold modes and the permissive policy, gives <c>-1f + (z + (y + (y / -0f)))</c>, the exact algebraic value: on a grid of
+    /// ordinary, extreme, infinite and <c>NaN</c> values every point is either the value of the source (within float rounding) or a
+    /// point where the source is not finite (it overflows or meets <c>∞ - ∞</c>) — the <c>extreme</c> class; the result is never finite
+    /// and different where the source is finite. With a user call in place of <c>z</c>, KM does not apply and the source keeps the
+    /// historical result.
+    /// </summary>
+    [TestMethod]
+    public void KM_Diff3627_IsTheExactValueAndAnExtremeDifferenceOnly()
+    {
+        ParameterExpression x = Expression.Parameter(typeof(float), "x"), y = Expression.Parameter(typeof(float), "y"), z = Expression.Parameter(typeof(float), "z");
+        Expression one = Expression.Constant(1f), two = Expression.Constant(2f), minusTwo = Expression.Constant(-2f), zero = Expression.Constant(0f);
+        Expression Source(Expression zz) => Expression.Add(
+            Expression.Add(
+                Expression.Multiply(Expression.Subtract(zz, Expression.Multiply(x, zz)), zz),
+                Expression.Multiply(Expression.Subtract(one, Expression.Subtract(zz, Expression.Multiply(x, zz))), zz)),
+            Expression.Add(
+                Expression.Divide(y, Expression.Multiply(Expression.Divide(two, Expression.Divide(one, two)), Expression.Multiply(zero, minusTwo))),
+                Expression.Add(Expression.Multiply(minusTwo, Expression.Add(y, Expression.Constant(-1f))), Expression.Multiply(Expression.Subtract(one, minusTwo), Expression.Add(y, Expression.Constant(-1f))))));
+        Expression source = Source(z);
+        var policies = new List<ExpressionSimplifierOptions?> { null, new ExpressionSimplifierOptions { TrustPolicy = ExpressionTrustPolicy.TrustDeclarations, AggressiveSimplification = true, ExceptionPreservation = ExpressionExceptionPreservation.None } };
+        foreach (ExpressionNaNFoldingMode mode in Enum.GetValues<ExpressionNaNFoldingMode>()) policies.Add(new ExpressionSimplifierOptions { NaNFoldingMode = mode });
+        float[] values = [0f, -0f, 1f, -1f, 0.5f, 3f, -7.25f, 1e19f, -1e19f, 3e38f, float.MaxValue, float.Epsilon, float.PositiveInfinity, float.NegativeInfinity, float.NaN];
+        Func<float, float, float, float> original = Expression.Lambda<Func<float, float, float, float>>(source, x, y, z).Compile();
+        foreach (ExpressionSimplifierOptions? options in policies)
+        {
+            Expression result = options is null ? S(source) : new ExpressionSimplifier { Options = options }.Simplify(source);
+            Assert.AreEqual("-1f + (z + (y + (y / -0f)))", Text(result), options?.ToString() ?? "default");
+            Func<float, float, float, float> simplified = Expression.Lambda<Func<float, float, float, float>>(result, x, y, z).Compile();
+            int extreme = 0;
+            foreach (float vx in values)
+            {
+                foreach (float vy in values)
+                {
+                    foreach (float vz in values)
+                    {
+                        float expected = original(vx, vy, vz), actual = simplified(vx, vy, vz);
+                        bool same = float.IsNaN(expected) ? float.IsNaN(actual)
+                            : !float.IsFinite(expected) || !float.IsFinite(actual) ? expected.Equals(actual)
+                            : Math.Abs(expected - actual) <= 1e-5 * Math.Max(1, Math.Max(Math.Abs(expected), Math.Abs(actual)));
+                        if (same) continue;
+                        Assert.IsFalse(float.IsFinite(expected) && !float.IsNaN(expected) && float.IsFinite(actual), $"({vx}, {vy}, {vz}): {expected} against {actual}");
+                        extreme++;
+                    }
+                }
+            }
+
+            Assert.IsTrue(extreme > 0, "the extreme class is reached on the grid");
+        }
+
+        // A user call in place of z: no composite term, the result of the engine without KM, the user code not called.
+        Expression withCall = Source(Expression.Call(ProbeMethod, Expression.Convert(z, typeof(double))) is var call ? Expression.Convert(call, typeof(float)) : z);
+        t_probeCalls = 0;
+        Expression userResult = S(withCall);
+        Assert.AreEqual(0, t_probeCalls);
+        Assert.IsTrue(StrictlyEqual(Off(nameof(ExpressionSimplifier.CompositeCoefficientTermsDisabled), () => S(withCall)), userResult), Text(userResult));
+    }
     // ---------------------------------------------------------------- L-19: the single charged walk
 
     /// <summary>The former decision of the <c>added</c> condition: no subtraction or negation reachable, fewer than two constants.</summary>

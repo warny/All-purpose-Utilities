@@ -264,6 +264,13 @@ public partial class ExpressionSimplifier
         stack[count++] = right;
         stack[count++] = left;
         Expression? overflow = null;
+
+        // KM sub-sum guard: the additions crossed and the composite products or quotients admitted while the K admission is undecided
+        // (at most CoefficientWalkNodes visits, so the inline arrays suffice).
+        var spine = new CoefficientWalkStack();
+        int spineCount = 0;
+        var composites = new CoefficientWalkStack();
+        int compositeCount = 0;
         while (count > 0)
         {
             if (pending && visited == CoefficientWalkNodes)
@@ -294,6 +301,7 @@ public partial class ExpressionSimplifier
                     break;
                 }
 
+                if (pending) spine[spineCount++] = addition;
                 stack[count++] = addition.Right;
                 stack[count++] = addition.Left;
                 continue;
@@ -325,6 +333,7 @@ public partial class ExpressionSimplifier
             if (admitsCompositeTerms && IsCompositeCoefficientTerm(node))
             {
                 hasCompositeTerms = true;
+                if (node is not MethodCallExpression) composites[compositeCount++] = node;
                 continue;
             }
 
@@ -334,9 +343,14 @@ public partial class ExpressionSimplifier
 
         if (pending)
         {
-            // The whole coefficient was walked within the bounds: every term is admitted.
+            // The whole coefficient was walked within the bounds: every term is admitted, unless a composite product or quotient has a
+            // sum factor that is also a sub-sum of the coefficient (the monomial merge would flatten it and lose the common factor).
             admitted = true;
             admissionVisits = visited;
+            for (int index = 0; index < compositeCount && admitted; index++)
+            {
+                if (HasSpineSumFactor(composites[index]!, spine, spineCount)) admitted = false;
+            }
         }
 
         int scanVisits = 0;
@@ -437,8 +451,8 @@ public partial class ExpressionSimplifier
     /// Whether a term of a factored coefficient that is neither atomic nor a constant call is a small inert composite term (mission M1,
     /// KM): at most <see cref="ExtractionNodes"/> - 1 nodes, each a parameter, a constant, an ordinary arithmetic operator, an ordinary
     /// negation or a static call of a runtime method (the domain of <see cref="HasFewExtractionNodes"/>), whose whole evaluation the
-    /// effect analysis proves inert (<see cref="ExpressionEffectAnalysis.IsInert"/>), and that is a call: <c>Sin(x)</c>,
-    /// <c>Sin(x + y)</c>, <c>Max(x, 2 * y)</c>.
+    /// effect analysis proves inert (<see cref="ExpressionEffectAnalysis.IsInert"/>): <c>Sin(x)</c>, <c>Sin(x + y)</c>,
+    /// <c>y * (1 + x)</c>, <c>z / (y * x ** 5)</c>.
     /// </summary>
     /// <param name="term">A term of the coefficient.</param>
     /// <returns><see langword="true"/> for such a term.</returns>
@@ -456,17 +470,60 @@ public partial class ExpressionSimplifier
     /// node. The caller also refuses such terms while user code is reachable in the operation (the guard of DUAL, OCE-I and SIGN-P3).
     /// </para>
     /// <para>
-    /// A product or a quotient is never such a term, even small and inert: its factors may be common to the other terms of the coefficient
-    /// (<c>(a + b) + y * (a + b)</c>, which the binary rules of the next call factor into <c>(1 + y) * (a + b)</c>), and the monomial merge
-    /// alone would order it into a form that loses the factor. A call is one factor: two equal calls are merged as identical monomials, as
-    /// <c>AdditionOfEqualsElements</c> merges them, and a call is never a common factor of an admitted term (a product holding a call is not
-    /// atomic, so it refuses the admission).
+    /// A product or a quotient whose sum factor is also a sub-sum of the coefficient (<c>(a + b) + y * (a + b)</c>, which the binary rules
+    /// of the next call factor into <c>(1 + y) * (a + b)</c>) refuses the admission: the monomial merge would flatten the sub-sum and lose
+    /// the common factor (<see cref="HasSpineSumFactor"/>, decided by <see cref="ShapeFactoredCoefficient"/> once the walk is complete). A
+    /// call is one factor: two equal calls are merged as identical monomials, as <c>AdditionOfEqualsElements</c> merges them.
     /// </para>
     /// </remarks>
     private static bool IsCompositeCoefficientTerm(Expression term)
-        => term is MethodCallExpression
-            && HasFewExtractionNodes(term, s_compositeTermLeaf, out _)
+        => HasFewExtractionNodes(term, s_compositeTermLeaf, out _)
             && ExpressionEffectAnalysis.IsInert(ExpressionEffectAnalysis.Analyze(term));
+
+    /// <summary>
+    /// Whether a sum reached from <paramref name="term"/> through its products, quotients and negations (one of its sum factors) is
+    /// structurally equal to one of the additions of the coefficient spine (mission M1, KM sub-sum guard).
+    /// </summary>
+    /// <param name="term">A composite product or quotient of the coefficient, at most <see cref="ExtractionNodes"/> - 1 nodes.</param>
+    /// <param name="spine">The additions of the coefficient crossed by the walk.</param>
+    /// <param name="spineCount">The number of additions in <paramref name="spine"/>.</param>
+    /// <returns><see langword="true"/> when the term shares a sum factor with the spine.</returns>
+    /// <remarks>
+    /// Iterative, bounded by the size of the term and of the spine (at most <see cref="CoefficientWalkNodes"/> each); the comparison is
+    /// <see cref="ExpressionComparer.StructuralEqualsRaw"/>, which runs no user code (the additive-grouping equality). Each factor visited
+    /// consumes one structural visit.
+    /// </remarks>
+    private static bool HasSpineSumFactor(Expression term, CoefficientWalkStack spine, int spineCount)
+    {
+        var factors = new CoefficientWalkStack();
+        int count = 0;
+        factors[count++] = term;
+        while (count > 0)
+        {
+            Expression node = factors[--count]!;
+            factors[count] = null;
+            ExpressionResourceBudget.ConsumeIterativeStructuralVisits(1);
+            switch (node)
+            {
+                case BinaryExpression { NodeType: ExpressionType.Multiply or ExpressionType.Divide } product when count + 2 <= CoefficientWalkNodes + 2:
+                    factors[count++] = product.Right;
+                    factors[count++] = product.Left;
+                    break;
+                case UnaryExpression { NodeType: ExpressionType.Negate } negation when count < CoefficientWalkNodes + 2:
+                    factors[count++] = negation.Operand;
+                    break;
+                case BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.Subtract } sum:
+                    for (int index = 0; index < spineCount; index++)
+                    {
+                        if (ExpressionComparer.StructuralEqualsRaw(sum, spine[index])) return true;
+                    }
+
+                    break;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Whether a term of a factored coefficient is an inert call whose arguments are all constants (gen#402): a constant the canonical
