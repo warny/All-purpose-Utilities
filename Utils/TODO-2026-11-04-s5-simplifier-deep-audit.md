@@ -1282,6 +1282,36 @@ Found by the same audit, same base, default policy, also present under every pol
 Not reproduced any more: **`F` (custom multiplication operator, P16: 848,334 visits at n = 10)** is linear (79 visits at n = 20):
 since ETC R1b a custom operator is user code, so its terms are not inert and the rules around them are gated.
 
+## 11b. Consolidated status (mission AUDIT-FACTORING, 2026-12-17)
+
+Reproduced on `master` `2cdb1a70`; record `docs/expressions/GlobalFactoringAudit.md`. The table above is kept as history. Categories: A
+value / effects / safety / termination / contract defect, B convergence, C algebraic or canonical improvement, D optimization, E accepted
+limitation or obsolete. Missions: M1 CONVERGENCE, M2 FACTORING-COMPLETENESS, M3 CANONICAL-FORMS, M4 POLYNOMIAL-FACTORING (optional),
+OB optimization backlog (no mission).
+
+| Id | Status on `2cdb1a70` | Category | Axis | Mission | Priority |
+|---|---|---|---|---|---|
+| L-1, L-2 | `/ 1` still left by `DivisionOfDivision` when a special constant declines the normalization (root cause R2, 19 of the 47 multi-pass cases) | B | CORRECTNESS | M1 | high |
+| L-3 | fixed for cycles; the free tie remains (one form per association) | E | CANONICAL-FORMS | — | — |
+| L-4, L-8, L-9, L-10 | contracts, unchanged | E | — | — | — |
+| L-5, L-6, L-7 | as recorded | D / E | OPTIMIZATION-BACKLOG | OB | low |
+| L-11 | still two forms per value class (`-(4 * x)` / `-4 * x`); every sign form factors alike, only the reconstruction differs | C | CANONICAL-FORMS | M3 | medium (D-4) |
+| L-12 | reproduced; cause: K's atomic domain (root cause R1, 25 of the 47); prototype K fixes the call variants, KM 8 corpus cases | B | FACTORING-COMPLETENESS | M1, M2 | high |
+| L-14 (residual) | `(a / b) ** 2 + a / b` not factored | C | FACTORING-COMPLETENESS | M2 | medium |
+| L-16c | reproduced; same cause as sub-sums spread over flattened terms (composite groups recognized only as source nodes) | C | FACTORING-COMPLETENESS | M2 | medium |
+| L-17 (gen#3666) | reproduced, two calls; a sum built as a quotient numerator is not finished (R1) | B | FACTORING-COMPLETENESS | M1 | high |
+| L-18 | by design | E | — | — | — |
+| L-19 | uncharged walks (`HasAdditiveNegation`, `CountAdditiveConstants`), cost only | D | OPTIMIZATION-BACKLOG | M1 (absorbed by the K rewrite) | low |
+| L-22 | bound semantics, unchanged | E | OPTIMIZATION-BACKLOG | OB | low |
+| L-23 | additive second call, quadratic | D | OPTIMIZATION-BACKLOG | OB | low |
+| R3 (new label, no new reference) | `x ** -1 + x ** -1` admitted raw, prepared into an opaque `1 / x` (3 of the 47) | B | CORRECTNESS | M1 | high |
+| `scfactneg` | factoring kept on master; quadratic re-entries (17,751 visits at n = 64) | D | OPTIMIZATION-BACKLOG | OB | low |
+| effects#3102 | structural only, no contract violated | E (obsolete) | — | — | — |
+| SIGN-QC | abandoned as a mission; L-11 and P2 quotient signs move to M3 | E (obsolete as a mission) | CANONICAL-FORMS | M3 | medium |
+| L-3q, Q-R1 | fixed | E | — | — | — |
+
+No reference of this table is category A: the only two `VALUE` lines of the campaigns are the accepted decision D1 of #742 (`0 ** y`).
+
 ## 12. Generated campaigns (Phase I)
 
 - **Termination, convergence, differential, effects:** see §5, §6, §9, §8.
