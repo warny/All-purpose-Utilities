@@ -158,9 +158,10 @@ public partial class ExpressionSimplifier
     /// coefficient of <c>n</c> terms put <c>n</c> terms in a list to be refused. It now shares this walk: an admitted coefficient of at
     /// most 16 terms holds at most 30 additions and leaves, within the cap, so the decisions are those of the collection; a refused one
     /// costs at most <see cref="CoefficientWalkNodes"/> visits, whatever its size or the sharing of its nodes (each occurrence of a
-    /// shared node is one visit). The walk is iterative on an inline stack and allocates nothing; like the historical walk, its work is
-    /// a constant per factoring and is not charged to the budgets. Only node types, runtime reflection objects and, for a call, its
-    /// effect analysis are read.
+    /// shared node is one visit). The walk is iterative on an inline stack and allocates nothing; its work is a constant per factoring,
+    /// and since mission M1 (L-19) each visit consumes one structural visit of the operation (<see cref="ShapeFactoredCoefficient"/>, of
+    /// which this is the K part alone, without composite terms). Only node types, runtime reflection objects and, for a call, its effect
+    /// analysis are read.
     /// </remarks>
     internal static bool HasFewCoefficientTerms(Expression left, Expression right, bool admitsConstantCalls, out int visited, out bool hasProducts, out bool hasConstantCalls)
     {
