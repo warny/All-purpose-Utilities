@@ -104,6 +104,12 @@ public partial class ExpressionSimplifier
     /// </remarks>
     internal static bool HasFewCoefficientTerms(Expression left, Expression right) => HasFewCoefficientTerms(left, right, out _, out _);
 
+    /// <summary>PROTOTYPE AUDIT-FACTORING: the letters of the prototypes switched on (environment variable AF_PROTO).</summary>
+    internal static readonly string AfProto = Environment.GetEnvironmentVariable("AF_PROTO") ?? "";
+
+    /// <summary>PROTOTYPE AUDIT-FACTORING (M): a leaf for the bounded walk of one term.</summary>
+    private static readonly Expression s_protoZero = Expression.Constant(0.0);
+
     /// <summary>The largest number of nodes <see cref="HasFewCoefficientTerms(Expression, Expression, out int)"/> visits.</summary>
     internal const int CoefficientWalkNodes = 2 * FinishedCoefficientTerms;
 
@@ -191,6 +197,22 @@ public partial class ExpressionSimplifier
             if (IsAtomicCoefficientTerm(node, AtomicTermDepth))
             {
                 hasProducts |= node is BinaryExpression;
+                continue;
+            }
+
+            // PROTOTYPE AUDIT-FACTORING (K): an inert factorable call of parameters and constants is admitted as a term whose
+            // coefficient is only ordered and merged (no common-factor search), as the constant calls of gen#402.
+            if (AfProto.Contains('K') && node is MethodCallExpression protoCall && IsFactorableCall(protoCall, protoCall.Type))
+            {
+                hasConstantCalls = true;
+                continue;
+            }
+
+            // PROTOTYPE AUDIT-FACTORING (M): any small term of framework arithmetic nodes and runtime calls (a nested sum, a call of a sum)
+            // is admitted; the coefficient is then only ordered and its identical monomials merged, never searched for common factors.
+            if (AfProto.Contains('M') && HasFewExtractionNodes(node, s_protoZero, out _))
+            {
+                hasConstantCalls = true;
                 continue;
             }
 

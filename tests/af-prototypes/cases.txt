@@ -1,0 +1,86 @@
+## E — coefficient factoring (brief §8)
+2 * x + 2 * (1 + x)
+2 * sin(x) + 2 * (1 + sin(x))
+2 * cos(x) + 2 * (1 + cos(x))
+a * x + a * (1 + x)
+a * sin(x) + a * (1 + sin(x))
+2 * (x + y) + 2 * (x + z)
+2 * sin(x) - 2 * (1 + sin(x))
+2 * (1 + sin(x)) - 2 * sin(x)
+2 * (1 + sin(x)) + 2 * sin(x)
+(2 * (1 + sin(x))) + (sin(x) * 2)
+2 * (sin(x) + 1) + 2 * sin(x)
+sin(x) * 2 + (1 + sin(x)) * 2
+2 * sin(x) + (2 + 2 * sin(x))
+2 * x + (2 + 2 * x)
+3 * sin(x) + 3 * (y + sin(x))
+2 * sin(x) + (2 * (1 + sin(x)) + 5)
+## F2 — reference table
+6 * a ^ 2 * b + 9 * a * b ^ 2 + 3 * a * c
+## F3 — numeric coefficients
+6 * x + 9 * y
+12 * x + 18 * y + 30 * z
+0.5 * x + 1.5 * y
+-6 * x + 9 * y
+2 * x - 2 * y
+6 * x + 9
+4 * x + 6 * y + 8 * z
+## F4 — symbolic factors
+a * b + a * c
+a ^ 2 * b + a * b ^ 2
+sin(x) * a + sin(x) * b
+(a + b) * c + (a + b) * d
+(a / b) * c + (a / b) * d
+(a / b) ^ 2 + (a / b)
+a * b * x + a * b * y + a * b * z
+## G2 — overlapping groups
+a * b + a * c + d * b + d * c
+a * c + b * c + a * d + b * d
+x * y + x + y + 1
+## H — composite factors
+x + y + a * (x + y)
+(x + y) + (x + y) * a
+(a * b) ^ x * sin(z) * (a * b)
+(a * b) * (a * b) ^ x
+(x + y) * a - (x + y)
+## K3/K4 — common factors and remarkable identities
+6 * x ^ 3 - 18 * x ^ 2 + 12 * x
+x ^ 2 - y ^ 2
+x ^ 2 + 2 * x * y + y ^ 2
+x ^ 2 - 2 * x * y + y ^ 2
+x ^ 3 - y ^ 3
+x ^ 3 + y ^ 3
+x ^ 3 + 3 * x ^ 2 * y + 3 * x * y ^ 2 + y ^ 3
+(x - y) * (x + y)
+(x + y) ^ 2
+(x - 1) * (x - 2)
+## K5/K6 — second degree
+2 * x ^ 2 - 6 * x + 4
+x ^ 2 - 5 * x + 6
+x ^ 2 - 2 * x + 1
+4 * x ^ 2 - 1
+x ^ 2 - 2
+x ^ 2 + 1
+a * x ^ 2 + b * x + c
+## K7 — third degree
+x ^ 3 - 6 * x ^ 2 + 11 * x - 6
+x ^ 3 - 1
+x ^ 3 + 8
+x ^ 3 - 3 * x + 2
+## K8/K9 — substitution
+x ^ 4 - 5 * x ^ 2 + 4
+x ^ 6 - 9 * x ^ 3 + 8
+x ^ 6 - 6 * x ^ 4 + 11 * x ^ 2 - 6
+sin(x) ^ 2 - 3 * sin(x) + 2
+(a + b) ^ 2 - 3 * (a + b) + 2
+a * x ^ 4 + b * x ^ 2 + c
+## K10 — symbolic coefficients
+a * x ^ 2 + (a + b) * x + b
+a ^ 2 * x ^ 2 - b ^ 2
+## J5 — sign forms
+-(2 * x) + (-2) * x
+2 * (0 - x) + (-(2 * x))
+(-2) * x - 2 * (0 - x)
+0 - 2 * x - 2 * (0 - y)
+(0 - x) + ((0 - y) + (z / w))
+0 - (-2 * z)

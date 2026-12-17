@@ -1373,8 +1373,30 @@ public partial class ExpressionSimplifier
         // R7 of the review of #740: an ordinary double quotient of factorable products, its divisor not a zero constant, whose factors the
         // global factoring reads with their orientation (ExpandQuotientFactors).
         BinaryExpression { NodeType: ExpressionType.Divide } quotient => IsFactorableQuotient(quotient, type, ref calls),
+        // PROTOTYPE AUDIT-FACTORING (S): a sum of factorable terms is a factor of a factorable product.
+        BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.Subtract } sum when AfProto.Contains('S') => IsFactorableSumFactor(sum, type),
         _ => false,
     };
+
+    /// <summary>PROTOTYPE AUDIT-FACTORING (S): whether a sum factor holds factorable terms only (no constant pair).</summary>
+    /// <param name="sum">The sum.</param>
+    /// <param name="type">The type of the chain.</param>
+    /// <returns><see langword="true"/> for an admitted sum factor.</returns>
+    private static bool IsFactorableSumFactor(BinaryExpression sum, Type type)
+    {
+        ExpressionResourceBudget.EnsureStack();
+        ExpressionResourceBudget.ConsumeStructuralVisit();
+        if (!IsOrdinaryBinaryArithmetic(sum) || !ReferenceEquals(sum.Type, type)) return false;
+        if (sum.Left is ConstantExpression && sum.Right is ConstantExpression) return false;
+        return IsFactorableSumOperand(sum.Left, type) && IsFactorableSumOperand(sum.Right, type);
+    }
+
+    /// <summary>PROTOTYPE AUDIT-FACTORING (S): an operand of a sum factor.</summary>
+    /// <param name="operand">The operand.</param>
+    /// <param name="type">The type of the chain.</param>
+    /// <returns><see langword="true"/> for an admitted operand.</returns>
+    private static bool IsFactorableSumOperand(Expression operand, Type type)
+        => operand is BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.Subtract } inner ? IsFactorableSumFactor(inner, type) : IsFactorableTerm(operand, type);
 
     /// <summary>Whether <paramref name="quotient"/> is a factorable quotient (see <see cref="IsFactorableFactor"/>), by type tests first.</summary>
     /// <param name="quotient">The quotient.</param>

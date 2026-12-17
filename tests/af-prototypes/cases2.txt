@@ -1,0 +1,17 @@
+## H1 — flattened composite factor
+x + (y + a * (x + y))
+y + a * (x + y) + x
+a * (x + y) + x + y
+x + y - a * (x + y)
+x + y + (x + y) * (a + b)
+2 * x + 2 * y + a * (x + y)
+(x + y) * a - (x + y)
+(x + y) * a + (x + y)
+x * y + x + y + 1
+## K10 / admission of sum factors
+a * x ^ 2 + (a + b) * x + b
+(a + b) * x + (a + b) * y + c
+x * (1 + y) + x * (2 + y)
+## E — sum factor with a call outside K
+2 * sin(x) + 2 * (y + sin(x)) + 2 * z
+sin(x) + (1 + sin(x)) * y
