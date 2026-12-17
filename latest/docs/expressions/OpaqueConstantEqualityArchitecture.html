@@ -1111,7 +1111,7 @@ were not repeated.</p>
 </tr>
 <tr>
 <td>Observed comparison memo (P15, session level)</td>
-<td>strict structural key: oriented, no commutative fallback, parameters and opaque values by reference, primitive constants by exact bits</td>
+<td>strict structural key: oriented, no commutative fallback, parameters and opaque values by reference, primitive constants by exact bits; an operator node with a method is keyed only when it is a predefined operator of the runtime (the <code>double</code> power and its <code>Math.Pow</code>, the <code>decimal</code> operators: <code>IsOrdinaryBinaryArithmetic</code>, <code>IsOrdinaryUnaryNegate</code>, provenance first; mission FLATTEN-POWER, L-20), any other operator method refuses the key; unchanged by the review of #742 (the base comparisons of the power merges are <code>RuleCandidatesEqual</code> calls of the running operation, charged one structural visit each besides their own)</td>
 <td>as P9</td>
 <td>idem</td>
 <td>stored only when the counter did not move</td>

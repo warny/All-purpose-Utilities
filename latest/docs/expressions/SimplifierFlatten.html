@@ -17796,9 +17796,12 @@ admission of their call products).</p>
 <h3 id="4011-limits">40.11 Limits</h3>
 <ul>
 <li><strong>L-16b.</strong> A fractional or symbolic power next to the call (<code>(x0 ** 0.5) * Sin(z)</code>) keeps the chain refused and the exponential of
-<code>master</code> (32,785 visits at n = 12, both engines): the raw non-integer powers keep the adjacent merges of the levels.</li>
-<li><strong>L-20.</strong> P15 refuses the ordinary power (owner decision, 40.1); the experiment is on <code>exp/l16-p15-power</code>.</li>
-<li><strong>L-21.</strong> <code>Math.Pow(a, 2)</code> is not proven inert: its product keeps the levels and two calls, as on <code>master</code>.</li>
+<code>master</code> (32,785 visits at n = 12, both engines): the raw non-integer powers keep the adjacent merges of the levels. <strong>Fixed</strong> by mission
+FLATTEN-POWER (§41.4).</li>
+<li><strong>L-20.</strong> P15 refuses the ordinary power (owner decision, 40.1); the experiment is on <code>exp/l16-p15-power</code>. <strong>Fixed</strong> by mission
+FLATTEN-POWER (§41.2).</li>
+<li><strong>L-21.</strong> <code>Math.Pow(a, 2)</code> is not proven inert: its product keeps the levels and two calls, as on <code>master</code>. <strong>Premise disproved</strong> by
+mission FLATTEN-POWER (§41.1, §41.3): <code>Pow</code> was inert; the defect was a second preparation of the arguments, fixed.</li>
 <li><strong>Canonical form.</strong> The normal form keeps a coefficient on each side of a quotient (§37.7: constants never cross the bar), so a chain
 that now holds a call takes the forms <code>master</code> already gives with parameters: <code>-(-2 * (Tan(x) * (-1 / -2)))</code> gives
 <code>-((2 * Tan(x)) / -2)</code> (<code>master</code>: <code>Tan(x)</code>, through the levels), exactly as <code>0 - (-2 * (x * (-1 / -2)))</code> gives <code>-((2 * x) / -2)</code> on
@@ -18183,6 +18186,1642 @@ unit in the last place (<code>0.21403087197811022</code> against <code>…24</co
 <p><strong>Documentation.</strong> The roadmap's diff of <code>e9e4189e</code> (5,706 / 5,694 lines) was a change of line endings (the historical blob is CRLF) made by
 the edit of the mission, with a BOM and a split line; the file is restored from its blob and only the two new sections are added (CRLF).
 The BOMs added to eight other files are removed.</p>
+<h2 id="41-coherent-treatment-of-powers-mission-flatten-power-l-20-l-21-l-16b">41. Coherent treatment of powers (mission FLATTEN-POWER, L-20, L-21, L-16b)</h2>
+<p>From <code>master</code> <code>83a36585</code> (PR #741 merged). Branch <code>feature/expression-flatten-power</code>, one PR, one commit per limit. Guiding principle: a
+power is recognized the same way whatever its representation (<code>x ** y</code>, <code>Math.Pow(x, y)</code>, <code>double.Pow(x, y)</code>); the effect analysis, the
+Flatten admission and the comparison memos keep distinct but compatible contracts; the integer powers keep their optimized path; a power
+of a non-integer exponent is an atomic factor when it is not distributable; the compatible bases are merged before the chain is rebuilt;
+the existing rules validate the transformations. No numeric contract and no effect guarantee is widened.</p>
+<h3 id="411-audit-phase-a">41.1 Audit (phase A)</h3>
+<p>Harness families (<code>profile &lt;family&gt; &lt;n&gt;</code>, <code>master</code> <code>83a36585</code>; transformation visits, first / second call; the templates gain the
+functions <code>pow(a, b)</code>, <code>Math.Pow</code>, and <code>dpow(a, b)</code>, <code>double.Pow</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Family</th>
+<th style="text-align: right;">n</th>
+<th style="text-align: right;"><code>master</code> 83a36585</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>l16a</code></td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">3 / 3</td>
+</tr>
+<tr>
+<td><code>l16a</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">3 / 3</td>
+</tr>
+<tr>
+<td><code>l16a</code></td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">3 / 3</td>
+</tr>
+<tr>
+<td><code>l16a</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">3 / 3</td>
+</tr>
+<tr>
+<td><code>l16b</code></td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">1 / 1</td>
+</tr>
+<tr>
+<td><code>l16b</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1 / 1</td>
+</tr>
+<tr>
+<td><code>l16b</code></td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">1 / 1</td>
+</tr>
+<tr>
+<td><code>l16b</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">1 / 1</td>
+</tr>
+<tr>
+<td><code>l16c</code></td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">3 / 3</td>
+</tr>
+<tr>
+<td><code>l16c</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">3 / 3</td>
+</tr>
+<tr>
+<td><code>l16c</code></td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">3 / 3</td>
+</tr>
+<tr>
+<td><code>l16c</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">3 / 3</td>
+</tr>
+<tr>
+<td><code>l16d</code></td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">1 / 1</td>
+</tr>
+<tr>
+<td><code>l16d</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1 / 1</td>
+</tr>
+<tr>
+<td><code>l16d</code></td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">1 / 1</td>
+</tr>
+<tr>
+<td><code>l16d</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">1 / 1</td>
+</tr>
+<tr>
+<td><code>l16e</code></td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">72 / 72</td>
+</tr>
+<tr>
+<td><code>l16e</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1,036 / 1,036</td>
+</tr>
+<tr>
+<td><code>l16e</code></td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">16,400 / 16,400</td>
+</tr>
+<tr>
+<td><code>l16e</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">killed</td>
+</tr>
+<tr>
+<td><code>l16f</code></td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">72 / 72</td>
+</tr>
+<tr>
+<td><code>l16f</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1,036 / 1,036</td>
+</tr>
+<tr>
+<td><code>l16f</code></td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">16,400 / 16,400</td>
+</tr>
+<tr>
+<td><code>l16f</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">killed</td>
+</tr>
+<tr>
+<td><code>l16g</code></td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">9 / 72</td>
+</tr>
+<tr>
+<td><code>l16g</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">9 / 1,036</td>
+</tr>
+<tr>
+<td><code>l16g</code></td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">9 / 16,400</td>
+</tr>
+<tr>
+<td><code>l16g</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">9 / 262,164</td>
+</tr>
+<tr>
+<td><code>l16h</code></td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">9 / 72</td>
+</tr>
+<tr>
+<td><code>l16h</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">9 / 1,036</td>
+</tr>
+<tr>
+<td><code>l16h</code></td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">9 / 16,400</td>
+</tr>
+<tr>
+<td><code>l16h</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">9 / 262,164</td>
+</tr>
+<tr>
+<td><code>l16i</code></td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">9 / 72</td>
+</tr>
+<tr>
+<td><code>l16i</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">9 / 1,036</td>
+</tr>
+<tr>
+<td><code>l16i</code></td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">9 / 16,400</td>
+</tr>
+<tr>
+<td><code>l16i</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">9 / 262,164</td>
+</tr>
+<tr>
+<td><code>l16j</code></td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">9 / 3</td>
+</tr>
+<tr>
+<td><code>l16j</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">9 / 3</td>
+</tr>
+<tr>
+<td><code>l16j</code></td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">9 / 3</td>
+</tr>
+<tr>
+<td><code>l16j</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">9 / 3</td>
+</tr>
+<tr>
+<td><code>powdistinct</code></td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">46 / 40</td>
+</tr>
+<tr>
+<td><code>powdistinct</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">328 / 144</td>
+</tr>
+<tr>
+<td><code>powdistinct</code></td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">1,106 / 312</td>
+</tr>
+<tr>
+<td><code>powdistinct</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">2,636 / 544</td>
+</tr>
+<tr>
+<td><code>powsame</code></td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">132 / 43</td>
+</tr>
+<tr>
+<td><code>powsame</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">814 / 151</td>
+</tr>
+<tr>
+<td><code>powsame</code></td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">2,568 / 323</td>
+</tr>
+<tr>
+<td><code>powsame</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">5,906 / 559</td>
+</tr>
+<tr>
+<td><code>powfrac</code></td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">45 / 23</td>
+</tr>
+<tr>
+<td><code>powfrac</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">302 / 112</td>
+</tr>
+<tr>
+<td><code>powfrac</code></td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">995 / 264</td>
+</tr>
+<tr>
+<td><code>powfrac</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">2,348 / 480</td>
+</tr>
+<tr>
+<td><code>powcomposite</code></td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">177 / 17</td>
+</tr>
+<tr>
+<td><code>powcomposite</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">777 / 21</td>
+</tr>
+<tr>
+<td><code>powcomposite</code></td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">2,049 / 25</td>
+</tr>
+<tr>
+<td><code>powcomposite</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">4,249 / 29</td>
+</tr>
+<tr>
+<td><code>powmixed</code></td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">101 / 25</td>
+</tr>
+<tr>
+<td><code>powmixed</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">3,398 / 472</td>
+</tr>
+<tr>
+<td><code>powmixed</code></td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">170,143 / 1,897</td>
+</tr>
+<tr>
+<td><code>powmixed</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">killed</td>
+</tr>
+<tr>
+<td><code>powcalls</code></td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">27 / 88 ¹</td>
+</tr>
+<tr>
+<td><code>powcalls</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">51 / 284 ¹</td>
+</tr>
+<tr>
+<td><code>powcalls</code></td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">75 / 576 ¹</td>
+</tr>
+<tr>
+<td><code>powcalls</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">99 / 964 ¹</td>
+</tr>
+<tr>
+<td><code>powexp</code></td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">279 / 71</td>
+</tr>
+<tr>
+<td><code>powexp</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1,477 / 207</td>
+</tr>
+<tr>
+<td><code>powexp</code></td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">4,003 / 407</td>
+</tr>
+<tr>
+<td><code>powexp</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">8,369 / 671</td>
+</tr>
+<tr>
+<td><code>powint</code></td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">1 / 1</td>
+</tr>
+<tr>
+<td><code>powint</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1 / 1</td>
+</tr>
+<tr>
+<td><code>powint</code></td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">1 / 1</td>
+</tr>
+<tr>
+<td><code>powint</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">1 / 1</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Findings.</strong></p>
+<ul>
+<li>Families A to D (a call, an integer power, both, a parameter) are linear since #741. Families E and F (a fractional or symbolic power
+next to the call) are exponential in the first call: the raw power refused the chain (<code>WalkMultiplicativeTree</code>: a raw power of a
+non-admissible exponent was a leaf only once prepared), so the chain was simplified level by level, each level comparing a factor with
+its prepared suffix (§40.1), and <code>(x0 ** 0.5) * Sin(z)</code> escapes both comparison memos (P9 refuses calls, P15 refused every operator
+node carrying a method, <code>Math.Pow</code> included: L-20).</li>
+<li>Families G to I (<code>Math.Pow</code>, <code>double.Pow</code>) take 9 visits in the first call (the call is inert and admitted as a raw call since #741)
+and are exponential in the <strong>second</strong> call: the first call converts the call into a power node of symbolic exponent, which the next
+chain refuses (the same refusal as E and F). The exponential of G to I is L-16b, not a classification defect.</li>
+<li>The premise of L-21 (<code>Math.Pow(a, 2)</code> not proven inert) is false: <code>Pow</code> is in <code>TotalFloatingFunctions</code> (<code>ExpressionEffectAnalysis</code>), the
+three representations are inert for an inert argument, and <code>a * Math.Pow(a, 2)</code> already takes one call on <code>master</code>. The real defect of
+L-21 is the preparation: the conversion rules returned <code>TransformCore(Expression.Power(left, right))</code>, which transformed the two
+prepared arguments a second time (<code>Math.Pow(x0, 2) * Sin(z)</code>: 9 visits instead of 7, first call).</li>
+<li>Traces on <code>master</code> (one call unless stated): <code>x ** a * Sin(z) * x ** b</code> gives <code>(x ** a) * ((x ** b) * Sin(z))</code> (the distant merge is
+lost, the levels only merge adjacent factors); <code>x ** a * x ** a</code> gives <code>x ** (2 * a)</code>, <code>x ** 0.5 * x ** 0.5</code> gives <code>x</code>;
+<code>(x ** a) ** 2</code> stays; <code>x ** a / x ** b</code>, <code>x ** a / x</code>, <code>x / x ** a</code> stay; <code>x ** a / x ** a</code> gives <code>1</code>;
+<code>(x + y) ** a * (x + y) ** b</code> gives <code>(x + y) ** (a + b)</code>.</li>
+</ul>
+<h3 id="412-l-20-the-observed-comparison-memo-admits-the-predefined-operator-methods-phase-b">41.2 L-20: the observed comparison memo admits the predefined operator methods (phase B)</h3>
+<p>Decision D3 of #741 (approved in principle, independent PR). <code>ObservedComparisonMemo.HashBinary</code> refused every binary node whose <code>Method</code>
+was set; it now refuses only an operator method that is not the predefined operator of the runtime: <code>IsOrdinaryBinaryArithmetic</code> (the
+<code>double</code> power and its <code>Math.Pow</code>, the <code>decimal</code> arithmetic operators, whose methods the framework attaches itself) and, for a negation,
+<code>IsOrdinaryUnaryNegate</code>. Both read the provenance first (<code>ExpressionReflectionProvenance.IsRuntime</code>): a method that impersonates
+<code>Math.Pow</code> or a <code>decimal</code> operator is refused before any of its members is read, so the key never hashes or compares it. Unchanged:
+conversions, lifted operators, user-defined operators, <code>Quote</code> and <code>Throw</code> refuse the key; the strict key (oriented, parameters by
+reference, constants by exact bits), the 511-node budget and the user-code counter are those of P15.</p>
+<table>
+<thead>
+<tr>
+<th>Measure (<code>S5_SWITCHES=MultiplicativeCallGroupsDisabled</code>, <code>l16c</code>)</th>
+<th style="text-align: right;">n = 8</th>
+<th style="text-align: right;">n = 12</th>
+<th style="text-align: right;">n = 16</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>master</code></td>
+<td style="text-align: right;">1,036</td>
+<td style="text-align: right;">16,400</td>
+<td style="text-align: right;">killed</td>
+</tr>
+<tr>
+<td>L-20</td>
+<td style="text-align: right;">118</td>
+<td style="text-align: right;">222</td>
+<td style="text-align: right;">358</td>
+</tr>
+</tbody>
+</table>
+<p>The experiment of §40.1 (<code>exp/l16-p15-power</code>) is reproduced: with the multiplicative rule groups switched off, family C goes back to the
+quadratic profile of family A. With the groups on (the default), C was already linear (#741): L-20 matters for the chains the normal form
+refuses (an observable call, user code reachable, a refused shape), which keep the levels.</p>
+<p>Tests: <code>ExpressionSimplifierObservedPowerMemoTests</code> (Unit: eligibility table of P9 and P15, predefined and custom operator methods, strict
+keys, node budget, family C with and without the memo, reuse in an activated session); <code>ObservedComparisonMemoKeys_NeverRunImpersonatingOperators</code>
+(Security: traps armed, impersonated <code>Math.Pow</code>, <code>decimal</code> <code>op_Addition</code> and <code>op_UnaryNegation</code>, 0 armed call; positive controls). Switch
+<code>ObservedComparisonMemoDisabled</code> (audits and tests).</p>
+<h3 id="413-l-21-the-pow-calls-phase-c">41.3 L-21: the <code>Pow</code> calls (phase C)</h3>
+<ul>
+<li><strong>C1, classification.</strong> <code>Math.Pow</code>, <code>double.Pow</code>, <code>MathF.Pow</code>, <code>float.Pow</code> are total floating functions, classified by provenance
+(<code>ExpressionEffectAnalysis.ClassifyMethod</code>), never by name: a user method <code>Pow(double, double)</code> is observable, a power node over a user
+method is observable. No second list of <code>Pow</code> methods is added (D2).</li>
+<li><strong>C2, conversion.</strong> The three conversion rules (<code>PowerConvertionNumber1</code>: <code>double.Pow</code> through <code>IPowerFunctions&lt;double&gt;</code>;
+<code>PowerConvertionNumber2</code>: <code>Math.Pow</code>; <code>PowerConversionMath</code>: <code>double.Pow</code>) share <code>ConvertPowerCall</code>, which builds the power node on the
+prepared arguments of the call and runs its rules through <code>TransformCoreWithPreparedOperands</code>. The arguments are evaluated once, in the
+same order. <code>PowerConvertionNumber1</code> and <code>PowerConversionMath</code> match the same method (<code>double.Pow</code>): the first one in plan order applies,
+so the second is redundant; both are <code>protected</code> members a derived simplifier may see, so they are kept (an owner decision to remove one).</li>
+<li><strong>C3, effects.</strong> An observable argument makes the call observable; the conversion keeps the evaluations (count and order) of the
+arguments (<code>PowArguments_KeepTheirEffects</code>).</li>
+<li><strong>C4, the <code>float</code> calls</strong> stay calls: the conversion rules are declared for <code>double</code> only (no <code>float</code> power node is built).</li>
+<li><strong>C5, measure.</strong> <code>l16j</code> (<code>Math.Pow(x0, 2) * Sin(z)</code>) first call 9 → 7 visits, second call 3; <code>l16g</code> first call 9 → 7.</li>
+</ul>
+<p>Tests: <code>ExpressionSimplifierFlattenPowerTests</code> (<code>PowMethods_AreClassifiedByProvenanceNotByName</code>, <code>PowArguments_KeepTheirEffects</code>,
+<code>PowCalls_PrepareTheirArgumentsOnce</code>: the prepared arguments are transformed exactly as often as the operands of the power node,
+<code>PowRepresentations_AreTreatedAlike</code>: the three representations give the same fixed point after one call).</p>
+<h3 id="414-l-16b-raw-fractional-and-symbolic-powers-phases-d-e-f">41.4 L-16b: raw fractional and symbolic powers (phases D, E, F)</h3>
+<p><strong>Admission (D).</strong> <code>WalkMultiplicativeTree</code> admits a raw power whose exponent is not an admissible integer as an atomic leaf when
+<code>IsAdmissibleRawPower</code> holds: the treatment is on (<code>MultiplicativeRawPowersDisabled</code> off), the node is the ordinary <code>double</code> power
+(<code>IsOrdinaryBinaryArithmetic</code>, provenance first), its base is not a composite factor tree (a product, a quotient, a negation or a
+power: the chain would cross the factors of a base equal to another factor, <code>(z / w) * (z / w) ** x</code>, and lose the merge of the
+binary rule, <code>(z / w) ** (1 + x)</code>; campaign <code>gen#2609</code>) and its whole evaluation is inert (<code>IsInertAtomicFactor</code>: base and exponent included),
+and the chain admits raw calls (<code>AdmitsRawCalls</code>: the preselection of the group is complete, the condition of #741). It is a
+restructuring, so an operation that may reach user code keeps the levels (<code>UserCodeReachable</code>, PR #732). The analysis prepares it once,
+like a raw call (<code>AccumulateMultiplicativeFactor</code>); the base of a non-distributable power is never crossed (a fractional power of a
+product is not the product of the powers, D4). The integer path is unchanged: a power of an admissible integer exponent still
+distributes into <code>DirectExponents</code> / <code>InverseExponents</code> (D3), bounded by <code>2^53</code> (R13). Counter <code>RawPowerAdmissions</code>.</p>
+<p><strong>Merges by base (E).</strong> <code>MergeEqualBasePowers</code> generalizes <code>MergeParameterPowers</code> (mission FLATTEN-SUBCACHE, kept as the path of the
+switch) instead of adding a second infrastructure. It runs only when the form holds a mergeable atomic power (an ordinary <code>double</code> power
+that is not raised, below), once per side of the form after the cancellation of §37.9:</p>
+<ul>
+<li><strong>Groups.</strong> Parameters by identity (a dictionary; the parameter's own exponent joins its powers), other bases preselected by
+<code>AtomicParameterSignature</code> then canonical key (neither is a proof) and compared by <code>MultiplicationBasesEqual</code>, the comparison of the
+binary rule, after the user-code guard (read once, before the first comparison) and charged one structural visit each
+(<code>PowerBaseComparisons</code>). Only a power is ever compared (two equal atomic factors that are not powers were merged by
+<code>MergeAtomicFactors</code>). A group holds at least one power and two occurrences (a power of multiplicity 2, one shared node or two
+copies, is a group of its own: <code>x ** a * x ** a</code> gives <code>x ** (2 * a)</code>, <code>(x + y) ** a * z * (x + y) ** a</code> gives <code>z * ((x + y) ** (2 * a))</code>).</li>
+<li><strong>Exponent (E11).</strong> The integer part (the parameter's exponent, the multiplicity of a non-power factor) first, then each exponent
+times its multiplicity, in the order of the form (<code>SumGroupExponents</code>): two pieces by the binary rule from prepared operands; more
+pieces that are distinct parameters and finite constants by one canonicalization of a linear chain (<code>CanonicalizeAdditiveTerms</code>, as
+<code>FlattenAdditiveChain</code>); any other set by one simplification of the whole sum (its pieces, already prepared, visited once more), so its
+global treatment is the next call's (<code>(a + b) + (b + c) + (c + d)</code> gives <code>a + (d + 2 * (b + c))</code>; built piece by piece it missed the
+factoring and took two calls).</li>
+<li><strong>Result (E12).</strong> <code>base ** exponent</code> by the power rules from prepared operands (<code>PowerByZeroOrOne</code>, <code>PowerOfConstants</code>...). A parameter,
+an admissible constant or an admissible tree (an integer power of a parameter, a quotient from a negative exponent) is analyzed in a
+form of its own and absorbed; any other result is an atomic factor in the place of the group's first power. A result that folds to a
+zero, an infinity or a <code>NaN</code> enters the raw chain as a special constant before its special-constant checks (it is finished by
+<code>FinishSpecialProduct</code>, the binary rules and the <code>NaN</code> policy deciding, as the binary merge of the adjacent factors was); elsewhere it
+declines the normalization, the binary rules merging the factors. An integer part beyond <code>2^53</code> keeps the factors apart. Counter
+<code>PowerBaseMerges</code>.</li>
+<li><strong>Never (E9, E10, D4, D5).</strong> No merge across the fraction bar (<code>x ** a / x ** b</code>, <code>x ** a / x</code>, <code>x / x ** a</code> stay; equal factors of the
+two sides still cancel by §37.9: <code>x ** a / x ** a</code> gives <code>1</code>); no power of a power merged with its base (a power entering the form under
+an integer exponent of magnitude above 1, <code>(x ** a) ** 2</code>, is recorded in <code>RaisedPowers</code>; <code>(x ** a) ** 2 * x ** a</code> gives
+<code>(x ** a) ** 3</code> as on <code>master</code>, never <code>x ** (3 * a)</code>); no distribution of a non-integer power over a product (<code>(x * y) ** a</code>,
+<code>((-1) * (-1) * x) ** 0.5</code> stay); no merge of quotients, of non-finite exponents, of custom operators or of observable arguments.</li>
+</ul>
+<p><strong>Results.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th><code>master</code></th>
+<th>Branch</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>x ** a * Sin(z) * x ** b</code> (any representation)</td>
+<td><code>(x ** a) * ((x ** b) * Sin(z))</code></td>
+<td><code>(x ** (a + b)) * Sin(z)</code></td>
+</tr>
+<tr>
+<td><code>x * y * x ** 0.5</code></td>
+<td><code>y * (x ** 1.5)</code></td>
+<td>the same</td>
+</tr>
+<tr>
+<td><code>x ** 0.5 * Sin(z) * x</code></td>
+<td><code>(x ** 1.5) * Sin(z)</code></td>
+<td>the same</td>
+</tr>
+<tr>
+<td><code>x ** a * y * x ** b * z * x ** c</code></td>
+<td><code>y * (z * (x ** (c + (a + b))))</code></td>
+<td><code>y * (z * (x ** (a + (b + c))))</code></td>
+</tr>
+<tr>
+<td><code>x ** a * x ** b * y / x ** a</code></td>
+<td><code>(y * (x ** (a + b))) / (x ** a)</code></td>
+<td><code>y * (x ** b)</code></td>
+</tr>
+<tr>
+<td><code>((x ** a * y) / (x ** b * z)) * x ** c</code></td>
+<td><code>(y * ((x ** a) * (x ** c))) / (z * (x ** b))</code>, two calls</td>
+<td><code>(y * (x ** (a + c))) / (z * (x ** b))</code>, one call</td>
+</tr>
+<tr>
+<td><code>x ** (a + b) * y * x ** (b + c) * z * x ** (c + d)</code></td>
+<td><code>y * (z * (x ** (d + (a + (2 * (c + b))))))</code></td>
+<td><code>y * (z * (x ** (a + (d + (2 * (b + c))))))</code></td>
+</tr>
+<tr>
+<td><code>(x ** a) ** 2</code>, <code>(x ** 0.5) ** 2</code>, <code>(x ** 2) ** 0.5</code></td>
+<td>unchanged</td>
+<td>unchanged</td>
+</tr>
+<tr>
+<td><code>x ** a / x ** b</code>, <code>x ** a / x</code>, <code>x / x ** a</code></td>
+<td>unchanged</td>
+<td>unchanged</td>
+</tr>
+</tbody>
+</table>
+<p>The adjacent merges are the historical ones (<code>AdjacentPowers_KeepTheHistoricalMerges</code> compares each with the engine under
+<code>MultiplicativeRawPowersDisabled</code>).</p>
+<p><strong>Pair rules (F).</strong> The trigonometric pairs of #741 are unchanged: a power of a call is an atomic factor, never offered to a pair rule as
+a call (<code>Sin(x) ** y / Cos(x) ** y</code> stays, no <code>Tan(x) ** y</code>); its merges with the call of the same base are those of the rule
+(<code>Sin(z) * Sin(z) ** a</code> gives <code>Sin(z) ** (1 + a)</code>). The bounds (256 dispatches, 65,536 examinations) and their order are unchanged; L-22
+is not touched.</p>
+<h3 id="415-numeric-contracts-and-security-phases-g-h">41.5 Numeric contracts and security (phases G, H)</h3>
+<p><strong>Numeric contracts (G).</strong> A merge never changes the value class the binary rules give: the sum of the exponents and the merged power
+are built by the same rules (<code>AdditionOfConstants</code>, <code>PowerOfConstants</code>, <code>PowerByZeroOrOne</code>) from prepared operands, and a result that
+folds to a special constant is finished as the binary merge of the adjacent factors was (<code>FinishSpecialProduct</code>, R11, the <code>NaN</code> policy).
+Traces, <code>master</code> and branch identical: <code>x ** 9007199254740992 * y * x ** a</code> gives <code>y * (x ** (9007199254740992 + a))</code> (the integer part
+stays below <code>2^53</code>, the merge is refused beyond and the binary rules decide); <code>((-1) * (-1) * x) ** 0.5</code> stays (no distribution, D4);
+<code>x ** 0.5 * y * x ** 0.5</code> gives <code>y * x</code>, as the adjacent merge; <code>0 ** a * y * 0 ** b</code> gives <code>0</code>; <code>x ** (1 / 0) * y * x ** a</code> gives
+<code>y * (x ** (Infinity + a))</code>; <code>0.5 ** x * y * 0.5 ** (2000 - x)</code> gives the product of <code>y</code> by the folded <code>0</code> as <code>master</code>
+(<code>MergedPowers_FoldedAgain_FollowTheNaNPolicy</code>, unchanged). The <code>MergedPowers_EvaluateAsTheHistoricalMerge</code> table compares the evaluation of
+each merge with the engine under <code>MultiplicativeRawPowersDisabled</code> on zeros, negatives, <code>NaN</code>, infinities, subnormals and <code>2^53</code>; the
+differential campaign is identical to the reference (41.7).</p>
+<p><strong>Security (H).</strong> The admission reads the provenance before any member of the operator method (<code>IsOrdinaryBinaryArithmetic</code>), then the
+effects of the whole power (<code>IsInertAtomicFactor</code>, which classifies the method by provenance as well: the two guards are redundant on
+purpose, mutation B2). A chain that may reach user code keeps the levels (the caller's <code>UserCodeReachable</code>, read again before the first
+base comparison); each base comparison is charged one structural visit; the sum of the exponents and the merged power are built by the
+rules, under the session's budgets. <code>RawPowerAdmission_NeverAdmitsImpersonatingPowers</code> (Security): a power node whose method impersonates
+<code>Math.Pow</code> is never admitted, compared nor merged, its members are read exactly as often as under the historical engine, it is never
+invoked and the result is the historical one; the real power is admitted and merged (positive control).</p>
+<h3 id="416-complexity-and-performance-phases-i-k">41.6 Complexity and performance (phases I, K)</h3>
+<p>Visits of the transformer, first / second call, and the median time of the first call (<code>profile &lt;family&gt; &lt;n&gt;</code>, Release, one process per
+point, killed after 120 s; the times were measured with other campaigns running and are indicative, the visits are exact). Columns: <code>master</code>
+<code>83a36585</code>, L-20 (<code>b7ad6a4e</code>), L-20 + L-21 (<code>a32ec202</code>), final (the branch head).</p>
+<table>
+<thead>
+<tr>
+<th>Family</th>
+<th style="text-align: right;">n</th>
+<th style="text-align: right;"><code>master</code></th>
+<th style="text-align: right;">L-20</th>
+<th style="text-align: right;">L-20 + L-21</th>
+<th style="text-align: right;">Final</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>l16c</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">3 / 3 (0.07 ms)</td>
+<td style="text-align: right;">3 / 3 (0.06 ms)</td>
+<td style="text-align: right;">3 / 3 (0.08 ms)</td>
+<td style="text-align: right;">3 / 3 (0.10 ms)</td>
+</tr>
+<tr>
+<td><code>l16c</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">3 / 3 (0.11 ms)</td>
+<td style="text-align: right;">3 / 3 (0.09 ms)</td>
+<td style="text-align: right;">3 / 3 (0.12 ms)</td>
+<td style="text-align: right;">3 / 3 (0.12 ms)</td>
+</tr>
+<tr>
+<td><code>l16c</code></td>
+<td style="text-align: right;">128</td>
+<td style="text-align: right;">3 / 3 (0.44 ms)</td>
+<td style="text-align: right;">3 / 3 (0.36 ms)</td>
+<td style="text-align: right;">3 / 3 (0.57 ms)</td>
+<td style="text-align: right;">3 / 3 (0.58 ms)</td>
+</tr>
+<tr>
+<td><code>l16c</code></td>
+<td style="text-align: right;">512</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">3 / 3 (3.37 ms)</td>
+</tr>
+<tr>
+<td><code>l16e</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1,036 / 1,036 (18.29 ms)</td>
+<td style="text-align: right;">118 / 118 (2.30 ms)</td>
+<td style="text-align: right;">118 / 118 (1.74 ms)</td>
+<td style="text-align: right;">6 / 6 (0.12 ms)</td>
+</tr>
+<tr>
+<td><code>l16e</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">killed</td>
+<td style="text-align: right;">358 / 358 (7.60 ms)</td>
+<td style="text-align: right;">358 / 358 (9.62 ms)</td>
+<td style="text-align: right;">6 / 6 (0.15 ms)</td>
+</tr>
+<tr>
+<td><code>l16e</code></td>
+<td style="text-align: right;">128</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">17,158 / 17,158 (1461.58 ms)</td>
+<td style="text-align: right;">17,158 / 17,158 (407.86 ms)</td>
+<td style="text-align: right;">6 / 6 (0.43 ms)</td>
+</tr>
+<tr>
+<td><code>l16e</code></td>
+<td style="text-align: right;">512</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">6 / 6 (23.48 ms)</td>
+</tr>
+<tr>
+<td><code>l16g</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">9 / 1,036 (0.15 ms)</td>
+<td style="text-align: right;">9 / 118 (0.12 ms)</td>
+<td style="text-align: right;">7 / 118 (0.13 ms)</td>
+<td style="text-align: right;">7 / 6 (0.16 ms)</td>
+</tr>
+<tr>
+<td><code>l16g</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">9 / 262,164 (0.14 ms)</td>
+<td style="text-align: right;">9 / 358 (0.15 ms)</td>
+<td style="text-align: right;">7 / 358 (0.14 ms)</td>
+<td style="text-align: right;">7 / 6 (0.16 ms)</td>
+</tr>
+<tr>
+<td><code>l16g</code></td>
+<td style="text-align: right;">128</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">9 / 17,158 (0.43 ms)</td>
+<td style="text-align: right;">7 / 17,158 (0.47 ms)</td>
+<td style="text-align: right;">7 / 6 (0.48 ms)</td>
+</tr>
+<tr>
+<td><code>l16g</code></td>
+<td style="text-align: right;">512</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">7 / 6 (3.50 ms)</td>
+</tr>
+<tr>
+<td><code>l16j</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">9 / 3 (0.10 ms)</td>
+<td style="text-align: right;">9 / 3 (0.11 ms)</td>
+<td style="text-align: right;">7 / 3 (0.10 ms)</td>
+<td style="text-align: right;">7 / 3 (0.12 ms)</td>
+</tr>
+<tr>
+<td><code>l16j</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">9 / 3 (0.13 ms)</td>
+<td style="text-align: right;">9 / 3 (0.13 ms)</td>
+<td style="text-align: right;">7 / 3 (0.13 ms)</td>
+<td style="text-align: right;">7 / 3 (0.16 ms)</td>
+</tr>
+<tr>
+<td><code>l16j</code></td>
+<td style="text-align: right;">128</td>
+<td style="text-align: right;">9 / 3 (0.43 ms)</td>
+<td style="text-align: right;">9 / 3 (0.50 ms)</td>
+<td style="text-align: right;">7 / 3 (0.57 ms)</td>
+<td style="text-align: right;">7 / 3 (0.49 ms)</td>
+</tr>
+<tr>
+<td><code>l16j</code></td>
+<td style="text-align: right;">512</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">7 / 3 (1.83 ms)</td>
+</tr>
+<tr>
+<td><code>powdistinct</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">328 / 144 (3.01 ms)</td>
+<td style="text-align: right;">328 / 144 (4.16 ms)</td>
+<td style="text-align: right;">328 / 144 (24.50 ms)</td>
+<td style="text-align: right;">25 / 25 (0.20 ms)</td>
+</tr>
+<tr>
+<td><code>powdistinct</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">2,636 / 544 (16.53 ms)</td>
+<td style="text-align: right;">2,636 / 544 (9.82 ms)</td>
+<td style="text-align: right;">2,636 / 544 (29.96 ms)</td>
+<td style="text-align: right;">49 / 49 (0.38 ms)</td>
+</tr>
+<tr>
+<td><code>powdistinct</code></td>
+<td style="text-align: right;">128</td>
+<td style="text-align: right;">killed</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">385 / 385 (2.56 ms)</td>
+</tr>
+<tr>
+<td><code>powdistinct</code></td>
+<td style="text-align: right;">512</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">1,537 / 1,537 (7.37 ms)</td>
+</tr>
+<tr>
+<td><code>powsame</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">814 / 151 (11.93 ms)</td>
+<td style="text-align: right;">814 / 151 (15.81 ms)</td>
+<td style="text-align: right;">814 / 151 (27.17 ms)</td>
+<td style="text-align: right;">26 / 13 (0.26 ms)</td>
+</tr>
+<tr>
+<td><code>powsame</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">5,906 / 559 (46.85 ms)</td>
+<td style="text-align: right;">5,906 / 559 (63.75 ms)</td>
+<td style="text-align: right;">5,906 / 559 (96.28 ms)</td>
+<td style="text-align: right;">50 / 21 (0.51 ms)</td>
+</tr>
+<tr>
+<td><code>powsame</code></td>
+<td style="text-align: right;">128</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">386 / 133 (2.94 ms)</td>
+</tr>
+<tr>
+<td><code>powsame</code></td>
+<td style="text-align: right;">512</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">1,538 / 517 (10.47 ms)</td>
+</tr>
+<tr>
+<td><code>powfrac</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">302 / 112 (3.44 ms)</td>
+<td style="text-align: right;">302 / 112 (6.29 ms)</td>
+<td style="text-align: right;">302 / 112 (4.20 ms)</td>
+<td style="text-align: right;">24 / 22 (0.24 ms)</td>
+</tr>
+<tr>
+<td><code>powfrac</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">2,348 / 480 (32.50 ms)</td>
+<td style="text-align: right;">2,348 / 480 (49.72 ms)</td>
+<td style="text-align: right;">2,348 / 480 (164.67 ms)</td>
+<td style="text-align: right;">48 / 46 (0.47 ms)</td>
+</tr>
+<tr>
+<td><code>powfrac</code></td>
+<td style="text-align: right;">128</td>
+<td style="text-align: right;">killed</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">384 / 382 (4.11 ms)</td>
+</tr>
+<tr>
+<td><code>powfrac</code></td>
+<td style="text-align: right;">512</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">1,536 / 1,534 (11.88 ms)</td>
+</tr>
+<tr>
+<td><code>powcomposite</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">777 / 21 (22.98 ms)</td>
+<td style="text-align: right;">777 / 21 (18.64 ms)</td>
+<td style="text-align: right;">777 / 21 (44.44 ms)</td>
+<td style="text-align: right;">84 / 14 (0.65 ms)</td>
+</tr>
+<tr>
+<td><code>powcomposite</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">4,249 / 29 (32.16 ms)</td>
+<td style="text-align: right;">4,249 / 29 (84.80 ms)</td>
+<td style="text-align: right;">4,249 / 29 (71.54 ms)</td>
+<td style="text-align: right;">172 / 22 (1.44 ms)</td>
+</tr>
+<tr>
+<td><code>powcomposite</code></td>
+<td style="text-align: right;">128</td>
+<td style="text-align: right;">killed</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">killed</td>
+<td style="text-align: right;">1,404 / 134 (9.30 ms)</td>
+</tr>
+<tr>
+<td><code>powcomposite</code></td>
+<td style="text-align: right;">512</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">5,628 / 518 (12.86 ms)</td>
+</tr>
+<tr>
+<td><code>powmixed</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">3,398 / 472 (43.69 ms)</td>
+<td style="text-align: right;">535 / 128 (18.76 ms)</td>
+<td style="text-align: right;">535 / 128 (7.86 ms)</td>
+<td style="text-align: right;">19 / 10 (0.27 ms)</td>
+</tr>
+<tr>
+<td><code>powmixed</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">killed</td>
+<td style="text-align: right;">4,428 / 280 (100.73 ms)</td>
+<td style="text-align: right;">4,428 / 280 (93.95 ms)</td>
+<td style="text-align: right;">43 / 12 (0.49 ms)</td>
+</tr>
+<tr>
+<td><code>powmixed</code></td>
+<td style="text-align: right;">128</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">379 / 50 (5.23 ms)</td>
+</tr>
+<tr>
+<td><code>powmixed</code></td>
+<td style="text-align: right;">512</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">1,531 / 178 (10.68 ms)</td>
+</tr>
+<tr>
+<td><code>powcalls</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">51 / 284 (0.40 ms) ¹</td>
+<td style="text-align: right;">51 / 284 (0.36 ms) ¹</td>
+<td style="text-align: right;">35 / 284 (0.28 ms) ¹</td>
+<td style="text-align: right;">34 / 13 (0.35 ms)</td>
+</tr>
+<tr>
+<td><code>powcalls</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">99 / 964 (0.83 ms) ¹</td>
+<td style="text-align: right;">99 / 964 (0.60 ms) ¹</td>
+<td style="text-align: right;">67 / 964 (0.51 ms) ¹</td>
+<td style="text-align: right;">66 / 21 (0.67 ms)</td>
+</tr>
+<tr>
+<td><code>powcalls</code></td>
+<td style="text-align: right;">128</td>
+<td style="text-align: right;">771 / 50,804 (3.06 ms) ¹</td>
+<td style="text-align: right;">771 / 50,804 (3.18 ms) ¹</td>
+<td style="text-align: right;">515 / 50,804 (3.34 ms) ¹</td>
+<td style="text-align: right;">514 / 133 (18.70 ms)</td>
+</tr>
+<tr>
+<td><code>powcalls</code></td>
+<td style="text-align: right;">512</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">2,050 / 517 (20.55 ms)</td>
+</tr>
+<tr>
+<td><code>powexp</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1,477 / 207 (21.47 ms)</td>
+<td style="text-align: right;">1,477 / 207 (148.60 ms)</td>
+<td style="text-align: right;">1,477 / 207 (21.51 ms)</td>
+<td style="text-align: right;">59 / 40 (0.77 ms)</td>
+</tr>
+<tr>
+<td><code>powexp</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">8,369 / 671 (62.59 ms)</td>
+<td style="text-align: right;">8,369 / 671 (245.97 ms)</td>
+<td style="text-align: right;">8,369 / 671 (88.84 ms)</td>
+<td style="text-align: right;">115 / 64 (1.44 ms)</td>
+</tr>
+<tr>
+<td><code>powexp</code></td>
+<td style="text-align: right;">128</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">899 / 400 (9.62 ms)</td>
+</tr>
+<tr>
+<td><code>powexp</code></td>
+<td style="text-align: right;">512</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">3,587 / 1,552 (44.78 ms)</td>
+</tr>
+<tr>
+<td><code>powint</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1 / 1 (0.08 ms)</td>
+<td style="text-align: right;">1 / 1 (0.09 ms)</td>
+<td style="text-align: right;">1 / 1 (0.10 ms)</td>
+<td style="text-align: right;">1 / 1 (0.09 ms)</td>
+</tr>
+<tr>
+<td><code>powint</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">1 / 1 (0.16 ms)</td>
+<td style="text-align: right;">1 / 1 (0.18 ms)</td>
+<td style="text-align: right;">1 / 1 (0.17 ms)</td>
+<td style="text-align: right;">1 / 1 (0.19 ms)</td>
+</tr>
+<tr>
+<td><code>powint</code></td>
+<td style="text-align: right;">128</td>
+<td style="text-align: right;">1 / 1 (1.57 ms)</td>
+<td style="text-align: right;">1 / 1 (3.16 ms)</td>
+<td style="text-align: right;">1 / 1 (17.40 ms)</td>
+<td style="text-align: right;">1 / 1 (4.66 ms)</td>
+</tr>
+<tr>
+<td><code>powint</code></td>
+<td style="text-align: right;">512</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">1 / 1 (11.19 ms)</td>
+</tr>
+<tr>
+<td><code>atomequal</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">45 / 3 (0.28 ms)</td>
+<td style="text-align: right;">45 / 3 (0.33 ms)</td>
+<td style="text-align: right;">45 / 3 (0.33 ms)</td>
+<td style="text-align: right;">45 / 3 (0.29 ms)</td>
+</tr>
+<tr>
+<td><code>atomequal</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">93 / 3 (0.51 ms)</td>
+<td style="text-align: right;">93 / 3 (0.61 ms)</td>
+<td style="text-align: right;">93 / 3 (0.59 ms)</td>
+<td style="text-align: right;">93 / 3 (0.55 ms)</td>
+</tr>
+<tr>
+<td><code>atomequal</code></td>
+<td style="text-align: right;">128</td>
+<td style="text-align: right;">765 / 3 (7.24 ms)</td>
+<td style="text-align: right;">765 / 3 (4.65 ms)</td>
+<td style="text-align: right;">765 / 3 (21.54 ms)</td>
+<td style="text-align: right;">765 / 3 (6.07 ms)</td>
+</tr>
+<tr>
+<td><code>atomequal</code></td>
+<td style="text-align: right;">512</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">3,069 / 3 (12.97 ms)</td>
+</tr>
+<tr>
+<td><code>atomdistinct</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">17 / 17 (0.34 ms)</td>
+<td style="text-align: right;">17 / 17 (0.37 ms)</td>
+<td style="text-align: right;">17 / 17 (0.38 ms)</td>
+<td style="text-align: right;">17 / 17 (0.33 ms)</td>
+</tr>
+<tr>
+<td><code>atomdistinct</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">33 / 33 (0.62 ms)</td>
+<td style="text-align: right;">33 / 33 (0.74 ms)</td>
+<td style="text-align: right;">33 / 33 (0.51 ms)</td>
+<td style="text-align: right;">33 / 33 (0.63 ms)</td>
+</tr>
+<tr>
+<td><code>atomdistinct</code></td>
+<td style="text-align: right;">128</td>
+<td style="text-align: right;">257 / 257 (3.98 ms)</td>
+<td style="text-align: right;">257 / 257 (28.23 ms)</td>
+<td style="text-align: right;">257 / 257 (1.91 ms)</td>
+<td style="text-align: right;">257 / 257 (2.34 ms)</td>
+</tr>
+<tr>
+<td><code>atomdistinct</code></td>
+<td style="text-align: right;">512</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">1,025 / 1,025 (9.84 ms)</td>
+</tr>
+</tbody>
+</table>
+<p>¹ Not a fixed point after one call (<code>powcalls</code> on <code>master</code>: the converted powers merge in the second call).</p>
+<ul>
+<li><strong>L-20 alone</strong> takes the families E and F from the exponential (<code>master</code>: 16,400 visits at n = 12, killed at 16) to the quadratic
+profile of family A (358 at 16, 17,158 at 128); <strong>L-21</strong> removes the second preparation (9 → 7 visits); <strong>L-16b</strong> makes E to I
+constant (6 visits from n = 4 to 512, both calls) and the power families linear.</li>
+<li>The families of #741 (<code>l16a</code> to <code>l16d</code>, <code>atomequal</code>, <code>atomdistinct</code>, <code>atomfar</code>, <code>topcall</code>) keep their visits exactly; <code>powint</code> (integer
+powers, D3) takes one visit at every size.</li>
+<li>Control families of the previous missions (<code>gffactors</code>, <code>gfpow</code>, <code>dualquot</code>, <code>dualfactored</code>, <code>p3grow</code>, <code>scfactneg</code>, <code>scneg</code>, <code>scalt</code>,
+<code>r16coef</code>, <code>pairsin</code>, <code>pairmatch</code>, <code>p3call</code>, n = 4 to 128): the same visits, first and second call, at every size both engines
+finished within the time limit (a point killed on one side only was a time limit under the load of the campaigns).</li>
+<li>Complexity (I): one walk of the chain, one dictionary per side for the parameters, one sort of the canonical keys of the candidate
+powers (<code>O(p log p)</code>), comparisons only within runs of equal keys, one sum of exponents per group (linear canonicalization or one
+simplification of the sum), one merged power per group. No cache is added (D6); the memo of the flatten rules is unchanged.</li>
+</ul>
+<h3 id="417-campaigns-phase-l">41.7 Campaigns (phase L)</h3>
+<p>Campaigns of the reference contract (<code>gm/launch.ps1</code>, reference switch <code>MultiplicativeRawPowersDisabled</code>, the branch head against the same
+head with L-16b off; <code>master</code> <code>83a36585</code> as the stability baseline, run of #741):</p>
+<table>
+<thead>
+<tr>
+<th>Campaign</th>
+<th style="text-align: right;"><code>master</code> (#741)</th>
+<th style="text-align: right;">Branch</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Stability, cases not stable after one call</td>
+<td style="text-align: right;">50 (0 cycle)</td>
+<td style="text-align: right;">47 (0 cycle)</td>
+</tr>
+<tr>
+<td>Stability, new multi-pass cases</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>Stability, cases fixed</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">3 (<code>(2 * (2 ** a))</code> family: <code>2 ** (1 + a)</code> in one call)</td>
+</tr>
+<tr>
+<td>Stability with bound parameters</td>
+<td style="text-align: right;">50</td>
+<td style="text-align: right;">47, 0 new</td>
+</tr>
+<tr>
+<td>Convergence (71,130 + 2 cases), <code>fixed@2</code> / <code>fixed@3</code> / <code>fixed@4</code></td>
+<td style="text-align: right;">40 / 9 / 1</td>
+<td style="text-align: right;">37 / 9 / 1</td>
+</tr>
+<tr>
+<td>Differential (4,000 seeds × 7 types), <code>double</code> same / rounding / signedZero / extreme / VALUE</td>
+<td style="text-align: right;">302 / 28 / 11 / 230 / 1</td>
+<td style="text-align: right;">identical</td>
+</tr>
+<tr>
+<td>Effects (4,000 seeds)</td>
+<td style="text-align: right;">3,999 same, 1 VALUE</td>
+<td style="text-align: right;">identical</td>
+</tr>
+<tr>
+<td>Termination (66,270)</td>
+<td style="text-align: right;">all normal</td>
+<td style="text-align: right;">identical</td>
+</tr>
+<tr>
+<td><code>NaN</code> policies (math, trust, aggregate, permissive)</td>
+<td style="text-align: right;">40 / 9 / 1 each</td>
+<td style="text-align: right;">37 / 9 / 1 each</td>
+</tr>
+</tbody>
+</table>
+<p>Reference contract (branch against L-16b off): 30 first results differ, all fixed points, no new error. They are:</p>
+<ul>
+<li>the families <code>powsame</code>, <code>powcomposite</code>, <code>powcalls</code>, <code>powexp</code>, <code>powmixed</code>: the distant powers are merged (exponents in source order,
+the levels gave the reverse order);</li>
+<li><code>gen#754</code>, <code>gen#1406</code>, <code>gen#3779</code>: the form <code>master</code> gives when the power is a parameter (<code>-(-c / w)</code>, <code>-1E+300 * w</code>; convention
+§37.7, an atomic power is a factor like a parameter);</li>
+<li><code>gen#1602</code>: the form <code>master</code> gives for the same source with <code>1 ** w</code> folded (the factored sum <code>(1E-300 + …) * (x - y)</code> is not reached);</li>
+<li><code>gen#759</code> (and <code>nested#501</code> in termination): <code>0</code>, by R11 (<code>w / (x / (0 ** z * y))</code>: the zero power is a factor of an admitted chain,
+as <code>(y - y) * z</code> already is on <code>master</code>);</li>
+<li><code>gen#2432</code>, <code>gen#2475</code>, <code>effects#3191</code>: the special constant finishing (<code>-(z / 0)</code> gives <code>-(Infinity * z)</code>);</li>
+<li><code>gen#2708</code>: <code>-0</code> instead of <code>0</code> (<code>0 ** x * (-1 * y)</code>: the sign of the product is kept, signed zero);</li>
+<li><code>effects#787</code>: <code>NaN</code>, the value of the source, instead of <code>-0</code> (an <code>ieee</code> / <code>extreme</code> difference fixed).</li>
+</ul>
+<p>The functional cases J: <code>gen#1554</code> (<code>-(z ** (1E+300 + x))</code>), <code>nested#2106</code>, <code>gen#402</code>, <code>nested#2586</code>, <code>nested#2763</code>, <code>diff#3627</code> give the
+results of <code>master</code>; <code>gen#3666</code> is unchanged (<code>fixed@2</code>, the K bound is not widened).</p>
+<h3 id="418-mutations-phase-m">41.8 Mutations (phase M)</h3>
+<p><code>mutations-power.ps1</code>: one mutant at a time in a detached worktree of the branch head, the targeted Unit and Security classes run in
+Release (<code>ExpressionSimplifierFlattenPowerTests</code>, <code>ExpressionSimplifierObservedPowerMemoTests</code>, the comparison-memo, flatten and provenance
+classes).</p>
+<table>
+<thead>
+<tr>
+<th>Mutant</th>
+<th>Unit</th>
+<th>Security</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P1 L-20: every operator method refused again (<code>master</code>)</td>
+<td>detected (6)</td>
+<td>detected (1)</td>
+</tr>
+<tr>
+<td>P2 L-20: binary provenance not checked</td>
+<td>detected (2)</td>
+<td>detected (1)</td>
+</tr>
+<tr>
+<td>P3 L-20: unary provenance not checked</td>
+<td>detected (2)</td>
+<td>detected (1)</td>
+</tr>
+<tr>
+<td>C1 L-21: <code>Pow</code> arguments prepared again</td>
+<td>detected (1)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>B1 L-16b: raw powers refused again</td>
+<td>detected (4)</td>
+<td>detected (1)</td>
+</tr>
+<tr>
+<td>B2 L-16b: raw power provenance not checked</td>
+<td>survives ²</td>
+<td>survives ²</td>
+</tr>
+<tr>
+<td>B3 L-16b: raw power effects not checked</td>
+<td>detected (1)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>B4 E9: raised powers merged with their base</td>
+<td>detected (1)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>B5 E10: the two sides merged</td>
+<td>detected (2)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>B6 L-16b: user-code guard of the comparisons removed</td>
+<td>survives ³</td>
+<td>survives ³</td>
+</tr>
+<tr>
+<td>B7 L-16b: base comparisons not charged</td>
+<td>survives ⁴</td>
+<td>survives ⁴</td>
+</tr>
+<tr>
+<td>B8 special merges refused in the raw chain</td>
+<td>detected (2)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>B9 special merges kept in rebuilt forms</td>
+<td>detected (1)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>B10 exponent sums never canonicalized as a linear chain</td>
+<td>survives ⁵</td>
+<td>—</td>
+</tr>
+<tr>
+<td>B11 composite exponent sums not simplified as a whole</td>
+<td>detected (1)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>B12 repeated power of one node not merged</td>
+<td>detected (1)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>B13 bases not compared (key only)</td>
+<td>detected (1)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>B14 integer part not bounded</td>
+<td>survives ⁶</td>
+<td>—</td>
+</tr>
+<tr>
+<td>B15 merged power prepared again</td>
+<td>survives ⁵</td>
+<td>—</td>
+</tr>
+<tr>
+<td>B16 non-power members not grouped (parameters only)</td>
+<td>detected (1)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>B17 historical switch ignored</td>
+<td>detected (1)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>B18 composite bases admitted</td>
+<td>detected (1)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>B19 merged power appended (place lost)</td>
+<td>detected (1)</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>² Redundant guard: <code>IsInertAtomicFactor</code> classifies the method by provenance too and refuses the impersonated power first; the two
+checks are kept (defense in depth, provenance before any member read). ³ The bases compared are inert atomic factors (<code>IsInertAtomicFactor</code>), and a restructuring chain is
+admitted only when no user code is reachable (<code>WalkMultiplicativeTree</code>), so the read before the first comparison is defense in depth that
+no test isolates. ⁴ No observable control
+isolates one structural visit per comparison (any control tree changes the merges); the count is tested (<code>PowerBaseComparisons</code>), the
+charge is read in the code. ⁵ Cost only: the linear canonicalization and the single preparation are fast paths, the result is the same
+and stays linear (<code>ExponentSums_AreLinear</code>, <code>LongProductsOfRawPowers_AreTreatedOnce</code> bound the growth, not the constant). ⁶ Equivalent in
+output: a refused merge leaves the binary rules, which give the same <code>x ** (2^53 + a)</code>; the bound keeps the integer part exact.
+Since the review (§41.10) B7, B10, B14 and B15 are detected (cost and exactness tests); B2 and B6 stay defense in depth.</p>
+<h3 id="419-limits-and-decisions">41.9 Limits and decisions</h3>
+<p><strong>Limits kept (owner arbitration requested; decided by the review, §41.10: D1, D2 accepted, D3 both declarations kept, D4 kept).</strong></p>
+<ul>
+<li><strong>Zero power factor (R11).</strong> <code>w / (x / (0 ** z * y))</code> gives <code>0</code> (<code>master</code>: <code>w / (x / 0)</code>): the zero power is now a factor of an admitted
+chain, finished by R11 as <code>(y - y) * z</code> already is on <code>master</code> (<code>gen#759</code>, <code>nested#501</code>). Consistent with R11, but a new reach of it.</li>
+<li><strong>Signed zero.</strong> <code>0 ** x * (-1 * y)</code> gives <code>-0</code> (<code>master</code>: <code>0</code>, <code>gen#2708</code>): the sign of the product is kept.</li>
+<li><strong>Pre-existing residue reached by powers.</strong> <code>-(-c / w)</code> (<code>gen#1406</code>) is the form <code>master</code> gives with a parameter <code>w</code>; the double negation
+over a negative coefficient is a finalization residue of <code>master</code> (S5A-05 family), now reached with an atomic power as well.</li>
+<li><strong>Redundant rule.</strong> <code>PowerConvertionNumber1</code> and <code>PowerConversionMath</code> match the same <code>double.Pow</code>; the second never applies. Both are
+<code>protected</code>; removing one is an API decision.</li>
+<li><strong>Not done (out of scope).</strong> No merge across the fraction bar (<code>x ** a / x ** b</code>), no distribution of non-integer powers, no merge of
+powers of powers, no <code>Sin ** y / Cos ** y</code> pair, no <code>float</code> power node, no new general cache (D6); L-22 and <code>gen#3666</code> untouched.</li>
+</ul>
+<h3 id="4110-review-of-742-mission-flatten-power-review">41.10 Review of #742 (mission FLATTEN-POWER-REVIEW)</h3>
+<p>The review of <code>c0a26a93</code> found two defects of the merge of the powers of one base (R2, R4), one cost defect (R1), one stability gap
+(C7), and asked for decisions on four numeric or API points (D1–D4) and for the characterization of the composite bases (D5). Every
+change below is in <code>ExpressionSimplifier.MultiplicativeFlatten.cs</code>; the counters are in <code>FlattenAdmissionStatistics</code>; the tests are
+<code>ExpressionSimplifierFlattenPowerReviewTests</code> (<code>S5-Audit</code>).</p>
+<p><strong>R2: one merge per form.</strong> <code>FlattenMultiplicativeChain</code> merged the powers of one base (<code>MergeEqualBasePowers</code>, special constants
+allowed) and then rebuilt the form with <code>BuildMultiplicativeNormalForm</code>, which merged it again (special constants refused). The second
+pass met the occurrences <code>MergeAtomicFactors</code> had kept apart at the <code>2^53</code> bound and merged them with the merged power, rounding the
+multiplicity (<code>(x + y) ** (2^53) * Sin(z) * (x + y) * (x + y) ** a</code> gave <code>((x + y) ** (2^53 + a)) * Sin(z)</code>, <code>2^53 + 1</code> lost). The
+classification and the reconstruction are now two methods: <code>MergeEqualBasePowers</code> classifies and merges, <code>RebuildMultiplicativeNormalForm</code>
+only reads the form. The raw chain and the special finishing (<code>FinishSpecialProduct</code>) merge once then rebuild (<code>RebuildMergedForm</code>); the
+other callers of <code>BuildMultiplicativeNormalForm</code> (rebuilt forms, refused chains, the power of a chain) merge once with special constants
+refused, as before. No fixed-point loop: one classification per form (<code>PowerMergeClassifications</code>, tested on six shapes). Under the
+historical switch (<code>MultiplicativeRawPowersDisabled</code>) the reconstruction keeps <code>MergeParameterPowers</code>, the engine before L-16b.</p>
+<p><strong>R4: exactness around <code>2^53</code>.</strong> Three paths could round an integer multiplicity:</p>
+<ul>
+<li>the second pass of R2 (above);</li>
+<li>the residual occurrences of a base: an occurrence <code>MergeAtomicFactors</code> left apart was a member of no group, because two non-power
+members were never compared (<code>GroupEqualBases</code> skipped the pair); the residual occurrence then stayed beside the merged power, and the
+next call merged them (<code>x ** (2^53) * x * x ** a</code> gave <code>x ** (2^53) * x ** (1 + a)</code>, then <code>x ** (2^53 + a)</code>, <code>2^53 + 1</code> rounded). Every
+member of a class that holds a power is now compared, so the residual occurrence joins its group, and the bound of the integer part
+(<code>member.Multiplicity &gt; 2^53 - integerPart</code>, B14) refuses the group as a whole;</li>
+<li>the constants of the exponents: <code>x ** (2^53) * x ** (1 + a)</code>, the form a call leaves, summed <code>2^53 + 1 + a</code>. The walk of the exponent
+pieces (R1) adds the magnitudes <code>ceil(|c|)</code> of the finite constants up to <code>2^53</code> (and the integer part); beyond <code>2^53</code> the group keeps
+its factors apart (<code>ExponentExactnessRefusals</code>). A constant beyond <code>2^53</code> itself (<code>1E+300</code>, gen#1554) is not counted: it is not an
+integer multiplicity, and its sum is the rounding of the binary rule (E6).</li>
+</ul>
+<p>The oracle is exact: at a base of <code>-1</code> (<code>x = -1</code>, <code>y = 0</code>, <code>Cos(π) = -1</code>) and integer values of the symbolic exponents, every source
+and result evaluates to <code>(-1) ** n</code>, <code>n</code> computed with <code>BigInteger</code>; twelve shapes (parameters, sums, calls, quotients, one or several
+symbolic exponents, <code>2^53 - 1</code>, <code>2^53</code>, <code>2 * 2^53</code>) are fixed points after one call and keep the parity.</p>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th><code>master</code></th>
+<th><code>c0a26a93</code></th>
+<th>Review</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>x ** 2^53 * x * x ** a</code></td>
+<td><code>x ** (2^53 + a)</code> ¹</td>
+<td>two calls, <code>x ** (2^53 + a)</code> ¹</td>
+<td><code>(x ** 2^53) * (x ** (1 + a))</code>, stable</td>
+</tr>
+<tr>
+<td><code>(x + y) ** 2^53 * Sin(z) * (x + y) * (x + y) ** a</code></td>
+<td>kept apart</td>
+<td><code>((x + y) ** (2^53 + a)) * Sin(z)</code> ¹</td>
+<td>kept apart, stable</td>
+</tr>
+<tr>
+<td><code>(x + y) ** 2^53 * (x + y) * (x + y) ** a / (x + y)</code></td>
+<td><code>(x + y) ** (2^53 + a)</code></td>
+<td>same</td>
+<td>same, one call, exact</td>
+</tr>
+<tr>
+<td><code>x ** (2^53 - 1) * x * x ** a</code></td>
+<td><code>x ** (2^53 + a)</code></td>
+<td>same</td>
+<td>same (exact)</td>
+</tr>
+</tbody>
+</table>
+<p>¹ <code>2^53 + 1</code> rounded to <code>2^53</code>, the parity of the multiplicity lost. On <code>master</code> the binary rules merge the adjacent occurrences in the
+first call; the review keeps those factors apart instead (an owner-visible correction of exactness, no change of a numeric policy).</p>
+<p><strong>R1: the walk of the exponents.</strong> <code>SumGroupExponents</code> collected every term of the exponents before deciding whether the sum was linear,
+and charged nothing for the sums it entered. <code>WalkExponentPieces</code> is one iterative walk of the pieces (the integer part, then each
+exponent or <code>m * e</code>) through the ordinary sums, differences and negations:</p>
+<ul>
+<li>each node is counted and charged one structural visit (the sums included) and <code>ExponentTermVisits</code>;</li>
+<li>the walk stops at <code>ExponentWalkMaxNodes</code> (<code>4 * MultiplicativeChainMaxLeaves</code>) nodes (<code>ExponentWalkRefusals</code>): the group keeps its
+factors apart; the logical size of a shared exponent is never developed (a DAG of <code>2^20</code> leaves is refused after 4,096 visits; through
+the engine the input validation refuses it first);</li>
+<li>the collection of linear terms (distinct <code>double</code> parameters and finite constants) stops at the first term that is not linear: a shared
+sub-sum, a repeated parameter, any other node (<code>ExponentLinearTerms</code> counts what was collected); the walk goes on only for the
+exactness of the constants (R4), collecting nothing more;</li>
+<li>a linear sum is canonicalized once (<code>ExponentLinearSums</code>), any other sum is prepared as a whole, two pieces are one binary sum of
+prepared operands.</li>
+</ul>
+<p><strong>C7: reintegration of the merge results.</strong> A merge whose result is not a power of the base (<code>Sin ** a * Sin ** (1 - a)</code> gives
+<code>Sin</code>) or whose analysis produces atomic factors is offered once to <code>MergeAtomicFactors</code> and to the pair rules of #741
+(<code>MergeAndPairAtomicFactors</code> with the chain's root), so <code>Sin ** a * Sin ** (1 - a) / Cos</code> gives <code>Tan</code> in one call (<code>c0a26a93</code>: two calls),
+as the engine before L-16b. One round only (<code>PowerMergeReintegrations</code>): a pair result is not merged again with a power of its base.</p>
+<p><strong>R3: provenance of the raised powers (kept, documented).</strong> The raised mark is per class (<code>RaisedPowers</code> holds the power node, not its
+occurrences): when a power also occurs raised (<code>(x ** a) ** 2</code>), its simple occurrences join it as integer multiplicities and are never
+merged with another power of the base. Given up: <code>x ** b * x ** a * (x ** a) ** 2</code> gives <code>(x ** b) * ((x ** a) ** 3)</code> whatever the order
+(<code>master</code> gave <code>(x ** (a + b)) * ((x ** a) ** 2)</code> when <code>x ** b</code> and <code>x ** a</code> were adjacent, a form of the association). Both forms have
+two factors; the values are equal on the finite domain; tracking the provenance per occurrence would only restore an order-dependent
+merge. Pinned by <code>RaisedPowers_KeepTheirClassWhateverTheOrder</code> (thirteen shapes, quotients included).</p>
+<p><strong>D1 (zero powers), accepted.</strong> <code>w / (x / (0 ** z * y))</code> gives <code>0</code> under every <code>NaNFoldingMode</code> (<code>+0</code> bits): the historical
+<code>PowerOfZeroOrOne</code> folds <code>0 ** z</code> to <code>0</code> for every <code>z</code>, and the chain finishes it as R11 finishes <code>(y - y) * z</code>. This is the algebraic domain
+of <code>master</code>; no IEEE-754 claim for <code>z ≤ 0</code>; <code>PowerOfZeroOrOne</code> is not changed and the finishing is not generalized.</p>
+<p><strong>D2 (signed zeros), accepted.</strong> <code>0 ** x * (-1 * y)</code> gives <code>-0</code> (bits of <code>-0.0</code>), <code>1 / (0 ** x * (-1 * y))</code> gives <code>-Infinity * (1 / y)</code>;
+two negative coefficients give <code>+0</code>. The sign is that of the coefficient (S3 <code>signedZero</code> latitude): the source is <code>-0</code> for <code>y &gt; 0</code>.</p>
+<p><strong>D3 (redundant rule), kept with both declarations.</strong> <code>PowerConvertionNumber1</code> (<code>[ExpressionCallSignature(typeof(double), &quot;Pow&quot;)]</code>) and
+<code>PowerConversionMath</code> match the same <code>double.Pow</code> call; the second is never reached. Its candidacy is part of the dispatch plan inventory
+pinned by <code>ExpressionSimplifierDispatchOrderTests</code> (the full ordered list, <code>Number1</code> before <code>PowerConversionMath</code>), an existing test that is
+not wrong; removing the attribute would change that observable inventory. Both protected methods are kept, the redundancy stays recorded
+in the TODO S5 ledger (<code>DUPLICATE_DISPATCH</code>); the removal of the candidacy is left to the owner with the inventory test.</p>
+<p><strong>D4 (<code>-(-c / w)</code>), kept.</strong> The form <code>master</code> gives for a parameter <code>w</code> (gen#1406); the finalization residue (S5A-05 family) is not in
+the scope of the review.</p>
+<p><strong>D5 (composite bases), refusal kept; residual domain.</strong> A power of a product, a quotient or a negation is an atomic factor of the chain,
+but its bare base is a composite factor that the chain crosses: an occurrence of the bare base adjacent to the power is merged by the
+binary rules as before L-16b (gen#2609: <code>(z / w) * (z / w) ** x</code> gives <code>(z / w) ** (1 + x)</code>), a separated bare occurrence stays apart (as
+before L-16b), and two powers of one composite base merge by base wherever they stand (<code>(a * b) ** y * Sin(z) * (a * b) ** w</code> gives
+<code>((a * b) ** (y + w)) * Sin(z)</code>). Families J (long chains ending with <code>(a * b) ** 0.5 * Sin(z)</code>, quotient and negation variants, the three
+representations <code>**</code>, <code>Math.Pow</code>, <code>double.Pow</code>) give the results of the engine before L-16b (<code>CompositeBases_KeepTheHistoricalDomain</code>).</p>
+<p><strong>Campaigns.</strong> The campaigns of §41.7 were run again on the review head (<code>gm/launch.ps1</code>, reference switch <code>MultiplicativeRawPowersDisabled</code>,
+<code>-Nan</code>), against the run of <code>c0a26a93</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Campaign</th>
+<th style="text-align: right;"><code>c0a26a93</code></th>
+<th style="text-align: right;">Review</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Stability, <code>fixed@2</code> / <code>fixed@3</code> / <code>fixed@4</code> (0 cycle, 2 <code>error@1</code> resource refusals)</td>
+<td style="text-align: right;">37 / 9 / 1</td>
+<td style="text-align: right;">37 / 9 / 1</td>
+</tr>
+<tr>
+<td>Stability with bound parameters</td>
+<td style="text-align: right;">identical</td>
+<td style="text-align: right;">identical</td>
+</tr>
+<tr>
+<td>Convergence, s5 (canon, comparer, differential, effects, S3, termination)</td>
+<td style="text-align: right;">17 / 0 / 1 / 1 / 1 / 0 anomalies</td>
+<td style="text-align: right;">identical, the same cases</td>
+</tr>
+<tr>
+<td><code>NaN</code> policies (math, trust, aggregate, permissive)</td>
+<td style="text-align: right;">37 / 9 / 1 each</td>
+<td style="text-align: right;">identical, the same anomalies</td>
+</tr>
+<tr>
+<td>Signs</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>Reference contract (branch against L-16b off)</td>
+<td style="text-align: right;">30 first results differ</td>
+<td style="text-align: right;">the same 30, the same results, + 15</td>
+</tr>
+</tbody>
+</table>
+<p>The 20 additional cases of the review are the four new profile families (5 sizes each), which enter the convergence corpus; the 15 new
+reference differences are those families: <code>powearly</code>, <code>powlate</code>, <code>powshared</code> (exponents in source order, and <code>3 * (y4 + z)</code> for the shared
+sub-sum where the levels gave <code>y4 + (z + (y3 + (2 * (y4 + z))))</code>), and <code>powbig</code> (<code>(x0 ** 2^53) * (x0 ** (2 + Σ y))</code> where the levels round
+<code>x0 ** (2^53 + Σ y)</code>). Since the historical engine is untouched by the review and the 30 differences are identical, the first results of
+the corpus are those of <code>c0a26a93</code>: no expression of the corpus (71,160 cases before the new families) reaches the shapes R2, R4 and C7 change. gen#1554, nested#2106,
+gen#402, nested#2586, nested#2763, diff#3627, gen#2609, effects#787 (<code>NaN</code>), gen#1406, gen#2708 are unchanged; gen#3666 stays out of scope.</p>
+<p><strong>Cost.</strong> Profiles of <code>prof.ps1</code> (one process per point, 120 s limit), first / second call transformation visits and structural visits:</p>
+<ul>
+<li>every family of §41.6 (<code>l16a</code> to <code>l16j</code>, <code>l16eL</code> to <code>l16fB</code>, <code>atom*</code>, <code>topcall</code>, <code>pow*</code>) has the transformation visits of <code>c0a26a93</code> up to
+512 factors (<code>l16e</code>: 6 / 6 at every size); the structural visits are equal except <code>powexp</code> (+2.9 % at 512: the sums of the exponents are
+charged now, R1) and <code>powfrac</code> (+2, constant);</li>
+<li>the control families of the previous missions (<code>gffactors</code>, <code>gfpow</code>, <code>dualquot</code>, <code>dualfactored</code>, <code>p3grow</code>, <code>scfactneg</code>, <code>scneg</code>, <code>scalt</code>,
+<code>r16coef</code>, <code>pairsin</code>, <code>pairmatch</code>, <code>p3call</code>) keep their visits at 8 to 64 (<code>dualquot</code> 64 exceeded the time limit of the run under load, its
+visits at 8–32 are equal);</li>
+<li>the new families (first / second call transformation visits, structural visits of the first call):</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Family</th>
+<th style="text-align: right;">8</th>
+<th style="text-align: right;">64</th>
+<th style="text-align: right;">256</th>
+<th style="text-align: right;">512</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>powearly</code></td>
+<td style="text-align: right;">40 / 14 (502)</td>
+<td style="text-align: right;">264 / 70 (3,950)</td>
+<td style="text-align: right;">1,032 / 262 (17,790)</td>
+<td style="text-align: right;">above the leaf bound ¹</td>
+</tr>
+<tr>
+<td><code>powlate</code></td>
+<td style="text-align: right;">40 / 14 (494)</td>
+<td style="text-align: right;">264 / 70 (3,788)</td>
+<td style="text-align: right;">1,032 / 262 (16,430)</td>
+<td style="text-align: right;">above the leaf bound ¹</td>
+</tr>
+<tr>
+<td><code>powbig</code></td>
+<td style="text-align: right;">26 / 13 (412)</td>
+<td style="text-align: right;">194 / 69 (3,700)</td>
+<td style="text-align: right;">770 / 261 (16,724)</td>
+<td style="text-align: right;">above the leaf bound ¹</td>
+</tr>
+<tr>
+<td><code>powshared</code></td>
+<td style="text-align: right;">76 / 129 (856)</td>
+<td style="text-align: right;">580 / 4,497 (6,880)</td>
+<td style="text-align: right;">2,308 / 67,089 (29,552)</td>
+<td style="text-align: right;">above the leaf bound ¹</td>
+</tr>
+</tbody>
+</table>
+<p>¹ At 512 these families have 1,025 or 1,026 leaves, beyond <code>MultiplicativeChainMaxLeaves</code> (1,024): the chain is refused and the levels
+treat it (<code>powlate</code> 733,174 visits; <code>powearly</code> and <code>powshared</code> beyond the 120 s limit). This is the bound of #740: <code>powsame</code> at 513
+(1,026 leaves) takes 734,143 visits on <code>c0a26a93</code> and on the review alike. Below the bound the first call is linear, the position of
+the non-linear exponent (<code>powearly</code>, <code>powlate</code>) changes nothing, and the shared sub-sum of <code>powshared</code> is walked once per occurrence,
+never developed. The second call of <code>powshared</code> grows quadratically (129 → 67,089 from 8 to 256): its input is a power whose exponent
+is the right comb <code>1 + (y1 + (… + (yn + n * (s))))</code>, and that cost is the additive chain's, not the merge's: the sum alone, with its
+factored last term, takes the same transformation entries on <code>master</code>, <code>c0a26a93</code> and the review (55 for 9 terms, 56 as an exponent).
+Recorded as <strong>L-23</strong> (open, additive, out of scope).</p>
+<p><strong>Tests</strong> (<code>ExpressionSimplifierFlattenPowerReviewTests</code>, 14): the walk charges each node and stops collecting at the first refusal (first,
+middle, last piece), never develops a shared exponent (a DAG of <code>2^20</code> leaves stops at 4,096 visits) and its bound is inclusive (R1); the
+linear path is taken once and each exponent parameter is transformed once (B10); one classification per form on six shapes (R2); the
+residual occurrences join their group (R4); twelve exact BigInteger oracles around <code>2^53</code> (R4, B14); the reintegration of the merge
+results in one call (C7); the raised powers on thirteen shapes (R3); the zero powers under every <code>NaN</code> fold mode (D1); the exact bits of the
+signed zeros (D2); the composite bases on three representations (D5); the charge of the base comparisons, fitted exactly on four sizes
+(one visit beyond <code>RuleCandidatesEqual</code>, B7); no transformation of the operands after the merged power is entered (B15).</p>
+<p><strong>Mutations.</strong> <code>fpr/mutations-review.ps1</code>: the 23 power mutants of §41.8 with the patterns of the review head, and 12 mutants of the review.</p>
+<table>
+<thead>
+<tr>
+<th>Mutant</th>
+<th>Unit</th>
+<th>Security</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P1, P2, P3 (L-20)</td>
+<td>detected (6, 2, 2)</td>
+<td>detected (1 each)</td>
+</tr>
+<tr>
+<td>C1 (L-21)</td>
+<td>detected (1)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>B1, B3, B4, B5, B8, B9, B11, B12, B13, B16, B17, B18, B19</td>
+<td>detected</td>
+<td>B1 detected</td>
+</tr>
+<tr>
+<td>B2 raw power provenance not checked</td>
+<td>survives (defense in depth, ² of §41.8)</td>
+<td>survives</td>
+</tr>
+<tr>
+<td>B6 user-code guard removed</td>
+<td>survives (defense in depth, ³ of §41.8)</td>
+<td>survives</td>
+</tr>
+<tr>
+<td>B7 base comparisons not charged</td>
+<td><strong>detected</strong> (1, was surviving)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>B10 linear path disabled</td>
+<td><strong>detected</strong> (1, was surviving)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>B14 integer part not bounded</td>
+<td><strong>detected</strong> (2, was surviving)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>B15 merged power prepared again</td>
+<td><strong>detected</strong> (2, was surviving)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>R1a walk nodes not charged</td>
+<td>detected (3)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>R1b no node bound</td>
+<td>detected (2)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>R1c shared sums not refused</td>
+<td>detected (1)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>R1d non-linear terms accepted</td>
+<td>detected (1)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>R1e repeated parameters accepted</td>
+<td>detected (2)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>R1f collection continued after a refusal</td>
+<td>detected (1)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>R2a second classification restored</td>
+<td>detected (2)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>R4a exponent constants not bounded</td>
+<td>detected (1)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>R4b residual non-power members not compared</td>
+<td>detected (2)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>C7a merge results not reintegrated</td>
+<td>detected (1)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>C7b reintegration without the pair rules</td>
+<td>detected (1)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>C7c analyzed results not reintegrated</td>
+<td>detected (1)</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>33 of 35 detected (the power mutants: 21 of 23, 17 before the review). B2 and B6 are guards kept as defense in depth, as decided.</p>
+<p>Inherited mutations, run again on the review head with their own scripts (<code>gm/mutations4.ps1</code>, <code>gm-groups/mutations-review3.ps1</code>):</p>
+<ul>
+<li>#740 (39): 38 detected, as in its final run; <code>F6</code> was already not applicable there (its helper was removed by R16); <code>M18</code> and <code>M22</code>
+needed one more line of context (the review's <code>MergeEqualBasePowers</code> and <code>GroupEqualBases</code> repeat their lines) and are detected; <code>M13</code>
+is now detected by Security as well;</li>
+<li>#741 (28): 26 detected, the two equivalent mutants <code>G6</code> and <code>R2b</code> survive as before; <code>G20</code> is now detected by Security as well.</li>
+</ul>
+<p><strong>Not done (out of scope, unchanged).</strong> L-22, a composite-base architecture (L-16c), merges across the fraction bar, the distribution of
+fractional powers, general merges of nested powers, a negative-base policy, SIGN-QC, scfactneg, L-17 (gen#3666), L-19, L-11, L-12, L-18
+unlimited, L-23, the sign normalizations, the comparer, any new general cache; no historical numeric policy changed.</p>
 
 </article>
 
