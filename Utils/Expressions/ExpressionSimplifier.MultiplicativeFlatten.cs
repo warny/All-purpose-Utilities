@@ -443,18 +443,30 @@ public partial class ExpressionSimplifier
 
         // Mission FLATTEN-POWER (L-16b): the factors of one base are merged before the special-constant checks, so a merge that folds to a
         // zero, an infinity or a NaN (0.5 ** x * 0.5 ** (2000 - x) gives 0) is finished as the binary rule's merge was, by
-        // FinishSpecialProduct below (the binary rules and the NaN policy deciding).
-        MergeEqualBasePowers(form, allowsSpecialConstants: true);
+        // FinishSpecialProduct below (the binary rules and the NaN policy deciding). This is the only merge of the chain (R2 of the review
+        // of #742): the reconstruction below consumes the merged form, it never classifies the factors again.
+        MergeEqualBasePowers(form, allowsSpecialConstants: true, source);
 
         // One fallback for every late refusal (R11, R14): a special constant among the atomic factors (x * (0 + 0)), a coefficient that
         // vanished or became NaN (1E-300 * 1E-300), or a quotient of the coefficients that vanishes or becomes NaN once every factor
         // cancelled ((1E-300 * (a + b)) / (1E+300 * (a + b))). Before any preparation the chain is declined, the levels treating its raw
         // operands as before; once an atomic factor is prepared, the product is finished from its prepared parts (FinishSpecialProduct:
         // the binary rules and the NaN policy decide), never declined into a second preparation.
-        Expression? built = form.HoldsSpecialConstant || HasSpecialCoefficient(form) ? null : BuildMultiplicativeNormalForm(form);
+        Expression? built = form.HoldsSpecialConstant || HasSpecialCoefficient(form) ? null : RebuildMergedForm(form);
         if (built is not null) return built;
         return form.PreparedAtomics > 0 ? FinishSpecialProduct(form) : DeclineMultiplicativeChain();
     }
+
+    /// <summary>
+    /// Rebuilds a form whose factors of one base <see cref="MergeEqualBasePowers"/> already merged (the raw chain of
+    /// <see cref="FlattenMultiplicativeChain"/>): the reconstruction only (<see cref="RebuildMultiplicativeNormalForm"/>), R2 of the review
+    /// of #742. Under <see cref="MultiplicativeRawPowersDisabled"/> the engine before L-16b is kept as it was, its merge of mission
+    /// FLATTEN-SUBCACHE (<see cref="MergeParameterPowers"/>) running in the reconstruction (<see cref="BuildMultiplicativeNormalForm"/>).
+    /// </summary>
+    /// <param name="form">The merged form.</param>
+    /// <returns>The rebuilt chain, or <see langword="null"/> when a coefficient is zero or <c>NaN</c>.</returns>
+    private Expression? RebuildMergedForm(MultiplicativeNormalForm form)
+        => t_multiplicativeRawPowersDisabled ? BuildMultiplicativeNormalForm(form) : RebuildMultiplicativeNormalForm(form);
 
     /// <summary>Whether the coefficient of <paramref name="form"/> vanished or became <c>NaN</c> (an underflow, <c>0 * ∞</c>).</summary>
     /// <param name="form">The analyzed chain.</param>
@@ -486,7 +498,10 @@ public partial class ExpressionSimplifier
 
         form.DirectCoefficient = 1;
         form.InverseCoefficient = 1;
-        Expression rest = BuildMultiplicativeNormalForm(form)!;
+
+        // The factors were merged by the caller (FlattenMultiplicativeChain): the rest is rebuilt, not merged again (R2 of the review of
+        // #742). With the coefficient 1 the reconstruction never declines.
+        Expression rest = RebuildMergedForm(form)!;
         var product = Expression.Multiply(Expression.Constant(value), rest);
         return TransformCoreWithPreparedNode(product, product);
     }
@@ -527,7 +542,7 @@ public partial class ExpressionSimplifier
 
         var form = new MultiplicativeNormalForm();
         if (!AccumulateMultiplicativeFactor(result, 1, form, prepared: true) || !MergeAndPairAtomicFactors(root, form)) return result;
-        return BuildMultiplicativeNormalForm(form) ?? result;
+        return BuildMultiplicativeNormalForm(form, root) ?? result;
     }
 
     /// <summary>
@@ -781,7 +796,7 @@ public partial class ExpressionSimplifier
         var form = new MultiplicativeNormalForm();
         if (!AccumulateMultiplicativeFactor(left, exponent, form, prepared: true) || !MergeAndPairAtomicFactors(left, form)) return null;
         if (t_admissionStatistics is { } statistics) statistics.MultiplicativeDistributions++;
-        return BuildMultiplicativeNormalForm(form);
+        return BuildMultiplicativeNormalForm(form, left);
     }
 
     /// <summary>
@@ -1391,15 +1406,18 @@ public partial class ExpressionSimplifier
     }
 
     /// <summary>
-    /// Rebuilds a normal form (§37.7): the product of the coefficient and of the parameters of positive exponent, divided by the
+    /// Merges the factors of one base of a normal form (<see cref="MergeEqualBasePowers"/>, the callers that did not merge them), then
+    /// rebuilds it (§37.7, <see cref="RebuildMultiplicativeNormalForm"/>): the product of the coefficient and of the parameters of positive exponent, divided by the
     /// product of the inverted coefficient and of the parameters of negative exponent, each product built by
     /// <see cref="BuildCanonicalProduct"/> (the canonical order of every product of the engine), each parameter raised to the
     /// magnitude of its exponent (<c>x</c> for <c>1</c>, <c>x ** n</c> otherwise), the parameters of exponent <c>0</c> dropped, the
     /// atomic factors likewise, and the sign outside, as <see cref="BuildOrientedNegation"/> places it.
     /// </summary>
     /// <param name="form">The analyzed chain.</param>
+    /// <param name="root">The root of the chain whose pair rules a merge result is offered to (<see cref="MergeEqualBasePowers"/>), or
+    /// <see langword="null"/> for a list of factors (the merge results then only join the equal atomic factors).</param>
     /// <returns>The rebuilt chain, or <see langword="null"/> when a coefficient is zero or <c>NaN</c> (an underflow of the folded
-    /// constants: the chain keeps its historical treatment).</returns>
+    /// constants: the chain keeps its historical treatment) or a merge would give a special constant.</returns>
     /// <remarks>
     /// <para>
     /// A constant coefficient <c>1</c> is dropped and <c>-1</c> becomes the sign, on either side; any other coefficient stays on its
@@ -1414,11 +1432,21 @@ public partial class ExpressionSimplifier
     /// into a power of a product (§37.8).
     /// </para>
     /// </remarks>
-    private Expression? BuildMultiplicativeNormalForm(MultiplicativeNormalForm form)
+    private Expression? BuildMultiplicativeNormalForm(MultiplicativeNormalForm form, Expression? root = null)
     {
         // A merge of one base that would fold to a special constant declines the normalization: the factors are then left to the binary
         // rules, which merge them as they always did (FlattenMultiplicativeChain merged them before its special-constant checks).
-        if (!MergeEqualBasePowers(form, allowsSpecialConstants: false)) return null;
+        return MergeEqualBasePowers(form, allowsSpecialConstants: false, root) ? RebuildMultiplicativeNormalForm(form) : null;
+    }
+
+    /// <summary>
+    /// The reconstruction of a merged normal form (§37.7, the second half of <see cref="BuildMultiplicativeNormalForm"/>; R2 of the review
+    /// of #742): it reads the form and builds the tree, it never classifies, compares nor merges the factors.
+    /// </summary>
+    /// <param name="form">The analyzed chain, its factors of one base already merged.</param>
+    /// <returns>The rebuilt chain, or <see langword="null"/> when a coefficient is zero or <c>NaN</c>.</returns>
+    private Expression? RebuildMultiplicativeNormalForm(MultiplicativeNormalForm form)
+    {
         double direct = form.DirectCoefficient;
         double inverse = form.InverseCoefficient;
         if (double.IsNaN(direct) || direct == 0 || double.IsNaN(inverse) || inverse == 0) return null;
@@ -1510,10 +1538,26 @@ public partial class ExpressionSimplifier
     /// signatures and keys, each comparison charged one structural visit, the user-code guard read before the first one (a parameter group
     /// needs no comparison). Counters: <see cref="FlattenAdmissionStatistics.PowerBaseComparisons"/>, <see cref="FlattenAdmissionStatistics.PowerBaseMerges"/>.
     /// </para>
+    /// <para>
+    /// <b>One merge per form (R2 of the review of #742).</b> The raw chain merges once, before its special-constant checks, and its
+    /// reconstruction consumes the merged form (<see cref="RebuildMultiplicativeNormalForm"/>); the other callers (the boundary finishing,
+    /// the distribution of an integer power, the rebuilt products) merge once in <see cref="BuildMultiplicativeNormalForm"/>. A second
+    /// classification found nothing the first could merge, and it could merge what the first deliberately left apart: an occurrence of
+    /// a base whose integer multiplicity cannot join the group without exceeding <c>2^53</c> (R4).
+    /// </para>
+    /// <para>
+    /// <b>Reintegration (C7 of the review of #742).</b> A merge whose result is not a power of the base (<c>Sin(x) ** a * Sin(x) ** (1 - a)</c>
+    /// gives <c>Sin(x)</c>, <c>Sin(x) ** 2</c> enters the form as <c>Sin(x)</c> twice) gives an atomic factor the equal atomic factors and
+    /// the pair rules have not met: it is offered to them once, after the merges (<see cref="MergeAndPairAtomicFactors"/> for a chain of
+    /// known root, <see cref="MergeAtomicFactors"/> for a list of factors), so <c>... / Cos(x)</c> gives <c>Tan(x)</c> and <c>... / Sin(x)</c>
+    /// gives <c>1</c> in the same call, as the binary rules gave them. One round only, bounded by the bounds of the pair rules: a pair result
+    /// that shares the base of another power is not merged again (the next call's work).
+    /// </para>
     /// </remarks>
     /// <param name="allowsSpecialConstants">Whether a merge may give a special constant.</param>
+    /// <param name="root">The root of the chain (its pair rules), or <see langword="null"/> for a list of factors.</param>
     /// <returns><see langword="false"/> when a merge giving a special constant was declined.</returns>
-    private bool MergeEqualBasePowers(MultiplicativeNormalForm form, bool allowsSpecialConstants)
+    private bool MergeEqualBasePowers(MultiplicativeNormalForm form, bool allowsSpecialConstants, Expression? root)
     {
         List<(Expression Factor, long Up, long Down)> atomics = form.Atomics;
         if (atomics.Count == 0 || !StabilizesRebuiltForms) return true;
@@ -1528,6 +1572,7 @@ public partial class ExpressionSimplifier
         for (int i = 0; i < atomics.Count && !holdsPower; i++) holdsPower = IsMergeableAtomicPower(form, atomics[i].Factor, out _);
         if (!holdsPower) return true;
 
+        if (t_admissionStatistics is { } statistics) statistics.PowerMergeClassifications++;
         bool cancels = !t_multiplicativeCancellationDisabled;
         var outcome = new PowerMergeOutcome { AllowsSpecialConstants = allowsSpecialConstants };
         MergeEqualBasePowersOnSide(form, direct: true, cancels, ref outcome);
@@ -1535,6 +1580,13 @@ public partial class ExpressionSimplifier
 
         // One compaction, in order: the consumed occurrences are dropped.
         if (outcome.Merged) atomics.RemoveAll(atomic => atomic.Up == 0 && atomic.Down == 0 && atomic.Factor is not ConstantExpression);
+        if (outcome.Reintegrates)
+        {
+            if (t_admissionStatistics is { } counters) counters.PowerMergeReintegrations++;
+            if (root is not null) MergeAndPairAtomicFactors(root, form);
+            else MergeAtomicFactors(form);
+        }
+
         return !outcome.Special;
     }
 
@@ -1578,6 +1630,12 @@ public partial class ExpressionSimplifier
 
         /// <summary>Whether a group was left apart because its merge gives a special constant.</summary>
         public bool Special;
+
+        /// <summary>
+        /// Whether a merge result entered the form as an atomic factor that is not a power of the group's base (a call, an integer power
+        /// analyzed into occurrences): the equal atomic factors and the pair rules have to meet it (C7 of the review of #742).
+        /// </summary>
+        public bool Reintegrates;
     }
 
     /// <summary>
@@ -1606,7 +1664,7 @@ public partial class ExpressionSimplifier
     /// <param name="Base">The base.</param>
     /// <param name="Exponent">The exponent of an atomic power, or <see langword="null"/> for an integer multiplicity.</param>
     /// <param name="Multiplicity">The multiplicity of the factor on the side.</param>
-    private readonly record struct PowerGroupMember(int Atomic, int Slot, Expression Base, Expression? Exponent, long Multiplicity);
+    internal readonly record struct PowerGroupMember(int Atomic, int Slot, Expression Base, Expression? Exponent, long Multiplicity);
 
     /// <summary>The merges of <see cref="MergeEqualBasePowers"/> on one side.</summary>
     /// <param name="form">The normal form.</param>
@@ -1688,12 +1746,15 @@ public partial class ExpressionSimplifier
     /// <summary>
     /// The groups of equal bases among <paramref name="members"/> (atomic factors of one side, at least one of them a power): a group holds
     /// at least one power and two members. Preselection by parameter signature then canonical key, as <see cref="MergeAtomicFactors"/>; the
-    /// comparison of the rule (<see cref="MultiplicationBasesEqual"/>) decides, and only a power is ever compared (two atomic factors that are
-    /// not powers were merged by <see cref="MergeAtomicFactors"/> when equal).
+    /// comparison of the rule (<see cref="MultiplicationBasesEqual"/>) decides. Only the members of a signature class holding a power are
+    /// compared; two of them that are not powers are compared too (R4 of the review of #742): <see cref="MergeAtomicFactors"/> leaves two
+    /// equal factors apart when their multiplicities exceed <c>2^53</c> together (<c>(x + y) ** (2^53) * (x + y)</c>), and both belong to
+    /// the group of their base, whose integer part <see cref="MergePowerGroup"/> then bounds (a member left out of its group would be
+    /// merged by the next call instead).
     /// </summary>
     /// <param name="members">The members, in the order of the form.</param>
     /// <returns>The groups of two or more members, each in the order of the form.</returns>
-    private List<List<PowerGroupMember>> GroupEqualBases(List<PowerGroupMember> members)
+    internal List<List<PowerGroupMember>> GroupEqualBases(List<PowerGroupMember> members)
     {
         var groups = new List<List<PowerGroupMember>>();
         int count = members.Count;
@@ -1761,7 +1822,6 @@ public partial class ExpressionSimplifier
                 {
                     int i = order[r];
                     if (joined[i] >= 0) continue;
-                    if (members[i].Exponent is null && members[j].Exponent is null) continue;
                     if (signatures[i] != signatures[j] && signatures[i] != UnknownSignature && signatures[j] != UnknownSignature) continue;
                     if (!guardRead)
                     {
@@ -1801,21 +1861,20 @@ public partial class ExpressionSimplifier
     }
 
     /// <summary>
-    /// The exponent of a merged group (<see cref="MergePowerGroup"/>, E11 of mission FLATTEN-POWER): the integer part, then each power's
-    /// exponent times its multiplicity, in the order of the group.
+    /// The largest number of nodes <see cref="WalkExponentPieces"/> walks for one group (R1 of the review of #742): four times the
+    /// leaves of a chain, so the exponents of the longest admitted chain (one parameter or a short sum per power) are walked whole, and a
+    /// shared exponent (a DAG of sums) is never developed beyond it.
+    /// </summary>
+    internal const int ExponentWalkMaxNodes = 4 * MultiplicativeChainMaxLeaves;
+
+    /// <summary>
+    /// The pieces of the exponent of a merged group (<see cref="MergePowerGroup"/>, E11 of mission FLATTEN-POWER): the integer part, then
+    /// each power's exponent times its multiplicity (<c>m * e</c> by the binary rule from prepared operands), in the order of the group.
     /// </summary>
     /// <param name="group">The members of the group (at least one power).</param>
-    /// <param name="integerPart">The sum of the integer multiplicities, <c>0</c> or more.</param>
-    /// <returns>The prepared exponent.</returns>
-    /// <remarks>
-    /// Two pieces are summed by the binary rule, from prepared operands, as <see cref="BuildMergedPower"/> sums them. More pieces that are
-    /// all distinct parameters and constants (<c>y1 + y2 + … + yn</c>, the exponents of a long product of powers of one base) form a
-    /// linear chain: they are canonicalized once, as <see cref="FlattenAdditiveChain"/> canonicalizes a linear chain (the canonicalizations
-    /// of the levels compose into it, §10), instead of one canonicalization of a growing sum per piece, which costs a quadratic number of
-    /// visits. Any other set of more than two pieces is one additive chain, simplified once (its pieces, already prepared, are visited
-    /// again once), so that its global treatment (factoring) is the next call's.
-    /// </remarks>
-    private Expression SumGroupExponents(List<PowerGroupMember> group, long integerPart)
+    /// <param name="integerPart">The sum of the integer multiplicities, <c>0</c> to <see cref="MultiplicativeMaxExponent"/>.</param>
+    /// <returns>The prepared pieces.</returns>
+    private List<Expression> BuildGroupExponentPieces(List<PowerGroupMember> group, long integerPart)
     {
         var pieces = new List<Expression>(group.Count + 1);
         if (integerPart > 0) pieces.Add(Expression.Constant((double)integerPart));
@@ -1832,16 +1891,147 @@ public partial class ExpressionSimplifier
             pieces.Add(TransformCoreWithPreparedOperands(scaled, scaled.Left, memberExponent));
         }
 
-        if (pieces.Count > 2 && TryCollectLinearExponentTerms(pieces, out List<(Expression Term, bool IsNegative)>? terms))
+        return pieces;
+    }
+
+    /// <summary>
+    /// One bounded walk of the additive terms of the pieces of a merged exponent (R1 and R4 of the review of #742), through ordinary
+    /// <see cref="double"/> sums, differences and negations (the terms <see cref="CollectAdditiveTerms"/> collects, in the same order and
+    /// with the same signs). It decides two things at once.
+    /// </summary>
+    /// <param name="pieces">The prepared pieces (<see cref="BuildGroupExponentPieces"/>).</param>
+    /// <param name="collectsLinear">Whether the linear terms are collected (more than two pieces).</param>
+    /// <param name="linearTerms">
+    /// Receives the signed terms when the pieces form a linear chain (every term a <see cref="double"/> parameter met once, or a finite
+    /// constant), <see langword="null"/> otherwise: the collection stops at the first term that is not linear (another node, a repeated
+    /// parameter, a non-finite constant) or at a sum met twice (a shared sub-sum repeats its terms); nothing more is allocated then.
+    /// </param>
+    /// <returns>
+    /// <see langword="false"/> when the group must keep its factors apart: the constant terms the exponent sum may fold together exceed
+    /// <see cref="MultiplicativeMaxExponent"/> (R4: <c>x ** (2^53) * x ** (1 + a)</c> would fold <c>2^53 + 1</c> into <c>2^53</c>, a lost
+    /// multiplicity), or the walk exceeds <see cref="ExponentWalkMaxNodes"/> nodes.
+    /// </returns>
+    /// <remarks>
+    /// <para>
+    /// <b>Exactness (R4, E6).</b> The integer part is itself a constant piece. The additive rules fold the constant terms of a sum in an
+    /// order of their own, so the bound is on the sum of their magnitudes, each rounded up (<c>ceil(|c|)</c>): below <c>2^53</c> every
+    /// integer constant, and so every integer multiplicity, stays exact whatever the order. A constant beyond <c>2^53</c> (<c>1E+300</c>)
+    /// is already outside the exact integers and is not counted: its folds are the binary rule's (gen#1554). The rounding of a fractional
+    /// exponent and the evaluation of a symbolic one (<c>2^53 + a</c> at <c>a = 1</c>) are the double arithmetic of the binary rule (S3).
+    /// </para>
+    /// <para>
+    /// <b>Cost (R1).</b> Iterative; one structural visit per node, the sums included; never inside a term that is not a sum (its own
+    /// constants are not terms of the exponent); at most <see cref="ExponentWalkMaxNodes"/> nodes, the occurrences of a shared node
+    /// counted each time (the logical size). The parameters are recognized by identity. Counters
+    /// <see cref="FlattenAdmissionStatistics.ExponentTermVisits"/>, <see cref="FlattenAdmissionStatistics.ExponentLinearTerms"/>.
+    /// </para>
+    /// </remarks>
+    internal static bool WalkExponentPieces(List<Expression> pieces, bool collectsLinear, out List<(Expression Term, bool IsNegative)>? linearTerms)
+    {
+        FlattenAdmissionStatistics? statistics = t_admissionStatistics;
+        linearTerms = collectsLinear ? new List<(Expression Term, bool IsNegative)>(pieces.Count) : null;
+        HashSet<ParameterExpression>? parameters = null;
+        HashSet<Expression>? sums = null;
+        long magnitude = 0;
+        int nodes = 0;
+        var work = new Stack<(Expression Node, bool IsNegative)>();
+        for (int i = pieces.Count - 1; i >= 0; i--) work.Push((pieces[i], false));
+        while (work.Count > 0)
         {
-            return CanonicalizeAdditiveTerms(terms, typeof(double), recordMetadata: false, AdditiveFactoring.None);
+            (Expression node, bool negative) = work.Pop();
+            if (++nodes > ExponentWalkMaxNodes)
+            {
+                if (statistics is not null) statistics.ExponentWalkRefusals++;
+                linearTerms = null;
+                return false;
+            }
+
+            ExpressionResourceBudget.ConsumeStructuralVisit();
+            if (statistics is not null) statistics.ExponentTermVisits++;
+            switch (node)
+            {
+                case BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.Subtract } sum when IsOrdinaryBinaryArithmetic(sum):
+                    // A sum met twice (a shared sub-sum) repeats its terms: never a linear chain.
+                    if (linearTerms is not null && !(sums ??= new HashSet<Expression>(ReferenceEqualityComparer.Instance)).Add(sum)) linearTerms = null;
+                    work.Push((sum.Right, sum.NodeType == ExpressionType.Subtract ? !negative : negative));
+                    work.Push((sum.Left, negative));
+                    continue;
+
+                case UnaryExpression negation when IsOrdinaryUnaryNegate(negation):
+                    work.Push((negation.Operand, !negative));
+                    continue;
+
+                case ConstantExpression { Value: double value } constant when ReferenceEquals(constant.Type, typeof(double)) && double.IsFinite(value):
+                    if (Math.Abs(value) <= MultiplicativeMaxExponent)
+                    {
+                        magnitude += (long)Math.Ceiling(Math.Abs(value));
+                        if (magnitude > MultiplicativeMaxExponent)
+                        {
+                            if (statistics is not null) statistics.ExponentExactnessRefusals++;
+                            linearTerms = null;
+                            return false;
+                        }
+                    }
+
+                    if (linearTerms is not null)
+                    {
+                        linearTerms.Add((node, negative));
+                        if (statistics is not null) statistics.ExponentLinearTerms++;
+                    }
+
+                    continue;
+
+                case ParameterExpression parameter when ReferenceEquals(parameter.Type, typeof(double)):
+                    if (linearTerms is not null)
+                    {
+                        if (!(parameters ??= new HashSet<ParameterExpression>(ReferenceEqualityComparer.Instance)).Add(parameter))
+                        {
+                            linearTerms = null;
+                            continue;
+                        }
+
+                        linearTerms.Add((node, negative));
+                        if (statistics is not null) statistics.ExponentLinearTerms++;
+                    }
+
+                    continue;
+
+                default:
+                    linearTerms = null;
+                    continue;
+            }
         }
 
+        return true;
+    }
+
+    /// <summary>
+    /// The exponent of a merged group (<see cref="MergePowerGroup"/>, E11 of mission FLATTEN-POWER) from its pieces.
+    /// </summary>
+    /// <param name="pieces">The prepared pieces (<see cref="BuildGroupExponentPieces"/>).</param>
+    /// <param name="linearTerms">Their signed terms when they form a linear chain (<see cref="WalkExponentPieces"/>), or <see langword="null"/>.</param>
+    /// <returns>The prepared exponent.</returns>
+    /// <remarks>
+    /// Two pieces are summed by the binary rule, from prepared operands, as <see cref="BuildMergedPower"/> sums them. More pieces that are
+    /// all distinct parameters and constants (<c>y1 + y2 + … + yn</c>, the exponents of a long product of powers of one base) form a
+    /// linear chain: they are canonicalized once, as <see cref="FlattenAdditiveChain"/> canonicalizes a linear chain (the canonicalizations
+    /// of the levels compose into it, §10), instead of one canonicalization of a growing sum per piece, which costs a quadratic number of
+    /// visits. Any other set of more than two pieces is one additive chain, simplified once (its pieces, already prepared, are visited
+    /// again once), so that its global treatment (factoring) is the next call's.
+    /// </remarks>
+    private Expression SumGroupExponents(List<Expression> pieces, List<(Expression Term, bool IsNegative)>? linearTerms)
+    {
         if (pieces.Count == 1) return pieces[0];
         if (pieces.Count == 2)
         {
             BinaryExpression pair = Expression.Add(pieces[0], pieces[1]);
             return TransformCoreWithPreparedOperands(pair, pieces[0], pieces[1]);
+        }
+
+        if (linearTerms is not null)
+        {
+            if (t_admissionStatistics is { } statistics) statistics.ExponentLinearSums++;
+            return CanonicalizeAdditiveTerms(linearTerms, typeof(double), recordMetadata: false, AdditiveFactoring.None);
         }
 
         // More pieces: the whole sum is one additive chain, simplified once as the next call simplifies the exponent (its admission, its
@@ -1854,38 +2044,6 @@ public partial class ExpressionSimplifier
     }
 
     /// <summary>
-    /// The additive terms of <paramref name="pieces"/> when they form a linear chain of <see cref="double"/>: every term, once collected
-    /// through ordinary sums and differences (<see cref="CollectAdditiveTerms"/>), is a <see cref="double"/> parameter held by no other
-    /// term, or a finite constant.
-    /// </summary>
-    /// <param name="pieces">The prepared pieces of an exponent.</param>
-    /// <param name="terms">Receives the signed terms.</param>
-    /// <returns><see langword="true"/> for such pieces.</returns>
-    private bool TryCollectLinearExponentTerms(List<Expression> pieces, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out List<(Expression Term, bool IsNegative)>? terms)
-    {
-        terms = new List<(Expression Term, bool IsNegative)>(pieces.Count);
-        foreach (Expression piece in pieces) CollectAdditiveTerms(terms, piece, false);
-        var parameters = new HashSet<ParameterExpression>(ReferenceEqualityComparer.Instance);
-        foreach ((Expression term, _) in terms)
-        {
-            ExpressionResourceBudget.ConsumeStructuralVisit();
-            bool linear = term switch
-            {
-                ParameterExpression parameter => ReferenceEquals(parameter.Type, typeof(double)) && parameters.Add(parameter),
-                ConstantExpression { Value: double value } constant => ReferenceEquals(constant.Type, typeof(double)) && double.IsFinite(value),
-                _ => false,
-            };
-            if (!linear)
-            {
-                terms = null;
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /// <summary>
     /// Merges one group of factors of one base (<see cref="MergeEqualBasePowers"/>) when it holds a power and two occurrences or more: the
     /// power <c>b ** (k + m1 * e1 + …)</c>, its integer part first (the order of the rule, <c>x ** (1 + a)</c>), finished from prepared
     /// operands; the members are consumed on the side and the result analyzed into the form.
@@ -1895,6 +2053,12 @@ public partial class ExpressionSimplifier
     /// <param name="direct">Whether the side is the numerator.</param>
     /// <param name="outcome">The state of the run.</param>
     /// <returns><see langword="true"/> when the group was merged.</returns>
+    /// <remarks>
+    /// <b>Exactness (R13 of #740, R4 of the review of #742).</b> Two guards keep every integer multiplicity exact, so a refused group stays
+    /// refused in every later call: the integer part is at most <see cref="MultiplicativeMaxExponent"/> (it becomes one
+    /// <see cref="double"/> constant: <c>2^53 + 1</c> would be rounded), and the constant terms of the exponent sum stay within it as well
+    /// (<see cref="WalkExponentPieces"/>: the sum folds them together). A refused group keeps its factors apart, each exponent exact.
+    /// </remarks>
     private bool MergePowerGroup(MultiplicativeNormalForm form, List<PowerGroupMember> group, bool direct, ref PowerMergeOutcome outcome)
     {
         long occurrences = 0;
@@ -1911,7 +2075,12 @@ public partial class ExpressionSimplifier
 
         if (!power || occurrences < 2) return false;
 
-        Expression exponent = SumGroupExponents(group, integerPart);
+        // R4 of the review of #742: the exponent sum may fold the integer part with the constants of the exponents; beyond 2^53 a
+        // multiplicity would be rounded away, so the group keeps its factors apart (here and in every later call: the walk reads the
+        // same constants in the rebuilt factors).
+        List<Expression> pieces = BuildGroupExponentPieces(group, integerPart);
+        if (!WalkExponentPieces(pieces, collectsLinear: pieces.Count > 2, out List<(Expression Term, bool IsNegative)>? linearTerms)) return false;
+        Expression exponent = SumGroupExponents(pieces, linearTerms);
         Expression basis = group[0].Base;
         BinaryExpression raised = Expression.Power(basis, exponent);
         Expression merged = TransformCoreWithPreparedOperands(raised, basis, exponent);
@@ -1965,12 +2134,17 @@ public partial class ExpressionSimplifier
                     && analyzed.DirectCoefficient == 1 && analyzed.InverseCoefficient == 1 && ReferenceEquals(analyzed.Atomics[0].Factor, merged);
                 if (!alone)
                 {
+                    // Atomic factors of the analysis (Sin(z) ** 2 analyzed into Sin(z) twice) are new occurrences: reintegrated (C7).
+                    outcome.Reintegrates |= analyzed.Atomics.Count > 0;
                     form.Absorb(analyzed);
                     return true;
                 }
             }
         }
 
+        // A result that is not a power of the base (Sin(z) ** a * Sin(z) ** (1 - a) gives Sin(z)) is an atomic factor the equal factors
+        // and the pair rules have not met: reintegrated (C7). A merged power needs nothing: every factor of its base was in the group.
+        outcome.Reintegrates |= !IsMergeableAtomicPower(form, merged, out _);
         if (place >= 0 && form.Atomics[place] is { Up: 0, Down: 0 })
         {
             form.Atomics[place] = direct ? (merged, 1, 0) : (merged, 0, 1);

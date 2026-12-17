@@ -278,6 +278,30 @@ internal sealed class FlattenAdmissionStatistics
     /// <summary>Mission FLATTEN-POWER (L-16b): the groups of factors of one base merged into one power.</summary>
     public long PowerBaseMerges;
 
+    /// <summary>
+    /// Review of #742 (R2): the classifications of the factors of a form by base (one run of the merges of a form holding a mergeable
+    /// power); one per form.
+    /// </summary>
+    public long PowerMergeClassifications;
+
+    /// <summary>Review of #742 (C7): the merge runs whose results were offered once more to the equal atomic factors and the pair rules.</summary>
+    public long PowerMergeReintegrations;
+
+    /// <summary>Review of #742 (R1): the nodes the walk of the exponents of the merged groups visited, the sums included.</summary>
+    public long ExponentTermVisits;
+
+    /// <summary>Review of #742 (R1): the linear terms the walk of the exponents collected (none after the first term that is not linear).</summary>
+    public long ExponentLinearTerms;
+
+    /// <summary>Review of #742 (R1): the exponent sums canonicalized once as a linear chain.</summary>
+    public long ExponentLinearSums;
+
+    /// <summary>Review of #742 (R4): the groups kept apart because their exponent sum would fold constants beyond <c>2^53</c>.</summary>
+    public long ExponentExactnessRefusals;
+
+    /// <summary>Review of #742 (R1): the groups kept apart because the walk of their exponents exceeded its node bound.</summary>
+    public long ExponentWalkRefusals;
+
     /// <summary>Mission FLATTEN-MULT-GROUPS: the atomic factors whose fits to the selective pair rules were computed.</summary>
     public long PairClassifications;
 
