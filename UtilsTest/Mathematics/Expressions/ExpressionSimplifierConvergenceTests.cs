@@ -34,6 +34,29 @@ public class ExpressionSimplifierConvergenceTests
     private static readonly MethodInfo Cos = typeof(Math).GetMethod(nameof(Math.Cos), [typeof(double)])!;
     private static readonly MethodInfo Pow = typeof(Math).GetMethod(nameof(Math.Pow), [typeof(double), typeof(double)])!;
     private static readonly MethodInfo ProbeMethod = typeof(ExpressionSimplifierConvergenceTests).GetMethod(nameof(Probe), BindingFlags.Public | BindingFlags.Static)!;
+    private static readonly MethodInfo UserDivide = typeof(ExpressionSimplifierConvergenceTests).GetMethod(nameof(Halve), BindingFlags.Public | BindingFlags.Static)!;
+
+    /// <summary>
+    /// An extension node the engine never reads: the operation holding it can reach user code (category <c>OpaqueNode</c>), so every
+    /// mechanism guarded by <c>UserCodeReachable</c> stays off in it.
+    /// </summary>
+    private sealed class OpaqueNode : Expression
+    {
+        /// <inheritdoc />
+        public override ExpressionType NodeType => ExpressionType.Extension;
+
+        /// <inheritdoc />
+        public override Type Type => typeof(double);
+
+        /// <inheritdoc />
+        public override bool CanReduce => false;
+    }
+
+    /// <summary>A user division operator that is not the IEEE division: half the quotient.</summary>
+    /// <param name="left">The dividend.</param>
+    /// <param name="right">The divisor.</param>
+    /// <returns>Half of <paramref name="left"/> divided by <paramref name="right"/>.</returns>
+    public static double Halve(double left, double right) => left / right / 2;
 
     /// <summary>The calls of <see cref="Probe"/> on this thread.</summary>
     [ThreadStatic]
@@ -328,6 +351,11 @@ public class ExpressionSimplifierConvergenceTests
             Add(Div(K(1), X), Div(A, X)),
             Add(Div(K(2), X), Div(K(3), X)),
             Add(Div(X, K(2)), Div(X, K(2))),
+            // Quotients separated in the chain reach phase A: a numerator other than 1, an integer numerator, a user operator.
+            Add(Add(Div(K(2), X), Y), Div(K(2), X)),
+            Add(Add(Div(K(2), X), Y), Div(K(3), X)),
+            Add(Add(P(X, -1), Y), Div(K(2), X)),
+            Add(Add(Expression.Divide(K(1), X, UserDivide), Y), Expression.Divide(K(1), X, UserDivide)),
         })
         {
             AssertUnchanged(name, source);
@@ -389,10 +417,15 @@ public class ExpressionSimplifierConvergenceTests
     {
         string name = nameof(ExpressionSimplifier.CompositeCoefficientTermsDisabled);
         Expression probe = C(ProbeMethod, X);
+        Expression Parse = Expression.Call(typeof(double).GetMethod(nameof(double.Parse), [typeof(string), typeof(IFormatProvider)])!, Expression.Constant("1.5"), Expression.Constant(System.Globalization.CultureInfo.InvariantCulture, typeof(IFormatProvider)));
         foreach (Expression source in new[]
         {
             Add(M(K(2), Add(A, B)), M(K(2), M(Y, Add(A, B)))),
+            // The sum factor equals a deeper addition of the spine, not its root.
+            Add(M(K(2), Add(Z, Add(A, B))), M(K(2), M(Y, Add(A, B)))),
             Add(M(K(2), probe), M(K(2), Add(K(1), probe))),
+            // A runtime call that may throw is not inert: never merged (its evaluations are kept).
+            Add(M(K(2), Parse), M(K(2), Add(K(1), Parse))),
             Add(M(K(2), C(Sin, probe)), M(K(2), Add(K(1), C(Sin, probe)))),
         })
         {
@@ -401,6 +434,34 @@ public class ExpressionSimplifierConvergenceTests
             t_probeCalls = 0;
             S(source);
             Assert.AreEqual(0, t_probeCalls, "the simplification called user code: " + Text(source));
+        }
+
+        // A composite term past the extraction bound (40 nested calls, which no rule shortens) is not admitted.
+        Expression deep = X;
+        for (int index = 0; index < 40; index++) deep = C(Sin, deep);
+        AssertUnchanged(name, Add(M(K(2), deep), M(K(2), Add(K(1), deep))));
+
+        // Composite terms are ordered and merged, their common factor never searched: x * sin(x) and y * sin(x) stay two terms.
+        Expression common = Add(M(K(2), M(X, C(Sin, X))), M(K(2), Add(M(Y, C(Sin, X)), K(1))));
+        Assert.AreEqual("2 * (1 + ((x * Math.Sin(x)) + (y * Math.Sin(x))))", Text(S(common)));
+        AssertSameValues(common, S(common));
+
+        // (a + b) + z is reassociated into a + (b + z) by the factory, so no addition of the spine is the sum factor: KM orders the
+        // coefficient (no factoring is lost, neither engine extracts a + b), one call, the same values.
+        Expression reassociated = Add(M(K(2), Add(Add(A, B), Z)), M(K(2), M(Y, Add(A, B))));
+        Assert.IsTrue(StrictlyEqual(S(reassociated), S(S(reassociated))), Text(S(reassociated)));
+        AssertSameValues(reassociated, S(reassociated));
+
+        // An inert call term while the operation can reach user code elsewhere (an opaque extension node, OCE-I): KM stays off. A user
+        // method of the tree is not such code (the engine never calls it), so only the opaque node is the trigger; structural only, since
+        // an opaque node does not compile.
+        Expression pair = Add(M(K(2), C(Sin, X)), M(K(2), Add(K(1), C(Sin, X))));
+        foreach (Expression source in new Expression[] { Add(pair, new OpaqueNode()), Add(new OpaqueNode(), pair) })
+        {
+            Expression once = S(source);
+            Expression reference = Off(name, () => S(source));
+            Assert.IsTrue(StrictlyEqual(reference, once), $"{Text(source)}: {Text(once)} against {Text(reference)}");
+            Assert.IsFalse(StrictlyEqual(S(pair), Off(name, () => S(pair))), "KM applies without the opaque node");
         }
     }
 
