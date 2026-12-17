@@ -5762,3 +5762,28 @@ part and the exponent constants are bounded by `2^53` (BigInteger oracles). R1: 
 linear collection. C7: merge results reintegrated once (equal factors, pair rules). Decisions: D1 (`0 ** z` factor gives `0`) and D2
 (`-0`) accepted, D3 both declarations kept (dispatch inventory pinned), D4 residue kept, D5 composite bases refused (residual domain
 L-16c). R3 (class-level raised mark) kept and documented.
+
+### Global factoring audit, mission AUDIT-FACTORING (2026-12-17)
+
+Branch `audit/expression-global-factoring`, documentary PR (no production change); record `docs/expressions/GlobalFactoringAudit.md`,
+consolidated statuses in `Utils/TODO-2026-11-04-s5-simplifier-deep-audit.md` §11b. Reference `master` `2cdb1a70`: 47 cases not stable
+after one call (same labels as the review of #742), three root causes: R1 the coefficient of a binary factoring left unfinished by K (25),
+R2 `/ 1` of special-constant divisions (19), R3 raw admission of `x ** -1` against its prepared quotient (3); no value, effect, safety
+or termination defect. The main example `2 * sin(x) + 2 * (1 + sin(x))` is a K-domain limit (prototype K: one call, campaigns unchanged);
+prototype KM (small inert coefficients ordered and merged) gives 39 cases and one `extreme` differential seed (diff#3627); prototype S
+(sums admitted as factors) regresses and shows that sums must become factors together with a directed composite-group recognition.
+SIGN-QC is abandoned as a mission (convergence goals met, blockers fixed or obsolete); its L-11 and quotient-sign goals move to
+CANONICAL-FORMS. Polynomial factoring studied (levels 1 to 7), none integrated.
+
+Remaining axes and missions (each one PR, campaign-validated):
+
+| Axis | Mission | Content |
+|---|---|---|
+| CORRECTNESS / FACTORING-COMPLETENESS | M1 CONVERGENCE | R2, R3, K rewritten as one bounded walk (L-19) admitting inert calls and small inert terms with an order-and-merge finishing, quotient numerators (L-17) |
+| FACTORING-COMPLETENESS | M2 FACTORING-COMPLETENESS | atomic bases with multiplicities, sums as factors with directed composite-group recognition (H1, L-16c, L-14 residual), additive pair rules preselected, optional numeric GCD, then proof-based removal of the binary compensations |
+| CANONICAL-FORMS | M3 CANONICAL-FORMS | analytical sign, one reconstruction rule (L-11, quotient signs) |
+| POLYNOMIAL-FACTORING | M4 (optional) | exact degree 2 / 3 over integer coefficients, identities, substitution, after acceptance of the numeric differences |
+| OPTIMIZATION-BACKLOG | — | `scfactneg`, L-23, L-22, L-18, L-5 to L-7 |
+
+Owner decisions D-1 to D-6 (GlobalFactoringAudit.md §J): KM and its `extreme` seed, sums as factors (changes the proof of
+SimplifierFlatten.md §13.5), numeric GCD, sign of lone products and quotients, polynomial levels, Horner nests.
