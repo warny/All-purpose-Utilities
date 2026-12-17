@@ -148,6 +148,10 @@ the mission at the bottom of a right comb: `x0 ** 0.5`, `x0 ** y`, `Math.Pow(x0,
 `powcomposite` (powers of one composite base), `powmixed` (integer and symbolic powers of one base), `powcalls` (`Math.Pow` and
 `double.Pow` of one base), `powexp` (composite exponents of one base) and `powint` (integer powers only, the control of the optimized
 path). On `master`, `l16e`, `l16f` and the second call of `l16g` to `l16i` are exponential: bound their profiles.
+The review of #742 (§41.10) adds the counters `PowerMergeClassifications`, `PowerMergeReintegrations`, `ExponentTermVisits`,
+`ExponentLinearTerms`, `ExponentLinearSums`, `ExponentExactnessRefusals` and `ExponentWalkRefusals` of `admission`, and the families
+`powearly` (a non-linear exponent first: the linear collection stops at once), `powlate` (a non-linear exponent last), `powshared`
+(exponents sharing one sub-sum, never developed) and `powbig` (an integer part beyond `2^53`, the merge refused).
 Exit codes: `0` no anomaly, `1` anomalies found, `2` usage error, `3` harness failure, `5` a case exceeded `--timeout`, `6` the
 managed heap exceeded `--memory` (MB). On `5` and `6` the case is appended to `<campaign>-aborted.txt`; `run-audit.ps1` resumes
 the campaign after it (`--start`, `--resume`).

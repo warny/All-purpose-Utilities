@@ -20,6 +20,12 @@ All notable changes to this project will be documented in this file.
   gives `(z / w) ** (1 + x)` as before). Families
   `(x0 ** 0.5) * Sin(z)` on the levels of a long product: 16,400 transformation visits at 12 factors (exponential) → 6, constant up to
   512 factors; long products of powers of one base sum their exponents once (linear). `docs/expressions/SimplifierFlatten.md` §41.
+- Review of the mission (§41.10): the powers of one base are merged once per form (a second merge of the rebuilt form rounded
+  multiplicities beyond `2^53`); an occurrence kept apart at the `2^53` bound joins the group of its base, and a group whose integer part
+  (the constants of its exponents included) would exceed `2^53` keeps its factors apart, so no integer multiplicity is ever rounded
+  (`x ** 2^53 * x * x ** a` stays `(x ** 2^53) * (x ** (1 + a))`, where the binary rules gave `x ** (2^53 + a)`); the walk of the merged
+  exponents is bounded (4,096 nodes), charged node by node and stops collecting at the first non-linear term; a merge result that is not
+  a power of its base meets the equal factors and the pair rules in the same call (`Sin ** a * Sin ** (1 - a) / Cos` gives `Tan`).
 
 ### Changed — `omy.Utils` (`ExpressionSimplifier`, multiplicative rule groups, mission FLATTEN-MULT-GROUPS)
 - A product or quotient of `double` factors holding inert calls (`Sin`, `Cos`, `Tan`, …) is normalized once instead of level by level:

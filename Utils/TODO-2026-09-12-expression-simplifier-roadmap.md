@@ -5755,3 +5755,10 @@ powers, powers of powers, quotients and products raised to non-integer exponents
 visits up to n = 512, `master` exponential), the #741 families unchanged; campaigns: 47 cases not stable instead of 50, 0 new, 0 cycle,
 differential and effects identical. Open for the owner: R11 now reaches `0 ** z` factors, signed zero of `gen#2708`, the redundant
 `PowerConversionMath`.
+
+**Review of #742 (mission FLATTEN-POWER-REVIEW, 2026-12-17, §41.10).** R2: one merge per form (`RebuildMultiplicativeNormalForm`
+never classifies again; the second pass rounded multiplicities beyond `2^53`). R4: residual occurrences join their group, the integer
+part and the exponent constants are bounded by `2^53` (BigInteger oracles). R1: bounded, charged exponent walk with early stop of the
+linear collection. C7: merge results reintegrated once (equal factors, pair rules). Decisions: D1 (`0 ** z` factor gives `0`) and D2
+(`-0`) accepted, D3 both declarations kept (dispatch inventory pinned), D4 residue kept, D5 composite bases refused (residual domain
+L-16c). R3 (class-level raised mark) kept and documented.

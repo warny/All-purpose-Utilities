@@ -916,3 +916,9 @@ simplifier, and the three changes use the existing entries.
   operands.
 - **L-20.** The observed comparison memo (P15) is a structure of the simplifier; its admission of the predefined operator methods reads
   their provenance through `ExpressionReflectionProvenance` before any member of the method.
+- **Review (§41.10).** The merge of one base is a single treatment of the normal form: `MergeEqualBasePowers` classifies and merges
+  once, `RebuildMultiplicativeNormalForm` only reads the form (no second classification, no fixed-point loop). The walk of the merged
+  exponents (`WalkExponentPieces`) is iterative, charged one structural visit per node and bounded by `ExponentWalkMaxNodes`; it
+  decides in the same pass the linear path and the exactness of the integer part. A merge result that is not a power of its base is
+  offered once to the equal atomic factors and to the group's pair rules (`MergeAndPairAtomicFactors`), the entry of #741; no new
+  engine entry, no public API change.
