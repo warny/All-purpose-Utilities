@@ -9714,8 +9714,19 @@ at 64 / 256 of the `p3` families, which refuse at the same limit); the five othe
 
 The cost of `p3callsame` is KM's: with `CompositeCoefficientTermsDisabled` the branch gives 2,522 transformation and 75,076 structural visits
 (the +460 are the charge of L-19). The main engine visits are equal (329); the difference is in the comparer simplifications of the merge of
-the 45 admitted coefficients (composite terms compared by the simplifying comparer, `ComparerSimplifications` 1,132 → 1,360): a constant per
-factoring bounded by K (16 terms of at most 31 nodes), not a growth; `p3callsame` stays multi-pass (its third call extracts `y`, M2).
+the 45 admitted coefficients (composite terms compared by the simplifying comparer, `ComparerSimplifications` 1,132 → 1,360): each
+factoring is bounded by K (16 terms of at most 31 nodes); `p3callsame` stays multi-pass (its third call extracts `y`, M2). A finer series of
+`measure p3callsame n` (actions = visits + rule applications + comparer simplifications) shows a bounded factor, not a change of order:
+
+| n | 2–6 | 7 | 8 | 10 | 12 | 16 | 64, 256 |
+|---|---|---:|---:|---:|---:|---:|---|
+| master | equal | 3,227 | 4,567 | 8,504 | 17,713 | 57,275 | resource limit (both) |
+| M1 | equal | 3,577 | 5,635 | 12,101 | 26,033 | 65,735 | resource limit (both) |
+| ratio | 1.00 | 1.11 | 1.23 | 1.42 | 1.47 | 1.15 | — |
+
+The median time is within noise up to n = 12 (n = 8: 61.8 → 64.4 ms; n = 12: 101 → 90 ms) and about +28 % at n = 16 (≈ 175 → 230 ms);
+the bytes per operation at n = 8 are +30 %. The 95 other points of the 32 families are equal, within 5 % or lower. Owner decision: accepted
+as the cost of KM, or KM limited (for instance to fewer composite terms per coefficient) in M2.
 
 **Tests.** Unit `ExpressionSimplifierConvergenceTests` (11): the 18 R2 cases free and bound against the switched-off fixed point, R2's other
 special forms; the R3 variants (one call, the historical fixed point of `3 / x`, the unchanged cases including `2^53` and integer division);

@@ -456,6 +456,14 @@ public class ExpressionSimplifierConvergenceTests
         // method of the tree is not such code (the engine never calls it), so only the opaque node is the trigger; structural only, since
         // an opaque node does not compile.
         Expression pair = Add(M(K(2), C(Sin, X)), M(K(2), Add(K(1), C(Sin, X))));
+        // A runtime call with an effect (console input) is not inert: never merged, its two evaluations kept (structural only, since the
+        // source would read the console).
+        Expression read = Expression.Call(typeof(double).GetMethod(nameof(double.Parse), [typeof(string), typeof(IFormatProvider)])!,
+            Expression.Call(typeof(Console).GetMethod(nameof(Console.ReadLine), Type.EmptyTypes)!),
+            Expression.Constant(System.Globalization.CultureInfo.InvariantCulture, typeof(IFormatProvider)));
+        Expression effectful = Add(M(K(2), read), M(K(2), Add(K(1), read)));
+        Assert.IsTrue(StrictlyEqual(Off(name, () => S(effectful)), S(effectful)), Text(S(effectful)));
+
         foreach (Expression source in new Expression[] { Add(pair, new OpaqueNode()), Add(new OpaqueNode(), pair) })
         {
             Expression once = S(source);
