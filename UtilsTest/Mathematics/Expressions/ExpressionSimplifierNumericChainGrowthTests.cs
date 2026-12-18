@@ -425,7 +425,8 @@ public class ExpressionSimplifierNumericChainGrowthTests
 
     /// <summary>
     /// Repeated terms held by one shared reference and by structurally equal copies simplify to the same tree. Since mission
-    /// C3c the repeated terms merge (<c>-12 * x1</c>, <c>-12 * x2</c>) and their common coefficient is factored out.
+    /// C3c the repeated terms merge (<c>-12 * x1</c>, <c>-12 * x2</c>) and their common coefficient is factored out; since mission M2
+    /// (phase D) the common divisor 4 of <c>-12</c> and <c>100</c> is factored out too.
     /// </summary>
     [TestMethod]
     public void RepeatedTerms_SharedReferencesAndCopies_SameForm()
@@ -439,16 +440,43 @@ public class ExpressionSimplifierNumericChainGrowthTests
             copies[i] = Expression.Multiply(((BinaryExpression)copies[i - 2]).Left, ((BinaryExpression)copies[i - 2]).Right);
         }
 
-        HistoricalSignConvention.Run(() =>
+        // The historical results, without the common divisor of mission M2 (phase D).
+        ExpressionSimplifier.CoefficientGcdDisabled = true;
+        try
         {
-            string historicalForm = Simplified(Chain(shared, Expression.Subtract));
-            Assert.AreEqual("((0 - (12 * (x1 + x2))) + (100 * x0))", historicalForm);
-            Assert.AreEqual(historicalForm, Simplified(Chain(copies, Expression.Subtract)));
-        });
+            HistoricalSignConvention.Run(() =>
+            {
+                string historicalForm = Simplified(Chain(shared, Expression.Subtract));
+                Assert.AreEqual("((0 - (12 * (x1 + x2))) + (100 * x0))", historicalForm);
+                Assert.AreEqual(historicalForm, Simplified(Chain(copies, Expression.Subtract)));
+            });
 
-        string sharedForm = Simplified(Chain(shared, Expression.Subtract));
-        Assert.AreEqual("((-12 * (x1 + x2)) + (100 * x0))", sharedForm);
-        Assert.AreEqual(sharedForm, Simplified(Chain(copies, Expression.Subtract)));
+            string sharedForm = Simplified(Chain(shared, Expression.Subtract));
+            Assert.AreEqual("((-12 * (x1 + x2)) + (100 * x0))", sharedForm);
+            Assert.AreEqual(sharedForm, Simplified(Chain(copies, Expression.Subtract)));
+        }
+        finally
+        {
+            ExpressionSimplifier.CoefficientGcdDisabled = false;
+        }
+
+        // Mission M2 (D): the merged coefficients -12 and 100 have the divisor 4, which the whole chain gives up, under both conventions.
+        foreach ((bool historical, string expected) in new[] { (true, "(4 * ((0 - (3 * (x1 + x2))) + (25 * x0)))"), (false, "(4 * ((-3 * (x1 + x2)) + (25 * x0)))") })
+        {
+            ExpressionSimplifier.DualSignConventionDisabled = historical;
+            try
+            {
+                string form = Simplified(Chain(shared, Expression.Subtract));
+                Assert.AreEqual(expected, form);
+                Assert.AreEqual(form, Simplified(Chain(copies, Expression.Subtract)));
+                Expression once = new ExpressionSimplifier().Simplify(Chain(shared, Expression.Subtract));
+                Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(once, new ExpressionSimplifier().Simplify(once)), form);
+            }
+            finally
+            {
+                ExpressionSimplifier.DualSignConventionDisabled = false;
+            }
+        }
     }
 
     /// <summary>

@@ -35,8 +35,9 @@ public partial class ExpressionSimplifier
     }
 
     /// <summary>
-    /// Gets or sets, for this thread, whether the global factoring factors only coefficients of equal magnitudes (D off: <c>6*x + 9*y</c>
-    /// stays). Audits and tests only; <see langword="false"/> by default.
+    /// Gets or sets, for this thread, whether the global factoring factors only coefficients of equal magnitudes (D off:
+    /// <c>6*a*x + 9*a*y + b</c> gives <c>b + a*(6*x + 9*y)</c> again instead of <c>b + 3*(a*(2*x + 3*y))</c>). Audits and tests only;
+    /// <see langword="false"/> by default.
     /// </summary>
     internal static bool CoefficientGcdDisabled
     {

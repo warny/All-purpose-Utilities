@@ -1435,12 +1435,37 @@ namespace Utils.Mathematics.Expressions
                 && IsInertArithmetic(formX)
                 && IsInertArithmetic(formY))
             {
-                simplifiedX = formX;
-                simplifiedY = formY;
+                // Mission M2 (D): inside a refused chain, an operand of its group is a part of that chain, which a second preparation treats
+                // as such (no common divisor, t_partialChainFactoring), while the comparer simplified it as a whole chain: a form that
+                // differs from its operand is not what preparing it again would build.
+                if (KeepsPartialChainForm(x, formX) && KeepsPartialChainForm(y, formY))
+                {
+                    simplifiedX = formX;
+                    simplifiedY = formY;
+                }
             }
 
             return ExpressionComparer.RuleCandidatesEqualAfterSimplification(formX, formY);
         }
+
+        /// <summary>
+        /// Whether the comparer's form of an operand may stand for its second preparation as far as the common divisor of mission M2
+        /// (phase D) is concerned: always outside a refused chain, for an operand of another group, while the divisor is switched off, and
+        /// for a form structurally equal to its operand (the comparer changed nothing, so the divisor did not apply).
+        /// </summary>
+        /// <param name="operand">The prepared operand.</param>
+        /// <param name="form">Its form simplified by the comparer.</param>
+        /// <returns><see langword="false"/> when the second preparation must run.</returns>
+        /// <remarks>
+        /// The canonical rest of a chain, the operand of the S5 P16 path, is its own form, so that path keeps its reuse. The structural
+        /// comparison runs only for an additive operand inside a refused chain whose form is another object, at most once per operand.
+        /// </remarks>
+        private bool KeepsPartialChainForm(Expression operand, Expression form)
+            => ReferenceEquals(operand, form)
+                || t_coefficientGcdDisabled
+                || RefusedChainState is not { } refused
+                || !ReferenceEquals(RefusedChainStateOf(operand), refused)
+                || ExpressionComparer.StructuralEqualsRaw(operand, form);
 
         /// <summary>
         /// Determines whether <paramref name="expression"/> is inert arithmetic: numeric parameters and non-null constants

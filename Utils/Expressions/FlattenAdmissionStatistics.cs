@@ -197,6 +197,9 @@ internal sealed class FlattenAdmissionStatistics
     /// </summary>
     public long CoefficientCompletions;
 
+    /// <summary>The common divisors of the coefficients of a whole chain offered to the global factoring (mission M2, phase D).</summary>
+    public long CoefficientDivisors;
+
     /// <summary>The number of multiplicative chain roots admitted.</summary>
     public long MultiplicativeAccepted;
 

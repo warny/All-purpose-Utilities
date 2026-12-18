@@ -554,7 +554,99 @@ public partial class ExpressionSimplifier
         FactoringCandidate? best = null;
         foreach (FactoringCandidate candidate in symbolic.Values) best = Better(candidate, best, scopes, rejected);
         foreach (FactoringCandidate candidate in numeric.Values) best = Better(candidate, best, scopes, rejected);
+        if (numeric.Count >= 2 && TryFindCommonDivisor(monomials) is { } divisor) best = Better(divisor, best, scopes, rejected);
         return best;
+    }
+
+    /// <summary>
+    /// The greatest common divisor of the numeric coefficients of every term (mission M2, phase D), as a coefficient candidate held by all
+    /// of them: <c>6*x + 9*y</c> gives the candidate <c>3</c>, which <see cref="FactorCommonFactors"/> factors into <c>3*(2*x + 3*y)</c>.
+    /// </summary>
+    /// <param name="monomials">The current terms.</param>
+    /// <returns>
+    /// The candidate, or <see langword="null"/> when there is no common divisor greater than <c>1</c>, the magnitudes are all equal (the
+    /// equal-magnitude candidate's case) or the domain is not met.
+    /// </returns>
+    /// <remarks>
+    /// <para>
+    /// <b>Domain (D4).</b> <see cref="double"/> coefficients only, each finite, integral and of magnitude at most 2^53 (exactly
+    /// representable, as are their quotients by a divisor), with every term holding one: a term without a numeric coefficient has the
+    /// implicit coefficient <c>1</c> and a constant term is its own coefficient (<c>6*x + 9*y + 1</c> has no divisor; <c>6*x + 9*y + 12</c>
+    /// has <c>3</c>). Fractional coefficients, special constants, the other types and custom operators keep the historical
+    /// equal-magnitude candidate only: an integral type's multiplication may overflow and its division truncates; <see cref="float"/> and
+    /// <see cref="decimal"/> are left for a later mission. A set whose magnitudes are all equal is the historical candidate's own (no
+    /// divisor is added, so its results are unchanged).
+    /// </para>
+    /// <para>
+    /// <b>Exactness.</b> The magnitudes are converted to <see cref="long"/> exactly (at most 2^53), the divisor computed by Euclid's
+    /// algorithm on the integers, and every quotient <c>|c| / g</c> is an integer of at most 2^53, so <c>g * (c / g)</c> is <c>c</c> bit
+    /// for bit: the factoring is the distributive identity on exact values, the reassociation latitude of the symbolic-equivalence
+    /// contract (S3) for the rounding of the sum it multiplies.
+    /// </para>
+    /// <para>
+    /// <b>Holders of a factor (D3).</b> Only the whole chain is searched, never a subset of the coefficients; the divisor of the holders
+    /// of a symbolic factor comes from the factoring of their residues, which <see cref="FactorCommonFactors"/> canonicalizes with the
+    /// common factors (<c>6*a*x + 9*a*y + b</c>: <c>a</c> first, then the divisor <c>3</c> of <c>6*x + 9*y</c>), so no second algorithm
+    /// and no combinatorial search exists.
+    /// </para>
+    /// <para>
+    /// <b>Whole chains only.</b> A part of a chain (<see cref="t_partialChainFactoring"/>) gives up no divisor; the linear and spine
+    /// chains never reach the global factoring, so their results stay those of the level by level treatment (their contract,
+    /// <c>docs/expressions/SimplifierFlatten.md</c> §3 and §20): <c>6*x + 9*y</c> alone is unchanged.
+    /// </para>
+    /// <para>One pass over the terms, one structural visit per term; switch <see cref="CoefficientGcdDisabled"/>.</para>
+    /// </remarks>
+    private static FactoringCandidate? TryFindCommonDivisor(List<FactoringMonomial> monomials)
+    {
+        if (t_coefficientGcdDisabled || t_partialChainFactoring || monomials.Count < 2) return null;
+
+        long divisor = 0, firstMagnitude = 0;
+        bool distinct = false;
+        ConstantExpression? first = null;
+        for (int index = 0; index < monomials.Count; index++)
+        {
+            ExpressionResourceBudget.ConsumeIterativeStructuralVisits(1);
+            FactoringMonomial monomial = monomials[index];
+            if (monomial.NumericValue is not double value || monomial.NumericConstant?.Type != typeof(double) || !TryGetExactMagnitude(value, out long magnitude)) return null;
+            if (first is null)
+            {
+                first = monomial.NumericConstant;
+                firstMagnitude = magnitude;
+            }
+
+            distinct |= magnitude != firstMagnitude;
+            divisor = GreatestCommonDivisor(divisor, magnitude);
+            if (divisor == 1) return null;
+        }
+
+        if (!distinct) return null;
+        if (t_admissionStatistics is { } statistics) statistics.CoefficientDivisors++;
+        return FactoringCandidate.CommonDivisor(first!, (double)divisor, monomials.Count);
+    }
+
+    /// <summary>
+    /// The magnitude of a <see cref="double"/> coefficient as an exact integer: finite, integral, other than <c>0</c>, at most 2^53.
+    /// </summary>
+    /// <param name="value">The coefficient.</param>
+    /// <param name="magnitude">Receives its magnitude.</param>
+    /// <returns><see langword="false"/> outside the domain of the divisor.</returns>
+    private static bool TryGetExactMagnitude(double value, out long magnitude)
+    {
+        magnitude = 0;
+        double absolute = Math.Abs(value);
+        if (!double.IsFinite(value) || absolute == 0 || absolute > MultiplicativeMaxExponent || Math.Floor(absolute) != absolute) return false;
+        magnitude = (long)absolute;
+        return true;
+    }
+
+    /// <summary>The greatest common divisor of two non-negative integers (Euclid); <c>gcd(0, b)</c> is <c>b</c>.</summary>
+    /// <param name="a">The first integer.</param>
+    /// <param name="b">The second integer.</param>
+    /// <returns>The divisor.</returns>
+    private static long GreatestCommonDivisor(long a, long b)
+    {
+        while (b != 0) (a, b) = (b, a % b);
+        return a;
     }
 
     /// <summary>
@@ -747,6 +839,8 @@ public partial class ExpressionSimplifier
         /// <returns><see langword="true"/> when it holds it.</returns>
         public bool Holds(FactoringCandidate candidate, FlattenAdmissionStatistics? statistics)
         {
+            // Mission M2 (phase D): every term of the chain holds its common divisor (TryFindCommonDivisor checked each of them).
+            if (candidate.IsDivisor) return NumericValue is double;
             if (candidate.IsNumeric) return NumericValue is { } value && IsFactorableCoefficient(value) && Equals(CoefficientMagnitude(value), candidate.Magnitude);
             return IndexOf(candidate.Factor, statistics) >= 0;
         }
@@ -785,6 +879,10 @@ public partial class ExpressionSimplifier
             if (candidate.IsNumeric)
             {
                 rest.AddRange(Factors);
+
+                // Mission M2 (phase D): a holder of a common divisor keeps the exact quotient of its coefficient's magnitude (its sign is the
+                // holder's, FlipsSign); a quotient of 1 leaves the factors alone, as an equal coefficient does.
+                if (candidate.QuotientOf(NumericValue!) is { } quotient) rest.Add(Expression.Constant(quotient, type));
             }
             else if (candidate.Factor is ParameterExpression @base && IsMultiplicityBase(@base, out _, out _))
             {
@@ -1027,6 +1125,36 @@ public partial class ExpressionSimplifier
             Magnitude = magnitude;
         }
 
+        /// <summary>
+        /// Creates the common divisor candidate of mission M2 (phase D, <see cref="TryFindCommonDivisor"/>): the positive divisor of the
+        /// coefficients of all <paramref name="terms"/> terms, held by every one of them.
+        /// </summary>
+        /// <param name="constant">The constant node of a holder's coefficient, for the type of the candidate.</param>
+        /// <param name="divisor">The divisor, an exact positive integer greater than <c>1</c>.</param>
+        /// <param name="terms">The number of terms, all holders.</param>
+        /// <returns>The candidate.</returns>
+        public static FactoringCandidate CommonDivisor(ConstantExpression constant, double divisor, int terms)
+            => new(constant, divisor, divisor, 0) { IsDivisor = true, Terms = terms };
+
+        /// <summary>
+        /// Gets whether the candidate is a common divisor of the coefficients (mission M2, phase D): each holder keeps the quotient of its
+        /// coefficient's magnitude by <see cref="Magnitude"/>, instead of giving up an equal coefficient.
+        /// </summary>
+        public bool IsDivisor { get; private init; }
+
+        /// <summary>
+        /// The residual coefficient of a holder of value <paramref name="value"/>: the exact quotient of its magnitude by the divisor, or
+        /// <see langword="null"/> when it is <c>1</c> (nothing left) or the candidate is not a divisor.
+        /// </summary>
+        /// <param name="value">The boxed coefficient of a holder.</param>
+        /// <returns>The boxed quotient.</returns>
+        public object? QuotientOf(object value)
+        {
+            if (!IsDivisor) return null;
+            double quotient = Math.Abs((double)value) / (double)Magnitude!;
+            return quotient == 1 ? null : quotient;
+        }
+
         /// <summary>The factor, or the constant node of a coefficient.</summary>
         public Expression Factor { get; }
 
@@ -1074,7 +1202,8 @@ public partial class ExpressionSimplifier
         /// </summary>
         /// <param name="value">The boxed value of a holder's coefficient.</param>
         /// <returns><see langword="true"/> for the holders of the opposite value.</returns>
-        public bool FlipsSign(object value) => IsNumeric && !Equals(value, FactoredValue);
+        /// <remarks>Mission M2 (phase D): a holder of a common divisor flips when its coefficient is negative (it keeps its magnitude's quotient).</remarks>
+        public bool FlipsSign(object value) => IsDivisor ? (double)value < 0 : IsNumeric && !Equals(value, FactoredValue);
 
         /// <summary>
         /// The canonical-order key of the candidate's node: of the factor, or of the magnitude of a coefficient, so that a tie
@@ -1087,7 +1216,8 @@ public partial class ExpressionSimplifier
 
         /// <inheritdoc/>
         public bool Equals(FactoringCandidate? other)
-            => other is not null && IsNumeric == other.IsNumeric && (IsNumeric ? Equals(Magnitude, other.Magnitude) : FactorEqualityComparer.Instance.Equals(Factor, other.Factor));
+            => other is not null && IsNumeric == other.IsNumeric && IsDivisor == other.IsDivisor
+                && (IsNumeric ? Equals(Magnitude, other.Magnitude) : FactorEqualityComparer.Instance.Equals(Factor, other.Factor));
 
         /// <inheritdoc/>
         public override bool Equals(object? obj) => Equals(obj as FactoringCandidate);
@@ -1491,9 +1621,30 @@ public partial class ExpressionSimplifier
             CollectAdditiveTerms(signedTerms, prepared, term.Operation == ExpressionType.Subtract);
         }
 
-        Expression result = CanonicalizeAdditiveTerms(signedTerms, source.Type, recordMetadata: false, AdditiveFactoring.CommonFactors);
-        return NegateSubtractedSum(result, source.Type);
+        // Mission M2 (D): a factorable chain admitted inside a refused chain of its own group is only a part of that chain (a crossed
+        // operand of its levels), whose terms the enclosing canonicalization collects again: it gives up no common divisor.
+        bool callerPartial = t_partialChainFactoring;
+        t_partialChainFactoring = RefusedChainState is { } refused && ReferenceEquals(refused, RefusedChainStateOf(source));
+        try
+        {
+            Expression result = CanonicalizeAdditiveTerms(signedTerms, source.Type, recordMetadata: false, AdditiveFactoring.CommonFactors);
+            return NegateSubtractedSum(result, source.Type);
+        }
+        finally
+        {
+            t_partialChainFactoring = callerPartial;
+        }
     }
+
+    /// <summary>
+    /// Whether the global factoring running on this thread factors only a part of an additive chain (mission M2, phase D): a factorable
+    /// chain admitted inside a refused chain of its group (<see cref="FlattenFactorableChain"/>), or the suffix of a refused boundary
+    /// result (<see cref="FinishRefusedSuffix"/>, which emulates that admission). Such a part gives up no common divisor of its
+    /// coefficients (<see cref="TryFindCommonDivisor"/>): which terms it holds depends on the grouping and on the canonical order of the
+    /// enclosing chain, so its divisor would too. Set and restored in <c>finally</c> by those two paths only.
+    /// </summary>
+    [ThreadStatic]
+    private static bool t_partialChainFactoring;
 
     /// <summary>
     /// Gives the result of a refused chain boundary to the global factoring when that result is a factorable chain (mission
@@ -1659,8 +1810,19 @@ public partial class ExpressionSimplifier
         // The suffix comes out of a canonicalization of the levels, which merged its identical monomials and aggregated its
         // constants: only a common factor can still remove a term. Its candidates are indexed once (no key, no sort) before the
         // whole canonicalization runs, so a suffix without any common factor costs one indexing pass.
-        if (!HasFactoringCandidate(terms, type, statistics)) return null;
-        Expression factored =NegateSubtractedSum(CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, AdditiveFactoring.CommonFactors), type);
+        // Mission M2 (D): the suffix is a part of the chain, as on the next call (t_partialChainFactoring): no common divisor.
+        bool callerPartial = t_partialChainFactoring;
+        t_partialChainFactoring = true;
+        Expression factored;
+        try
+        {
+            if (!HasFactoringCandidate(terms, type, statistics)) return null;
+            factored = NegateSubtractedSum(CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, AdditiveFactoring.CommonFactors), type);
+        }
+        finally
+        {
+            t_partialChainFactoring = callerPartial;
+        }
 
         // Only a factoring or a merge removes terms. A suffix that keeps all its terms (no common factor, or only a new sign
         // representation such as 0 - a + (0 - b) as -(a + b)) is rebuilt by the levels of the prefix into the historical result:
