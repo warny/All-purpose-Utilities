@@ -554,22 +554,39 @@ public class ExpressionSimplifierStructuralCanonicalizationTests
         var sourceBackward = Expression.Lambda<Func<double, double>>(
             Expression.Add(Expression.Power(cosX2, Expression.Constant(3.0)), Expression.Power(cosX1, Expression.Constant(2.0))), x);
 
-        var resultForward = (LambdaExpression)simplifier.Simplify(sourceForward);
-        var resultBackward = (LambdaExpression)simplifier.Simplify(sourceBackward);
+        // The historical grouping, without the multiplicities of atomic bases of mission M2 (phase B).
+        ExpressionSimplifier.AtomicBaseMultiplicityDisabled = true;
+        try
+        {
+            var resultForward = (LambdaExpression)simplifier.Simplify(sourceForward);
+            var resultBackward = (LambdaExpression)simplifier.Simplify(sourceBackward);
 
-        var bodyForward = (BinaryExpression)resultForward.Body;
-        var bodyBackward = (BinaryExpression)resultBackward.Body;
+            var bodyForward = (BinaryExpression)resultForward.Body;
+            var bodyBackward = (BinaryExpression)resultBackward.Body;
 
-        static double ExponentOf(Expression powerTerm) => (double)((ConstantExpression)((BinaryExpression)powerTerm).Right).Value!;
+            static double ExponentOf(Expression powerTerm) => (double)((ConstantExpression)((BinaryExpression)powerTerm).Right).Value!;
 
-        double leftExponentForward = ExponentOf(bodyForward.Left);
-        double rightExponentForward = ExponentOf(bodyForward.Right);
-        double leftExponentBackward = ExponentOf(bodyBackward.Left);
-        double rightExponentBackward = ExponentOf(bodyBackward.Right);
+            double leftExponentForward = ExponentOf(bodyForward.Left);
+            double rightExponentForward = ExponentOf(bodyForward.Right);
+            double leftExponentBackward = ExponentOf(bodyBackward.Left);
+            double rightExponentBackward = ExponentOf(bodyBackward.Right);
 
-        Assert.AreEqual(leftExponentForward, leftExponentBackward, "Regardless of source order, the same exponent must end up on the Left in both results.");
-        Assert.AreEqual(rightExponentForward, rightExponentBackward, "Regardless of source order, the same exponent must end up on the Right in both results.");
-        CollectionAssert.AreEquivalent(new[] { 2.0, 3.0 }, new[] { leftExponentForward, rightExponentForward }, "Both exponents must survive, never merged or dropped by the coarser grouping.");
+            Assert.AreEqual(leftExponentForward, leftExponentBackward, "Regardless of source order, the same exponent must end up on the Left in both results.");
+            Assert.AreEqual(rightExponentForward, rightExponentBackward, "Regardless of source order, the same exponent must end up on the Right in both results.");
+            CollectionAssert.AreEquivalent(new[] { 2.0, 3.0 }, new[] { leftExponentForward, rightExponentForward }, "Both exponents must survive, never merged or dropped by the coarser grouping.");
+        }
+        finally
+        {
+            ExpressionSimplifier.AtomicBaseMultiplicityDisabled = false;
+        }
+
+        // Mission M2 (B): Cos(x) ** 2 is the common multiplicity of both terms, factored out whatever the source order; both exponents
+        // survive (2 factored, 3 - 2 left in the sum), and the result is a fixed point.
+        Expression forward = ((LambdaExpression)simplifier.Simplify(sourceForward)).Body;
+        Expression backward = ((LambdaExpression)simplifier.Simplify(sourceBackward)).Body;
+        Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(forward, backward), "Regardless of source order, the factored forms are one tree.");
+        Assert.AreEqual("(1 + Double.Cos(x)) * (Double.Cos(x) ** 2)", Utils.Expressions.ExpressionTraceFormatter.Format(forward));
+        Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(forward, simplifier.Simplify(forward)), "The factored form is a fixed point.");
     }
 
     /// <summary>Positive control: <c>sin²(x) + cos²(x)</c> still simplifies to <c>1</c> (existing power-wrapped-function grouping behavior stays intact).</summary>

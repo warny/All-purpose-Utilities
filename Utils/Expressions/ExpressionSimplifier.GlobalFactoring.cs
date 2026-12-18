@@ -527,7 +527,7 @@ public partial class ExpressionSimplifier
                 int slot = monomial.Analysis.SlotOf(position);
                 if (slot >= 0)
                 {
-                    (ParameterExpression powered, long multiplicity, int first) = monomial.Analysis.Bases[slot];
+                    (Expression powered, long multiplicity, int first) = monomial.Analysis.Bases[slot];
                     if (first != position) continue;
                     key = powered;
 
@@ -884,7 +884,7 @@ public partial class ExpressionSimplifier
                 // holder's, FlipsSign); a quotient of 1 leaves the factors alone, as an equal coefficient does.
                 if (candidate.QuotientOf(NumericValue!) is { } quotient) rest.Add(Expression.Constant(quotient, type));
             }
-            else if (candidate.Factor is ParameterExpression @base && IsMultiplicityBase(@base, out _, out _))
+            else if (IsFactoringBase(candidate.Factor, out Expression? @base, out long baseExponent) && baseExponent == 1)
             {
                 // I3 and R5: the multiplicity m of the candidate is removed from the factors of its base, in order (x ** k keeps
                 // x ** (k - m); a * a gives up both occurrences of a for m = 2), exact integers, m at most the term's multiplicity.
@@ -898,7 +898,7 @@ public partial class ExpressionSimplifier
                         long exponent = Analysis.FactorExponents![index];
                         long taken = Math.Min(remaining, exponent);
                         remaining -= taken;
-                        if (exponent > taken) rest.Add(PowerOfParameter(powered, exponent - taken));
+                        if (exponent > taken) rest.Add(PowerOfBase(powered, exponent - taken));
                         continue;
                     }
 
@@ -969,7 +969,10 @@ public partial class ExpressionSimplifier
         public int SlotOf(int position) => BaseSlots is null ? -1 : BaseSlots[position];
 
         /// <summary>Gets the bases, with their multiplicity in the term (the sum of their factors' exponents) and their first factor.</summary>
-        public required (ParameterExpression Base, long Multiplicity, int First)[] Bases { get; init; }
+        /// <remarks>
+        /// A base is a parameter, or, since mission M2 (phase B), an atomic factor: an inert call or a factor sum (<see cref="IsFactoringBase"/>).
+        /// </remarks>
+        public required (Expression Base, long Multiplicity, int First)[] Bases { get; init; }
 
 
         /// <summary>Builds the analysis of a decomposed term.</summary>
@@ -995,7 +998,7 @@ public partial class ExpressionSimplifier
             Expression[]? keys = null;
             int[]? slots = null;
             long[]? exponents = null;
-            List<(ParameterExpression Base, long Multiplicity, int First)>? bases = null;
+            List<(Expression Base, long Multiplicity, int First)>? bases = null;
             Dictionary<Expression, int>? index = kept.Length > BaseIndexThreshold ? new Dictionary<Expression, int>(FactorEqualityComparer.Instance) : null;
             if (t_admissionStatistics is { } statistics)
             {
@@ -1006,13 +1009,14 @@ public partial class ExpressionSimplifier
             for (int position = 0; position < kept.Length; position++)
             {
                 Expression factor = kept[position];
-                if (TryGetIndexedPower(factor, out ParameterExpression? indexed, out _))
+                if (!IsFactoringBase(factor, out Expression? powered, out long exponent)) continue;
+
+                // An integer power is indexed under its base (I3; since mission M2, phase B, the power of an atomic factor too).
+                if (!ReferenceEquals(powered, factor))
                 {
                     keys ??= (Expression[])kept.Clone();
-                    keys[position] = indexed;
+                    keys[position] = powered;
                 }
-
-                if (!IsMultiplicityBase(factor, out ParameterExpression? powered, out long exponent)) continue;
 
                 if (slots is null)
                 {
@@ -1101,7 +1105,7 @@ public partial class ExpressionSimplifier
         public long MinExponent { get; private set; }
 
         /// <summary>The factor set aside by the factoring: <see cref="Factor"/>, raised to <see cref="MinExponent"/> when it exceeds <c>1</c>.</summary>
-        public Expression FactoredFactor => MinExponent > 1 ? PowerOfParameter((ParameterExpression)Factor, MinExponent) : Factor;
+        public Expression FactoredFactor => MinExponent > 1 ? PowerOfBase(Factor, MinExponent) : Factor;
 
         /// <summary>Counts the term at <paramref name="term"/>, once, holding the factor with <paramref name="exponent"/>.</summary>
         /// <param name="term">The index of a term holding the candidate.</param>
@@ -1297,6 +1301,30 @@ public partial class ExpressionSimplifier
     /// </para>
     /// </remarks>
     private bool IsFactorableChain(BinaryExpression root, FlattenAdmissionStatistics? statistics, out int refusalDepth)
+    {
+        // Mission M2 (phase B): the squares of a sine and a cosine admitted as call powers are recorded during the walk; a chain holding
+        // both is refused, so that AdditionOfCos2andSin2Number still applies level by level (sin² + cos² = 1).
+        int callerSquares = t_trigonometricSquares;
+        t_trigonometricSquares = 0;
+        try
+        {
+            if (!IsFactorableChainWalk(root, statistics, out refusalDepth)) return false;
+            if (t_trigonometricSquares != BothTrigonometricSquares) return true;
+            refusalDepth = 0;
+            return false;
+        }
+        finally
+        {
+            t_trigonometricSquares = callerSquares;
+        }
+    }
+
+    /// <summary>The walk of <see cref="IsFactorableChain"/>, every term tested by <see cref="IsFactorableTerm"/>.</summary>
+    /// <param name="root">The raw root of the chain.</param>
+    /// <param name="statistics">The opt-in counters of the thread, or <see langword="null"/>.</param>
+    /// <param name="refusalDepth">Receives the spine depth of the first refusal.</param>
+    /// <returns><see langword="true"/> when every node and term is admitted.</returns>
+    private bool IsFactorableChainWalk(BinaryExpression root, FlattenAdmissionStatistics? statistics, out int refusalDepth)
     {
         refusalDepth = 0;
         Type type = root.Type;
@@ -1536,6 +1564,9 @@ public partial class ExpressionSimplifier
         BinaryExpression { NodeType: ExpressionType.Power, Left: ParameterExpression power, Right: ConstantExpression exponent } node
             => ReferenceEquals(power.Type, type) && IsFactorableConstant(exponent, exponent.Type) && IsOrdinaryBinaryArithmetic(node) && ReferenceEquals(node.Type, type),
         MethodCallExpression call => ++calls <= 1 && IsFactorableCall(call, type),
+        // Mission M2 (phase B): an integer power of a factorable call is that call's multiplicity (IsFactoringBase), counted as its call.
+        BinaryExpression { NodeType: ExpressionType.Power, Left: MethodCallExpression powered, Right: ConstantExpression exponent } node
+            => IsFactorableCallPower(node, powered, exponent, type, ref calls),
         // R7 of the review of #740: an ordinary double quotient of factorable products, its divisor not a zero constant, whose factors the
         // global factoring reads with their orientation (ExpandQuotientFactors).
         BinaryExpression { NodeType: ExpressionType.Divide } quotient => IsFactorableQuotient(quotient, type, ref calls),

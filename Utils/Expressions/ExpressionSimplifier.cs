@@ -2544,8 +2544,12 @@ namespace Utils.Mathematics.Expressions
             // A constant call (gen#402) keeps the historical monomials: the K refusal of calls protects the probes of diff#3627. Two products
             // of one sum factor in both orientations are F3's (MergeOppositeFactorProducts merges them in this canonicalization, after the
             // common factors): they keep the historical path, as the P3 extraction refuses them (IsRelatedSumFactorPair).
+            // A term c * (sum) is opaque to the global factoring (its lone sum factor is no monomial, AdditiveTermAnalysis.Decompose), while
+            // the binary rule of the next call factors its coefficient with another term's (2*x3 + 2*(x1 + x2) gives 2*(x3 + (x1 + x2))): a
+            // coefficient holding one keeps the historical monomials, so the completion never stops halfway (p3grow n=4).
             if (factoring == AdditiveFactoring.Monomials && !t_coefficientCommonFactorsDisabled && !t_multiplicativeFlattenDisabled
-                && !shape.HasConstantCalls && !ExpressionResourceBudget.UserCodeReachable)
+                && !shape.HasConstantCalls && !ExpressionResourceBudget.UserCodeReachable
+                && !(shape.HasCompositeTerms && terms.Exists(static term => IsCoefficientTimesSum(term.Term))))
             {
                 AdditiveFactoring completion = added ? (shape.HasCompositeTerms ? AdditiveFactoring.CommonFactors : AdditiveFactoring.MergedFactors)
                     : HasFewExtractionNodes(leftCoefficient, rightCoefficient, out _) && !IsRelatedSumFactorPair(leftCoefficient, rightCoefficient) ? AdditiveFactoring.CommonFactors
