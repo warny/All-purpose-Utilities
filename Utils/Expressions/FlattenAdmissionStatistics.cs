@@ -191,6 +191,12 @@ internal sealed class FlattenAdmissionStatistics
     /// </summary>
     public long CoefficientScanVisits;
 
+    /// <summary>
+    /// The factored coefficients whose common factors mission M2 (H) searched where the historical K left them to the next call (a
+    /// composite coefficient, merged monomials, or a small coefficient K does not decide).
+    /// </summary>
+    public long CoefficientCompletions;
+
     /// <summary>The number of multiplicative chain roots admitted.</summary>
     public long MultiplicativeAccepted;
 

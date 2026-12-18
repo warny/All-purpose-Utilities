@@ -2283,9 +2283,10 @@ namespace Utils.Mathematics.Expressions
             Expression? extracted = foldedCoefficient is null ? TryExtractCoefficientFactor(nodeType, leftCoefficient, rightCoefficient) : null;
             // Mission M1 (L-19): a coefficient the K walk proved to hold fewer than two constants is not walked again for the aggregation.
             bool noAggregation = false;
+            bool completed = false;
             Expression coefficient = foldedCoefficient
                 ?? extracted
-                ?? (StabilizesRebuiltForms ? CanonicalizeFactoredCoefficient(nodeType, leftCoefficient, rightCoefficient, out noAggregation) : null)
+                ?? (StabilizesRebuiltForms ? CanonicalizeFactoredCoefficient(nodeType, leftCoefficient, rightCoefficient, out noAggregation, out completed) : null)
                 ?? (noAggregation ? null : AggregateFactoredCoefficient(nodeType, leftCoefficient, rightCoefficient))
                 ?? (nodeType == ExpressionType.Add ? Expression.Add(leftCoefficient, rightCoefficient) : Expression.Subtract(leftCoefficient, rightCoefficient));
 
@@ -2294,11 +2295,14 @@ namespace Utils.Mathematics.Expressions
                 // Mission C3c: a symbolic coefficient gives the canonical product a second call would build ((a + b) * x became
                 // x * (a + b) at the next call), the shape the global factoring builds too. Mission SIGN-P3: the next call met an
                 // extracted coefficient as the right operand of factor * (u op v) and collected it after the factor; the same order is
-                // kept, so factors the canonical order ties (free parameters, L-3) keep the order the second call gave them.
+                // kept, so factors the canonical order ties (free parameters, L-3) keep the order the second call gave them. Mission M2
+                // (H): a coefficient whose common factor K extracted (a product) is that extracted coefficient, in the same order.
+                bool factorFirst = extracted is not null
+                    || (completed && coefficient is BinaryExpression { NodeType: ExpressionType.Multiply } or UnaryExpression { NodeType: ExpressionType.Negate, Operand: BinaryExpression { NodeType: ExpressionType.Multiply } });
                 var factors = new List<Expression>(4);
-                if (extracted is not null) CollectMultiplicativeFactors(factors, factor);
+                if (factorFirst) CollectMultiplicativeFactors(factors, factor);
                 CollectMultiplicativeFactors(factors, coefficient);
-                if (extracted is null) CollectMultiplicativeFactors(factors, factor);
+                if (!factorFirst) CollectMultiplicativeFactors(factors, factor);
                 return BuildCanonicalProduct(factors, record: null);
             }
 
@@ -2376,6 +2380,11 @@ namespace Utils.Mathematics.Expressions
         /// Set to <see langword="true"/> when the walk of the coefficient proved it a sum of added terms holding fewer than two constants
         /// (mission M1, L-19): <see cref="AggregateFactoredCoefficient"/> would find nothing to aggregate, so the caller does not walk it again.
         /// </param>
+        /// <param name="completed">
+        /// Set to <see langword="true"/> when mission M2 (H) searched common factors that the historical K left to the next call (a
+        /// composite coefficient, merged monomials, or a small coefficient K does not decide), so that <see cref="BuildFactoredProduct"/>
+        /// orders an extracted factor as the next call ordered it.
+        /// </param>
         /// <returns>The canonical coefficient, or <see langword="null"/> when the coefficients are not of one <see cref="Types.Number"/> type.</returns>
         /// <remarks>
         /// The coefficient was built with the ordinary factory, so <c>x*y + (1 - x)*y</c> gave <c>y * (x + (1 + (0 - x)))</c> and
@@ -2398,9 +2407,10 @@ namespace Utils.Mathematics.Expressions
         /// <c>SimplifierFlatten.md</c> §42.3 and §42.4.
         /// </para>
         /// </remarks>
-        private Expression? CanonicalizeFactoredCoefficient(ExpressionType nodeType, Expression leftCoefficient, Expression rightCoefficient, out bool noAggregation)
+        private Expression? CanonicalizeFactoredCoefficient(ExpressionType nodeType, Expression leftCoefficient, Expression rightCoefficient, out bool noAggregation, out bool completed)
         {
             noAggregation = false;
+            completed = false;
 
             // Decimal sums are never canonicalized (their operators throw on overflow, CanonicalizesOperator).
             Type type = leftCoefficient.Type;
@@ -2497,6 +2507,32 @@ namespace Utils.Mathematics.Expressions
                 factoring = AdditiveFactoring.CommonFactors;
             }
 
+            // Mission M2 (H): the common factors the historical K left to the next call are searched in the call that builds the
+            // coefficient, never while user code is reachable in the operation (the guard of DUAL, OCE-I and SIGN-P3):
+            // - an admitted coefficient holding a small composite term of KM ((1 + y) + y * (x1 + x2) gives 1 + y * (1 + (x1 + x2)));
+            // - an admitted coefficient of parameters whose merge builds monomials (x3 + x1 + x2 + x1 + x2 gives x3 + 2 * (x1 + x2)),
+            //   factored only when a term was merged (MergedFactors);
+            // - a coefficient K does not decide (a difference, a subtraction or two constants in it, two single terms), canonicalized
+            //   whatever its size, when it is small (HasFewExtractionNodes, the bound of the P3 extraction: at most ExtractionNodes nodes of
+            //   ordinary arithmetic and runtime calls), so the work added per factoring stays constant: (0 - z) + x * z gives z * (-1 + x),
+            //   as the next call factored it, and the pair past the depth bound of the nested P3 extraction is factored as P3 would.
+            // A constant call (gen#402) keeps the historical monomials: the K refusal of calls protects the probes of diff#3627. Two products
+            // of one sum factor in both orientations are F3's (MergeOppositeFactorProducts merges them in this canonicalization, after the
+            // common factors): they keep the historical path, as the P3 extraction refuses them (IsRelatedSumFactorPair).
+            if (factoring == AdditiveFactoring.Monomials && !t_coefficientCommonFactorsDisabled && !t_multiplicativeFlattenDisabled
+                && !shape.HasConstantCalls && !ExpressionResourceBudget.UserCodeReachable)
+            {
+                AdditiveFactoring completion = added ? (shape.HasCompositeTerms ? AdditiveFactoring.CommonFactors : AdditiveFactoring.MergedFactors)
+                    : HasFewExtractionNodes(leftCoefficient, rightCoefficient, out _) && !IsRelatedSumFactorPair(leftCoefficient, rightCoefficient) ? AdditiveFactoring.CommonFactors
+                    : AdditiveFactoring.Monomials;
+                if (completion != AdditiveFactoring.Monomials)
+                {
+                    factoring = completion;
+                    completed = true;
+                    if (t_admissionStatistics is { } completionStatistics) completionStatistics.CoefficientCompletions++;
+                }
+            }
+
             // A coefficient whose terms are all subtracted, a negative constant counting as one, is negated as a whole, the sign
             // the levels and the global factoring give such a group (-2*d - x*d gives -(d * (2 + x)), not d * (-2 + (0 - x))).
             if (IsSubtractedCoefficient(terms, type))
@@ -2520,7 +2556,7 @@ namespace Utils.Mathematics.Expressions
                 }
 
                 // The factoring of a subtracted coefficient stays the monomials one, but for a power the next call factored (I3).
-                return BuildNegation(CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, added ? AdditiveFactoring.Monomials : factoring));
+                return BuildNegation(CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, added && factoring != AdditiveFactoring.MergedFactors ? AdditiveFactoring.Monomials : factoring));
             }
 
             return CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, factoring);
@@ -3284,7 +3320,10 @@ namespace Utils.Mathematics.Expressions
                 if (factoring != AdditiveFactoring.None)
                 {
                     MergeIdenticalMonomials(terms, type, scopes, recordMetadata, out AdditiveTermAnalysis? analyzed, out int[]? sources);
-                    if (factoring == AdditiveFactoring.CommonFactors) FactorCommonFactors(terms, type, scopes, analyzed, sources);
+                    if (factoring == AdditiveFactoring.CommonFactors || (factoring == AdditiveFactoring.MergedFactors && HasMergedTerm(sources, terms.Count)))
+                    {
+                        FactorCommonFactors(terms, type, scopes, analyzed, sources);
+                    }
                 }
 
                 NegateSubtractedConstant(terms, type, StabilizesRebuiltForms);

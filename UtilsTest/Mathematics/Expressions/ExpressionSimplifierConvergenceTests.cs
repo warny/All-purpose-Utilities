@@ -441,9 +441,13 @@ public class ExpressionSimplifierConvergenceTests
         for (int index = 0; index < 40; index++) deep = C(Sin, deep);
         AssertUnchanged(name, Add(M(K(2), deep), M(K(2), Add(K(1), deep))));
 
-        // Composite terms are ordered and merged, their common factor never searched: x * sin(x) and y * sin(x) stay two terms.
+        // Composite terms are ordered and merged, their common factor never searched by M1: x * sin(x) and y * sin(x) stay two terms.
+        // Mission M2 (H) searches it: the factor sin(x) of the two terms is extracted in the same call, the fixed point of the M1 engine.
         Expression common = Add(M(K(2), M(X, C(Sin, X))), M(K(2), Add(M(Y, C(Sin, X)), K(1))));
-        Assert.AreEqual("2 * (1 + ((x * Math.Sin(x)) + (y * Math.Sin(x))))", Text(S(common)));
+        Expression m1Common = Off(nameof(ExpressionSimplifier.CoefficientCommonFactorsDisabled), () => S(common));
+        Assert.AreEqual("2 * (1 + ((x * Math.Sin(x)) + (y * Math.Sin(x))))", Text(m1Common));
+        Assert.AreEqual("2 * (1 + ((x + y) * Math.Sin(x)))", Text(S(common)));
+        Assert.IsTrue(StrictlyEqual(S(common), Off(nameof(ExpressionSimplifier.CoefficientCommonFactorsDisabled), () => S(m1Common))), "the fixed point of the M1 engine");
         AssertSameValues(common, S(common));
 
         // (a + b) + z is reassociated into a + (b + z) by the factory, so no addition of the spine is the sum factor: KM orders the

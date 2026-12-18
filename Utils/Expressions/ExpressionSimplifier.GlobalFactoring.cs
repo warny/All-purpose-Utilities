@@ -32,6 +32,31 @@ public partial class ExpressionSimplifier
 
         /// <summary>The identical monomials, then the common factors of a whole chain (<see cref="FactorCommonFactors"/>).</summary>
         CommonFactors,
+
+        /// <summary>
+        /// The identical monomials, then the common factors only when the merge built a term (mission M2, H): a sum of parameters and
+        /// constants has no common factor of its own, but its merged monomials have coefficients (<c>x1 + x2 + x1 + x2</c> gives
+        /// <c>2 * x1 + 2 * x2</c>, factored into <c>2 * (x1 + x2)</c>).
+        /// </summary>
+        MergedFactors,
+    }
+
+    /// <summary>
+    /// Whether the merge of identical monomials (<see cref="MergeIdenticalMonomials"/>) built a term: one of the first
+    /// <paramref name="count"/> sources is <c>-1</c>.
+    /// </summary>
+    /// <param name="sources">The analyzed term of each term, <c>-1</c> for a merged one; <see langword="null"/> when nothing was merged.</param>
+    /// <param name="count">The number of terms after the merge.</param>
+    /// <returns><see langword="true"/> when a term was merged.</returns>
+    private static bool HasMergedTerm(int[]? sources, int count)
+    {
+        if (sources is null) return false;
+        for (int index = 0; index < count; index++)
+        {
+            if (sources[index] < 0) return true;
+        }
+
+        return false;
     }
 
     /// <summary>

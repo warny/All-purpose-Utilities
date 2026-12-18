@@ -105,14 +105,24 @@ public class ExpressionSimplifierFactoredCoefficientTests
     /// <returns><see langword="true"/> when both are the same structure.</returns>
     private static bool StrictlyEqual(Expression x, Expression y) => ExpressionComparer.StructuralEqualsRaw(x, y) && Text(x) == Text(y);
 
-    /// <summary>Runs <paramref name="action"/> with the extraction switched off on this thread.</summary>
+    /// <summary>
+    /// Runs <paramref name="action"/> with the extraction switched off on this thread. Mission M2 (H): the common factors K now searches in
+    /// a coefficient are the extraction's own result reached by another path, so the engine before the extraction is the engine with both
+    /// switched off (<see cref="ExpressionSimplifier.CoefficientCommonFactorsDisabled"/> too).
+    /// </summary>
     /// <typeparam name="T">The result type.</typeparam>
     /// <param name="action">The action.</param>
+    /// <param name="keepsCompletion">
+    /// Whether the common factors of K stay on (only the extraction switched off): the oracle of the matrix-like tests, which compare the
+    /// extraction with the next call's factoring, the factoring M2 completes; the characterizations of the historical two calls switch both.
+    /// </param>
     /// <returns>Its result.</returns>
-    internal static T Historical<T>(Func<T> action)
+    internal static T Historical<T>(Func<T> action, bool keepsCompletion = false)
     {
         bool previous = ExpressionSimplifier.FactoredCoefficientExtractionDisabled;
+        bool previousCompletion = ExpressionSimplifier.CoefficientCommonFactorsDisabled;
         ExpressionSimplifier.FactoredCoefficientExtractionDisabled = true;
+        ExpressionSimplifier.CoefficientCommonFactorsDisabled = !keepsCompletion;
         try
         {
             return action();
@@ -120,14 +130,16 @@ public class ExpressionSimplifierFactoredCoefficientTests
         finally
         {
             ExpressionSimplifier.FactoredCoefficientExtractionDisabled = previous;
+            ExpressionSimplifier.CoefficientCommonFactorsDisabled = previousCompletion;
         }
     }
 
     /// <summary>The fixed point of the switched-off engine, and the number of calls it took (at most eight).</summary>
     /// <param name="source">The source.</param>
     /// <param name="simplify">The simplification, the built-in one by default.</param>
+    /// <param name="keepsCompletion">Whether the common factors of K stay on (see <see cref="Historical"/>).</param>
     /// <returns>The fixed point and the number of calls.</returns>
-    private static (Expression FixedPoint, int Calls) HistoricalFixedPoint(Expression source, Func<Expression, Expression>? simplify = null)
+    private static (Expression FixedPoint, int Calls) HistoricalFixedPoint(Expression source, Func<Expression, Expression>? simplify = null, bool keepsCompletion = false)
     {
         simplify ??= S;
         return Historical(() =>
@@ -142,7 +154,7 @@ public class ExpressionSimplifierFactoredCoefficientTests
 
             Assert.Fail("the switched-off engine reaches no fixed point: " + Text(source));
             return (current, 0);
-        });
+        }, keepsCompletion);
     }
 
     /// <summary>Counts the extraction counters of one action on this thread.</summary>
@@ -288,6 +300,7 @@ public class ExpressionSimplifierFactoredCoefficientTests
     public void Matrix_GivesTheFixedPointOfTheSwitchedOffEngine()
     {
         int lifted = 0, cases = 0;
+        var improved = new List<string>();
         foreach ((string name, Expression u, Expression v, Expression common) in MatrixFactors())
         {
             foreach (Expression outer in new Expression[] { K(2), K(-3), Q })
@@ -312,7 +325,14 @@ public class ExpressionSimplifierFactoredCoefficientTests
                             // A pair of opposite sum factors belongs to F3 (§34.7): it keeps the historical result of one call.
                             (Expression reference, int calls) = name.StartsWith("F3", StringComparison.Ordinal) ? (Historical(() => S(input)), 1) : HistoricalFixedPoint(input);
                             string label = $"{name}, outer {Text(outer)}: {Text(input)}";
-                            Assert.IsTrue(StrictlyEqual(reference, once), $"{label}: {Text(Body(once))} against {Text(Body(reference))}");
+                            if (!StrictlyEqual(reference, once))
+                            {
+                                // Mission M2 (H): the only accepted difference is an improvement, a fixed point the historical engine never
+                                // reaches because it stops on an unfactored coefficient; counted and pinned below.
+                                Assert.IsTrue(IsImprovement(reference, once), $"{label}: {Text(Body(once))} against {Text(Body(reference))}");
+                                improved.Add(label);
+                            }
+
                             if (!name.StartsWith("F3", StringComparison.Ordinal)) Assert.IsTrue(StrictlyEqual(once, S(once)), "not a fixed point: " + label);
                             AssertSameBits(reference, once, label);
                             if (calls > 1) lifted++;
@@ -324,7 +344,37 @@ public class ExpressionSimplifierFactoredCoefficientTests
 
         Assert.AreEqual(660, cases);
         Assert.IsTrue(lifted > 100, $"only {lifted} multi-pass cases of the switched-off engine in the matrix");
+        Assert.AreEqual(ImprovedMatrixCases, improved.Count, "improved cases: " + string.Join(" | ", improved));
     }
+
+    /// <summary>
+    /// The matrix cases whose historical fixed point keeps an unfactored coefficient and that mission M2 (H) factors: the 34 cases of the
+    /// factor kind "product" whose common factor <c>y</c> the extraction did not reach (a bound product the canonical order moved away
+    /// from the left, <c>2 * ((a * (x * y)) + (b * (y * (1 + x))))</c>, and the commuted placements), each now a fixed point with the
+    /// same bits on every sample.
+    /// </summary>
+    private const int ImprovedMatrixCases = 34;
+
+    /// <summary>
+    /// Whether <paramref name="once"/> improves on the historical fixed point <paramref name="reference"/>: a fixed point of the engine with
+    /// strictly fewer nodes (a common factor the historical engine left in its coefficient).
+    /// </summary>
+    /// <param name="reference">The historical fixed point.</param>
+    /// <param name="once">The result of one call.</param>
+    /// <returns><see langword="true"/> for an improvement.</returns>
+    private static bool IsImprovement(Expression reference, Expression once)
+        => StrictlyEqual(once, S(once)) && CountNodes(Body(once)) < CountNodes(Body(reference));
+
+    /// <summary>Counts the nodes of a tree (tests only, small trees).</summary>
+    /// <param name="expression">The tree.</param>
+    /// <returns>The number of nodes.</returns>
+    private static int CountNodes(Expression expression) => expression switch
+    {
+        BinaryExpression binary => 1 + CountNodes(binary.Left) + CountNodes(binary.Right),
+        UnaryExpression unary => 1 + CountNodes(unary.Operand),
+        MethodCallExpression call => 1 + call.Arguments.Sum(CountNodes),
+        _ => 1,
+    };
 
     /// <summary>
     /// Nested common factors are extracted level by level, at most <see cref="ExpressionSimplifier.CoefficientExtractionDepth"/>
@@ -490,8 +540,8 @@ public class ExpressionSimplifierFactoredCoefficientTests
     [TestMethod]
     public void ComparisonPriority_IsTheRulesOwn()
     {
-        foreach (Expression source in new[]
-        {
+        Expression[] sources =
+        [
             Add(M(K(2), M(Y, Add(A, X))), M(K(2), M(Y, Add(A, X)))),
             Add(M(K(2), M(Y, M(Z, Add(K(1), A)))), M(K(2), M(Z, M(Y, Add(K(1), B))))),
             Add(M(K(2), M(K(3), Add(K(1), A))), M(K(2), M(K(5), Add(K(1), A)))),
@@ -499,14 +549,19 @@ public class ExpressionSimplifierFactoredCoefficientTests
             Add(M(K(2), M(Y, Add(K(1), A))), M(K(2), M(Add(K(1), A), Y))),
             Sub(M(K(2), M(Y, Add(K(1), A))), M(K(2), M(Add(K(1), A), Y))),
             Add(M(K(2), M(Y, Sub(A, X))), M(K(2), M(Y, Sub(X, A)))),
-        })
+        ];
+        foreach (Expression source in sources)
         {
             foreach (Expression input in new Expression[] { source, Bind(source) })
             {
                 Expression once = S(input);
                 (Expression reference, _) = HistoricalFixedPoint(input);
-                Assert.IsTrue(StrictlyEqual(reference, once), $"{Text(input)}: {Text(Body(once))} against {Text(Body(reference))}");
+                // Mission M2 (H): the free y * z of the second pair, which the historical engine kept in two terms at its fixed point
+                // (2 * ((y * (z * (1 + a))) + (z * (y * (1 + b))))), is factored: the only accepted difference, an improvement.
+                bool improvement = !StrictlyEqual(reference, once) && IsImprovement(reference, once) && ReferenceEquals(input, source) && source == sources[1];
+                Assert.IsTrue(StrictlyEqual(reference, once) || improvement, $"{Text(input)}: {Text(Body(once))} against {Text(Body(reference))}");
                 Assert.IsTrue(StrictlyEqual(once, S(once)), "not a fixed point: " + Text(input));
+                AssertSameBits(reference, once, Text(input));
             }
         }
     }
@@ -1112,7 +1167,8 @@ public class ExpressionSimplifierFactoredCoefficientTests
 
         return high;
 
-        Expression Run(Func<Expression> action) => disabled ? Historical(action) : action();
+        // Mission M2: only the extraction is switched off, so the measured difference is the extraction's own work (K's walk runs in both).
+        Expression Run(Func<Expression> action) => disabled ? Historical(action, keepsCompletion: true) : action();
     }
 
     /// <summary>
