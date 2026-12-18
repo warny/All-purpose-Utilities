@@ -2595,9 +2595,10 @@ namespace Utils.Mathematics.Expressions
             // of the next call merged the pair, which the global factoring cannot see (the sum is an opaque factor). It is merged here.
             if (!t_coefficientCommonFactorsDisabled && !ExpressionResourceBudget.UserCodeReachable && MergeCoefficientPairsOfASum(canonical, type) is { } merged) canonical = merged;
 
-            // Mission M2 (E): a coefficient holding a composite term may hold the dispersed terms of its sum factor too ((a + b) + z +
-            // y * (a + b) gives z + (1 + y) * (a + b)), which the next call recognized on the factored product's coefficient chain.
-            if (shape.HasCompositeTerms && IsTransparentAdditiveNode(canonical) && FinishDispersedSumFactor((BinaryExpression)canonical, t_admissionStatistics) is { } dispersed) return dispersed;
+            // Mission M2 (E): a coefficient holding a composite term, of KM or any product of a sum, may hold the dispersed terms of its sum
+            // factor too ((a + b) + z + y * (a + b) gives z + (1 + y) * (a + b); gen#1142: -10 - x + y * (10 + x) gives (-1 + y) * (10 + x)),
+            // which the next call recognized on the factored product's coefficient chain.
+            if (IsTransparentAdditiveNode(canonical) && FinishDispersedSumFactor((BinaryExpression)canonical, t_admissionStatistics) is { } dispersed) return dispersed;
             return canonical;
         }
 

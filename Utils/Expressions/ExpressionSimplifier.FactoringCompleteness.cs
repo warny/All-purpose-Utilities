@@ -274,13 +274,15 @@ public partial class ExpressionSimplifier
 
             if (!recognized && sameSum is null) continue;
             if (recognized) coefficientTerms.Add((Expression.Constant(ratio), false));
-            Expression coefficientSum = CanonicalizeAdditiveTerms(coefficientTerms, type, recordMetadata: false);
+            // The coefficient is the whole chain of its sum: its common factors are searched, as the next call's factoring of the product did
+            // ((x + 2 * x ** 2) * S gave x * (S * (1 + 2 * x)), nested#671).
+            Expression coefficientSum = CanonicalizeAdditiveTerms(coefficientTerms, type, recordMetadata: false, AdditiveFactoring.CommonFactors);
             if (IsOrdinaryZeroConstant(coefficientSum)) continue;
 
             consumed[index] = true;
             if (recognized) foreach (int term in matched) consumed[term] = true;
             if (sameSum is not null) foreach (int term in sameSum) consumed[term] = true;
-            (rebuilt ??= []).Add((BuildFactorProduct([coefficientSum, sum]), false));
+            (rebuilt ??= []).Add((BuildCanonicalFactoredProduct(coefficientSum, sum), false));
             if (statistics is not null) statistics.DispersedSumFactorings++;
         }
 
@@ -457,7 +459,7 @@ public partial class ExpressionSimplifier
 
             Expression innerSum = CanonicalizeAdditiveTerms(inner, type, recordMetadata: false);
             if (IsOrdinaryZeroConstant(innerSum)) continue;
-            (rebuilt ??= []).Add((BuildFactorProduct([Expression.Constant(coefficients[index]), innerSum]), false));
+            (rebuilt ??= []).Add((BuildCanonicalFactoredProduct(Expression.Constant(coefficients[index]), innerSum), false));
         }
 
         if (rebuilt is null) return null;
@@ -484,6 +486,21 @@ public partial class ExpressionSimplifier
     /// <returns><see langword="true"/> for such a node.</returns>
     private static bool IsTransparentAdditiveNode(Expression expression)
         => expression is BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.Subtract } binary && IsTransparentOrdinaryBinary(binary);
+
+    /// <summary>
+    /// The canonical product <c>coefficient * factor</c>, as <see cref="BuildFactoredProduct"/> builds a symbolic coefficient's: the factors of
+    /// both collected, the coefficient's first, then ordered by <see cref="BuildCanonicalProduct"/> (the form the next call gave the product).
+    /// </summary>
+    /// <param name="coefficient">The coefficient.</param>
+    /// <param name="factor">The factor.</param>
+    /// <returns>The canonical product.</returns>
+    private Expression BuildCanonicalFactoredProduct(Expression coefficient, Expression factor)
+    {
+        var factors = new List<Expression>(4);
+        CollectMultiplicativeFactors(factors, coefficient);
+        CollectMultiplicativeFactors(factors, factor);
+        return BuildCanonicalProduct(factors, record: null);
+    }
 
     /// <summary>
     /// Whether a term is small enough for the recognitions of mission M2 to decompose: not opaque, and, for an ordinary product, a small

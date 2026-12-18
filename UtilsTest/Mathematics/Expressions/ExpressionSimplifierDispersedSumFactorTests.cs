@@ -171,6 +171,26 @@ public class ExpressionSimplifierDispersedSumFactorTests
         AssertOneCall(shared, "z + ((b * (y + z)) + ((1 + a) * (x + y)))");
     }
 
+    /// <summary>
+    /// The two cases of the stability campaign the first version of E left multi-pass, each a fixed point after one call: nested#671, two
+    /// composite terms of one sum whose merged coefficient has a common factor (<c>x*S + 2*x²*S</c> gives <c>x * (S * (1 + 2*x))</c>, the
+    /// coefficient factored and the product in canonical order), and gen#1142 bound, a factored coefficient holding the dispersed terms of
+    /// a sum with the ratio <c>-1</c> (<c>z * (-10 - x + y*(10 + x))</c> gives <c>z * ((-1 + y) * (10 + x))</c>).
+    /// </summary>
+    [TestMethod]
+    public void CampaignCases_AreFixedPointsInOneCall()
+    {
+        Expression s = Add(K(-3), Add(Sub(K(0), X), Y));
+        AssertOneCall(Add(M(X, s), M(M(K(2), Expression.Power(X, K(2))), s)), "x * ((-3 + ((0 - x) + y)) * (1 + (2 * x)))");
+
+        Expression body = Add(M(Z, Add(M(K(10), K(-1)), Expression.Negate(X))), M(Expression.Negate(M(Y, Z)), Add(M(K(10), K(-1)), Expression.Negate(X))));
+        LambdaExpression bound = Expression.Lambda(body, Z, X, Y);
+        Expression once = S(bound);
+        Assert.AreEqual("(z, x, y) => z * ((-1 + y) * (10 + x))", Text(once));
+        Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(once, S(once)), $"Not a fixed point: {Text(once)}");
+        AssertSameValues(body, ((LambdaExpression)once).Body);
+    }
+
     /// <summary>The switch restores the historical results, every one a fixed point already.</summary>
     [TestMethod]
     public void Switch_RestoresTheHistoricalResult()
