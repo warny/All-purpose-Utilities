@@ -365,8 +365,20 @@ public class ExpressionSimplifierFactoredCoefficientTests
     {
         Expression call = Expression.Call(Truncate, X);
         Expression master = Add(M(K(2), call), M(K(2), Add(K(1), call)));
-        Assert.IsTrue(HistoricalFixedPoint(master).Calls > 1, "the limit of K on master");
-        Assert.IsTrue(StrictlyEqual(Historical(() => S(master)), S(master)), "K's own limit is unchanged");
+
+        // Mission M1 (KM): the inert call is now a composite term of K, finished in one call; the historical limit holds with KM off.
+        Assert.AreEqual("2 * (1 + (2 * Math.Truncate(x)))", Text(S(master)));
+        Assert.IsTrue(StrictlyEqual(S(master), S(S(master))), "KM: a fixed point in one call");
+        ExpressionSimplifier.CompositeCoefficientTermsDisabled = true;
+        try
+        {
+            Assert.IsTrue(HistoricalFixedPoint(master).Calls > 1, "the limit of K on master");
+            Assert.IsTrue(StrictlyEqual(Historical(() => S(master)), S(master)), "K's own limit is unchanged");
+        }
+        finally
+        {
+            ExpressionSimplifier.CompositeCoefficientTermsDisabled = false;
+        }
 
         Expression source = Add(M(K(2), M(Y, call)), M(K(2), M(Y, Add(K(1), call))));
         (Expression reference, int historicalCalls) = HistoricalFixedPoint(source);

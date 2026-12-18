@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed — `omy.Utils` (`ExpressionSimplifier`, convergence of the finishing, mission M1 — CONVERGENCE)
+- R2: a division the finishing declines because an operand is a special constant (`Infinity`, `NaN`) no longer keeps a divisor `1`:
+  `(1 / 0) / (-1 / x)` gives `-(Infinity * x)` in one call (it gave `-((Infinity * x) / 1)`, finished by the next call). The special
+  constants are still never netted by the normalization; only the existing rule `x / 1 → x` is applied to the rebuilt division.
+- R3: the reciprocal `1 / d` prepared from `d ** -1` (or `Math.Pow(d, -1)`) is merged with the identical terms of its chain:
+  `x ** -1 + x ** -1` gives `2 / x` and `x ** -1 + x ** -1 + x ** -1` gives `3 / x` in one call (the historical fixed point of the second
+  was `(1 / x) + (2 / x)`). Only `double` reciprocals of numerator exactly `1` over a non-constant mergeable factor; reciprocals are never
+  factored, and a sum of coefficients that is not exact keeps the terms apart (`2^53 / x + 1 / x` unchanged).
+- KM: the coefficient of a binary factoring holding small inert calls (`Sin(x)`, `Sin(x + y)`, at most 31 nodes of runtime arithmetic and
+  calls, proven inert) is ordered and merged in the same call, without any common-factor search: `2 * sin(x) + 2 * (1 + sin(x))` gives
+  `2 * (1 + (2 * Sin(x)))` in one call. Products and quotients holding sums stay refused, and nothing is admitted while user code is
+  reachable in the operation.
+- L-19: the decision of the coefficient (no subtraction or negation, fewer than two constants) and its K admission are one iterative walk,
+  each visit charged to the structural budget, stopping at the first decisive node and linear on shared spines (the former four
+  recursive walks were uncharged and expanded DAGs occurrence by occurrence). The decisions are unchanged.
+- Stability campaign: see `docs/expressions/SimplifierFlatten.md` §42 for the cases converging in one call; gen#3666 (L-17) stays in
+  mission M2 (its coefficient holds a subtraction, outside K by design).
 ### Changed — `omy.Utils` (`ExpressionSimplifier`, coherent treatment of powers, mission FLATTEN-POWER)
 - L-20: the observed comparison memo (P15) admits the ordinary power (`x ** y`, whose method is `Math.Pow`) and the predefined `decimal`
   operators, the provenance of the method checked before anything is read; a user-defined or impersonated operator is still refused.

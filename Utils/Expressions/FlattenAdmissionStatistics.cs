@@ -182,6 +182,15 @@ internal sealed class FlattenAdmissionStatistics
     /// <summary>The admitted coefficients holding an inert call of constant arguments (gen#402).</summary>
     public long CoefficientConstantCallAdmissions;
 
+    /// <summary>The admitted coefficients holding a small inert composite term (mission M1, KM).</summary>
+    public long CoefficientCompositeAdmissions;
+
+    /// <summary>
+    /// The nodes the single walk of a factored coefficient visited beyond its K decision (mission M1, L-19): the scan for a negation or a
+    /// second constant that the former uncharged walks did, and the whole walk of a coefficient that is not a sum of added terms.
+    /// </summary>
+    public long CoefficientScanVisits;
+
     /// <summary>The number of multiplicative chain roots admitted.</summary>
     public long MultiplicativeAccepted;
 

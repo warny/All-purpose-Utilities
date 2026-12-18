@@ -693,7 +693,19 @@ public class ExpressionSimplifierBinaryFactoringFinalizationTests
             Expression.Add(
                 Expression.Divide(y, Expression.Multiply(Expression.Divide(two, Expression.Divide(one, two)), Expression.Multiply(zero, minusTwo))),
                 Expression.Add(Expression.Multiply(minusTwo, Expression.Add(y, Expression.Constant(-1f))), Expression.Multiply(Expression.Subtract(one, minusTwo), Expression.Add(y, Expression.Constant(-1f))))));
-        Assert.AreEqual(Text(H(diff3627)), Text(S(diff3627)));
-        Assert.AreEqual("-1f + (y + ((y / -0f) + (z * ((z * (1f + (0f - x))) + (1f + (z * (-1f + x)))))))", Text(S(diff3627)));
+        ExpressionSimplifier.CompositeCoefficientTermsDisabled = true;
+        try
+        {
+            Assert.AreEqual(Text(H(diff3627)), Text(S(diff3627)));
+            Assert.AreEqual("-1f + (y + ((y / -0f) + (z * ((z * (1f + (0f - x))) + (1f + (z * (-1f + x)))))))", Text(S(diff3627)));
+        }
+        finally
+        {
+            ExpressionSimplifier.CompositeCoefficientTermsDisabled = false;
+        }
+
+        // Mission M1 (KM, decision D-1 of GlobalFactoringAudit.md): the coefficient holding the composite terms is ordered and merged, and
+        // the chain gives the exact algebraic value z (the source overflows for large z: an accepted `extreme` difference, §42).
+        Assert.AreEqual("-1f + (z + (y + (y / -0f)))", Text(S(diff3627)));
     }
 }

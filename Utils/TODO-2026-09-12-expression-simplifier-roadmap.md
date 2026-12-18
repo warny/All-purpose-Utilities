@@ -5787,3 +5787,15 @@ Remaining axes and missions (each one PR, campaign-validated):
 
 Owner decisions D-1 to D-6 (GlobalFactoringAudit.md §J): KM and its `extreme` seed, sums as factors (changes the proof of
 SimplifierFlatten.md §13.5), numeric GCD, sign of lone products and quotients, polynomial levels, Horner nests.
+
+### Convergence of the finishing, mission M1 — CONVERGENCE (2026-12-17)
+
+Branch `fix/expression-simplifier-convergence`, base `master` `9c24820f`; record `docs/expressions/SimplifierFlatten.md` §42, statuses in
+`Utils/TODO-2026-11-04-s5-simplifier-deep-audit.md` §11b. R2: a declined finishing of a rebuilt division no longer keeps a divisor `1`
+(`DivideWithZeroOrOne` on the built division; special constants still never netted). R3: the reciprocal `1 / d` prepared from
+`d ** -1` is a monomial of phase A (`AdditiveTermFamily.Reciprocal`), merged into `c / d`, never factored. KM (D-1 decided): small inert
+composite terms of a factored coefficient are ordered and merged by K (no common-factor search, sub-sum guard, never with reachable user
+code); diff#3627 `float` moves from `same` to `extreme` (exact value), accepted narrowly. L-19: one iterative walk decides `added` and the K
+admission, charged per visit, linear on shared spines; `HasAdditiveNegation` removed. Stability 47 → 17 not stable after one call, free and
+bound (0 new, 0 cycle; the 19 R2, 3 R3 and 8 KM cases); the 17 left need a common factor of a coefficient (M2), L-17 (gen#3666) included.
+Switches `UnitDivisorFinishingDisabled`, `ReciprocalMergeDisabled`, `CompositeCoefficientTermsDisabled` restore `master`.

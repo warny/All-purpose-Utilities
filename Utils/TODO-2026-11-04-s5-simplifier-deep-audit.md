@@ -1312,6 +1312,20 @@ OB optimization backlog (no mission).
 
 No reference of this table is category A: the only two `VALUE` lines of the campaigns are the accepted decision D1 of #742 (`0 ** y`).
 
+### 11b.1 After mission M1 — CONVERGENCE (2026-12-17)
+
+Branch `fix/expression-simplifier-convergence`; record `docs/expressions/SimplifierFlatten.md` §42. Stability 47 → 17 not stable after one
+call, free and bound, 0 new, 0 cycle.
+
+| Id | Status after M1 | Mission |
+|---|---|---|
+| L-1, L-2 (R2) | **fixed** for the declined finishing of a rebuilt division (`/ 1` removed in the same call, 19 cases); special constants still never netted | M1 (done) |
+| R3 | **fixed** by the recognition of the prepared reciprocal in phase A (3 cases); no admission restricted | M1 (done) |
+| L-12 | **partly fixed**: KM orders and merges small inert composite coefficients (8 cases: `p3nomatch` n = 3, 4, 6, 8, `p3call` n = 2, 3, `p3calldag` n = 2, gen#2566); the 16 `p3*` cases left need a common factor of the coefficient | M2 |
+| L-17 (gen#3666) | open: the coefficient built holds a subtraction, outside K by design; needs the sign-consistent common-factor search | M2 |
+| L-19 | **fixed**: one iterative walk, charged per visit, linear on shared spines, decisions unchanged | M1 (done) |
+| diff#3627 | accepted (`float`, `same` → `extreme`, exact value, D-1) | — |
+
 ## 12. Generated campaigns (Phase I)
 
 - **Termination, convergence, differential, effects:** see §5, §6, §9, §8.
