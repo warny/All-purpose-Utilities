@@ -392,6 +392,76 @@ public partial class ExpressionSimplifier
     }
 
     /// <summary>
+    /// Merges, in a canonical coefficient, every term <c>c * (s)</c>, <c>s</c> an ordinary sum, with the other terms of the same numeric
+    /// coefficient <c>c</c> (mission M2, phase H): <c>2*x1 + 2*(1 + (x1 + x2))</c> gives <c>2*(1 + (x2 + (2*x1)))</c>, the merge the binary
+    /// factoring rule of the next call applied (the global factoring keeps the sum an opaque factor, AdditiveTermAnalysis.Decompose). The
+    /// inner terms are those of the pair, canonicalized with their monomials merged; the terms are inert (the sum is ordinary arithmetic
+    /// of the coefficient, built by the engine), so no evaluation moves.
+    /// </summary>
+    /// <param name="sum">A canonical coefficient.</param>
+    /// <param name="type">Its type.</param>
+    /// <returns>The merged coefficient, or <see langword="null"/> when it holds no such pair, or more than <see cref="DispersedChainTerms"/> terms.</returns>
+    private Expression? MergeCoefficientPairsOfASum(Expression sum, Type type)
+    {
+        if (!ReferenceEquals(type, typeof(double)) || !IsOrdinaryAdditiveNode(sum)) return null;
+        var terms = new List<(Expression Term, bool IsNegative)>();
+        CollectAdditiveTermsIteratively(terms, sum, new Stack<(Expression Node, bool IsNegative)>());
+        if (terms.Count < 2 || terms.Count > DispersedChainTerms) return null;
+
+        // The numeric coefficient of each product term (NaN when there is none) and whether its other factor is a sum.
+        var coefficients = new double[terms.Count];
+        var others = new Expression?[terms.Count];
+        bool anySum = false;
+        for (int index = 0; index < terms.Count; index++)
+        {
+            ExpressionResourceBudget.ConsumeStructuralVisit();
+            coefficients[index] = double.NaN;
+            if (terms[index].Term is not BinaryExpression { NodeType: ExpressionType.Multiply } product || !IsOrdinaryBinaryArithmetic(product)) continue;
+            (ConstantExpression? constant, Expression other) = product.Left is ConstantExpression left ? (left, product.Right) : (product.Right as ConstantExpression, product.Left);
+            if (constant?.Value is not double value || !double.IsFinite(value) || other is ConstantExpression || ExpressionOpacity.IsOpaque(other)) continue;
+            coefficients[index] = value;
+            others[index] = other;
+            anySum |= IsOrdinaryAdditiveNode(other);
+        }
+
+        if (!anySum) return null;
+        bool[] consumed = new bool[terms.Count];
+        List<(Expression Term, bool IsNegative)>? rebuilt = null;
+        for (int index = 0; index < terms.Count; index++)
+        {
+            if (consumed[index] || others[index] is not { } first || !IsOrdinaryAdditiveNode(first)) continue;
+            List<int>? group = null;
+            for (int other = 0; other < terms.Count; other++)
+            {
+                if (other == index || consumed[other] || others[other] is null) continue;
+                if (BitConverter.DoubleToInt64Bits(coefficients[other]) != BitConverter.DoubleToInt64Bits(coefficients[index])) continue;
+                (group ??= [index]).Add(other);
+            }
+
+            if (group is null) continue;
+            var inner = new List<(Expression Term, bool IsNegative)>();
+            foreach (int member in group)
+            {
+                consumed[member] = true;
+                CollectAdditiveTerms(inner, others[member]!, terms[member].IsNegative);
+            }
+
+            Expression innerSum = CanonicalizeAdditiveTerms(inner, type, recordMetadata: false);
+            if (IsOrdinaryZeroConstant(innerSum)) continue;
+            (rebuilt ??= []).Add((BuildFactorProduct([Expression.Constant(coefficients[index]), innerSum]), false));
+        }
+
+        if (rebuilt is null) return null;
+        if (t_admissionStatistics is { } statistics) statistics.CoefficientSumPairMerges++;
+        for (int index = 0; index < terms.Count; index++)
+        {
+            if (!consumed[index]) rebuilt.Add(terms[index]);
+        }
+
+        return rebuilt.Count == 1 ? rebuilt[0].Term : CanonicalizeAdditiveTerms(rebuilt, type, recordMetadata: false);
+    }
+
+    /// <summary>
     /// Whether <paramref name="term"/> is a numeric constant times an ordinary sum, in either order (<c>2 * (x1 + x2)</c>): the term the
     /// analysis of the global factoring keeps opaque (<see cref="AdditiveTermAnalysis.Decompose"/>: its factor part is a lone sum), whose
     /// coefficient only the binary factoring rules compare with another term's. By type tests only.

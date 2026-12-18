@@ -134,6 +134,24 @@ public class ExpressionSimplifierFactoredCoefficientTests
         }
     }
 
+    /// <summary>Runs <paramref name="action"/> with only the common factors of K switched off (the engine of mission M1, the extraction on).</summary>
+    /// <typeparam name="T">The result type.</typeparam>
+    /// <param name="action">The action.</param>
+    /// <returns>Its result.</returns>
+    private static T WithoutCoefficientCommonFactors<T>(Func<T> action)
+    {
+        bool previous = ExpressionSimplifier.CoefficientCommonFactorsDisabled;
+        ExpressionSimplifier.CoefficientCommonFactorsDisabled = true;
+        try
+        {
+            return action();
+        }
+        finally
+        {
+            ExpressionSimplifier.CoefficientCommonFactorsDisabled = previous;
+        }
+    }
+
     /// <summary>The fixed point of the switched-off engine, and the number of calls it took (at most eight).</summary>
     /// <param name="source">The source.</param>
     /// <param name="simplify">The simplification, the built-in one by default.</param>
@@ -1230,6 +1248,22 @@ public class ExpressionSimplifierFactoredCoefficientTests
             chain = Add(chain, Add(M(K(2), M(Y, Add(K(1), call))), M(K(2), M(Y, Add(K(2), call)))));
         }
 
+        // Mission M2 (H): the merge of the pairs c * (sum) of the K coefficients reaches the fixed point at the second call; the engine
+        // of M1 (the completion switched off) keeps the three calls arbitrated by R2.
+        (Expression m1Current, int m1Calls) = WithoutCoefficientCommonFactors(() =>
+        {
+            Expression m1 = S(chain);
+            int count = 1;
+            while (!StrictlyEqual(m1, S(m1)) && count < 8)
+            {
+                m1 = S(m1);
+                count++;
+            }
+
+            return (m1, count);
+        });
+        Assert.AreEqual(3, m1Calls, "the arbitrated exception needs three calls on the engine of M1");
+
         Expression once = S(chain);
         Expression current = once;
         int calls = 1;
@@ -1239,7 +1273,8 @@ public class ExpressionSimplifierFactoredCoefficientTests
             calls++;
         }
 
-        Assert.AreEqual(3, calls, "the arbitrated exception needs three calls");
+        Assert.AreEqual(2, calls, "the arbitrated exception needs two calls");
+        Assert.IsTrue(StrictlyEqual(m1Current, current), $"{Text(current)} against the fixed point of M1 {Text(m1Current)}");
         (Expression masterFromSource, int masterCalls) = HistoricalFixedPoint(chain);
         Assert.AreEqual(1, masterCalls, "master keeps its own fixed point in one call");
         (Expression masterFromFirst, _) = HistoricalFixedPoint(once);
@@ -1258,6 +1293,55 @@ public class ExpressionSimplifierFactoredCoefficientTests
                 double actual = (double)tested.DynamicInvoke(values)!;
                 Assert.IsTrue(Math.Abs(actual - expected) <= 1e-12 * Math.Max(1, Math.Abs(expected)), $"{actual} against {expected}");
             }
+        }
+    }
+
+    /// <summary>
+    /// Mission M2 (H): a coefficient built from completed ones holds a term <c>c * (sum)</c> beside another term of the coefficient
+    /// <c>c</c>, the pair the binary rule of the next call merged; the merge is done in the same call (stability <c>p3grow</c> n = 4, the
+    /// multi-pass the completion alone introduced). With the completion switched off, the historical monomials stay, a fixed point too.
+    /// </summary>
+    [TestMethod]
+    public void CoefficientPairsOfASum_AreMergedInOneCall()
+    {
+        ParameterExpression[] xs = Enumerable.Range(0, 4).Select(i => Expression.Parameter(typeof(double), "x" + i)).ToArray();
+        ParameterExpression[] ys = Enumerable.Range(1, 4).Select(i => Expression.Parameter(typeof(double), "y" + i)).ToArray();
+        Expression Grow(int k) => xs.Skip(1).Take(k).Cast<Expression>().Aggregate((a, b) => Add(a, b));
+        Expression chain = Div(xs[0], Q);
+        for (int k = 1; k <= 4; k++)
+        {
+            chain = Add(chain, Add(M(K(2), M(Y, Grow(Math.Min(k, 3)))), M(K(2), M(Y, Add(K(1), ys[k - 1])))));
+        }
+
+        Expression once = S(chain);
+        Assert.AreEqual("(x0 / q) + (2 * (y * (2 + (y1 + (x2 + (y2 + (y3 + (y4 + (2 * (1 + (x2 + (x3 + (2 * x1)))))))))))))", Text(once));
+        Assert.IsTrue(StrictlyEqual(once, S(once)), "not a fixed point: " + Text(once));
+        var statistics = new FlattenAdmissionStatistics();
+        ExpressionSimplifier.AdmissionStatistics = statistics;
+        try
+        {
+            S(chain);
+        }
+        finally
+        {
+            ExpressionSimplifier.AdmissionStatistics = null;
+        }
+
+        Assert.IsTrue(statistics.CoefficientSumPairMerges > 0);
+
+        Expression historical = WithoutCoefficientCommonFactors(() => S(chain));
+        Assert.AreEqual("(x0 / q) + (2 * (y * (4 + (y1 + (y2 + (y3 + (y4 + ((2 * x3) + ((3 * x2) + (4 * x1))))))))))", Text(historical));
+        Assert.IsTrue(StrictlyEqual(historical, WithoutCoefficientCommonFactors(() => S(historical))));
+
+        // Values: the two forms compute the source up to the reassociation of the symbolic contract (S3).
+        var parameters = xs.Concat(ys).Append(Q).Append(Y).ToArray();
+        Delegate source = Expression.Lambda(chain, parameters).Compile(), result = Expression.Lambda(once, parameters).Compile();
+        var random = new Random(41);
+        for (int sample = 0; sample < 50; sample++)
+        {
+            object[] values = parameters.Select(_ => (object)(random.NextDouble() * 4 - 2)).ToArray();
+            double expected = (double)source.DynamicInvoke(values)!, actual = (double)result.DynamicInvoke(values)!;
+            Assert.IsTrue(Math.Abs(actual - expected) <= 1e-12 * Math.Max(1, Math.Abs(expected)), $"{actual} against {expected}");
         }
     }
 

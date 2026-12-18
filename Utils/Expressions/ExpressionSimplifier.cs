@@ -2590,6 +2590,11 @@ namespace Utils.Mathematics.Expressions
 
             Expression canonical = CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, factoring);
 
+            // Mission M2 (H): a coefficient built from completed ones may hold a term c * (sum), the form the completion gives merged
+            // monomials, beside another term of the coefficient c (2*x1 + 2*(1 + (x1 + x2)), stability p3grow n=4 bound): the binary rule
+            // of the next call merged the pair, which the global factoring cannot see (the sum is an opaque factor). It is merged here.
+            if (!t_coefficientCommonFactorsDisabled && !ExpressionResourceBudget.UserCodeReachable && MergeCoefficientPairsOfASum(canonical, type) is { } merged) canonical = merged;
+
             // Mission M2 (E): a coefficient holding a composite term may hold the dispersed terms of its sum factor too ((a + b) + z +
             // y * (a + b) gives z + (1 + y) * (a + b)), which the next call recognized on the factored product's coefficient chain.
             if (shape.HasCompositeTerms && IsOrdinaryAdditiveNode(canonical) && FinishDispersedSumFactor((BinaryExpression)canonical, t_admissionStatistics) is { } dispersed) return dispersed;

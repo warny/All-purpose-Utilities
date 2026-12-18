@@ -200,6 +200,9 @@ internal sealed class FlattenAdmissionStatistics
     /// <summary>The common divisors of the coefficients of a whole chain offered to the global factoring (mission M2, phase D).</summary>
     public long CoefficientDivisors;
 
+    /// <summary>The K coefficients whose terms c * (sum) and the other terms of the coefficient c were merged (mission M2, phase H).</summary>
+    public long CoefficientSumPairMerges;
+
     /// <summary>The sum factors recognized in a refused boundary result from their dispersed terms (mission M2, phase E).</summary>
     public long DispersedSumFactorings;
 
