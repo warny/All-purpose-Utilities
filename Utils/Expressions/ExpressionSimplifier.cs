@@ -2597,7 +2597,7 @@ namespace Utils.Mathematics.Expressions
 
             // Mission M2 (E): a coefficient holding a composite term may hold the dispersed terms of its sum factor too ((a + b) + z +
             // y * (a + b) gives z + (1 + y) * (a + b)), which the next call recognized on the factored product's coefficient chain.
-            if (shape.HasCompositeTerms && IsOrdinaryAdditiveNode(canonical) && FinishDispersedSumFactor((BinaryExpression)canonical, t_admissionStatistics) is { } dispersed) return dispersed;
+            if (shape.HasCompositeTerms && IsTransparentAdditiveNode(canonical) && FinishDispersedSumFactor((BinaryExpression)canonical, t_admissionStatistics) is { } dispersed) return dispersed;
             return canonical;
         }
 

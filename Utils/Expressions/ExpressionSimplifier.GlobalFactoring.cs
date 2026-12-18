@@ -1662,7 +1662,7 @@ public partial class ExpressionSimplifier
 
             // Mission M2 (G, G6): the factoring may leave a sum factor whose terms are terms of the chain (a*x + a*y + x + y gives
             // x + y + a*(x + y)); on a whole chain they are recognized as on a refused boundary result (FinishDispersedSumFactor).
-            if (!t_partialChainFactoring && IsOrdinaryAdditiveNode(result) && FinishDispersedSumFactor((BinaryExpression)result, statistics) is { } dispersed) result = dispersed;
+            if (!t_partialChainFactoring && IsTransparentAdditiveNode(result) && FinishDispersedSumFactor((BinaryExpression)result, statistics) is { } dispersed) result = dispersed;
             return NegateSubtractedSum(result, source.Type);
         }
         finally

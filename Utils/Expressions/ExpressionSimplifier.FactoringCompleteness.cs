@@ -118,9 +118,9 @@ public partial class ExpressionSimplifier
 
         @base = null;
         exponent = 0;
-        if (t_atomicBaseMultiplicityDisabled || t_powerFactoringDisabled || !ReferenceEquals(factor.Type, typeof(double)) || ExpressionResourceBudget.UserCodeReachable) return false;
+        if (t_atomicBaseMultiplicityDisabled || t_powerFactoringDisabled || ExpressionOpacity.IsOpaque(factor) || !ReferenceEquals(factor.Type, typeof(double)) || ExpressionResourceBudget.UserCodeReachable) return false;
         if (factor is BinaryExpression { NodeType: ExpressionType.Power, Left: var powered, Right: ConstantExpression constant } power
-            && IsOrdinaryBinaryArithmetic(power)
+            && IsTransparentOrdinaryBinary(power)
             && TryGetIntegerExponent(constant, out long value)
             && value >= 2
             && IsAtomicBase(powered))
@@ -146,11 +146,11 @@ public partial class ExpressionSimplifier
     /// <remarks>Type tests first, the provenance of a method before anything reads it (S5 A-10), then one effect analysis of the base.</remarks>
     private static bool IsAtomicBase(Expression expression)
     {
-        if (!ReferenceEquals(expression.Type, typeof(double))) return false;
+        if (ExpressionOpacity.IsOpaque(expression) || !ReferenceEquals(expression.Type, typeof(double))) return false;
         bool shape = expression switch
         {
             MethodCallExpression call => ExpressionReflectionProvenance.IsRuntime(call.Method),
-            BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.Subtract } sum => IsOrdinaryBinaryArithmetic(sum),
+            BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.Subtract } sum => IsTransparentOrdinaryBinary(sum),
             _ => false,
         };
 
@@ -205,8 +205,7 @@ public partial class ExpressionSimplifier
         if (t_compositeGroupRecognitionDisabled || _comparisonMemoDepth > 0 || !ReferenceEquals(chain.Type, typeof(double)) || ExpressionResourceBudget.UserCodeReachable) return null;
         Type type = chain.Type;
         var terms = new List<(Expression Term, bool IsNegative)>();
-        CollectAdditiveTermsIteratively(terms, chain, new Stack<(Expression Node, bool IsNegative)>());
-        if (terms.Count < 2 || terms.Count > DispersedChainTerms) return null;
+        if (!TryCollectBoundedAdditiveTerms(chain, DispersedChainTerms, terms) || terms.Count < 2) return null;
 
         // The decomposition of each factorable term: its signed coefficient and its factor part (null for a term that is not one).
         var parts = new (double Coefficient, Expression? Factors)[terms.Count];
@@ -215,7 +214,7 @@ public partial class ExpressionSimplifier
         {
             ExpressionResourceBudget.ConsumeStructuralVisit();
             (Expression term, bool isNegative) = terms[index];
-            parts[index] = IsFactorableTerm(term, type) && TryDecomposeSigned(term, isNegative, type, out double coefficient, out Expression? factors) ? (coefficient, factors) : (0, null);
+            parts[index] = IsSmallTerm(term) && IsFactorableTerm(term, type) && TryDecomposeSigned(term, isNegative, type, out double coefficient, out Expression? factors) ? (coefficient, factors) : (0, null);
             anyComposite |= parts[index].Factors is null && term is BinaryExpression { NodeType: ExpressionType.Multiply };
         }
 
@@ -228,8 +227,7 @@ public partial class ExpressionSimplifier
             if (!TrySplitSumFactor(terms[index].Term, type, out Expression? sum, out List<Expression>? others)) continue;
 
             var sumTerms = new List<(Expression Term, bool IsNegative)>();
-            CollectAdditiveTerms(sumTerms, sum, false);
-            if (sumTerms.Count < 2 || sumTerms.Count > DispersedSumTerms || !sumTerms.TrueForAll(term => IsFactorableTerm(term.Term, type))) continue;
+            if (!TryCollectBoundedAdditiveTerms(sum, DispersedSumTerms, sumTerms) || sumTerms.Count < 2 || !sumTerms.TrueForAll(term => IsSmallTerm(term.Term) && IsFactorableTerm(term.Term, type))) continue;
 
             // Each term of the sum is matched with an unconsumed factorable term of the chain of the same factor part, one ratio for all.
             int[] matched = new int[sumTerms.Count];
@@ -369,15 +367,15 @@ public partial class ExpressionSimplifier
     {
         sum = null;
         others = null;
-        if (term is not BinaryExpression { NodeType: ExpressionType.Multiply } product || !IsOrdinaryBinaryArithmetic(product)) return false;
+        if (term is not BinaryExpression { NodeType: ExpressionType.Multiply } product || !IsTransparentOrdinaryBinary(product)) return false;
+        if (!IsSmallTransparentProduct(product, DispersedSumTerms)) return false;
         var factors = new List<Expression>(4);
         CollectMultiplicativeFactors(factors, product);
-        if (factors.Count > DispersedSumTerms) return false;
         others = new List<Expression>(factors.Count);
         int calls = 0;
         foreach (Expression factor in factors)
         {
-            if (IsOrdinaryAdditiveNode(factor) && ReferenceEquals(factor.Type, type))
+            if (IsTransparentAdditiveNode(factor) && ReferenceEquals(factor.Type, type))
             {
                 if (sum is not null) return false;
                 sum = factor;
@@ -403,10 +401,9 @@ public partial class ExpressionSimplifier
     /// <returns>The merged coefficient, or <see langword="null"/> when it holds no such pair, or more than <see cref="DispersedChainTerms"/> terms.</returns>
     private Expression? MergeCoefficientPairsOfASum(Expression sum, Type type)
     {
-        if (!ReferenceEquals(type, typeof(double)) || !IsOrdinaryAdditiveNode(sum)) return null;
+        if (!ReferenceEquals(type, typeof(double)) || !IsTransparentAdditiveNode(sum)) return null;
         var terms = new List<(Expression Term, bool IsNegative)>();
-        CollectAdditiveTermsIteratively(terms, sum, new Stack<(Expression Node, bool IsNegative)>());
-        if (terms.Count < 2 || terms.Count > DispersedChainTerms) return null;
+        if (!TryCollectBoundedAdditiveTerms(sum, DispersedChainTerms, terms) || terms.Count < 2) return null;
 
         // The numeric coefficient of each product term (NaN when there is none) and whether its other factor is a sum.
         var coefficients = new double[terms.Count];
@@ -416,12 +413,12 @@ public partial class ExpressionSimplifier
         {
             ExpressionResourceBudget.ConsumeStructuralVisit();
             coefficients[index] = double.NaN;
-            if (terms[index].Term is not BinaryExpression { NodeType: ExpressionType.Multiply } product || !IsOrdinaryBinaryArithmetic(product)) continue;
+            if (terms[index].Term is not BinaryExpression { NodeType: ExpressionType.Multiply } product || !IsTransparentOrdinaryBinary(product)) continue;
             (ConstantExpression? constant, Expression other) = product.Left is ConstantExpression left ? (left, product.Right) : (product.Right as ConstantExpression, product.Left);
             if (constant?.Value is not double value || !double.IsFinite(value) || other is ConstantExpression || ExpressionOpacity.IsOpaque(other)) continue;
             coefficients[index] = value;
             others[index] = other;
-            anySum |= IsOrdinaryAdditiveNode(other);
+            anySum |= IsTransparentAdditiveNode(other);
         }
 
         if (!anySum) return null;
@@ -429,7 +426,7 @@ public partial class ExpressionSimplifier
         List<(Expression Term, bool IsNegative)>? rebuilt = null;
         for (int index = 0; index < terms.Count; index++)
         {
-            if (consumed[index] || others[index] is not { } first || !IsOrdinaryAdditiveNode(first)) continue;
+            if (consumed[index] || others[index] is not { } first || !IsTransparentAdditiveNode(first)) continue;
             List<int>? group = null;
             for (int other = 0; other < terms.Count; other++)
             {
@@ -439,12 +436,24 @@ public partial class ExpressionSimplifier
             }
 
             if (group is null) continue;
+
+            // The inner terms, bounded as the coefficient's (a shared sum is never expanded); a group past the bound stays as it is.
             var inner = new List<(Expression Term, bool IsNegative)>();
+            bool bounded = true;
             foreach (int member in group)
             {
-                consumed[member] = true;
-                CollectAdditiveTerms(inner, others[member]!, terms[member].IsNegative);
+                var memberTerms = new List<(Expression Term, bool IsNegative)>();
+                if (!TryCollectBoundedAdditiveTerms(others[member]!, DispersedChainTerms, memberTerms) || inner.Count + memberTerms.Count > DispersedChainTerms)
+                {
+                    bounded = false;
+                    break;
+                }
+
+                foreach ((Expression term, bool isNegative) in memberTerms) inner.Add((term, isNegative != terms[member].IsNegative));
             }
+
+            if (!bounded) continue;
+            foreach (int member in group) consumed[member] = true;
 
             Expression innerSum = CanonicalizeAdditiveTerms(inner, type, recordMetadata: false);
             if (IsOrdinaryZeroConstant(innerSum)) continue;
@@ -462,6 +471,104 @@ public partial class ExpressionSimplifier
     }
 
     /// <summary>
+    /// <see cref="IsOrdinaryBinaryArithmetic"/> after a type test of both operands (ETC R4): a node holding an opaque operand is never read
+    /// (its lifting reads the operands' types), and answers <see langword="false"/>.
+    /// </summary>
+    /// <param name="binary">A binary node.</param>
+    /// <returns><see langword="true"/> for an ordinary arithmetic node of transparent operands.</returns>
+    private static bool IsTransparentOrdinaryBinary(BinaryExpression binary)
+        => !ExpressionOpacity.IsOpaque(binary.Left) && !ExpressionOpacity.IsOpaque(binary.Right) && IsOrdinaryBinaryArithmetic(binary);
+
+    /// <summary><see cref="IsOrdinaryAdditiveNode"/> for an addition or subtraction of transparent operands only (<see cref="IsTransparentOrdinaryBinary"/>).</summary>
+    /// <param name="expression">An expression.</param>
+    /// <returns><see langword="true"/> for such a node.</returns>
+    private static bool IsTransparentAdditiveNode(Expression expression)
+        => expression is BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.Subtract } binary && IsTransparentOrdinaryBinary(binary);
+
+    /// <summary>
+    /// Whether a term is small enough for the recognitions of mission M2 to decompose: not opaque, and, for an ordinary product, a small
+    /// product of transparent factors (<see cref="IsSmallTransparentProduct"/>), so that no shared product is expanded.
+    /// </summary>
+    /// <param name="term">A collected term.</param>
+    /// <returns><see langword="true"/> for such a term.</returns>
+    private static bool IsSmallTerm(Expression term)
+        => !ExpressionOpacity.IsOpaque(term)
+            && (term is not BinaryExpression { NodeType: ExpressionType.Multiply } product || !IsTransparentOrdinaryBinary(product) || IsSmallTransparentProduct(product, DispersedSumTerms));
+    /// <summary>
+    /// Collects the signed additive terms of <paramref name="chain"/> as <see cref="CollectAdditiveTermsIteratively"/> does, but gives up
+    /// as soon as more than <paramref name="maximum"/> terms or <c>4 * maximum</c> nodes are met, each node charged one structural visit:
+    /// a shared additive DAG (<c>s_k = s_(k-1) + s_(k-1)</c>) is never expanded. An opaque node is a term, never read.
+    /// </summary>
+    /// <param name="chain">The additive chain.</param>
+    /// <param name="maximum">The largest number of terms accepted.</param>
+    /// <param name="terms">Receives the terms; its content is unspecified when the method answers <see langword="false"/>.</param>
+    /// <returns><see langword="true"/> when the chain holds at most <paramref name="maximum"/> terms.</returns>
+    private static bool TryCollectBoundedAdditiveTerms(Expression chain, int maximum, List<(Expression Term, bool IsNegative)> terms)
+    {
+        var pending = new Stack<(Expression Node, bool IsNegative)>();
+        pending.Push((chain, false));
+        int nodes = 0;
+        while (pending.Count > 0)
+        {
+            if (++nodes > 4 * maximum) return false;
+            ExpressionResourceBudget.ConsumeIterativeStructuralVisits(1);
+            (Expression node, bool isNegative) = pending.Pop();
+            if (!ExpressionOpacity.IsOpaque(node))
+            {
+                if (node is BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.Subtract } binary && IsTransparentOrdinaryBinary(binary))
+                {
+                    pending.Push((binary.Right, binary.NodeType == ExpressionType.Subtract ? !isNegative : isNegative));
+                    pending.Push((binary.Left, isNegative));
+                    continue;
+                }
+
+                if (node is UnaryExpression unary && IsOrdinaryUnaryNegate(unary))
+                {
+                    pending.Push((unary.Operand, !isNegative));
+                    continue;
+                }
+            }
+
+            if (terms.Count == maximum) return false;
+            terms.Add((node, isNegative));
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Whether the ordinary product <paramref name="product"/>, followed through its ordinary multiplications only, holds no opaque node and
+    /// at most <paramref name="maximum"/> factors, each node charged one structural visit: the type-test pre-pass of
+    /// <see cref="TrySplitSumFactor"/>, which never reads a hostile node and never expands a shared product.
+    /// </summary>
+    /// <param name="product">The product.</param>
+    /// <param name="maximum">The largest number of factors accepted.</param>
+    /// <returns><see langword="true"/> for a small product of transparent factors.</returns>
+    private static bool IsSmallTransparentProduct(BinaryExpression product, int maximum)
+    {
+        var pending = new Stack<Expression>();
+        pending.Push(product);
+        int factors = 0, nodes = 0;
+        while (pending.Count > 0)
+        {
+            if (++nodes > 2 * maximum) return false;
+            ExpressionResourceBudget.ConsumeIterativeStructuralVisits(1);
+            Expression node = pending.Pop();
+            if (ExpressionOpacity.IsOpaque(node)) return false;
+            if (node is BinaryExpression { NodeType: ExpressionType.Multiply } multiply && IsTransparentOrdinaryBinary(multiply))
+            {
+                pending.Push(multiply.Right);
+                pending.Push(multiply.Left);
+                continue;
+            }
+
+            if (++factors > maximum) return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// Whether <paramref name="term"/> is a numeric constant times an ordinary sum, in either order (<c>2 * (x1 + x2)</c>): the term the
     /// analysis of the global factoring keeps opaque (<see cref="AdditiveTermAnalysis.Decompose"/>: its factor part is a lone sum), whose
     /// coefficient only the binary factoring rules compare with another term's. By type tests only.
@@ -470,8 +577,8 @@ public partial class ExpressionSimplifier
     /// <returns><see langword="true"/> for such a product.</returns>
     private static bool IsCoefficientTimesSum(Expression term)
         => term is BinaryExpression { NodeType: ExpressionType.Multiply } product
-            && ((product.Left is ConstantExpression && IsOrdinaryAdditiveNode(product.Right)) || (product.Right is ConstantExpression && IsOrdinaryAdditiveNode(product.Left)))
-            && IsOrdinaryBinaryArithmetic(product);
+            && ((product.Left is ConstantExpression && IsTransparentAdditiveNode(product.Right)) || (product.Right is ConstantExpression && IsTransparentAdditiveNode(product.Left)))
+            && IsTransparentOrdinaryBinary(product);
 
     /// <summary>
     /// Whether an integer power of a call is a factorable factor (mission M2, phase B, <see cref="IsFactorableFactor"/>): an ordinary
