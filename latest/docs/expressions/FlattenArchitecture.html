@@ -1449,6 +1449,22 @@ decides in the same pass the linear path and the exactness of the integer part. 
 offered once to the equal atomic factors and to the group's pair rules (<code>MergeAndPairAtomicFactors</code>), the entry of #741; no new
 engine entry, no public API change.</li>
 </ul>
+<h2 id="convergence-note-mission-m1--convergence">Convergence note (mission M1 — CONVERGENCE)</h2>
+<p><code>SimplifierFlatten.md</code> §42. No change of the engine (<code>ExpressionTransformer</code>), no new structure, cache or fixed-point loop, and no public
+API change; the responsibilities stay where they were:</p>
+<ul>
+<li><strong>Finishing of a rebuilt division (R2).</strong> <code>FinishDivision</code> still refuses to re-prepare an operand holding a special constant
+(<code>FinishesRebuilt</code>, <code>HoldsSpecialConstant</code> unchanged); when it declines and the divisor is the constant <code>1</code>, it applies the existing
+rule <code>DivideWithZeroOrOne</code> to the division it built, a rule of the same node on operands that are already prepared.</li>
+<li><strong>Phase A of the factorable family (R3).</strong> The term analysis recognizes the reciprocal <code>1 / d</code> that <code>PowerByZeroOrOne</code> prepares from
+<code>d ** -1</code> (<code>AdditiveTermFamily.Reciprocal</code>); <code>MergeIdenticalMonomials</code> merges it and rebuilds <code>c / d</code>. Phase B (<code>FactoringAnalysis</code>)
+is not offered reciprocals: the linear quotients stay the business of their own families (§15, §16).</li>
+<li><strong>K, the coefficient of a binary factoring (KM, L-19).</strong> <code>ShapeFactoredCoefficient</code> is the single walk of the coefficient: one
+iterative pass decides the <code>added</code> condition and the K admission, charged one structural visit per node, memoized by reference past
+its bounded part. Small inert composite terms (the domain of <code>HasFewExtractionNodes</code>, proven inert, never while user code is reachable)
+are admitted with the order-and-merge finishing only (<code>AdditiveFactoring.Monomials</code>), never with a common-factor search, and refused
+when a sum factor is also a sub-sum of the coefficient. The quotient numerators built by a rule (L-17) stay outside K.</li>
+</ul>
 
 </article>
 

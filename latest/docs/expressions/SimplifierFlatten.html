@@ -19822,6 +19822,345 @@ is now detected by Security as well;</li>
 <p><strong>Not done (out of scope, unchanged).</strong> L-22, a composite-base architecture (L-16c), merges across the fraction bar, the distribution of
 fractional powers, general merges of nested powers, a negative-base policy, SIGN-QC, scfactneg, L-17 (gen#3666), L-19, L-11, L-12, L-18
 unlimited, L-23, the sign normalizations, the comparer, any new general cache; no historical numeric policy changed.</p>
+<h2 id="42-convergence-of-the-finishing-mission-m1--convergence">42. Convergence of the finishing (mission M1 — CONVERGENCE)</h2>
+<p>Branch <code>fix/expression-simplifier-convergence</code>, base <code>master</code> <code>9c24820f</code> (the merge of #743, whose code is that of <code>2cdb1a70</code>). The audit
+of #743 (<code>GlobalFactoringAudit.md</code> §B.2) found 47 cases of the corpus not stable after one call and three root causes, none a value,
+effect, safety or termination defect: R1 the coefficient of a binary factoring left unfinished by K (25), R2 the <code>/ 1</code> of a
+special-constant division (19), R3 the reciprocal prepared from <code>x ** -1</code> treated as an opaque term (3). This mission removes R2 and R3,
+takes back the validated prototype KM for R1 (decision D-1), and rewrites the walk of K as one charged walk (L-19). No new structure,
+cache, provenance infrastructure or fixed-point loop (option A of the brief); every change is a local finishing of an existing
+responsibility, and each one has an internal switch that restores the engine of <code>master</code>.</p>
+<h3 id="421-r2--the-unit-divisor-after-a-special-constant">42.1 R2 — the unit divisor after a special constant</h3>
+<p><strong>Cause.</strong> <code>(1 / 0) / (-1 / x)</code>: <code>DivisionOfConstants</code> folds <code>1 / 0</code> into <code>Infinity</code>; <code>DivisionOfDivision</code> builds <code>(Infinity * x) / 1</code>
+and hands it to <code>FinishDivision</code>, which declines to finish a rebuilt operand holding a non-finite constant (<code>FinishesRebuilt</code>, the
+guard of #741 &quot;never net a special constant&quot;, kept). The division keeps its divisor <code>1</code>; the next call's <code>DivideWithZeroOrOne</code>
+removes it.</p>
+<p><strong>Change.</strong> When <code>FinishDivision</code> declines and the divisor is the constant <code>1</code> (<code>NumericValueEquals</code>), it applies <code>DivideWithZeroOrOne</code>
+to the division it built (a rule of the same node, on operands already prepared; no re-preparation of the special constant). Only for the
+built-in engine (<code>StabilizesRebuiltForms</code>); <code>HoldsSpecialConstant</code> is unchanged. Switch: <code>UnitDivisorFinishingDisabled</code>.</p>
+<p><strong>Result.</strong> The 18 cases <code>(a / 0) / (-1 / d)</code> and nested#3140 give <code>-(±Infinity * d)</code> in one call. A divisor other than <code>1</code>
+(<code>(1 / 0) / (2 / x)</code>), <code>NaN</code> (<code>(0 / 0) / (-1 / x)</code>) and a non-constant divisor keep their historical results.</p>
+<h3 id="422-r3--reciprocals-prepared-from-negative-powers">42.2 R3 — reciprocals prepared from negative powers</h3>
+<p><strong>Cause.</strong> <code>x ** -1 + x ** -1</code> is admitted as a factorable chain (a power of a parameter by a finite constant); its terms are prepared
+by <code>PowerByZeroOrOne</code> into <code>1 / x</code>, a quotient that the term analysis classified as <code>Opaque</code> (only parameters, products, powers and
+calls are monomials), so phase A merged nothing.</p>
+<p><strong>Choice.</strong> The brief's order of preference: recognize the prepared nature first. The term analysis recognizes the reciprocal <code>1 / d</code>
+(<code>AdditiveTermFamily.Reciprocal</code>: <code>double</code>, numerator exactly <code>1.0</code>, a non-constant mergeable denominator, ordinary division) as a monomial
+of phase A; <code>MergeIdenticalMonomials</code> merges it with the identical terms and multiples of its chain and <code>BuildMergedMonomial</code> rebuilds
+<code>c / d</code>. Phase B (<code>FactoringAnalysis</code>) is not offered reciprocals, so the linear quotients stay the business of their families (§15,
+§16), the factoring is unchanged and no admission is restricted (the refusal of raw negative powers, the last option of the brief, was
+not needed). Switch: <code>ReciprocalMergeDisabled</code>.</p>
+<p><strong>Result.</strong> <code>x ** -1 + x ** -1</code> → <code>2 / x</code>, <code>x ** -1 + x ** -1 + y</code> → <code>y + (2 / x)</code>, <code>x ** -1 + y ** -1 + x ** -1</code> →
+<code>(1 / y) + (2 / x)</code> in one call; <code>x ** -1 + x ** -1 + x ** -1</code> → <code>3 / x</code> (the historical fixed point was <code>(1 / x) + (2 / x)</code>). Unchanged:
+<code>x ** -1 - x ** -1</code> (<code>0</code>, an S3 identity of the default policy), <code>x ** -1 + 1 / x</code>, <code>2 * x ** -1 + 3 * x ** -1</code>, <code>x ** -2 + x ** -2</code>,
+<code>Math.Pow(x, -1) + x ** -1</code> and <code>x ** -0.5 + x ** -0.5</code> (already one call), <code>2^53 / x + 1 / x</code> (an inexact sum of coefficients keeps the
+terms apart), <code>x ** -1 + 0 ** -1</code>, <code>NaN</code> coefficients, <code>1 / x + a / x</code>, <code>2 / x + 3 / x</code>, integer division.</p>
+<h3 id="423-km--small-inert-composite-terms-of-k">42.3 KM — small inert composite terms of K</h3>
+<p><strong>Cause.</strong> <code>2 * sin(x) + 2 * (1 + sin(x))</code>: the levels factor <code>2 * (Sin(x) + (1 + Sin(x)))</code> and hand the coefficient to K
+(<code>CanonicalizeFactoredCoefficient</code>), whose walk refused any term that is not atomic; the next call ordered and merged it.</p>
+<p><strong>Change (decision D-1).</strong> A term that is neither atomic nor a constant call is admitted when it is a small inert composite term
+(<code>IsCompositeCoefficientTerm</code>): at most <code>ExtractionNodes - 1</code> nodes of the domain of <code>HasFewExtractionNodes</code> (parameters, constants,
+ordinary arithmetic, ordinary negation, static calls of runtime methods, provenance read first), proven inert by the effect analysis, and
+never while user code is reachable in the operation. A coefficient holding one is canonicalized with <code>AdditiveFactoring.Monomials</code> only:
+ordered, constants aggregated, identical monomials merged, opposite terms cancelled; the common factors are not searched and the power
+switch to <code>CommonFactors</code> is skipped. <strong>Sub-sum guard.</strong> A composite product or quotient whose sum factor is structurally equal
+(<code>StructuralEqualsRaw</code>, no user code) to an addition of the coefficient spine refuses the admission: the merge would flatten the sub-sum
+and lose the factor (<code>(a + b) + y * (a + b)</code> keeps its factoring into <code>(1 + y) * (a + b)</code>). Switch: <code>CompositeCoefficientTermsDisabled</code>.</p>
+<p><strong>Not done.</strong> No common-factor search in composite coefficients (D5: the remaining R1 cases need one and belong to M2); a repeated
+composite quotient is an opaque monomial, ordered and not merged (<code>2 * (z / (a + b)) + 2 * (1 + z / (a + b))</code> keeps two calls, at the
+same fixed point).</p>
+<p><strong>diff#3627 (phase G).</strong> The only differential seed whose class changes: <code>float</code>, <code>same</code> → <code>extreme</code>. Master
+<code>-1f + (y + ((y / -0f) + (z * ((z * (1f + (0f - x))) + (1f + (z * (-1f + x)))))))</code>, M1 <code>-1f + (z + (y + (y / -0f)))</code>, the exact
+algebraic value (<code>(z - x z) z + (1 - (z - x z)) z = z</code>). The test <code>KM_Diff3627_IsTheExactValueAndAnExtremeDifferenceOnly</code> simplifies the
+whole source under the default policy, the permissive policy and the three <code>NaN</code> fold modes (one result for all) and evaluates both forms
+on 15³ points (ordinary, extreme, infinite, <code>NaN</code> values): every point is the source's value within float rounding or a point where the
+source is not finite while the result is (overflow, <code>∞ - ∞</code>), never a finite value that differs; with a user call in place of <code>z</code> the
+admission does not apply, the user code is not called and the historical result is kept. The acceptance is narrow: it is the
+<code>extreme</code> latitude of S3 for this exact rewriting, not a widening of S3. One other <code>float</code> seed (diff#71) changes its result inside the
+<code>extreme</code> class (order of a coefficient sum only).</p>
+<h3 id="424-l-19--one-charged-walk-of-the-coefficient">42.4 L-19 — one charged walk of the coefficient</h3>
+<p><strong>Cause.</strong> Before its bounded K walk, <code>CanonicalizeFactoredCoefficient</code> walked each coefficient twice more (<code>HasAdditiveNegation</code>,
+<code>CountAdditiveConstants</code>), recursively, uncharged, over the whole additive spine and occurrence by occurrence on a shared one.</p>
+<p><strong>Change.</strong> <code>ShapeFactoredCoefficient</code> decides the <code>added</code> condition and the K admission in one iterative walk:</p>
+<ul>
+<li>its first <code>CoefficientWalkNodes</code> visits are the historical K walk (same order, refusals and visit count, so
+<code>FlattenAdmissionStatistics.CoefficientAdmissionVisits</code> and the pinned tests are unchanged);</li>
+<li>past the K decision it goes on only while <code>added</code> is unknown, and stops at the first subtraction, negation or second constant;</li>
+<li>past its bounded part it memoizes the additions it has crossed, by reference, so a shared spine <code>s_k = s_(k-1) + s_(k-1)</code> is scanned
+in about <code>3k</code> visits (2^40 occurrences: under 160 visits) and never expanded;</li>
+<li>every visit consumes one structural visit (<code>ConsumeIterativeStructuralVisits</code>, no stack check: the walk never recurses).</li>
+</ul>
+<p>The historical decision is kept: a long coefficient is not refused because it was not fully scanned (a subtraction past the bound still
+makes it a coefficient with a negation). When K proved fewer than two constants, <code>BuildFactoredProduct</code> does not walk the coefficient
+again for <code>AggregateFactoredCoefficient</code>. <code>HasAdditiveNegation</code> is removed; <code>CountAdditiveConstants</code> is kept for the coefficients K does
+not decide (derived simplifiers, <code>decimal</code>, a declined canonicalization) and now charges its visits. <code>HasFewCoefficientTerms</code> is the K
+part of the walk (tests and audits). New counters: <code>CoefficientCompositeAdmissions</code>, <code>CoefficientScanVisits</code>.</p>
+<h3 id="425-l-17-gen3666--deferred-to-m2">42.5 L-17 (gen#3666) — deferred to M2</h3>
+<p>Reduced: <code>(x * z) + ((x * z) + (2 * (-1 - z)))</code>. The binary factoring builds the coefficient <code>(-1 + (0 - z)) + (x * z)</code>, which holds a
+subtraction: <code>added</code> is false by design (K canonicalizes sums of added terms only; the signed common factor <code>z</code> of <code>(0 - z) + x * z</code>
+is the next call's). Finishing it needs K over coefficients with negations, i.e. the sign-consistent common-factor search of mission M2,
+which no existing mechanism offers to this coefficient. Not attempted (O5).</p>
+<h3 id="426-prepared-operands-phase-i">42.6 Prepared operands (phase I)</h3>
+<p>The paths that build operands handed to a rule without preparing them again, and their finishing, after this mission:</p>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Entry</th>
+<th>Finishing of the rebuilt form</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reassociation of the levels</td>
+<td><code>FinishReassociation</code></td>
+<td><code>TransformCoreWithPreparedOperands</code> when <code>FinishesRebuilt</code></td>
+</tr>
+<tr>
+<td>Rebuilt products</td>
+<td><code>FinishProduct</code></td>
+<td>the same</td>
+</tr>
+<tr>
+<td>Rebuilt divisions (<code>DivisionOfDivision</code>, <code>PowerByZeroOrOne</code>)</td>
+<td><code>FinishDivision</code></td>
+<td>the same; <strong>R2</strong>: <code>DivideWithZeroOrOne</code> when the finishing declines on a divisor <code>1</code></td>
+</tr>
+<tr>
+<td><code>AdditionWithNegate</code>, <code>TryAddOppositeProduct</code>, <code>TransformKeepingLeadingSubtrahend</code></td>
+<td><code>TransformCoreWithPreparedOperands</code></td>
+<td>the rules of the node</td>
+</tr>
+<tr>
+<td>Subtractions (<code>SubstractionWithAddition</code>, <code>SubstractionWithSubstraction</code>)</td>
+<td><code>FinishesRebuilt</code> guard</td>
+<td>the rules of the node</td>
+</tr>
+<tr>
+<td><code>Pow</code> calls (L-21)</td>
+<td><code>ConvertPowerCall</code></td>
+<td><code>TransformCoreWithPreparedOperands</code></td>
+</tr>
+<tr>
+<td>Power merges (L-16b)</td>
+<td><code>MergeParameterPowers</code>, <code>BuildGroupExponentPieces</code>, <code>SumGroupExponents</code>, <code>MergePowerGroup</code></td>
+<td>the same</td>
+</tr>
+<tr>
+<td>Factorable chains</td>
+<td><code>FlattenFactorableChain</code> → <code>CanonicalizeAdditiveTerms</code></td>
+<td>phase A (<strong>R3</strong>: reciprocals), phase B</td>
+</tr>
+<tr>
+<td>Binary factorings</td>
+<td><code>BuildFactoredProduct</code></td>
+<td>fold, P3 extraction, K (<strong>KM</strong>, <strong>L-19</strong>), aggregation</td>
+</tr>
+</tbody>
+</table>
+<p>No path prepares a prepared operand again; the three changes act at the finishing that already owned the form.</p>
+<h3 id="427-results">42.7 Results</h3>
+<p><strong>Stability</strong> (<code>gm\launch.ps1 -Steps 'stability,stabilitybind,s5,signs' -Nan</code>, 71,180 cases, at most 8 passes), cases not stable after
+one call, free and bound (identical lists at every step):</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th style="text-align: right;">Not stable</th>
+<th style="text-align: right;">Removed</th>
+<th>Cases removed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>master</code> <code>9c24820f</code></td>
+<td style="text-align: right;">47</td>
+<td style="text-align: right;">—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>R2</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">19</td>
+<td>the 18 <code>(a / 0) / (-1 / d)</code> and nested#3140</td>
+</tr>
+<tr>
+<td>R2 + R3</td>
+<td style="text-align: right;">25</td>
+<td style="text-align: right;">22</td>
+<td><code>a^b + c^d</code> with <code>b = d = -1</code> (3)</td>
+</tr>
+<tr>
+<td>R2 + R3 + KM + L-19 (final)</td>
+<td style="text-align: right;"><strong>17</strong></td>
+<td style="text-align: right;">30</td>
+<td><code>p3nomatch</code> n = 3, 4, 6, 8; <code>p3call</code> n = 2, 3; <code>p3calldag</code> n = 2; gen#2566</td>
+</tr>
+</tbody>
+</table>
+<p>0 new case and 0 cycle at every step. The projection of #743 (47 - 19 - 3 - 8 = 17) is met exactly; the 8 KM cases are those of the
+prototype. The 17 remaining: <code>p3call</code> n = 4, 6, 8; <code>p3calldag</code> n = 3, 4, 6, 8; <code>p3callsame</code> n = 8; <code>p3grow</code> n = 6, 8; <code>p3multi</code> n = 8;
+<code>p3nested</code> n = 6, 8; <code>p3shared</code> n = 8; <code>p3sum</code> n = 8; <code>p3wide</code> n = 8; gen#3666, all needing a common factor of a coefficient (M2, D5).</p>
+<p><strong>Other campaigns</strong> (final against <code>master</code>): canon, comparer, effects (0 result changed out of 4,001), S3 and signs identical;
+differential: 2 results changed out of 4,000, one class change (diff#3627, §42.3); termination: the rule-edge counts move by one or a few
+(<code>DivideWithZeroOrOne</code> 83 → 82 entries, <code>SubstractionOfEqualsElements</code> 36,209 → 36,214), 0 anomaly; convergence: <code>fixed@2</code> 37 → 14,
+<code>fixed@3</code> 9 → 2 (its other cases are the same). <code>NaN</code> policies (<code>nanmath</code>, <code>nantrust</code>, <code>nanaggr</code>, <code>permissive</code>): 17 not stable each, the same 17 cases as the default policy, free and bound; differential, effects, S3, canon and comparer as under the default policy (diff#3627 the only class change).</p>
+<p><strong>Cost</strong> (<code>measure</code>, one process per point, transformation visits of the first call, 32 families × 8 / 64 / 256): 91 of 96 points
+identical to <code>master</code> (all <code>l16a</code> to <code>l16i</code>, <code>powsame</code>, <code>powshared</code>, <code>powexp</code>, <code>pairsin</code>, <code>pairmatch</code>, <code>scfactneg</code>, <code>scneg</code>, <code>scalt</code>,
+<code>gffactors</code>, <code>gfpow</code>, <code>r16coef</code>, <code>dualquot</code>, <code>dualfactored</code>, <code>p3multi</code>, <code>p3nested</code>, <code>p3shared</code>, <code>p3sum</code>, <code>p3wide</code>, and the resource refusals
+at 64 / 256 of the <code>p3</code> families, which refuse at the same limit); the five others, at n = 8:</p>
+<table>
+<thead>
+<tr>
+<th>Family</th>
+<th style="text-align: right;"><code>master</code></th>
+<th style="text-align: right;">M1</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>p3call</code></td>
+<td style="text-align: right;">4,221</td>
+<td style="text-align: right;">3,913</td>
+<td>same</td>
+</tr>
+<tr>
+<td><code>p3calldag</code></td>
+<td style="text-align: right;">4,694</td>
+<td style="text-align: right;">4,538</td>
+<td>the same fixed point, one call earlier (3 instead of 4)</td>
+</tr>
+<tr>
+<td><code>p3nomatch</code></td>
+<td style="text-align: right;">2,217</td>
+<td style="text-align: right;">1,966</td>
+<td>converges in one call</td>
+</tr>
+<tr>
+<td><code>p3grow</code></td>
+<td style="text-align: right;">2,656</td>
+<td style="text-align: right;">2,691 (+1.3 %)</td>
+<td>same</td>
+</tr>
+<tr>
+<td><code>p3callsame</code></td>
+<td style="text-align: right;">2,522</td>
+<td style="text-align: right;">3,169 (+26 %)</td>
+<td>same (structural visits 74,616 → 114,714)</td>
+</tr>
+</tbody>
+</table>
+<p>The cost of <code>p3callsame</code> is KM's: with <code>CompositeCoefficientTermsDisabled</code> the branch gives 2,522 transformation and 75,076 structural visits
+(the +460 are the charge of L-19). The main engine visits are equal (329); the difference is in the comparer simplifications of the merge of
+the 45 admitted coefficients (composite terms compared by the simplifying comparer, <code>ComparerSimplifications</code> 1,132 → 1,360): each
+factoring is bounded by K (16 terms of at most 31 nodes); <code>p3callsame</code> stays multi-pass (its third call extracts <code>y</code>, M2). A finer series of
+<code>measure p3callsame n</code> (actions = visits + rule applications + comparer simplifications) shows a bounded factor, not a change of order:</p>
+<table>
+<thead>
+<tr>
+<th>n</th>
+<th>2–6</th>
+<th style="text-align: right;">7</th>
+<th style="text-align: right;">8</th>
+<th style="text-align: right;">10</th>
+<th style="text-align: right;">12</th>
+<th style="text-align: right;">16</th>
+<th>64, 256</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>master</td>
+<td>equal</td>
+<td style="text-align: right;">3,227</td>
+<td style="text-align: right;">4,567</td>
+<td style="text-align: right;">8,504</td>
+<td style="text-align: right;">17,713</td>
+<td style="text-align: right;">57,275</td>
+<td>resource limit (both)</td>
+</tr>
+<tr>
+<td>M1</td>
+<td>equal</td>
+<td style="text-align: right;">3,577</td>
+<td style="text-align: right;">5,635</td>
+<td style="text-align: right;">12,101</td>
+<td style="text-align: right;">26,033</td>
+<td style="text-align: right;">65,735</td>
+<td>resource limit (both)</td>
+</tr>
+<tr>
+<td>ratio</td>
+<td>1.00</td>
+<td style="text-align: right;">1.11</td>
+<td style="text-align: right;">1.23</td>
+<td style="text-align: right;">1.42</td>
+<td style="text-align: right;">1.47</td>
+<td style="text-align: right;">1.15</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>The median time is within noise up to n = 12 (n = 8: 61.8 → 64.4 ms; n = 12: 101 → 90 ms) and about +28 % at n = 16 (≈ 175 → 230 ms);
+the bytes per operation at n = 8 are +30 %. The 95 other points of the 32 families are equal, within 5 % or lower. Owner decision: accepted
+as the cost of KM, or KM limited (for instance to fewer composite terms per coefficient) in M2.</p>
+<p><strong>Tests.</strong> Unit <code>ExpressionSimplifierConvergenceTests</code> (11): the 18 R2 cases free and bound against the switched-off fixed point, R2's other
+special forms; the R3 variants (one call, the historical fixed point of <code>3 / x</code>, the unchanged cases including <code>2^53</code> and integer division);
+the KM variants (calls, products, quotients, coefficients of a parameter), the repeated quotient, the sub-sum guard and user calls;
+diff#3627 under five policies on a value grid; L-19 against the former walks on 4,000 random coefficients, its early stop, a 2^40 DAG,
+200,000-addition chains on a 64 KiB stack and its exact charge (<code>ExpressionResourceBudget.StructuralVisits</code>). Security
+<code>ExpressionSimplifierConvergenceSecurityTests</code> (5): no user code called under three policies (user methods, a look-alike of <code>Math.Sin</code>, a
+runtime call of a user call), impersonating methods not read (provenance first), derived simplifiers unchanged by the switches, the charged
+walk on a 2^30 shared spine under a small budget, per-thread switches. Three historical tests pinning K's limit on calls
+(<code>NonAtomicResidues_KeepTheLimitOfK</code>, <code>Engine_RefusesUserCallsAndCallsOfParameters</code>) and diff#3627
+(<code>Comparer_IdentifiesTheHistoricalAndTheFinishedResults</code>) keep their assertions under <code>CompositeCoefficientTermsDisabled</code>, the M1
+result asserted alongside.</p>
+<p><strong>Mutations</strong> (<code>E:\projets\m1\mutations.ps1</code>, targeted Unit and Security classes):</p>
+<p>Mutation campaign (clean runs: targeted Unit and Security classes of the factoring and of M1, <code>E:\projets\m1\mutations.ps1</code>): <strong>21 of 30</strong>
+detected. A first run collided with a second one on the same worktree and was discarded; the survivors of the first clean pass led to the
+follow-up cases of the convergence tests (separated quotients, a user division operator, an opaque node elsewhere in the operation, a deeper
+spine sub-sum, an effectful call, a composite term past the bound, a pinned common factor), which kill R3b, KMa, KMd and KMi.</p>
+<table>
+<thead>
+<tr>
+<th>Change</th>
+<th>Detected</th>
+<th>Not detected (reason)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R2 (4)</td>
+<td>R2a removal, R2c switch</td>
+<td>R2b any constant divisor (<code>DivideWithZeroOrOne</code> acts on ±1 only, declines 0); R2d derived simplifiers (their path never leaves <code>/ 1</code>: redundant guard)</td>
+</tr>
+<tr>
+<td>R3 (8)</td>
+<td>R3a, R3b numerator, R3f switch, R3g rebuild, R3h mergeability</td>
+<td>R3c type (the pattern <code>{ Value: 1.0 }</code> matches a boxed <code>double</code> only); R3d constant denominator (<code>1 / c</code> is folded before phase A); R3e provenance (a user operator is refused before phase A: defense in depth)</td>
+</tr>
+<tr>
+<td>KM (9)</td>
+<td>KMa user-code guard, KMb sub-sum guard, KMd size bound, KMg switch, KMh calls only, KMi deep sub-sum</td>
+<td>KMc inertness (a coefficient with an effect never reaches K: defense in depth); KMe common factors, KMf power switch (no case found where they change an admitted composite coefficient)</td>
+</tr>
+<tr>
+<td>L-19 (9)</td>
+<td>L19a–L19g, L19i</td>
+<td>L19h aggregation walked again (cost only: the aggregation finds nothing, the result is identical by construction)</td>
+</tr>
+</tbody>
+</table>
+<p>Prior campaigns for comparison: #740 38/39, #741 26/28, #742 33/35.</p>
+<p><strong>Code (phase O).</strong> <code>HasAdditiveNegation</code> is removed (its decision is <code>IsAdditiveNegation</code> in the walk); <code>CountAdditiveConstants</code> is still
+used by <code>AggregateFactoredCoefficient</code> for the coefficients K does not decide; <code>HasFewCoefficientTerms</code> is the K part of
+<code>ShapeFactoredCoefficient</code>, kept for its tests and audits. New: <code>ShapeFactoredCoefficient</code>, <code>CoefficientShape</code>, <code>ScanAdditiveSpine</code>,
+<code>IsAdditiveNegation</code>, <code>IsCompositeCoefficientTerm</code>, <code>HasSpineSumFactor</code>, <code>IsReciprocalFactor</code>, <code>ConsumeIterativeStructuralVisits</code>, the
+three switches (<code>ExpressionSimplifier.Convergence.cs</code>).</p>
+<p><strong>Not done (out of scope, unchanged).</strong> The common-factor search in composite coefficients and the 17 remaining cases (M2), L-17
+(gen#3666, M2), the factoring of reciprocals (phase B), merges of <code>c1 / d + c2 / d</code>, M3/M4, L-22, L-23, scfactneg, L-18, the 1,024-leaf
+bound, any new cache; no budget or limit raised, no historical numeric policy changed beyond the accepted diff#3627.</p>
 
 </article>
 

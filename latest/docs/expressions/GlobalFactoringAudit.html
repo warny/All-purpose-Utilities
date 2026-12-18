@@ -545,8 +545,9 @@ coefficient <code>u + v</code> is handed to K (<code>CanonicalizeFactoredCoeffic
 is not atomic</strong> (a call, a nested sum, a negation: <code>IsAtomicCoefficientTerm</code>), so the historical node is kept and the next call
 finishes it. K was restricted on purpose (diff#3627: canonicalizing a coefficient holding sums let the next factoring take it as a
 factor of the whole chain, §26.13) and bounded (16 atomic terms, p3grow). The result of the second call is always <strong>better</strong> (a merge or
-a factoring), never only another representation, except for <code>p3nomatch</code>, <code>gen#2566</code> and <code>p3calldag</code> where the second call only orders
-the coefficient (a canonical form, not an algebraic gain).</p>
+a factoring), never only another representation, except for 6 cases in three families, <code>p3nomatch</code> n = 3, 4, 6, 8, <code>p3calldag</code>
+n = 2 and <code>gen#2566</code>, where the second call only orders the coefficient (a canonical form, not an algebraic gain; the other sizes of
+<code>p3calldag</code> also merge). <em>Correction (mission M1): this paragraph and the summary below first counted the order-only cases as families.</em></p>
 <p><code>gen#3666</code> belongs here although it is a quotient: the sum <code>1 + (z + x * z)</code> is built by a rule as the numerator of the quotient, and no
 finishing is offered to a sum that is a numerator.</p>
 <p>The main example of the brief is the minimal case of this cause (§D.1).</p>
@@ -611,8 +612,8 @@ the domain of the factoring that was chosen for it.</p>
 <tr>
 <td>R1 coefficient of a binary factoring not finished</td>
 <td style="text-align: right;">25</td>
-<td>B (C for the three order-only families)</td>
-<td>yes (22), order only (3 families)</td>
+<td>B (C for the 6 order-only cases)</td>
+<td>yes (19 cases), order only (6 cases in 3 families)</td>
 </tr>
 <tr>
 <td>R2 <code>/ 1</code> left by a special-constant division</td>
@@ -2098,8 +2099,8 @@ own decisions.</p>
 <td>1</td>
 <td><strong>CONVERGENCE</strong></td>
 <td>CORRECTNESS / FACTORING-COMPLETENESS</td>
-<td>R2 (<code>/ 1</code> of special-constant divisions, one finishing), R3 (refuse negative integer exponents in the factorable admission), K rewritten as one bounded walk (absorbs L-19) admitting inert calls and small non-atomic inert terms with an order-and-merge finishing (prototypes K and KM, §N), common-factor search kept to atomic terms (diff#3627), quotient numerators offered to the same finishing (gen#3666)</td>
-<td>47 → 39 with KM (§N.3), L-12 partly, L-17, L-19, E family</td>
+<td>R2 (<code>/ 1</code> of special-constant divisions, one finishing), R3 (planned here as a refusal of negative integer exponents in the factorable admission; done by M1 as the recognition of the prepared reciprocal, the first option of its brief, <code>SimplifierFlatten.md</code> §42.2), K rewritten as one bounded walk (absorbs L-19) admitting inert calls and small non-atomic inert terms with an order-and-merge finishing (prototypes K and KM, §N), common-factor search kept to atomic terms (diff#3627), quotient numerators offered to the same finishing (gen#3666; deferred to M2 by M1, §42.5)</td>
+<td>measured: 47 → 39 with the prototype KM alone (§N.3); projected for the mission: 47 − 19 − 3 − 8 = 17 (a target, measured 17 by M1); L-12 partly, L-19, E family</td>
 <td>none</td>
 </tr>
 <tr>
@@ -2138,7 +2139,7 @@ rule), the p3calldag unlimited case; L-19 if mission 1 does not absorb it.</p>
 same call (the second call's result now in one call, §N), the common-factor search staying restricted to atomic terms. With small
 nested sums admitted (KM), one differential seed (diff#3627, <code>float</code>) moves from <code>same</code> to <code>extreme</code>: the result is the exact algebraic
 value and no longer overflows where the source does. Options: accept KM (39 multi-pass cases), keep calls only (K: 47 cases, E family
-fixed, no differential change), or keep today's K.</li>
+fixed, no differential change), or keep today's K. <em>Decided: KM (mission M1).</em></li>
 <li><strong>D-2 (mission 2).</strong> Make sums first-class factors of the global factoring, <strong>together with</strong> the directed composite-group recognition
 (prototype S shows that one without the other regresses). This changes the proof of §13.5 of <code>SimplifierFlatten.md</code>.</li>
 <li><strong>D-3.</strong> Numeric GCD of coefficients: none (today), over the holders of a symbolic candidate, or over the whole chain; domain: integer-valued
@@ -2263,7 +2264,8 @@ they belong to mission 2 (sum factors with composite-group recognition, so that 
 factoring rather than by K).</p>
 </li>
 <li><p><strong>Conclusion.</strong> Ordering and merging a small inert coefficient in the same call is safe for values and effects and removes 8 of the 25 R1 cases;
-it is the content of mission 1, subject to D-1 for the single xtreme difference.</p>
+it is the content of mission 1, subject to D-1 for the single extreme difference. <em>(Measured on the prototype; mission M1 took KM back with
+a sub-sum guard and reproduced these 8 cases and the single <code>extreme</code> seed, <code>SimplifierFlatten.md</code> §42.3.)</em></p>
 </li>
 </ul>
 <h3 id="n4-nan-policies">N.4 <code>NaN</code> policies</h3>
