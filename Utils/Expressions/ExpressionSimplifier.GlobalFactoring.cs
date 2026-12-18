@@ -1659,6 +1659,10 @@ public partial class ExpressionSimplifier
         try
         {
             Expression result = CanonicalizeAdditiveTerms(signedTerms, source.Type, recordMetadata: false, AdditiveFactoring.CommonFactors);
+
+            // Mission M2 (G, G6): the factoring may leave a sum factor whose terms are terms of the chain (a*x + a*y + x + y gives
+            // x + y + a*(x + y)); on a whole chain they are recognized as on a refused boundary result (FinishDispersedSumFactor).
+            if (!t_partialChainFactoring && IsOrdinaryAdditiveNode(result) && FinishDispersedSumFactor((BinaryExpression)result, statistics) is { } dispersed) result = dispersed;
             return NegateSubtractedSum(result, source.Type);
         }
         finally
@@ -1752,6 +1756,9 @@ public partial class ExpressionSimplifier
             // Mission B: no factoring of the whole chain or of a suffix; a binary rule of the next call may still factor a pair the
             // last canonicalization built.
             if (finished is null && !t_refusedBinaryFinishingDisabled) finished = FinishRefusedBinaryPair(chain, statistics);
+
+            // Mission M2 (E): no binary pair either; a sum factor whose terms are dispersed in the chain is recognized.
+            finished ??= FinishDispersedSumFactor(chain, statistics);
             if (finished is null) return result;
             result = negated ? BuildOrientedNegation(finished) : finished;
         }

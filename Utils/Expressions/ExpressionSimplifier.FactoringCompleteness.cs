@@ -157,6 +157,240 @@ public partial class ExpressionSimplifier
         return shape && ExpressionEffectAnalysis.IsInert(ExpressionEffectAnalysis.Analyze(expression));
     }
 
+    /// <summary>The number of terms of a refused boundary result <see cref="FinishDispersedSumFactor"/> searches; a longer one is left alone.</summary>
+    private const int DispersedChainTerms = 16;
+
+    /// <summary>The number of terms of a sum factor <see cref="FinishDispersedSumFactor"/> recognizes.</summary>
+    private const int DispersedSumTerms = 8;
+
+    /// <summary>
+    /// Recognizes, in the result of a refused chain, the terms of a sum factor dispersed in the chain (mission M2, phase E,
+    /// <c>docs/expressions/SimplifierFlatten.md</c> §43): a term <c>k * S</c>, <c>S</c> an inert sum, whose every term <c>s</c> is also a term
+    /// <c>r * s</c> of the chain, one exact ratio <c>r</c> for all, gives up those terms for <c>(k + r) * S</c>:
+    /// <c>x + (y + a*(x + y))</c> gives <c>(1 + a) * (x + y)</c>, <c>(x + y)*a - (x + y)</c> gives <c>(-1 + a) * (x + y)</c>, whatever the
+    /// grouping of the source (the binary rules only saw <c>(x + y) + a*(x + y)</c>).
+    /// </summary>
+    /// <param name="chain">The result of the levels of a refused chain, neither linear nor factorable as a whole.</param>
+    /// <param name="statistics">The opt-in counters of the thread, or <see langword="null"/>.</param>
+    /// <returns>The new result, or <see langword="null"/> when no sum factor is recognized.</returns>
+    /// <remarks>
+    /// <para>
+    /// <b>Directed, not admitted.</b> Nothing is admitted to the global factoring (<see cref="IsFactorableChain"/> is unchanged, the
+    /// regression of the prototype S of the audit #743): only the terms of the sum factor of a composite term are looked for, among the
+    /// finished terms of the result, at its boundary. Every term involved is a factorable term (<see cref="IsFactorableTerm"/>: inert
+    /// parameters, products, factorable calls and constants) or the composite term itself, a product of factorable factors and of one
+    /// ordinary <see cref="double"/> sum of factorable terms; the other terms of the chain are kept as they are.
+    /// </para>
+    /// <para>
+    /// <b>Greedy and deterministic (D6).</b> The composite terms are taken in the canonical order of the result, each consuming the terms
+    /// it recognizes, so two sum factors sharing a term (<c>x + y + z + a*(x + y) + b*(y + z)</c>) give the first one only: the result
+    /// depends on the canonical form of the chain, never on the grouping of the source.
+    /// </para>
+    /// <para>
+    /// <b>Exactness and the contract.</b> The ratio of each recognized term is its coefficient over the coefficient of its term of the sum,
+    /// checked exact (<c>r * cs == ct</c> bit for bit), finite and not zero; <c>r*x + r*y + k*(x + y)</c> is <c>(k + r)*(x + y)</c> by the
+    /// distributive identity, the one <see cref="AdditionOfEqualsElements"/> applies to <c>(x + y) + a*(x + y)</c>, within the reassociation
+    /// latitude of the symbolic contract (S3). The terms are inert, so no evaluation moves; the pinned terms keep their order
+    /// (<see cref="CanonicalizeAdditiveTerms"/>).
+    /// </para>
+    /// <para>
+    /// <b>Bounds.</b> At most <see cref="DispersedChainTerms"/> terms and sum factors of at most <see cref="DispersedSumTerms"/> terms: the
+    /// search costs one structural visit per term compared, at most their product, a constant per boundary. A simplification of the
+    /// comparer keeps the historical result, as the binary finishing does (<see cref="FinishRefusedBinaryPair"/>); switch
+    /// <see cref="CompositeGroupRecognitionDisabled"/>.
+    /// </para>
+    /// </remarks>
+    private Expression? FinishDispersedSumFactor(BinaryExpression chain, FlattenAdmissionStatistics? statistics)
+    {
+        if (t_compositeGroupRecognitionDisabled || _comparisonMemoDepth > 0 || !ReferenceEquals(chain.Type, typeof(double)) || ExpressionResourceBudget.UserCodeReachable) return null;
+        Type type = chain.Type;
+        var terms = new List<(Expression Term, bool IsNegative)>();
+        CollectAdditiveTermsIteratively(terms, chain, new Stack<(Expression Node, bool IsNegative)>());
+        if (terms.Count < 2 || terms.Count > DispersedChainTerms) return null;
+
+        // The decomposition of each factorable term: its signed coefficient and its factor part (null for a term that is not one).
+        var parts = new (double Coefficient, Expression? Factors)[terms.Count];
+        bool anyComposite = false;
+        for (int index = 0; index < terms.Count; index++)
+        {
+            ExpressionResourceBudget.ConsumeStructuralVisit();
+            (Expression term, bool isNegative) = terms[index];
+            parts[index] = IsFactorableTerm(term, type) && TryDecomposeSigned(term, isNegative, type, out double coefficient, out Expression? factors) ? (coefficient, factors) : (0, null);
+            anyComposite |= parts[index].Factors is null && term is BinaryExpression { NodeType: ExpressionType.Multiply };
+        }
+
+        if (!anyComposite) return null;
+        bool[] consumed = new bool[terms.Count];
+        List<(Expression Term, bool IsNegative)>? rebuilt = null;
+        for (int index = 0; index < terms.Count; index++)
+        {
+            if (consumed[index] || parts[index].Factors is not null) continue;
+            if (!TrySplitSumFactor(terms[index].Term, type, out Expression? sum, out List<Expression>? others)) continue;
+
+            var sumTerms = new List<(Expression Term, bool IsNegative)>();
+            CollectAdditiveTerms(sumTerms, sum, false);
+            if (sumTerms.Count < 2 || sumTerms.Count > DispersedSumTerms || !sumTerms.TrueForAll(term => IsFactorableTerm(term.Term, type))) continue;
+
+            // Each term of the sum is matched with an unconsumed factorable term of the chain of the same factor part, one ratio for all.
+            int[] matched = new int[sumTerms.Count];
+            double ratio = 0;
+            bool recognized = true;
+            for (int j = 0; j < sumTerms.Count && recognized; j++)
+            {
+                (Expression sumTerm, bool sumNegative) = sumTerms[j];
+                if (!TryDecomposeSigned(sumTerm, sumNegative, type, out double sumCoefficient, out Expression? sumFactors))
+                {
+                    recognized = false;
+                    break;
+                }
+
+                matched[j] = -1;
+                for (int candidate = 0; candidate < terms.Count; candidate++)
+                {
+                    ExpressionResourceBudget.ConsumeStructuralVisit();
+                    if (candidate == index || consumed[candidate] || parts[candidate].Factors is not { } candidateFactors || Array.IndexOf(matched, candidate, 0, j) >= 0) continue;
+                    if (!SameFactorPart(candidateFactors, sumFactors)) continue;
+                    double candidateRatio = parts[candidate].Coefficient / sumCoefficient;
+                    if (!double.IsFinite(candidateRatio) || candidateRatio == 0 || candidateRatio * sumCoefficient != parts[candidate].Coefficient) continue;
+                    if (j > 0 && BitConverter.DoubleToInt64Bits(candidateRatio) != BitConverter.DoubleToInt64Bits(ratio)) continue;
+                    ratio = candidateRatio;
+                    matched[j] = candidate;
+                    break;
+                }
+
+                recognized = matched[j] >= 0;
+            }
+
+            // (k + k' + ... + r) * S: the coefficient k of the sum (the other factors, with the sign of the composite term), those of the
+            // later composite terms of the same sum (2*(x + y) + b*(x + y), which the binary rule merged on the next call), plus the ratio.
+            var coefficientTerms = new List<(Expression Term, bool IsNegative)> { (CoefficientOf(others!), terms[index].IsNegative) };
+            List<int>? sameSum = null;
+            for (int other = index + 1; other < terms.Count; other++)
+            {
+                ExpressionResourceBudget.ConsumeStructuralVisit();
+                if (consumed[other] || parts[other].Factors is not null || !TrySplitSumFactor(terms[other].Term, type, out Expression? otherSum, out List<Expression>? otherFactors)) continue;
+                if (!ExpressionComparer.StructuralEqualsRaw(sum, otherSum)) continue;
+                coefficientTerms.Add((CoefficientOf(otherFactors), terms[other].IsNegative));
+                (sameSum ??= []).Add(other);
+            }
+
+            if (!recognized && sameSum is null) continue;
+            if (recognized) coefficientTerms.Add((Expression.Constant(ratio), false));
+            Expression coefficientSum = CanonicalizeAdditiveTerms(coefficientTerms, type, recordMetadata: false);
+            if (IsOrdinaryZeroConstant(coefficientSum)) continue;
+
+            consumed[index] = true;
+            if (recognized) foreach (int term in matched) consumed[term] = true;
+            if (sameSum is not null) foreach (int term in sameSum) consumed[term] = true;
+            (rebuilt ??= []).Add((BuildFactorProduct([coefficientSum, sum]), false));
+            if (statistics is not null) statistics.DispersedSumFactorings++;
+        }
+
+        if (rebuilt is null) return null;
+        for (int index = 0; index < terms.Count; index++)
+        {
+            if (!consumed[index]) rebuilt.Add(terms[index]);
+        }
+
+        return rebuilt.Count == 1 ? rebuilt[0].Term : CanonicalizeAdditiveTerms(rebuilt, type, recordMetadata: false);
+    }
+
+    /// <summary>
+    /// The signed numeric coefficient and the factor part of a factorable term (<see cref="FinishDispersedSumFactor"/>): <c>-3 * (x * y)</c>
+    /// gives <c>-3</c> and <c>x * y</c>, a constant <c>c</c> gives <c>c</c> and no factor part (<see langword="null"/>, a constant factor part).
+    /// </summary>
+    /// <param name="term">A factorable term.</param>
+    /// <param name="isNegative">Its sign in the chain.</param>
+    /// <param name="type">The type of the chain, <see cref="double"/>.</param>
+    /// <param name="coefficient">Receives the signed coefficient.</param>
+    /// <param name="factors">Receives the factor part: the product of the factors, a shared sentinel for a constant term.</param>
+    /// <returns><see langword="false"/> for a term with a non-finite coefficient or two constant factors.</returns>
+    private bool TryDecomposeSigned(Expression term, bool isNegative, Type type, out double coefficient, [NotNullWhen(true)] out Expression? factors)
+    {
+        coefficient = 0;
+        factors = null;
+        if (term is UnaryExpression { NodeType: ExpressionType.Negate } negation && IsOrdinaryUnaryNegate(negation))
+        {
+            term = negation.Operand;
+            isNegative = !isNegative;
+        }
+
+        var collected = new List<Expression>(4);
+        AdditiveTermFamily family = AdditiveTermAnalysis.Decompose(this, term, type, collected, out ConstantExpression? constant);
+        double value = constant?.Value is double number ? number : 1;
+        if (!double.IsFinite(value)) return false;
+        if (family == AdditiveTermFamily.Constant)
+        {
+            if (constant is null) return false;
+            factors = ConstantFactorPart;
+        }
+        else
+        {
+            foreach (Expression factor in collected)
+            {
+                if (factor is ConstantExpression) return false;
+            }
+
+            factors = collected.Count == 1 ? collected[0] : BuildFactorProduct(collected);
+        }
+
+        coefficient = isNegative ? -value : value;
+        return true;
+    }
+
+    /// <summary>The coefficient of a sum factor: the product of the other factors of its term, <c>1</c> when there is none.</summary>
+    /// <param name="others">The other factors, from <see cref="TrySplitSumFactor"/>.</param>
+    /// <returns>The coefficient.</returns>
+    private Expression CoefficientOf(List<Expression> others)
+        => others.Count == 0 ? Expression.Constant(1.0) : others.Count == 1 ? others[0] : BuildFactorProduct(others);
+
+    /// <summary>The factor part <see cref="TryDecomposeSigned"/> gives a constant term: compared by reference only.</summary>
+    private static readonly Expression ConstantFactorPart = Expression.Constant(1.0);
+
+    /// <summary>Whether two factor parts of <see cref="TryDecomposeSigned"/> are the same: the constant sentinel, or structurally equal products.</summary>
+    /// <param name="left">A factor part.</param>
+    /// <param name="right">Another one.</param>
+    /// <returns><see langword="true"/> when they are the same.</returns>
+    private static bool SameFactorPart(Expression left, Expression right)
+        => ReferenceEquals(left, ConstantFactorPart) || ReferenceEquals(right, ConstantFactorPart)
+            ? ReferenceEquals(left, right)
+            : ExpressionComparer.StructuralEqualsRaw(left, right);
+
+    /// <summary>
+    /// Splits a composite term of <see cref="FinishDispersedSumFactor"/>: an ordinary product of factorable factors and of exactly one
+    /// ordinary <see cref="double"/> sum, which is returned with the other factors.
+    /// </summary>
+    /// <param name="term">A term of the chain.</param>
+    /// <param name="type">The type of the chain.</param>
+    /// <param name="sum">Receives the sum factor.</param>
+    /// <param name="others">Receives the other factors, in their order.</param>
+    /// <returns><see langword="true"/> for such a product.</returns>
+    private bool TrySplitSumFactor(Expression term, Type type, [NotNullWhen(true)] out Expression? sum, [NotNullWhen(true)] out List<Expression>? others)
+    {
+        sum = null;
+        others = null;
+        if (term is not BinaryExpression { NodeType: ExpressionType.Multiply } product || !IsOrdinaryBinaryArithmetic(product)) return false;
+        var factors = new List<Expression>(4);
+        CollectMultiplicativeFactors(factors, product);
+        if (factors.Count > DispersedSumTerms) return false;
+        others = new List<Expression>(factors.Count);
+        int calls = 0;
+        foreach (Expression factor in factors)
+        {
+            if (IsOrdinaryAdditiveNode(factor) && ReferenceEquals(factor.Type, type))
+            {
+                if (sum is not null) return false;
+                sum = factor;
+                continue;
+            }
+
+            if (!IsFactorableFactor(factor, type, ref calls)) return false;
+            others.Add(factor);
+        }
+
+        return sum is not null;
+    }
+
     /// <summary>
     /// Whether <paramref name="term"/> is a numeric constant times an ordinary sum, in either order (<c>2 * (x1 + x2)</c>): the term the
     /// analysis of the global factoring keeps opaque (<see cref="AdditiveTermAnalysis.Decompose"/>: its factor part is a lone sum), whose

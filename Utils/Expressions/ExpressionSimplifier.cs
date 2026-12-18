@@ -2588,7 +2588,12 @@ namespace Utils.Mathematics.Expressions
                 return BuildNegation(CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, added && factoring != AdditiveFactoring.MergedFactors ? AdditiveFactoring.Monomials : factoring));
             }
 
-            return CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, factoring);
+            Expression canonical = CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, factoring);
+
+            // Mission M2 (E): a coefficient holding a composite term may hold the dispersed terms of its sum factor too ((a + b) + z +
+            // y * (a + b) gives z + (1 + y) * (a + b)), which the next call recognized on the factored product's coefficient chain.
+            if (shape.HasCompositeTerms && IsOrdinaryAdditiveNode(canonical) && FinishDispersedSumFactor((BinaryExpression)canonical, t_admissionStatistics) is { } dispersed) return dispersed;
+            return canonical;
         }
 
         /// <summary>

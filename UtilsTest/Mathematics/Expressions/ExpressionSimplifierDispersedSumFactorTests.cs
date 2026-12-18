@@ -1,0 +1,205 @@
+using System;
+using System.Collections.Generic;
+using System.Linq.Expressions;
+using System.Reflection;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Utils.Expressions;
+using Utils.Mathematics.Expressions;
+
+namespace UtilsTest.Mathematics.Expressions;
+
+/// <summary>
+/// Mission M2 — FACTORING-COMPLETENESS, phases E and G (<c>docs/expressions/SimplifierFlatten.md</c> §43): a composite term <c>k * S</c>
+/// whose sum <c>S</c> has its terms dispersed in the chain, one exact ratio for all, gathers them: <c>x + (y + a*(x + y))</c> gives
+/// <c>(1 + a) * (x + y)</c> whatever the grouping (O4), <c>(x + y)*a - (x + y)</c> gives <c>(-1 + a) * (x + y)</c> (O5), and the result
+/// of the global factoring of <c>a*x + a*y + x + y</c> is finished alike (G6). The composite terms of one sum merge their coefficients.
+/// Every result is a fixed point and evaluates like its source; the switch, the observable calls and the inexact ratios keep the
+/// historical result.
+/// </summary>
+[TestClass]
+[TestCategory("S5-Audit")]
+public class ExpressionSimplifierDispersedSumFactorTests
+{
+    private static readonly ParameterExpression X = Expression.Parameter(typeof(double), "x");
+    private static readonly ParameterExpression Y = Expression.Parameter(typeof(double), "y");
+    private static readonly ParameterExpression Z = Expression.Parameter(typeof(double), "z");
+    private static readonly ParameterExpression A = Expression.Parameter(typeof(double), "a");
+    private static readonly ParameterExpression B = Expression.Parameter(typeof(double), "b");
+    private static readonly ParameterExpression[] Variables = [X, Y, Z, A, B];
+    private static readonly MethodInfo Sin = typeof(Math).GetMethod(nameof(Math.Sin), [typeof(double)])!;
+
+    /// <summary>The number of calls of <see cref="Observed"/> since the last reset.</summary>
+    [ThreadStatic]
+    private static int t_observedCalls;
+
+    /// <summary>A user method whose calls are observable: never factorable, never merged.</summary>
+    /// <param name="value">The argument.</param>
+    /// <returns>The argument.</returns>
+    public static double Observed(double value)
+    {
+        t_observedCalls++;
+        return value;
+    }
+
+    /// <summary>A constant of <see cref="double"/>.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The constant.</returns>
+    private static ConstantExpression K(double value) => Expression.Constant(value);
+
+    /// <summary>A sum.</summary>
+    /// <param name="left">The left operand.</param>
+    /// <param name="right">The right operand.</param>
+    /// <returns>The sum.</returns>
+    private static Expression Add(Expression left, Expression right) => Expression.Add(left, right);
+
+    /// <summary>A difference.</summary>
+    /// <param name="left">The left operand.</param>
+    /// <param name="right">The right operand.</param>
+    /// <returns>The difference.</returns>
+    private static Expression Sub(Expression left, Expression right) => Expression.Subtract(left, right);
+
+    /// <summary>A product.</summary>
+    /// <param name="left">The left operand.</param>
+    /// <param name="right">The right operand.</param>
+    /// <returns>The product.</returns>
+    private static Expression M(Expression left, Expression right) => Expression.Multiply(left, right);
+
+    /// <summary>Simplifies with a new built-in simplifier.</summary>
+    /// <param name="expression">The expression.</param>
+    /// <returns>The simplified expression.</returns>
+    private static Expression S(Expression expression) => new ExpressionSimplifier().Simplify(expression);
+
+    /// <summary>Formats with the engine's safe formatter.</summary>
+    /// <param name="expression">The expression.</param>
+    /// <returns>The text.</returns>
+    private static string Text(Expression expression) => ExpressionTraceFormatter.Format(expression);
+
+    /// <summary>Simplifies with the recognition switched off.</summary>
+    /// <param name="source">The source.</param>
+    /// <returns>The historical result.</returns>
+    private static Expression Historical(Expression source)
+    {
+        ExpressionSimplifier.CompositeGroupRecognitionDisabled = true;
+        try
+        {
+            return S(source);
+        }
+        finally
+        {
+            ExpressionSimplifier.CompositeGroupRecognitionDisabled = false;
+        }
+    }
+
+    /// <summary>
+    /// Asserts that one call gives <paramref name="expected"/>, a structural fixed point, which evaluates like the source within a relative
+    /// 1e-12 (the distributive identity is within the reassociation latitude of the symbolic contract).
+    /// </summary>
+    /// <param name="source">The source over <see cref="Variables"/>.</param>
+    /// <param name="expected">The expected text.</param>
+    private static void AssertOneCall(Expression source, string expected)
+    {
+        Expression once = S(source);
+        Assert.AreEqual(expected, Text(once), Text(source));
+        Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(once, S(once)), $"Not a fixed point: {Text(once)}");
+        AssertSameValues(source, once);
+    }
+
+    /// <summary>Asserts that <paramref name="once"/> evaluates like <paramref name="source"/> on a few samples.</summary>
+    /// <param name="source">The source over <see cref="Variables"/>.</param>
+    /// <param name="once">Its simplified form.</param>
+    private static void AssertSameValues(Expression source, Expression once)
+    {
+        Delegate left = Expression.Lambda(source, Variables).Compile();
+        Delegate right = Expression.Lambda(once, Variables).Compile();
+        foreach (object[] sample in new[] { new object[] { 0.3, 2.0, -1.5, 0.75, 4.0 }, new object[] { -1.2, 0.5, 3.0, -2.0, 0.125 }, new object[] { 2.9, -4.0, 0.25, 1.5, -3.0 } })
+        {
+            double expectedValue = (double)left.DynamicInvoke(sample)!, actual = (double)right.DynamicInvoke(sample)!;
+            Assert.IsTrue(Math.Abs(expectedValue - actual) <= 1e-12 * Math.Max(1, Math.Abs(expectedValue)), $"{Text(source)}: {expectedValue} vs {actual}");
+        }
+    }
+
+    /// <summary>
+    /// O4: every grouping of <c>x</c>, <c>y</c> and <c>a*(x + y)</c> gives <c>(1 + a) * (x + y)</c> in one call, the levels having seen
+    /// only <c>x + (y + a*(x + y))</c> or <c>(x + a*(x + y)) + y</c>.
+    /// </summary>
+    [TestMethod]
+    public void EveryGrouping_GathersTheSumFactor()
+    {
+        Expression composite = M(A, Add(X, Y));
+        var sources = new List<Expression>
+        {
+            Add(X, Add(Y, composite)), Add(Add(X, Y), composite), Add(Add(X, composite), Y), Add(X, Add(composite, Y)),
+            Add(composite, Add(Y, X)), Add(Add(composite, X), Y), Add(Y, Add(X, composite)),
+        };
+        foreach (Expression source in sources) AssertOneCall(source, "(1 + a) * (x + y)");
+
+        // Another term alongside stays outside the sum factor.
+        AssertOneCall(Add(X, Add(Y, Add(composite, B))), "b + ((1 + a) * (x + y))");
+
+        // A common ratio other than 1, and a constant term of the sum.
+        AssertOneCall(Add(M(K(3), X), Add(M(K(3), Y), composite)), "(3 + a) * (x + y)");
+        AssertOneCall(Add(X, Add(K(1), M(A, Add(X, K(1))))), "(1 + a) * (1 + x)");
+
+        // A factorable call among the terms of the sum.
+        Expression sin = Expression.Call(Sin, Z);
+        AssertOneCall(Add(X, Add(sin, M(A, Add(X, sin)))), "(1 + a) * (x + Math.Sin(z))");
+    }
+
+    /// <summary>O5: a subtracted sum factor gives the negative ratio, whatever the side of the sum in the product.</summary>
+    [TestMethod]
+    public void SubtractedTerms_GiveTheNegativeRatio()
+    {
+        AssertOneCall(Sub(M(Add(X, Y), A), Add(X, Y)), "(-1 + a) * (x + y)");
+        AssertOneCall(Sub(Sub(M(A, Add(X, Y)), X), Y), "(-1 + a) * (x + y)");
+        AssertOneCall(Add(Sub(K(0), X), Add(Sub(K(0), Y), M(Z, Add(X, Y)))), "(-1 + z) * (x + y)");
+    }
+
+    /// <summary>
+    /// G6: the global factoring of <c>a*x + a*y + x + y</c> extracts <c>a</c> from two terms; the sum factor left with the other two is
+    /// gathered in the same call. The composite terms of one sum merge their coefficients (<c>b*x + b*y + 2*x + 2*y</c>).
+    /// </summary>
+    [TestMethod]
+    public void GlobalFactoring_IsFinished()
+    {
+        AssertOneCall(Add(Add(Add(M(A, X), M(A, Y)), X), Y), "(1 + a) * (x + y)");
+        AssertOneCall(Add(Add(Add(X, Y), M(A, X)), M(A, Y)), "(1 + a) * (x + y)");
+        AssertOneCall(Add(Add(Add(Add(M(A, X), M(A, Y)), X), Y), Z), "z + ((1 + a) * (x + y))");
+        AssertOneCall(Add(Add(Add(M(B, X), M(B, Y)), M(K(2), X)), M(K(2), Y)), "(2 + b) * (x + y)");
+
+        // Two sum factors sharing a term: the first one in the canonical order takes it (greedy, deterministic).
+        Expression shared = Add(Add(Add(Add(X, Y), Z), M(A, Add(X, Y))), M(B, Add(Y, Z)));
+        AssertOneCall(shared, "z + ((b * (y + z)) + ((1 + a) * (x + y)))");
+    }
+
+    /// <summary>The switch restores the historical results, every one a fixed point already.</summary>
+    [TestMethod]
+    public void Switch_RestoresTheHistoricalResult()
+    {
+        Assert.AreEqual("x + (y + (a * (x + y)))", Text(Historical(Add(X, Add(Y, M(A, Add(X, Y)))))));
+        Assert.AreEqual("(0 - x) + ((0 - y) + (a * (x + y)))", Text(Historical(Sub(M(Add(X, Y), A), Add(X, Y)))));
+        Assert.AreEqual("x + (y + (a * (x + y)))", Text(Historical(Add(Add(Add(M(A, X), M(A, Y)), X), Y))));
+    }
+
+    /// <summary>
+    /// A sum holding an observable call is never gathered (its evaluations are kept, the method is not called by the simplification); terms
+    /// whose ratios differ, or a sum term missing from the chain, keep the historical result.
+    /// </summary>
+    [TestMethod]
+    public void OutsideTheDomain_NothingChanges()
+    {
+        Expression observed = Expression.Call(typeof(ExpressionSimplifierDispersedSumFactorTests).GetMethod(nameof(Observed))!, Y);
+        foreach (Expression source in new[]
+        {
+            Add(X, Add(observed, M(A, Add(X, observed)))),
+            Add(M(X, Add(observed, K(1))), M(Z, Add(observed, K(1)))),
+            Add(M(K(2), X), Add(M(K(3), Y), M(A, Add(X, Y)))),
+            Add(X, Add(Z, M(A, Add(X, Y)))),
+        })
+        {
+            t_observedCalls = 0;
+            Expression once = S(source);
+            Assert.AreEqual(0, t_observedCalls, "the simplification called user code: " + Text(source));
+            Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(Historical(source), once), $"{Text(source)}: {Text(once)} against {Text(Historical(source))}");
+        }
+    }
+}

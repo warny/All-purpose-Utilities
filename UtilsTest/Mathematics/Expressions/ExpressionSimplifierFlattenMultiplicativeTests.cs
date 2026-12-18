@@ -333,9 +333,25 @@ public class ExpressionSimplifierFlattenMultiplicativeTests
             foreach ((ParameterExpression first, ParameterExpression second) in new[] { (X, Y), (Y, X) })
             {
                 Expression source = Add(Sub(K(0), first), Add(Sub(K(0), second), last));
+
+                // Mission M2 (E): the product of the sum x + y gathers the two subtracted parameters, its dispersed terms; the historical
+                // assertion holds with the recognition switched off.
+                ExpressionSimplifier.CompositeGroupRecognitionDisabled = true;
+                try
+                {
+                    Expression historical = S(source);
+                    Assert.IsTrue(StrictlyEqual(historical, S(historical)), "not a fixed point: " + Text(historical));
+                    Assert.IsTrue(Text(historical).IndexOf("(0 - " + first.Name + ")", StringComparison.Ordinal) < Text(historical).IndexOf("(0 - " + second.Name + ")", StringComparison.Ordinal), "source order lost: " + Text(historical));
+                }
+                finally
+                {
+                    ExpressionSimplifier.CompositeGroupRecognitionDisabled = false;
+                }
+
                 Expression once = S(source);
                 Assert.IsTrue(StrictlyEqual(once, S(once)), "not a fixed point: " + Text(once));
-                Assert.IsTrue(Text(once).IndexOf("(0 - " + first.Name + ")", StringComparison.Ordinal) < Text(once).IndexOf("(0 - " + second.Name + ")", StringComparison.Ordinal), "source order lost: " + Text(once));
+                if (last is BinaryExpression { NodeType: ExpressionType.Multiply }) Assert.AreEqual("(-1 + z) * (x + y)", Text(once));
+                else Assert.IsTrue(Text(once).IndexOf("(0 - " + first.Name + ")", StringComparison.Ordinal) < Text(once).IndexOf("(0 - " + second.Name + ")", StringComparison.Ordinal), "source order lost: " + Text(once));
                 AssertSameValues(source, once);
             }
         }
