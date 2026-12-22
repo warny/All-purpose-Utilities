@@ -342,4 +342,72 @@ public class ExpressionSimplifierDispersedSumFactorTests
         Assert.IsTrue(Collect(3));
         Assert.IsFalse(Collect(70), "seventy negations were walked");
     }
+
+    /// <summary>
+    /// Review R4, the limits of the reduction of the KM sub-sum guard: a factored coefficient holding two composite terms whose sum factors
+    /// are sub-sums of it keeps the refusal (only one term is handed to E), and the comparer's simplifications keep the historical guard,
+    /// so the public comparer answers as with the recognition switched off.
+    /// </summary>
+    [TestMethod]
+    public void SpineSubSumReduction_StaysWithinOneTermOutsideTheComparer()
+    {
+        Expression ab = Add(A, B);
+        Expression nine = Enumerable.Range(1, 9).Select(i => (Expression)Expression.Parameter(typeof(double), "a" + i)).Aggregate(Add);
+        Expression two = Add(M(K(2), ab), Add(M(K(2), nine), Add(M(K(2), M(Y, ab)), M(K(2), M(Z, nine)))));
+        long Admitted(bool recognition)
+        {
+            var statistics = new FlattenAdmissionStatistics();
+            ExpressionSimplifier.AdmissionStatistics = statistics;
+            ExpressionSimplifier.CompositeGroupRecognitionDisabled = !recognition;
+            try
+            {
+                S(two);
+            }
+            finally
+            {
+                ExpressionSimplifier.CompositeGroupRecognitionDisabled = false;
+                ExpressionSimplifier.AdmissionStatistics = null;
+            }
+
+            return statistics.CoefficientAdmitted;
+        }
+
+        Assert.AreEqual(Admitted(recognition: false), Admitted(recognition: true), "a second refusing term was handed over");
+
+        Expression one = Add(M(K(2), ab), Add(M(K(2), Z), M(K(2), M(Y, ab))));
+        Expression gathered = S(one);
+        bool historical;
+        ExpressionSimplifier.CompositeGroupRecognitionDisabled = true;
+        try
+        {
+            historical = ExpressionComparer.Default.Equals(one, gathered);
+        }
+        finally
+        {
+            ExpressionSimplifier.CompositeGroupRecognitionDisabled = false;
+        }
+
+        Assert.AreEqual(historical, ExpressionComparer.Default.Equals(one, gathered));
+
+        // The coefficients the comparer's simplifications admit are those of the historical guard.
+        long ComparerAdmitted(bool recognition)
+        {
+            var statistics = new FlattenAdmissionStatistics();
+            ExpressionSimplifier.AdmissionStatistics = statistics;
+            ExpressionSimplifier.CompositeGroupRecognitionDisabled = !recognition;
+            try
+            {
+                _ = ExpressionComparer.Default.Equals(one, M(K(2), Z));
+            }
+            finally
+            {
+                ExpressionSimplifier.CompositeGroupRecognitionDisabled = false;
+                ExpressionSimplifier.AdmissionStatistics = null;
+            }
+
+            return statistics.CoefficientAdmitted;
+        }
+
+        Assert.AreEqual(ComparerAdmitted(recognition: false), ComparerAdmitted(recognition: true), "the comparer admitted a spine sub-sum");
+    }
 }
