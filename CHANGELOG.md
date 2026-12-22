@@ -8,10 +8,14 @@ All notable changes to this project will be documented in this file.
 - H: the coefficient of a binary factoring has its common factors searched in the call that builds it: `(2 + 2*(y*(x1 + x2))) + 2*y`
   gives `2 * (1 + (y * (1 + (x1 + x2))))` and `2*(b + y1) + 2*(c + y1) + 2*(b + y2) + 2*(c + y2)` gives `4 * (b + (y1 + (c + y2)))` in one
   call (two before); gen#3666 (L-17) converges in one call. Never while user code is reachable, never for a coefficient holding a constant
-  call, never past 32 nodes of an undecided coefficient. A few fixed points are larger than before (`m2coef`, `p3grow`: a `c * (sum)` built
-  by an inner completion is not distributed again).
+  call, never past 32 nodes of an undecided coefficient (the constant calls are now detected on the coefficients holding a subtraction
+  too: `z*(cos(0.5) - x) + z*(y*cos(0.5))` keeps its historical result). A completion that would make a coefficient a numeric multiple of
+  one sum is kept for the root of the chain, so the enclosing levels still share its coefficient: `m2coef` n = 8 gives 23 nodes in one call
+  (43 before M2). Three fixed points stay larger than before (`p3grow` n = 3, 4, 8: a factored group `2 * (1 + (x1 + x2))` is not
+  redistributed).
 - D: the greatest common divisor of the integer-valued `double` coefficients (at most 2^53) of a whole factorable chain is factored out:
-  `6*a*x + 9*a*y + b` gives `b + (3 * (a * ((2 * x) + (3 * y))))`, `6*x*z + 9*y*z` gives `3 * (z * ((2 * x) + (3 * y)))`. Linear chains
+  `6*a*x + 9*a*y + b` gives `b + (3 * (a * ((2 * x) + (3 * y))))`, `6*x*z + 9*y*z` gives `3 * (z * ((2 * x) + (3 * y)))`; the constant
+  terms of a residue sum take part (`6*a*x + 9*a + b` gives `b + (3 * (a * (3 + (2 * x))))`, `-2*x + 2*x*y` gives `2 * (x * (-1 + y))`). Linear chains
   (`6*x + 9*y`), the parts of a refused chain and the other types keep their results.
 - B: an integer power (2 to 2^53) of an inert runtime call is a multiplicity of that call: `Sin(x)**2 + Sin(x)` gives `(1 + Sin(x)) * Sin(x)`.
   A chain holding both a sine and a cosine square stays level by level (`Sin(x)**2 + Cos(x)**2`); powers of sums are not admitted.

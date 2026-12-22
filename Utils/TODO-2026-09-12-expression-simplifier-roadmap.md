@@ -5811,6 +5811,9 @@ dispersed in a finished chain or a K coefficient is recognized (every grouping o
 `a*x + a*y + x + y`), the KM sub-sum guard reduced to the sums E cannot gather. Stability 18 → 11 not stable after one call on the corpus with
 the M2 families (0 new, 0 cycle, five policies), all behind the 32-node bound of the P3 extraction and the H completion, kept (R1: lifting
 it makes `p3nested` superlinear). The guard of D runs only once an operation has offered a divisor (`scfactneg` back to `master`).
-Open: L-14 residual, L-16c, powers of composite bases, the six larger results of `m2coef` and `p3grow` (a `c * (sum)` built by an inner
-completion, M3). Switches `CoefficientCommonFactorsDisabled`, `CoefficientGcdDisabled`, `AtomicBaseMultiplicityDisabled`,
+Second review (R7–R11, §43.8): constant terms of a residue sum in the divisor (R7), KM reduction checked through K (R8), completions
+making a coefficient a numeric multiple of a sum kept for the root of the chain (R9: `m2coef` smaller than `master`, `p3grow` n = 8 back to
+two calls), constant-call guard of H on the unshaped coefficients (R10), cost of E documented (R11). Open: L-14 residual and L-16c (mission
+M2b, multiplicative completeness), powers of composite bases, the three larger results of `p3grow` n = 3, 4, 8 (a factored group not
+redistributed, M3), the divisor on linear chains (a contract change). Switches `CoefficientCommonFactorsDisabled`, `CoefficientGcdDisabled`, `AtomicBaseMultiplicityDisabled`,
 `CompositeGroupRecognitionDisabled`, `FactoringCompletenessDisabled` restore `master`.

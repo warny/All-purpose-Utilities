@@ -9880,8 +9880,13 @@ global factoring was tried in the review and leaves `x + (y + a*(x + y))` unchan
 
 **R2 — E** is above (what E reuses). The splits of the composite terms were recomputed for each comparison (at most 16 × 16): computed once.
 
-**R3 — cost.** Per invocation of E: at most 16 chain terms (collection at most 64 nodes, charged), sums of at most 8 terms, a matching of at
-most 16 × 8 charged comparisons, one canonicalization of at most 16 coefficient terms. Invocations: one per refused-chain boundary, one per
+**R3 — cost (corrected by review R11 of #745).** Per invocation of E: at most 16 chain terms (collection at most 64 nodes, charged), and
+for each composite term (at most 16): the collection of its sum (at most 8 terms), then, for each term of that sum, a search over every
+chain term (at most 16) for the same term with one exact ratio, so at most 8 × 16 = 128 ratio tests **per sum factor** and
+16 × 8 × 16 = 2,048 per invocation; then, for each composite term, a structural comparison of its sum with the sums of the later composite
+terms (at most 16 × 15 / 2 = 120 comparisons of sums of at most 8 small terms); one canonicalization of at most 16 coefficient terms per
+rebuilt group, and one of the rebuilt chain. Every term compared is small (`IsSmallTerm`) and every visit is charged, so the worst case is
+a constant per invocation, which the earlier text (16 × 8) gave per sum factor only. No optimisation is made (review R11). Invocations: one per refused-chain boundary, one per
 whole factorable chain, one per K coefficient (that is, per binary factoring that builds a coefficient, so up to once per level of a
 level-by-level treatment), none in a comparer simplification: the total is linear in those events, not a constant of the whole
 simplification. The pair merge of H costs at most 16 terms per coefficient and per residue sum of K's factoring.
@@ -9923,6 +9928,9 @@ simplification. The pair merge of H costs at most 16 terms per coefficient and p
 | L-16c | `(a * b) ** x * Sin(z) * (a * b)` | `a * (b * (((a * b) ** x) * Sin(z)))` | **unchanged, open**: the multiplicative counterpart of E (a group of atoms of a `MultiplicativeNormalForm` equal to a composite base) was not built |
 
 ### 43.6 Results
+
+The figures of this section are those of the head of the first review (`fbaa7fcd`); the second review (§43.8) changes the stability of
+`p3grow` n = 8 (back to two calls) and the `m2coef` results (now smaller than `master`).
 
 **Stability** (`m2-final5`, the final head, against `m2-master4`, `master` `f3ec4f73` with the corpus of the M2 families, 71,200 cases;
 identical under the five NaN policies, free and bound): 18 → 11 not stable after one call, 0 new, 0 cycle. Fixed in one call: `p3call` n = 4,
@@ -9981,3 +9989,61 @@ detected 29; the 22 survivors were each studied:
 6. **`p3wide`** n = 8 stays multi-pass: same mechanism as point 1.
 7. **L-14 residual and L-16c** stay open (R5): the multiplicative recognition of composite bases is M2's E for products, not built; a quotient
    base needs negative exponents.
+
+Owner arbitration (review of #745): the 32-node bound kept; the 11 multi-pass cases and `p3wide` accepted provisionally; `p3grow` n = 8
+(2 → 3 calls) corrected before merge; the larger results treated at the source, in H; the divisor on linear chains left to a separate
+contract change; the constant-call guard kept and verified; L-14 and L-16c left to a mission M2b (multiplicative completeness). §43.8.
+
+### 43.8 Second review of #745 (R7–R11)
+
+**R7 — constant terms in the divisor.** `FindBestCandidate` offered the divisor only for two distinct non-constant magnitudes, so the
+residue `6*x + 9` of `6*a*x + 9*a + b` gave none. Inside the residue sums of `FactorCommonFactors` only (`t_residueFactoringDepth`), a
+`double` constant now takes part as a magnitude: `6*a*x + 9*a + b` gives `b + (3 * (a * (3 + (2 * x))))`, `4*a*x - 6*a + b` gives
+`b + (2 * (a * (-3 + (2 * x))))`. The domain is that of §43.2 (a constant 7 or 9.5 offers nothing), and a whole chain `6*x + 9` keeps the
+contract of the linear chains (`9 + (6 * x)`). Two historical forms change, each kept under `CoefficientGcdDisabled` in its test:
+`-2*x + 2*x*y` gives `2 * (x * (-1 + y))` (was `x * (-2 + (2 * y))`), and `2*x**2 - 2*x` the same form as `2*x**2 + -2*x` already had. The
+guard of the partial chains (`t_commonDivisorOffers`, §43.2) is untouched: `scfactneg` keeps the counters of `master`.
+
+**R8 — the KM guard reduction.** Eight coefficients reaching K with a sub-sum the monomial merge or the pair of coefficients alters
+(`z*(a + b + a) + z*(y*(a + b))`, `z*(a + b) + z*(a + y*(a + b))`, …) give, in one call, a fixed point no larger than the fixed point the
+guard kept (recognition off, five calls), and the source's values (`SpineSubSumReduction_LosesNoFactoringOfTheGuard`). The reason: when
+the merge destroys the sum, E recognizes nothing and K gives the flattened coefficient, which is what the guarded engine's next call gave;
+the guard only kept a factor for a sum E does not take over (nine terms), which `RecognizesDispersedSum` still refuses. An unconditional
+lift of the guard passes the new test and is killed by `SpineSubSum_IsAdmittedWhenERecognizesIt`.
+
+**R9 — H factored intermediate results too early.** A completion (or the pair merge) turned a whole coefficient into a numeric multiple of
+one sum, `2 * (2*c + 2*y2 + 2*(b + y1))`, whose constant then folded into the product's (`4 * (…)`): the enclosing level shared no equal
+coefficient with it any more (`2 * (b + y3)`), and `m2coef` grew to 81 nodes at n = 8. Such a completion is withdrawn on the levels (the
+historical coefficient kept, `CoefficientCompletionsWithdrawn`) and given back at the root of the refused chain
+(`FinishWithdrawnCompletion`, called by `FinishRefusedChain`), whose sum receives the boundary factoring of a refused chain and E
+(`CoefficientCompletionsRestored`). The slot (`t_withdrawnCompletion`) is saved, reset and restored by the comparison-memo scope of every
+detached operation. The inner sum of a pair merge is factored as the next call factored it (`AdditiveFactoring.CommonFactors`), unless it
+already holds a term `c * (sum)` (`2*x1 + 2*x2` in it gave `2*(x1 + x2)` one call later: `p3grow` n = 8 in three calls). No new factoring
+mechanism, no budget changed. The `SharesAMonomialWithTheRest` variant (no pair merge when the merged term shares a monomial with its
+siblings) was tried and dropped: `p3grow` n = 4, 6, 8 became multi-pass.
+
+**R10 — the constant-call guard of H.** The guard read the shape of K, which classifies the calls of an added coefficient only; a
+coefficient holding a subtraction (NotAdded), a difference of products or two single terms left the shape at its default, and H factored
+a constant call (`z*(cos(0.5) - x) + z*(y*cos(0.5))` gave `z * ((0 - x) + ((1 + y) * cos(0.5)))` in one call). `HasFewExtractionNodes`
+now tells whether the pair holds a call of constant arguments, in the same bounded walk at no extra visit, and such a pair keeps the
+historical monomials (two calls, as on `master`). Tested on the four unshaped paths (`Engine_ConstantCallGuardHoldsOnTheUnshapedCoefficients`),
+with the same paths over `Sin(p1)` still completed; the differential oracle is not modified.
+
+**R11** — the cost of E is corrected in §43.5 (R3).
+
+**Results (`m2-final6`, head `4801a4d6`, against `m2-master4`).**
+- Stability: the same 11 cases not stable after one call as `m2-final5` (18 on `master`), 0 new, 0 cycle.
+- Calls: `p3grow` n = 8 **3 → 2**, as on `master`. Converge corpus: fixed@1 68,610 (`master` 68,603), fixed@2 10 (15), fixed@3 1 (2),
+  fixed@4 0 (1), error@1 2 (2).
+- s5 and signs: the anomaly files are byte for byte those of `master` and of `m2-final5` under the five NaN policies.
+- Results that differ from `master` (71,200 cases): 71,177 identical, 13 smaller, 7 of equal size, **3 larger** (6 before):
+  `m2coef` n = 4, 6, 8 are now smaller than `master` (15, 19 and 23 nodes against 27, 35 and 43); `p3grow` n = 3, 4, 8 stay larger
+  (23 → 25, 29 → 31, 53 → 63): their coefficient holds `2 * (1 + (x1 + x2))` beside `x1` and `1`, which `master` distributes into
+  `3 + 3*x1 + 2*x2`; reaching that form means redistributing a factored group, which the review excludes (no systematic
+  redistribution), so it stays with M3 (canonical forms).
+- Performance (`measure`, the 108 points of §43.6 rerun on both engines, one process per point): 85 points finished, 72 with identical
+  visits and results; the bytes per operation of those are as in §43.6 (`m2gcd` +12 to +18 %, at most +13 % at n = 8 elsewhere). The
+  review changes two points: `m2coef` n = 8 goes from +114 % visits and +47 % bytes to **+14 % visits and −5 % bytes** (1,058 visits
+  instead of 1,988, 23 nodes instead of 81); `p3grow` n = 8 goes from +21 % to **+27.5 % visits** (3,431 instead of 3,266) and from +11 % to
+  +17 % bytes, the cost of the factoring of the restored sum and of the inner sums of the pair merge, for the call it saves. `scfactneg`
+  keeps the counters of `master`; `m2atom` stays linear (766 visits at n = 256, where `master` crosses the structural budget).
