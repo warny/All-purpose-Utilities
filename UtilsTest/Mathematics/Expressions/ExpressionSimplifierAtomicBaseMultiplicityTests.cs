@@ -149,4 +149,45 @@ public class ExpressionSimplifierAtomicBaseMultiplicityTests
         Expression exact = S(Expression.Add(Pow(sin, 9007199254740992.0), sin));
         Assert.AreEqual("(1 + (Math.Sin(x) ** 9007199254740991)) * Math.Sin(x)", Text(exact));
     }
+
+    /// <summary>
+    /// An extension node the engine never reads: the operation holding it can reach user code (category <c>OpaqueNode</c>), so every
+    /// mechanism guarded by <c>UserCodeReachable</c> stays off in it.
+    /// </summary>
+    private sealed class OpaqueNode : Expression
+    {
+        /// <inheritdoc />
+        public override ExpressionType NodeType => ExpressionType.Extension;
+
+        /// <inheritdoc />
+        public override Type Type => typeof(double);
+
+        /// <inheritdoc />
+        public override bool CanReduce => false;
+    }
+
+    /// <summary>Calls the private <c>IsAtomicBase</c> of the engine.</summary>
+    /// <param name="expression">A factor.</param>
+    /// <returns>Whether it is an atomic base.</returns>
+    private static bool IsAtomicBase(Expression expression)
+        => (bool)typeof(ExpressionSimplifier).GetMethod("IsAtomicBase", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [expression])!;
+
+    /// <summary>
+    /// The gates of an atomic base: never while user code is reachable in the operation (an extension node beside the powers keeps the
+    /// historical result), only an inert call of a runtime method or an inert sum. Each gate is checked on its own: the call of a user
+    /// method and a call whose argument assigns are not bases, though the operation guard already refuses the first.
+    /// </summary>
+    [TestMethod]
+    public void Gates_RefuseUserCodeEffectsAndForeignMethods()
+    {
+        Expression sin = Expression.Call(Sin, X);
+        Expression withNode = Expression.Add(Expression.Add(Pow(sin, 2), sin), new OpaqueNode());
+        Assert.AreEqual(Historical(withNode), Text(S(withNode)));
+        Assert.AreNotEqual(Historical(Expression.Add(Expression.Add(Pow(sin, 2), sin), A)), Text(S(Expression.Add(Expression.Add(Pow(sin, 2), sin), A))));
+
+        Assert.IsTrue(IsAtomicBase(sin));
+        Assert.IsTrue(IsAtomicBase(Expression.Add(X, A)));
+        Assert.IsFalse(IsAtomicBase(Expression.Call(typeof(ExpressionSimplifierAtomicBaseMultiplicityTests).GetMethod(nameof(Unknown))!, X)), "a user method is a base");
+        Assert.IsFalse(IsAtomicBase(Expression.Call(Sin, Expression.Assign(B, X))), "a call whose argument assigns is a base");
+    }
 }
