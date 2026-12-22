@@ -252,4 +252,50 @@ public class ExpressionSimplifierDispersedSumFactorTests
             Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(Historical(source), once), $"{Text(source)}: {Text(once)} against {Text(Historical(source))}");
         }
     }
+
+    /// <summary>
+    /// The ratio must be exact for every term: with <c>S = 49*x + y</c> and the terms <c>x</c> and <c>(1/49)*y</c>, the ratio of <c>y</c> is
+    /// <c>1/49</c>, but <c>(1/49) * 49</c> is not <c>1</c> in <see cref="double"/>, so <c>x</c> is not <c>(1/49) * (49*x)</c> bit for bit and the
+    /// sum is not gathered. The historical result is kept.
+    /// </summary>
+    [TestMethod]
+    public void InexactRatios_AreNotGathered()
+    {
+        Assert.AreNotEqual(1.0, 1.0 / 49 * 49);
+        Expression source = Add(X, Add(M(K(1.0 / 49), Y), M(A, Add(M(K(49), X), Y))));
+        Expression once = S(source);
+        Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(Historical(source), once), $"{Text(once)} against {Text(Historical(source))}");
+    }
+
+    /// <summary>
+    /// An extension node the engine never reads: the operation holding it can reach user code (category <c>OpaqueNode</c>), so every
+    /// mechanism guarded by <c>UserCodeReachable</c> stays off in it.
+    /// </summary>
+    private sealed class OpaqueNode : Expression
+    {
+        /// <inheritdoc />
+        public override ExpressionType NodeType => ExpressionType.Extension;
+
+        /// <inheritdoc />
+        public override Type Type => typeof(double);
+
+        /// <inheritdoc />
+        public override bool CanReduce => false;
+    }
+
+    /// <summary>
+    /// Never while user code is reachable in the operation (the guard of DUAL, OCE-I and SIGN-P3): a chain whose sum factor is dispersed,
+    /// beside an extension node elsewhere in the tree, keeps the historical result; without the node the sum is gathered.
+    /// </summary>
+    [TestMethod]
+    public void ReachableUserCode_KeepsTheHistoricalResult()
+    {
+        Expression chain = Add(X, Add(Y, M(A, Add(X, Y))));
+        AssertOneCall(Add(Z, chain), "z + ((1 + a) * (x + y))");
+        foreach (Expression source in new[] { Add(new OpaqueNode(), chain), M(new OpaqueNode(), chain), Add(chain, M(K(2), new OpaqueNode())) })
+        {
+            Expression once = S(source);
+            Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(Historical(source), once), $"{Text(source)}: {Text(once)} against {Text(Historical(source))}");
+        }
+    }
 }

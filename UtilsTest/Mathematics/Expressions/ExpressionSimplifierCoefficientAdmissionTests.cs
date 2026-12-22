@@ -413,6 +413,30 @@ public class ExpressionSimplifierCoefficientAdmissionTests
         }
     }
 
+    /// <summary>
+    /// Mission M2 (H): the common factors of an admitted coefficient are not searched when it holds an inert call of constant arguments
+    /// (gen#402: the K refusal of calls protects the probes of diff#3627), nor when it holds a composite term beside a term
+    /// <c>c * (sum)</c>, which the global factoring cannot see into; both keep the historical monomials, with no completion counted.
+    /// A coefficient of parameters and composite terms only is completed.
+    /// </summary>
+    [TestMethod]
+    public void Engine_CompletionSkipsConstantCallsAndCoefficientTimesSumTerms()
+    {
+        Expression sine = Expression.Call(SinMethod, P(1));
+        Expression constantCall = Expression.Add(Expression.Multiply(X, Expression.Add(Expression.Add(P(0), sine), ConstantCos)), Expression.Multiply(X, P(0)));
+        Expression timesSum = Expression.Add(
+            Expression.Multiply(X, Expression.Add(Expression.Add(Expression.Constant(1.0), sine), Expression.Multiply(Expression.Constant(2.0), Expression.Add(P(2), P(3))))),
+            Expression.Multiply(X, P(2)));
+        Expression completed = Expression.Add(Expression.Multiply(X, Expression.Add(Expression.Constant(1.0), sine)), Expression.Multiply(X, Expression.Multiply(P(2), sine)));
+
+        foreach ((Expression source, bool expected) in new[] { (constantCall, false), (timesSum, false), (completed, true) })
+        {
+            FlattenAdmissionStatistics statistics = Measure(source, out Expression once);
+            Assert.AreEqual(1, statistics.CoefficientAdmitted, source.ToString());
+            Assert.AreEqual(expected ? 1 : 0, statistics.CoefficientCompletions, source.ToString());
+            AssertSameValues(source, once);
+        }
+    }
     /// <summary>Simplifies <paramref name="source"/> once while recording the admission counters.</summary>
     private static FlattenAdmissionStatistics Measure(Expression source, out Expression once)
     {

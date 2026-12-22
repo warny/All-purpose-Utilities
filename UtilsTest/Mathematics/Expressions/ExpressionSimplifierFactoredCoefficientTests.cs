@@ -1379,6 +1379,27 @@ public class ExpressionSimplifierFactoredCoefficientTests
         }
     }
 
+    /// <summary>
+    /// Mission M2 (H): the merge of the pairs of a sum joins a term <c>c * (s)</c> only with the terms of the same numeric coefficient
+    /// <c>c</c>, bit for bit: <c>2*(1 + x2) + 2*x1</c> merges into <c>2 * (1 + (x2 + x1))</c>, while <c>2*(1 + x2) + 3*x1</c> and
+    /// <c>2*(1 + x2) + -2*x1</c> hold no pair, and a group of more than 16 inner terms is kept. Called directly (the engine reaches it with coefficients built by the completion only).
+    /// </summary>
+    [TestMethod]
+    public void CoefficientPairsOfASum_JoinOnlyTheSameCoefficient()
+    {
+        MethodInfo merge = typeof(ExpressionSimplifier).GetMethod("MergeCoefficientPairsOfASum", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        ParameterExpression x1 = Expression.Parameter(typeof(double), "x1"), x2 = Expression.Parameter(typeof(double), "x2");
+        Expression Merge(Expression sum) => (Expression)merge.Invoke(new ExpressionSimplifier(), [sum, typeof(double)])!;
+
+        Expression same = Add(M(K(2), Add(K(1), x2)), M(K(2), x1));
+        Assert.AreEqual("2 * (1 + (x2 + x1))", Text(Merge(same)));
+        Assert.IsNull(Merge(Add(M(K(2), Add(K(1), x2)), M(K(3), x1))), "a coefficient 3 joined the sum of the coefficient 2");
+        Assert.IsNull(Merge(Add(M(K(2), Add(K(1), x2)), M(K(-2), x1))), "a coefficient -2 joined the sum of the coefficient 2");
+
+        // A group of more than 16 inner terms stays as it is (two sums of nine terms of the coefficient 2): a shared sum is never expanded.
+        Expression Nine(string prefix) => Enumerable.Range(1, 9).Select(i => (Expression)Expression.Parameter(typeof(double), prefix + i)).Aggregate(Add);
+        Assert.IsNull(Merge(Add(M(K(2), Nine("a")), M(K(2), Nine("b")))), "a group of 18 inner terms was merged");
+        Assert.IsNotNull(Merge(Add(M(K(2), Nine("a")), M(K(2), x1))), "a group of 10 inner terms was not merged");    }
     /// <summary>A holder of a mutable field (a member read refused by the walk).</summary>
     private sealed class Holder
     {
