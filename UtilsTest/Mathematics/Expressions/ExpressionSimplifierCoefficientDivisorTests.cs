@@ -234,6 +234,32 @@ public class ExpressionSimplifierCoefficientDivisorTests
         Assert.AreEqual(0, Divisors(Expression.Add(Mul(K(-3), X, Z), Mul(K(3), Y, Z))));
         Assert.IsTrue(Divisors(Expression.Add(Expression.Add(Mul(K(6), A, X), Mul(K(9), A, Y)), B)) > 0);
     }
+    /// <summary>
+    /// The divisors a nested operation offers return with its result into the caller's count: a detached operation starts at zero, and
+    /// closing it adds its offers to the caller's instead of restoring the caller's alone, so the caller never reuses the comparer's form of
+    /// a chain a divisor may have rewritten.
+    /// </summary>
+    [TestMethod]
+    public void NestedOperations_AddTheirDivisorsToTheCallers()
+    {
+        System.Reflection.FieldInfo offers = typeof(ExpressionSimplifier).GetField("t_commonDivisorOffers", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        long saved = (long)offers.GetValue(null)!;
+        try
+        {
+            offers.SetValue(null, 2L);
+            using (ExpressionSimplifier.DetachComparisonMemo(retain: false))
+            {
+                Assert.AreEqual(0L, (long)offers.GetValue(null)!);
+                offers.SetValue(null, 3L);
+            }
+
+            Assert.AreEqual(5L, (long)offers.GetValue(null)!);
+        }
+        finally
+        {
+            offers.SetValue(null, saved);
+        }
+    }
     /// <summary>Counts the transformation visits.</summary>
     private sealed class VisitCounter : IExpressionTransformTracer
     {
