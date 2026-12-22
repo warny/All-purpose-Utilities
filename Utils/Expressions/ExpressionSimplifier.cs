@@ -2549,7 +2549,10 @@ namespace Utils.Mathematics.Expressions
             //   whatever its size, when it is small (HasFewExtractionNodes, the bound of the P3 extraction: at most ExtractionNodes nodes of
             //   ordinary arithmetic and runtime calls), so the work added per factoring stays constant: (0 - z) + x * z gives z * (-1 + x),
             //   as the next call factored it, and the pair past the depth bound of the nested P3 extraction is factored as P3 would.
-            // A constant call (gen#402) keeps the historical monomials: the K refusal of calls protects the probes of diff#3627. Two products
+            // A constant call (gen#402) keeps the historical monomials: the K refusal of calls protects the probes of diff#3627. The shape of K
+            // tells it for an added coefficient only; on a coefficient K does not decide (shape left at its default by a subtraction, by two
+            // single terms, or by NotAdded), the bounded walk of the pair tells it (review R10 of #745: (cos(0.5) - x) + y * cos(0.5) was
+            // factored into (0 - x) + (1 + y) * cos(0.5)). Two products
             // of one sum factor in both orientations are F3's (MergeOppositeFactorProducts merges them in this canonicalization, after the
             // common factors): they keep the historical path, as the P3 extraction refuses them (IsRelatedSumFactorPair).
             // A term c * (sum) is opaque to the global factoring (its lone sum factor is no monomial, AdditiveTermAnalysis.Decompose), while
@@ -2561,7 +2564,8 @@ namespace Utils.Mathematics.Expressions
                 && !(shape.HasCompositeTerms && terms.Exists(static term => IsCoefficientTimesSum(term.Term))))
             {
                 AdditiveFactoring completion = added ? (shape.HasCompositeTerms ? AdditiveFactoring.CommonFactors : AdditiveFactoring.MergedFactors)
-                    : HasFewExtractionNodes(leftCoefficient, rightCoefficient, out _) && !IsRelatedSumFactorPair(leftCoefficient, rightCoefficient) ? AdditiveFactoring.CommonFactors
+                    : HasFewExtractionNodes(leftCoefficient, rightCoefficient, out _, out bool pairConstantCalls) && !pairConstantCalls
+                        && !IsRelatedSumFactorPair(leftCoefficient, rightCoefficient) ? AdditiveFactoring.CommonFactors
                     : AdditiveFactoring.Monomials;
                 if (completion != AdditiveFactoring.Monomials)
                 {

@@ -437,6 +437,52 @@ public class ExpressionSimplifierCoefficientAdmissionTests
             AssertSameValues(source, once);
         }
     }
+
+    /// <summary>
+    /// Review R10 of #745: the constant-call guard of H on the coefficients K does not shape, whose shape stays at its default: a
+    /// coefficient holding a subtraction (<c>(cos(0.5) - x) + y*cos(0.5)</c>, NotAdded), a difference of the two products, and two
+    /// non-additive coefficients. A pair holding a call of constant arguments is never completed and keeps the result of the engine
+    /// without H, whatever the path; the same pairs over a call of a parameter are completed.
+    /// </summary>
+    [TestMethod]
+    public void Engine_ConstantCallGuardHoldsOnTheUnshapedCoefficients()
+    {
+        Expression sine = Expression.Call(SinMethod, P(1));
+        Expression Subtraction(Expression call) => Expression.Add(Expression.Multiply(X, Expression.Subtract(call, P(0))), Expression.Multiply(X, Expression.Multiply(P(2), call)));
+        Expression Difference(Expression call) => Expression.Subtract(Expression.Multiply(X, Expression.Multiply(call, P(0))), Expression.Multiply(X, call));
+        Expression Singles(Expression call) => Expression.Add(Expression.Multiply(X, Expression.Multiply(call, P(0))), Expression.Multiply(X, Expression.Multiply(call, P(2))));
+        Expression Negated(Expression call) => Expression.Add(Expression.Multiply(X, Expression.Add(Expression.Negate(P(0)), call)), Expression.Multiply(X, Expression.Multiply(P(2), call)));
+
+        foreach (Func<Expression, Expression> shape in new Func<Expression, Expression>[] { Subtraction, Difference, Singles, Negated })
+        {
+            Expression source = shape(ConstantCos);
+            FlattenAdmissionStatistics statistics = Measure(source, out Expression once);
+            Assert.AreEqual(0, statistics.CoefficientCompletions, source.ToString());
+            ExpressionSimplifier.CoefficientCommonFactorsDisabled = true;
+            Expression historical;
+            try
+            {
+                historical = new ExpressionSimplifier().Simplify(source);
+            }
+            finally
+            {
+                ExpressionSimplifier.CoefficientCommonFactorsDisabled = false;
+            }
+
+            Assert.AreEqual(historical.ToString(), once.ToString(), source.ToString());
+            AssertSameValues(source, once);
+        }
+
+        // The same paths over a call of a parameter: the subtraction and the negated term are completed (the other two are factored by
+        // the historical path already).
+        foreach (Expression source in new[] { Subtraction(sine), Negated(sine) })
+        {
+            FlattenAdmissionStatistics statistics = Measure(source, out Expression once);
+            Assert.AreEqual(1, statistics.CoefficientCompletions, source.ToString());
+            AssertSameValues(source, once);
+        }
+    }
+
     /// <summary>Simplifies <paramref name="source"/> once while recording the admission counters.</summary>
     private static FlattenAdmissionStatistics Measure(Expression source, out Expression once)
     {
