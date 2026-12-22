@@ -554,6 +554,7 @@ public partial class ExpressionSimplifier
     private static bool IsSmallTerm(Expression term)
         => !ExpressionOpacity.IsOpaque(term)
             && (term is not BinaryExpression { NodeType: ExpressionType.Multiply } product || !IsTransparentOrdinaryBinary(product) || IsSmallTransparentProduct(product, DispersedSumTerms));
+
     /// <summary>
     /// Collects the signed additive terms of <paramref name="chain"/> as <see cref="CollectAdditiveTermsIteratively"/> does, but gives up
     /// as soon as more than <paramref name="maximum"/> terms or <c>4 * maximum</c> nodes are met, each node charged one structural visit:
