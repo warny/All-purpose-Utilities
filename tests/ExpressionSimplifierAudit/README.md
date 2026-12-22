@@ -157,6 +157,14 @@ declined finishing is kept), `ReciprocalMergeDisabled` (R3: the reciprocals prep
 `CompositeCoefficientTermsDisabled` (KM: K admits atomic terms and constant calls only), usable in `S5_SWITCHES` to measure each step
 (`S5_SWITCHES=ReciprocalMergeDisabled,CompositeCoefficientTermsDisabled` is R2 alone); the counters `CoefficientCompositeAdmissions` and
 `CoefficientScanVisits` (the single walk past the K decision, L-19) of `admission` are listed by `profile` with the others.
+Mission M2 — FACTORING-COMPLETENESS (`SimplifierFlatten.md` §43) adds the internal switches `CoefficientCommonFactorsDisabled` (H: K keeps
+the historical monomials, no pair merge), `CoefficientGcdDisabled` (D: no common divisor of the coefficients),
+`AtomicBaseMultiplicityDisabled` (B: only parameters carry a multiplicity) and `CompositeGroupRecognitionDisabled` (E/G: no dispersed sum
+factor, the KM sub-sum guard as in M1), and `FactoringCompletenessDisabled`, which sets the four (the engine of `master` `f3ec4f73`); all are
+usable in `S5_SWITCHES`. The counters `CoefficientDivisors`, `CoefficientSumPairMerges` and `DispersedSumFactorings` of `admission` are listed
+by `profile`. The families `m2disp` (a sum factor dispersed in the chain, refused past 16 terms), `m2gcd` (coefficients 6, 12, 18, 24 of a
+whole chain), `m2atom` (powers 1 to 3 of `Sin(z)`) and `m2coef` (pairs `2*(b + yi) + 2*(c + yi)`, the coefficient common factors of K)
+measure each recognition and enter the convergence corpus at n = 2, 3, 4, 6, 8.
 Exit codes: `0` no anomaly, `1` anomalies found, `2` usage error, `3` harness failure, `5` a case exceeded `--timeout`, `6` the
 managed heap exceeded `--memory` (MB). On `5` and `6` the case is appended to `<campaign>-aborted.txt`; `run-audit.ps1` resumes
 the campaign after it (`--start`, `--resume`).

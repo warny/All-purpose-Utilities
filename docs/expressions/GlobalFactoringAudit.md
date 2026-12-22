@@ -769,6 +769,14 @@ own decisions.
 | 3 | **CANONICAL-FORMS** | CANONICAL-FORMS | analytical sign in the term analysis, one reconstruction rule for lone negated products and quotient signs | L-11, P2 (SIGN-QC goals) | 2 (table), D-4 |
 | (4) | **POLYNOMIAL-FACTORING** (optional) | POLYNOMIAL-FACTORING | levels 1–2 can ride on mission 2; levels 3–5 here | — | 2, D-5 |
 
+**Status of mission 2 (M2, `SimplifierFlatten.md` §43).** Done: the common factors of the factored coefficient (H), the numeric GCD over
+whole factorable chains and the holders of a symbolic factor (D, D-3), the multiplicities of inert call bases (B), the dispersed sum factors of
+§D.5 with the reintegration of §E.5 (E, G6), the `(x + y) * a - (x + y)` parity, L-17 (gen#3666), H1 (every grouping of
+`x`, `y`, `a*(x + y)`); the KM sub-sum guard reduced, P3, F3, P1 kept, N and F left to mission 3. Not done: sums as first-class factors (D-2:
+the directed recognition alone, no prototype S), the multiplicative counterpart (L-16c open), the L-14 residual, the additive pair rules of
+`FlattenPairRules`, powers of composite bases. The stability corpus goes from 18 to 11 multi-pass cases, all behind the 32-node bound of
+the P3 extraction and the H completion (§43.5, R1).
+
 **OPTIMIZATION-BACKLOG** (no mission planned): `scfactneg` quadratic re-entries, L-23, L-18 (by design), L-22 (needs an argument index per
 rule), the p3calldag unlimited case; L-19 if mission 1 does not absorb it.
 
@@ -784,9 +792,11 @@ Only the arbitrations the engine cannot make by itself:
   value and no longer overflows where the source does. Options: accept KM (39 multi-pass cases), keep calls only (K: 47 cases, E family
   fixed, no differential change), or keep today's K. *Decided: KM (mission M1).*
 - **D-2 (mission 2).** Make sums first-class factors of the global factoring, **together with** the directed composite-group recognition
-  (prototype S shows that one without the other regresses). This changes the proof of §13.5 of `SimplifierFlatten.md`.
+  (prototype S shows that one without the other regresses). This changes the proof of §13.5 of `SimplifierFlatten.md`. *Mission M2: the
+  recognition only (E, G6, `SimplifierFlatten.md` §43.4), sums stay outside the monomials; §13.5 gains the M2 paragraph, its proof unchanged.*
 - **D-3.** Numeric GCD of coefficients: none (today), over the holders of a symbolic candidate, or over the whole chain; domain: integer-valued
-  `double` ≤ 2^53 only, or the integral types too.
+  `double` ≤ 2^53 only, or the integral types too. *Mission M2: over the whole factorable chain (which covers the holders of a
+  symbolic candidate through their residues), integer-valued `double` ≤ 2^53 only; linear chains keep the level-by-level contract (§3).*
 - **D-4.** Canonical place of the sign of a lone negated product and of a quotient (`-4 * x` or `-(4 * x)`; `-(x / 2)`, `-0.5 * x` or
   `x / -2`), on which CANONICAL-FORMS depends. SIGN-QC is not resumed.
 - **D-5.** Polynomial levels to open (G.6) and acceptance of their new `rounding` / `signedZero` / `extreme` differences.
