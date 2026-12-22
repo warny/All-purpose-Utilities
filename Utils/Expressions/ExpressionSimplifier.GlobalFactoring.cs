@@ -467,7 +467,17 @@ public partial class ExpressionSimplifier
                 for (int index = 0; index < residues.Count; index++) residues[index] = (residues[index].Term, !residues[index].IsNegative);
             }
 
-            Expression sum = CanonicalizeAdditiveTerms(residues, type, recordMetadata: false, AdditiveFactoring.CommonFactors);
+            Expression sum;
+            t_residueFactoringDepth++;
+            try
+            {
+                sum = CanonicalizeAdditiveTerms(residues, type, recordMetadata: false, AdditiveFactoring.CommonFactors);
+            }
+            finally
+            {
+                t_residueFactoringDepth--;
+            }
+
             // Mission M2 (H): in the coefficient of a binary factoring (K), the residues of a common factor may give a term c * (sum) beside
             // another term of the coefficient c (2*x5 + 2*(x1 + (x2 + x3)), stability p3grow n = 6): the binary rule of the next call merged
             // the pair; it is merged here, within the bounds of MergeCoefficientPairsOfASum. A chain's own factoring never does it.
@@ -509,10 +519,20 @@ public partial class ExpressionSimplifier
     {
         var symbolic = new Dictionary<Expression, FactoringCandidate>(FactorEqualityComparer.Instance);
         var numeric = new Dictionary<object, FactoringCandidate>();
+
+        // Review R7 of #745: a constant term holds no candidate, but its value takes part in the common divisor of a residue sum (the
+        // residue 6*x + 9 of 6*a*x + 9*a: 3), so it counts among the magnitudes that decide the search; read from the monomial, no walk.
+        // Residue sums only (t_residueFactoringDepth): a whole chain c*x + d keeps the contract of the linear chains.
+        bool constantMagnitude = false;
         for (int index = 0; index < monomials.Count; index++)
         {
             FactoringMonomial monomial = monomials[index];
-            if (!monomial.IsMergeable) continue;
+            if (!monomial.IsMergeable)
+            {
+                constantMagnitude |= t_residueFactoringDepth > 0 && monomial.IsConstant && monomial.NumericValue is double;
+                continue;
+            }
+
             Expression[] factors = monomial.Factors;
             for (int position = 0; position < factors.Length; position++)
             {
@@ -558,7 +578,7 @@ public partial class ExpressionSimplifier
         FactoringCandidate? best = null;
         foreach (FactoringCandidate candidate in symbolic.Values) best = Better(candidate, best, scopes, rejected);
         foreach (FactoringCandidate candidate in numeric.Values) best = Better(candidate, best, scopes, rejected);
-        if (numeric.Count >= 2 && TryFindCommonDivisor(monomials) is { } divisor) best = Better(divisor, best, scopes, rejected);
+        if ((numeric.Count >= 2 || (numeric.Count == 1 && constantMagnitude)) && TryFindCommonDivisor(monomials) is { } divisor) best = Better(divisor, best, scopes, rejected);
         return best;
     }
 
@@ -605,6 +625,10 @@ public partial class ExpressionSimplifier
         if (t_coefficientGcdDisabled || t_partialChainFactoring || monomials.Count < 2) return null;
 
         long divisor = 0, firstMagnitude = 0;
+
+        // Equal magnitudes are the historical equal-coefficient candidate's, except when a constant term of a residue sum holds one: a
+        // constant holds no candidate, so the residue 6*x + 6 of 6*a*x + 6*a gives the divisor 6 (review R7 of #745).
+        bool residue = t_residueFactoringDepth > 0;
         bool distinct = false;
         ConstantExpression? first = null;
         for (int index = 0; index < monomials.Count; index++)
@@ -618,7 +642,7 @@ public partial class ExpressionSimplifier
                 firstMagnitude = magnitude;
             }
 
-            distinct |= magnitude != firstMagnitude;
+            distinct |= magnitude != firstMagnitude || (residue && monomial.IsConstant);
             divisor = GreatestCommonDivisor(divisor, magnitude);
             if (divisor == 1) return null;
         }

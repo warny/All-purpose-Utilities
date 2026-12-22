@@ -121,6 +121,34 @@ public class ExpressionSimplifierCoefficientDivisorTests
         AssertOneCall(Expression.Add(Expression.Add(Mul(K(6), X), Mul(K(9), Y)), Expression.Add(Mul(K(6), Z), Mul(K(9), A))), "3 * ((2 * (x + z)) + (3 * (y + a)))");
     }
 
+    /// <summary>
+    /// Review R7 of #745: the constant term of a residue sum takes part in the decision to search the divisor, beside a single
+    /// magnitude of the other terms (<c>6*a*x + 9*a + b</c>: the residue <c>6*x + 9</c> gives <c>3</c>), and holds a magnitude equal to
+    /// theirs (<c>6*a*x + 6*a</c>: <c>6</c>, a constant holding no candidate). Coprime or fractional values keep the historical result; a
+    /// whole chain <c>c*x + d</c> keeps the contract of the linear chains; the switch restores the historical residues.
+    /// </summary>
+    [TestMethod]
+    public void ResidueConstants_TakePartInTheDivisor()
+    {
+        Expression Residue(double coefficient, double constant) => Expression.Add(Expression.Add(Mul(K(coefficient), A, X), Mul(K(constant), A)), B);
+        AssertOneCall(Residue(6, 9), "b + (3 * (a * (3 + (2 * x))))");
+        AssertOneCall(Residue(6, 6), "b + (6 * (a * (1 + x)))");
+        AssertOneCall(Expression.Add(Expression.Subtract(Mul(K(4), A, X), Mul(K(6), A)), B), "b + (2 * (a * (-3 + (2 * x))))");
+        AssertOneCall(Expression.Add(Mul(K(2), A, X), Mul(K(2), A)), "2 * (a * (1 + x))");
+
+        foreach (double constant in new[] { 7.0, 9.5 })
+        {
+            Expression source = Residue(6, constant);
+            string historical = null!;
+            WithoutDivisor(() => historical = Text(S(source)));
+            Assert.AreEqual(historical, Text(S(source)), constant.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        AssertOneCall(Expression.Add(Mul(K(6), X), K(6)), "6 + (6 * x)");
+        AssertOneCall(Expression.Add(Mul(K(6), X), K(9)), "9 + (6 * x)");
+        WithoutDivisor(() => AssertOneCall(Residue(6, 9), "b + (a * (9 + (6 * x)))"));
+    }
+
     /// <summary>The switch restores the historical results: the holders keep their coefficients.</summary>
     [TestMethod]
     public void Switch_RestoresTheHistoricalResult()

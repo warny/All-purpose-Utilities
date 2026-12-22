@@ -31,6 +31,14 @@ public partial class ExpressionSimplifier
     [ThreadStatic]
     private static long t_commonDivisorOffers;
 
+    /// <summary>
+    /// The depth of the canonicalizations of residue sums (<see cref="FactorCommonFactors"/>) running on this thread: above zero, the
+    /// sum being factored is the residue of a common factor, whose constant term takes part in the common divisor
+    /// (<see cref="TryFindCommonDivisor"/>, review R7 of #745); at zero, a whole chain <c>c*x + d</c> keeps the contract of the linear chains.
+    /// </summary>
+    [ThreadStatic]
+    private static int t_residueFactoringDepth;
+
     /// <summary>Backing field of <see cref="AtomicBaseMultiplicityDisabled"/>.</summary>
     [ThreadStatic]
     private static bool t_atomicBaseMultiplicityDisabled;

@@ -460,7 +460,8 @@ public class ExpressionSimplifierGlobalMultiplicativeTests
         AssertNormalized(Add(Pow(A, 3), Pow(A, 2)), "(1 + a) * (a ** 2)");
         AssertNormalized(Add(Mul(Pow(A, 4), B), Mul(Pow(A, 2), C)), "(c + (b * (a ** 2))) * (a ** 2)");
         AssertNormalized(Expression.Subtract(Mul(Div(X, Div(K(1), X)), K(2)), Mul(X, K(2))), "2 * (x * (-1 + x))");
-        AssertNormalized(Expression.Subtract(Mul(K(2), Pow(X, 2)), Mul(K(2), X)), "x * (-2 + (2 * x))");
+        // Review R7 of #745: the residue -2 + 2*x gives up its divisor 2, the form of the previous line.
+        AssertNormalized(Expression.Subtract(Mul(K(2), Pow(X, 2)), Mul(K(2), X)), "2 * (x * (-1 + x))");
 
         ExpressionSimplifier.PowerFactoringDisabled = true;
         try
@@ -470,6 +471,17 @@ public class ExpressionSimplifierGlobalMultiplicativeTests
         finally
         {
             ExpressionSimplifier.PowerFactoringDisabled = false;
+        }
+
+        // The form before review R7, with the common divisor switched off.
+        ExpressionSimplifier.CoefficientGcdDisabled = true;
+        try
+        {
+            Assert.AreEqual("x * (-2 + (2 * x))", Text(S(Expression.Subtract(Mul(K(2), Pow(X, 2)), Mul(K(2), X)))));
+        }
+        finally
+        {
+            ExpressionSimplifier.CoefficientGcdDisabled = false;
         }
     }
 
