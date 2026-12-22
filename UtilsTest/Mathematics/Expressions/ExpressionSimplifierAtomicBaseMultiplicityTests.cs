@@ -190,4 +190,28 @@ public class ExpressionSimplifierAtomicBaseMultiplicityTests
         Assert.IsFalse(IsAtomicBase(Expression.Call(typeof(ExpressionSimplifierAtomicBaseMultiplicityTests).GetMethod(nameof(Unknown))!, X)), "a user method is a base");
         Assert.IsFalse(IsAtomicBase(Expression.Call(Sin, Expression.Assign(B, X))), "a call whose argument assigns is a base");
     }
+
+    /// <summary>
+    /// A factorable power of a call counts as the one call a factorable term may hold: <c>Sin(x)**2 * Sin(a) + Sin(x)</c> (two calls in a
+    /// term) keeps the historical result. The power must be of an exponent of at least 2 (called directly: the levels fold
+    /// <c>Sin(x)**1</c> and <c>Sin(x)**0</c> before the global factoring reads them).
+    /// </summary>
+    [TestMethod]
+    public void CallPowers_CountAsOneCallOfAnExponentOfAtLeastTwo()
+    {
+        Expression sin = Expression.Call(Sin, X);
+        Expression twoCalls = Expression.Add(Expression.Multiply(Pow(sin, 2), Expression.Call(Sin, A)), sin);
+        Assert.AreEqual(Historical(twoCalls), Text(S(twoCalls)));
+
+        MethodInfo admit = typeof(ExpressionSimplifier).GetMethod("IsFactorableCallPower", BindingFlags.NonPublic | BindingFlags.Static)!;
+        bool Admit(double exponent)
+        {
+            var power = (BinaryExpression)Pow(sin, exponent);
+            return (bool)admit.Invoke(null, [power, (MethodCallExpression)sin, (ConstantExpression)power.Right, typeof(double), 0])!;
+        }
+
+        Assert.IsTrue(Admit(2));
+        Assert.IsFalse(Admit(1), "the exponent 1 was admitted");
+        Assert.IsFalse(Admit(0), "the exponent 0 was admitted");
+    }
 }
