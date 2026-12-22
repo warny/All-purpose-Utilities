@@ -508,7 +508,11 @@ public partial class ExpressionSimplifier
             if (!bounded) continue;
             foreach (int member in group) consumed[member] = true;
 
-            Expression innerSum = CanonicalizeAdditiveTerms(inner, type, recordMetadata: false);
+            // Review R9 of #745: the inner sum is a chain the next call factored on its own (2*x1 + 2*x2 in it gave 2*(x1 + x2), stability
+            // p3grow n = 8 in three calls); its common factors are searched, unless it holds a term c * (sum) already, which a factored group
+            // could repeat without being merged with it (the identical monomials are merged before the factoring).
+            Expression innerSum = CanonicalizeAdditiveTerms(inner, type, recordMetadata: false,
+                inner.Exists(static term => IsCoefficientTimesSum(term.Term)) ? AdditiveFactoring.Monomials : AdditiveFactoring.CommonFactors);
             if (IsOrdinaryZeroConstant(innerSum)) continue;
             (rebuilt ??= []).Add((BuildCanonicalFactoredProduct(Expression.Constant(coefficients[index]), innerSum), false));
         }
@@ -552,6 +556,71 @@ public partial class ExpressionSimplifier
         CollectMultiplicativeFactors(factors, factor);
         return BuildCanonicalProduct(factors, record: null);
     }
+
+    /// <summary>
+    /// The last factored coefficient whose completion by H was withdrawn on this thread (review R9 of #745): the historical coefficient
+    /// the product holds, and the completed form H had built for it. Read and cleared by <see cref="FinishWithdrawnCompletion"/>.
+    /// </summary>
+    [ThreadStatic]
+    private static (Expression Historical, Expression Completed)? t_withdrawnCompletion;
+
+    /// <summary>
+    /// Gives the root product of a refused chain back the completion H withdrew from its coefficient (review R9 of #745): a coefficient
+    /// completed into a numeric multiple of one sum keeps its historical form, so that the enclosing levels still factor its terms with
+    /// theirs (stability family m2coef); at the root of the chain no level encloses it, and the product <c>c * coefficient</c> (or its
+    /// negation) is rebuilt with the completed form, the constants folded, as the next call built it. Only that exact coefficient node is
+    /// recognized (by reference), so nothing else is rewritten and nothing is walked.
+    /// </summary>
+    /// <param name="result">The result of the levels of a refused chain.</param>
+    /// <returns>The rebuilt product, or <see langword="null"/> when <paramref name="result"/> is not that product.</returns>
+    private Expression? FinishWithdrawnCompletion(Expression result)
+    {
+        if (t_withdrawnCompletion is not { } withdrawn) return null;
+        t_withdrawnCompletion = null;
+        bool negated = result is UnaryExpression negation && IsOrdinaryUnaryNegate(negation);
+        Expression candidate = negated ? ((UnaryExpression)result).Operand : result;
+        if (candidate is not BinaryExpression { NodeType: ExpressionType.Multiply } product || !IsTransparentOrdinaryBinary(product)) return null;
+        Expression? constant = ReferenceEquals(product.Right, withdrawn.Historical) && product.Left is ConstantExpression ? product.Left
+            : ReferenceEquals(product.Left, withdrawn.Historical) && product.Right is ConstantExpression ? product.Right
+            : null;
+        if (constant is null) return null;
+        var factors = new List<Expression>(4);
+        CollectMultiplicativeFactors(factors, constant);
+        CollectMultiplicativeFactors(factors, withdrawn.Completed);
+
+        // The sum of the completed form is a chain the next call admitted on its own: the boundary factoring of a refused chain is applied
+        // to it, as FinishRefusedChain applies it to a result (a factorable chain that is not linear, factored once); a sum factor left
+        // beside its dispersed terms (2*c + 2*b + 2*(c + b)) is recognized as on a refused boundary result (E, its own domain checks).
+        for (int index = 0; index < factors.Count; index++)
+        {
+            if (AsCrossedAdditiveNode(factors[index]) is not BinaryExpression sum) continue;
+            Expression factored = sum;
+            if (!IsLinearChain(sum, null, out _, out _) && IsFactorableChain(sum, null, out _))
+            {
+                var terms = new List<(Expression Term, bool IsNegative)>();
+                CollectAdditiveTermsIteratively(terms, sum, new Stack<(Expression Node, bool IsNegative)>());
+                factored = NegateSubtractedSum(CanonicalizeAdditiveTerms(terms, sum.Type, recordMetadata: false, AdditiveFactoring.CommonFactors), sum.Type);
+            }
+
+            if (IsTransparentAdditiveNode(factored) && FinishDispersedSumFactor((BinaryExpression)factored, t_admissionStatistics) is { } dispersed) factored = dispersed;
+            factors[index] = factored;
+        }
+
+        Expression rebuilt = BuildCanonicalProduct(factors, record: null);
+        if (t_admissionStatistics is { } statistics) statistics.CoefficientCompletionsRestored++;
+        return negated ? BuildOrientedNegation(rebuilt) : rebuilt;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="coefficient"/> is a numeric multiple of one sum, <c>c * (sum)</c> in either order, by type tests only: the
+    /// form whose constant folds into the coefficient of an enclosing product (review R9 of #745).
+    /// </summary>
+    /// <param name="coefficient">A canonical factored coefficient.</param>
+    /// <returns><see langword="true"/> for such a product.</returns>
+    private static bool IsNumericMultipleOfASum(Expression coefficient)
+        => coefficient is UnaryExpression { NodeType: ExpressionType.Negate, Operand: var negated } && IsOrdinaryUnaryNegate((UnaryExpression)coefficient)
+            ? IsCoefficientTimesSum(negated)
+            : IsCoefficientTimesSum(coefficient);
 
     /// <summary>
     /// Whether a term is small enough for the recognitions of mission M2 to decompose: not opaque, and, for an ordinary product, a small

@@ -1380,6 +1380,122 @@ public class ExpressionSimplifierFactoredCoefficientTests
     }
 
     /// <summary>
+    /// Review R9 of #745 (stability family m2coef): <c>sum over i of 2*(b + yi) + 2*(c + yi)</c>. A completion of H that makes a whole
+    /// coefficient a numeric multiple of a sum (the constant then folds into the product's) is withdrawn on the levels, so that the next
+    /// level still shares the coefficient <c>2</c> with its terms, and given back at the root of the chain, whose sum is then factored as
+    /// the next call factored it. Every size is a fixed point in one call, no larger than the fixed point of the engine without H, and
+    /// computes the source's values; with H switched off nothing is withdrawn.
+    /// </summary>
+    [TestMethod]
+    public void NumericMultiplesOfACoefficient_StayFactorableByTheEnclosingLevels()
+    {
+        ParameterExpression b = Expression.Parameter(typeof(double), "b"), c = Expression.Parameter(typeof(double), "c");
+        foreach ((int n, string expected) in new[]
+        {
+            (2, "4 * (b + (y1 + (c + y2)))"),
+            (4, "4 * (y1 + (y2 + (y3 + (y4 + (2 * (c + b))))))"),
+            (8, "4 * (y1 + (y2 + (y3 + (y4 + (y5 + (y6 + (y7 + (y8 + (4 * (c + b))))))))))"),
+            (3, null),
+            (6, null),
+        })
+        {
+            ParameterExpression[] ys = [.. Enumerable.Range(1, n).Select(i => Expression.Parameter(typeof(double), "y" + i))];
+            Expression source = ys.SelectMany(y => new Expression[] { M(K(2), Add(b, y)), M(K(2), Add(c, y)) }).Aggregate(Add);
+            var statistics = new FlattenAdmissionStatistics();
+            ExpressionSimplifier.AdmissionStatistics = statistics;
+            Expression once;
+            try
+            {
+                once = S(source);
+            }
+            finally
+            {
+                ExpressionSimplifier.AdmissionStatistics = null;
+            }
+
+            if (expected is not null) Assert.AreEqual(expected, Text(once), "n = " + n);
+            Assert.IsTrue(StrictlyEqual(once, S(once)), $"n = {n}: not a fixed point: {Text(once)}");
+            Assert.IsTrue(statistics.CoefficientCompletionsWithdrawn > 0, "n = " + n);
+            (Expression reference, _) = HistoricalFixedPoint(source);
+            Assert.IsTrue(CountNodes(once) <= CountNodes(reference), $"n = {n}: {Text(once)} against {Text(reference)}");
+
+            ParameterExpression[] all = [b, c, .. ys];
+            Delegate left = Expression.Lambda(source, all).Compile(), right = Expression.Lambda(once, all).Compile();
+            object[] sample = [.. all.Select((_, i) => (object)(0.75 * (i + 1) - 2.5))];
+            double l = (double)left.DynamicInvoke(sample)!, r = (double)right.DynamicInvoke(sample)!;
+            Assert.IsTrue(Math.Abs(l - r) <= 1e-12 * Math.Max(1, Math.Abs(l)), $"n = {n}: {l} against {r}");
+
+            var historical = new FlattenAdmissionStatistics();
+            ExpressionSimplifier.AdmissionStatistics = historical;
+            try
+            {
+                WithoutCoefficientCommonFactors(() => S(source));
+            }
+            finally
+            {
+                ExpressionSimplifier.AdmissionStatistics = null;
+            }
+
+            Assert.AreEqual(0, historical.CoefficientCompletionsWithdrawn, "n = " + n);
+        }
+    }
+
+    /// <summary>
+    /// Review R9 of #745: a nested operation starts without the caller's withdrawn completion and gives it back when it closes, so a
+    /// comparison run between the root's coefficient and the chain's boundary never makes the boundary miss it.
+    /// </summary>
+    [TestMethod]
+    public void NestedOperations_KeepTheCallersWithdrawnCompletion()
+    {
+        FieldInfo slot = typeof(ExpressionSimplifier).GetField("t_withdrawnCompletion", BindingFlags.NonPublic | BindingFlags.Static)!;
+        object? saved = slot.GetValue(null);
+        try
+        {
+            (Expression, Expression)? callers = (X, Y);
+            slot.SetValue(null, callers);
+            using (ExpressionSimplifier.DetachComparisonMemo(retain: false))
+            {
+                Assert.IsNull(slot.GetValue(null));
+                slot.SetValue(null, ((Expression, Expression)?)(Z, A));
+            }
+
+            Assert.AreEqual(callers, ((Expression, Expression)?)slot.GetValue(null));
+        }
+        finally
+        {
+            slot.SetValue(null, saved);
+        }
+    }
+
+    /// <summary>
+    /// Review R9 of #745 (stability family p3grow): <c>x0/q + sum over k of 2*(y*(x1 + … + x(k+1))) + 2*(y*(1 + yk))</c>. The inner sum
+    /// of a pair the completion merges into <c>c * (sum)</c> is factored as the next call factored it as a chain (<c>2*x1 + 2*x2</c> in it
+    /// gives <c>2*(x1 + x2)</c>): the fixed point comes after the second call, where it took a third, and computes the source's values.
+    /// </summary>
+    [TestMethod]
+    public void PairMergedSums_AreFactoredAsChains()
+    {
+        foreach (int n in new[] { 6, 8 })
+        {
+            ParameterExpression[] xs = [.. Enumerable.Range(0, n).Select(i => Expression.Parameter(typeof(double), "x" + i))];
+            ParameterExpression[] ys = [.. Enumerable.Range(1, n).Select(i => Expression.Parameter(typeof(double), "y" + i))];
+            Expression source = Enumerable.Range(0, n).Select(k => Add(
+                    M(K(2), M(Y, xs.Skip(1).Take(k + 1).Cast<Expression>().Aggregate(Add))),
+                    M(K(2), M(Y, Add(K(1), ys[k])))))
+                .Prepend(Div(xs[0], Q))
+                .Aggregate(Add);
+            Expression twice = S(S(source));
+            Assert.IsTrue(StrictlyEqual(twice, S(twice)), $"n = {n}: not a fixed point after two calls: {Text(twice)}");
+
+            ParameterExpression[] all = [Q, Y, .. xs, .. ys];
+            Delegate left = Expression.Lambda(source, all).Compile(), right = Expression.Lambda(twice, all).Compile();
+            object[] sample = [.. all.Select((_, i) => (object)(0.5 * (i + 1) - 3.25))];
+            double l = (double)left.DynamicInvoke(sample)!, r = (double)right.DynamicInvoke(sample)!;
+            Assert.IsTrue(Math.Abs(l - r) <= 1e-12 * Math.Max(1, Math.Abs(l)), $"n = {n}: {l} against {r}");
+        }
+    }
+
+    /// <summary>
     /// Mission M2 (H): the merge of the pairs of a sum joins a term <c>c * (s)</c> only with the terms of the same numeric coefficient
     /// <c>c</c>, bit for bit: <c>2*(1 + x2) + 2*x1</c> merges into <c>2 * (1 + (x2 + x1))</c>, while <c>2*(1 + x2) + 3*x1</c> and
     /// <c>2*(1 + x2) + -2*x1</c> hold no pair, and a group of more than 16 inner terms is kept. Called directly (the engine reaches it with coefficients built by the completion only).

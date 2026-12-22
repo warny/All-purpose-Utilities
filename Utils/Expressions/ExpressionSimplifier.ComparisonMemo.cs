@@ -119,6 +119,7 @@ namespace Utils.Mathematics.Expressions
             _comparisonMemo = null;
             _observedComparisonMemo = null;
             t_commonDivisorOffers = 0;
+            t_withdrawnCompletion = null;
             return scope;
         }
 
@@ -144,6 +145,7 @@ namespace Utils.Mathematics.Expressions
             _comparisonMemo = null;
             _observedComparisonMemo = null;
             t_commonDivisorOffers = 0;
+            t_withdrawnCompletion = null;
             return scope;
         }
 
@@ -171,6 +173,9 @@ namespace Utils.Mathematics.Expressions
             /// <summary>The saved count of common divisors offered (mission M2, phase D).</summary>
             private readonly long _divisorOffers;
 
+            /// <summary>The saved withdrawn completion of H (review R9 of #745).</summary>
+            private readonly (Expression Historical, Expression Completed)? _withdrawnCompletion;
+
             /// <summary>Captures the current thread's session state.</summary>
             /// <param name="capture">Ignored; distinguishes this constructor from the default one.</param>
             private ComparisonMemoScope(bool capture)
@@ -181,6 +186,7 @@ namespace Utils.Mathematics.Expressions
                 _memo = _comparisonMemo;
                 _observedMemo = _observedComparisonMemo;
                 _divisorOffers = t_commonDivisorOffers;
+                _withdrawnCompletion = t_withdrawnCompletion;
             }
 
             /// <summary>Captures the current thread's session state for later restoration.</summary>
@@ -189,7 +195,8 @@ namespace Utils.Mathematics.Expressions
 
             /// <summary>
             /// Restores the saved state. The divisors offered by the closing operation are added to the caller's count instead of being
-            /// discarded: its result returns into the caller's trees.
+            /// discarded: its result returns into the caller's trees. The caller's withdrawn completion of H is restored, the nested
+            /// operation's dropped (its coefficients are not the caller's).
             /// </summary>
             public void Dispose()
             {
@@ -199,6 +206,7 @@ namespace Utils.Mathematics.Expressions
                 _comparisonMemo = _memo;
                 _observedComparisonMemo = _observedMemo;
                 t_commonDivisorOffers += _divisorOffers;
+                t_withdrawnCompletion = _withdrawnCompletion;
             }
         }
 

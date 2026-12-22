@@ -2555,6 +2555,7 @@ namespace Utils.Mathematics.Expressions
             // A term c * (sum) is opaque to the global factoring (its lone sum factor is no monomial, AdditiveTermAnalysis.Decompose), while
             // the binary rule of the next call factors its coefficient with another term's (2*x3 + 2*(x1 + x2) gives 2*(x3 + (x1 + x2))): a
             // coefficient holding one keeps the historical monomials, so the completion never stops halfway (p3grow n=4).
+            AdditiveFactoring historicalFactoring = factoring;
             if (factoring == AdditiveFactoring.Monomials && !t_coefficientCommonFactorsDisabled && !t_multiplicativeFlattenDisabled
                 && !shape.HasConstantCalls && !ExpressionResourceBudget.UserCodeReachable
                 && !(shape.HasCompositeTerms && terms.Exists(static term => IsCoefficientTimesSum(term.Term))))
@@ -2596,6 +2597,8 @@ namespace Utils.Mathematics.Expressions
                 return BuildNegation(CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, added && factoring != AdditiveFactoring.MergedFactors ? AdditiveFactoring.Monomials : factoring));
             }
 
+            // Review R9 of #745: the terms are kept for the historical canonicalization a completion may have to give back (below).
+            List<(Expression Term, bool IsNegative)>? historicalTerms = completed ? new List<(Expression Term, bool IsNegative)>(terms) : null;
             Expression canonical;
             t_coefficientCanonicalizationDepth++;
             try
@@ -2610,7 +2613,24 @@ namespace Utils.Mathematics.Expressions
             // Mission M2 (H): a coefficient built from completed ones may hold a term c * (sum), the form the completion gives merged
             // monomials, beside another term of the coefficient c (2*x1 + 2*(1 + (x1 + x2)), stability p3grow n=4 bound): the binary rule
             // of the next call merged the pair, which the global factoring cannot see (the sum is an opaque factor). It is merged here.
+            Expression unmerged = canonical;
             if (!t_coefficientCommonFactorsDisabled && !ExpressionResourceBudget.UserCodeReachable && MergeCoefficientPairsOfASum(canonical, type) is { } merged) canonical = merged;
+
+            // Review R9 of #745: a factor H finds in every term of the coefficient is a factor of the whole factored product; a numeric one
+            // folds into the coefficient of the product (2 * (2*c + 2*y2 + 2*(b + y1)) gives 4 * (c + (y2 + (b + y1)))), which then shares no
+            // coefficient with the neighbours of the enclosing chain (2*(b + y3), stability family m2coef): the coefficient keeps the
+            // historical form, whose terms the enclosing chain still factors with its own.
+            // Without a completion, the form before the pair merge is the historical one; after one, the kept terms are canonicalized as before.
+            if ((historicalTerms is not null || !ReferenceEquals(unmerged, canonical)) && IsNumericMultipleOfASum(canonical))
+            {
+                Expression completedForm = canonical;
+                canonical = historicalTerms is null ? unmerged : CanonicalizeAdditiveTerms(historicalTerms, type, recordMetadata: false, historicalFactoring);
+                completed = false;
+
+                // The boundary of the chain, if this product is its root, gives the completed form back (FinishWithdrawnCompletion).
+                t_withdrawnCompletion = (canonical, completedForm);
+                if (t_admissionStatistics is { } withdrawnStatistics) withdrawnStatistics.CoefficientCompletionsWithdrawn++;
+            }
 
             // Mission M2 (E): a coefficient holding a composite term, of KM or any product of a sum, may hold the dispersed terms of its sum
             // factor too ((a + b) + z + y * (a + b) gives z + (1 + y) * (a + b); gen#1142: -10 - x + y * (10 + x) gives (-1 + y) * (10 + x)),

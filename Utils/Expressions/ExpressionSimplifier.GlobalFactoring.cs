@@ -1759,6 +1759,9 @@ public partial class ExpressionSimplifier
         // Mission FLATTEN-MULT-GLOBAL: a refused multiplicative chain is finished by the multiplicative normalization of its result.
         if (AsCrossedAdditiveNode(root) is null) return FinishRefusedMultiplicativeChain(root, result);
 
+        // Review R9 of #745: the root product of the chain gets back the completion H withdrew from its coefficient for the enclosing levels.
+        if (FinishWithdrawnCompletion(result) is { } restored) return restored;
+
         FlattenAdmissionStatistics? statistics = t_admissionStatistics;
         for (int round = 0; ; round++)
         {

@@ -197,6 +197,15 @@ internal sealed class FlattenAdmissionStatistics
     /// </summary>
     public long CoefficientCompletions;
 
+    /// <summary>
+    /// The factored coefficients whose completion by mission M2 (H), or pair merge, gave a numeric multiple of one sum, a factor of the
+    /// whole product the enclosing chain factors with its own: the historical form was kept (review R9 of #745).
+    /// </summary>
+    public long CoefficientCompletionsWithdrawn;
+
+    /// <summary>The root products of refused chains given back the completion withdrawn from their coefficient (review R9 of #745).</summary>
+    public long CoefficientCompletionsRestored;
+
     /// <summary>The common divisors of the coefficients of a whole chain offered to the global factoring (mission M2, phase D).</summary>
     public long CoefficientDivisors;
 
