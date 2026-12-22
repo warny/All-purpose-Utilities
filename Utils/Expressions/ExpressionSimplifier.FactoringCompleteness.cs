@@ -312,6 +312,23 @@ public partial class ExpressionSimplifier
     }
 
     /// <summary>
+    /// Whether <see cref="FinishDispersedSumFactor"/> recognizes the sum factor of <paramref name="term"/> once its terms are dispersed in a
+    /// coefficient (mission M2, review R4, the reduction of the KM sub-sum guard): the recognition is enabled in this simplification, the
+    /// term is split by <see cref="TrySplitSumFactor"/>, and its sum holds two to <see cref="DispersedSumTerms"/> small factorable terms.
+    /// </summary>
+    /// <param name="term">The composite term the guard refused.</param>
+    /// <param name="type">The type of the coefficient.</param>
+    /// <returns><see langword="true"/> when E takes the sum over.</returns>
+    private bool RecognizesDispersedSum(Expression term, Type type)
+    {
+        if (t_compositeGroupRecognitionDisabled || _comparisonMemoDepth > 0 || !ReferenceEquals(type, typeof(double)) || ExpressionResourceBudget.UserCodeReachable) return false;
+        if (!TrySplitSumFactor(term, type, out Expression? sum, out _)) return false;
+        var sumTerms = new List<(Expression Term, bool IsNegative)>();
+        return TryCollectBoundedAdditiveTerms(sum, DispersedSumTerms, sumTerms) && sumTerms.Count >= 2
+            && sumTerms.TrueForAll(sumTerm => IsSmallTerm(sumTerm.Term) && IsFactorableTerm(sumTerm.Term, type));
+    }
+
+    /// <summary>
     /// The signed numeric coefficient and the factor part of a factorable term (<see cref="FinishDispersedSumFactor"/>): <c>-3 * (x * y)</c>
     /// gives <c>-3</c> and <c>x * y</c>, a constant <c>c</c> gives <c>c</c> and no factor part (<see langword="null"/>, a constant factor part).
     /// </summary>

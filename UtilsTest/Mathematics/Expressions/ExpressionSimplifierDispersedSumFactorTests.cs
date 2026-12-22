@@ -191,6 +191,36 @@ public class ExpressionSimplifierDispersedSumFactorTests
         AssertSameValues(body, ((LambdaExpression)once).Body);
     }
 
+    /// <summary>
+    /// Review R4, the reduction of the KM sub-sum guard: a factored coefficient holding a sub-sum <c>a + b</c> and a composite term
+    /// <c>y * (a + b)</c> was kept as the historical node, gathered by the next call; E now recognizes the sum once the canonicalization
+    /// flattened it, so the second call's fixed point comes in one call. A sum E does not recognize (nine terms) keeps the guard and the
+    /// historical result; with the recognition switched off the guard refuses as before.
+    /// </summary>
+    [TestMethod]
+    public void SpineSubSum_IsAdmittedWhenERecognizesIt()
+    {
+        Expression sum = Add(A, B);
+        AssertOneCall(Add(M(K(2), sum), Add(M(K(2), Z), M(K(2), M(Y, sum)))), "2 * (z + ((1 + y) * (a + b)))");
+        AssertOneCall(Add(M(K(2), sum), Add(M(K(2), Add(A, X)), M(K(2), M(Y, sum)))), "2 * (b + (x + ((2 * a) + (y * (a + b)))))");
+
+        Expression historical = Historical(Add(M(K(2), sum), Add(M(K(2), Z), M(K(2), M(Y, sum)))));
+        Assert.AreEqual("2 * ((a + b) + (z + (y * (a + b))))", Text(historical));
+
+        // Nine terms: past the sums E recognizes, the guard keeps the coefficient as before.
+        ParameterExpression[] terms = new ParameterExpression[9];
+        for (int index = 0; index < terms.Length; index++) terms[index] = Expression.Parameter(typeof(double), "a" + (index + 1));
+        Expression Long()
+        {
+            Expression result = terms[0];
+            for (int index = 1; index < terms.Length; index++) result = Add(result, terms[index]);
+            return result;
+        }
+
+        Expression longSource = Add(M(K(2), Long()), Add(M(K(2), Z), M(K(2), M(Y, Long()))));
+        Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(S(longSource), Historical(longSource)), Text(S(longSource)));
+    }
+
     /// <summary>The switch restores the historical results, every one a fixed point already.</summary>
     [TestMethod]
     public void Switch_RestoresTheHistoricalResult()

@@ -205,6 +205,12 @@ public partial class ExpressionSimplifier
 
         /// <summary>Gets whether a term is a small inert composite term (KM, <see cref="IsCompositeCoefficientTerm"/>).</summary>
         public bool HasCompositeTerms { get; init; }
+
+        /// <summary>
+        /// Gets the composite term whose sum factor is also a sub-sum of the coefficient, when it is the only reason of the refusal (the
+        /// KM sub-sum guard, <see cref="HasSpineSumFactor"/>); <see langword="null"/> otherwise (mission M2, review R4).
+        /// </summary>
+        public Expression? SpineSumTerm { get; init; }
     }
 
     /// <summary>
@@ -257,6 +263,7 @@ public partial class ExpressionSimplifier
         bool hasProducts = false;
         bool hasConstantCalls = false;
         bool hasCompositeTerms = false;
+        Expression? spineSumTerm = null;
         int terms = 0;
         int constants = 0;
         var stack = new CoefficientWalkStack();
@@ -347,9 +354,15 @@ public partial class ExpressionSimplifier
             // sum factor that is also a sub-sum of the coefficient (the monomial merge would flatten it and lose the common factor).
             admitted = true;
             admissionVisits = visited;
-            for (int index = 0; index < compositeCount && admitted; index++)
+            for (int index = 0; index < compositeCount; index++)
             {
-                if (HasSpineSumFactor(composites[index]!, spine, spineCount)) admitted = false;
+                if (!HasSpineSumFactor(composites[index]!, spine, spineCount)) continue;
+
+                // Mission M2 (review R4): the first refusing term is recorded, so that K can hand it to the recognition of E; a second one
+                // keeps the refusal whatever E can do.
+                spineSumTerm = spineSumTerm is null ? composites[index] : null;
+                admitted = false;
+                if (spineSumTerm is null) break;
             }
         }
 
@@ -372,6 +385,7 @@ public partial class ExpressionSimplifier
             HasProducts = hasProducts,
             HasConstantCalls = hasConstantCalls,
             HasCompositeTerms = hasCompositeTerms,
+            SpineSumTerm = spineSumTerm,
         };
 
         static CoefficientShape NotAdded(int visited, int admissionVisits, bool pending)

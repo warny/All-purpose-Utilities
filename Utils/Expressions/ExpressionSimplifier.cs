@@ -2459,6 +2459,12 @@ namespace Utils.Mathematics.Expressions
                 // is admitted too, never while user code is reachable in the operation.
                 bool composites = !t_compositeCoefficientTermsDisabled && !t_multiplicativeFlattenDisabled && !ExpressionResourceBudget.UserCodeReachable;
                 shape = ShapeFactoredCoefficient(leftCoefficient, rightCoefficient, type, !t_multiplicativeFlattenDisabled, composites);
+
+                // Mission M2 (review R4): the KM sub-sum guard refused the coefficient for a composite term whose sum factor is a sub-sum of
+                // it ((a + b) + y * (a + b)), because the merge would flatten the sub-sum and lose the common factor. When E recognizes that
+                // sum, it finds the flattened terms again at the end of this canonicalization ((1 + y) * (a + b), the next call's result):
+                // the coefficient is admitted. Any other refusal of the guard stays.
+                if (shape.SpineSumTerm is { } spineSumTerm && RecognizesDispersedSum(spineSumTerm, type)) shape = shape with { Admitted = true };
                 added = shape.Added;
             }
 

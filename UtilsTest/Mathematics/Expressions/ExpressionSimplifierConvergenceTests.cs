@@ -421,8 +421,6 @@ public class ExpressionSimplifierConvergenceTests
         foreach (Expression source in new[]
         {
             Add(M(K(2), Add(A, B)), M(K(2), M(Y, Add(A, B)))),
-            // The sum factor equals a deeper addition of the spine, not its root.
-            Add(M(K(2), Add(Z, Add(A, B))), M(K(2), M(Y, Add(A, B)))),
             Add(M(K(2), probe), M(K(2), Add(K(1), probe))),
             // A runtime call that may throw is not inert: never merged (its evaluations are kept).
             Add(M(K(2), Parse), M(K(2), Add(K(1), Parse))),
@@ -435,6 +433,22 @@ public class ExpressionSimplifierConvergenceTests
             S(source);
             Assert.AreEqual(0, t_probeCalls, "the simplification called user code: " + Text(source));
         }
+
+        // The sum factor equals a deeper addition of the spine, not its root: the guard kept the historical node, gathered by the next call.
+        // Mission M2 (review R4): E recognizes the sum once the merge flattened it, so the second call's fixed point comes in one call; with
+        // the recognition switched off, the guard refuses as before.
+        Expression deeper = Add(M(K(2), Add(Z, Add(A, B))), M(K(2), M(Y, Add(A, B))));
+        ExpressionSimplifier.CompositeGroupRecognitionDisabled = true;
+        try
+        {
+            AssertUnchanged(name, deeper);
+        }
+        finally
+        {
+            ExpressionSimplifier.CompositeGroupRecognitionDisabled = false;
+        }
+
+        AssertConvergesInOneCall(name, deeper);
 
         // A composite term past the extraction bound (40 nested calls, which no rule shortens) is not admitted.
         Expression deep = X;
