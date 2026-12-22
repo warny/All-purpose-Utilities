@@ -21,6 +21,16 @@ public partial class ExpressionSimplifier
     [ThreadStatic]
     private static bool t_coefficientGcdDisabled;
 
+    /// <summary>
+    /// The number of common divisors <see cref="TryFindCommonDivisor"/> offered on this thread since the current operation detached
+    /// its comparison memo (<see cref="DetachComparisonMemo"/>; the scope adds the count of a nested operation to its caller's when it
+    /// is disposed). While it is <c>0</c>, no form of the operation, memoized or not, was built with a divisor, so the comparer's form of
+    /// an operand of a refused chain is what a second preparation would build as far as the divisor is concerned
+    /// (<see cref="KeepsPartialChainForm"/>).
+    /// </summary>
+    [ThreadStatic]
+    private static long t_commonDivisorOffers;
+
     /// <summary>Backing field of <see cref="AtomicBaseMultiplicityDisabled"/>.</summary>
     [ThreadStatic]
     private static bool t_atomicBaseMultiplicityDisabled;

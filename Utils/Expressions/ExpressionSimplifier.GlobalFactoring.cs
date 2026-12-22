@@ -624,6 +624,7 @@ public partial class ExpressionSimplifier
         }
 
         if (!distinct) return null;
+        t_commonDivisorOffers++;
         if (t_admissionStatistics is { } statistics) statistics.CoefficientDivisors++;
         return FactoringCandidate.CommonDivisor(first!, (double)divisor, monomials.Count);
     }

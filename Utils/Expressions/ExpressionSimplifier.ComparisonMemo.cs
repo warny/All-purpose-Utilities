@@ -118,6 +118,7 @@ namespace Utils.Mathematics.Expressions
             _comparisonMemoRetained = false;
             _comparisonMemo = null;
             _observedComparisonMemo = null;
+            t_commonDivisorOffers = 0;
             return scope;
         }
 
@@ -142,6 +143,7 @@ namespace Utils.Mathematics.Expressions
             _comparisonMemoRetained = retain;
             _comparisonMemo = null;
             _observedComparisonMemo = null;
+            t_commonDivisorOffers = 0;
             return scope;
         }
 
@@ -166,6 +168,9 @@ namespace Utils.Mathematics.Expressions
             /// <summary>The saved observed memo (S5 P15).</summary>
             private readonly Dictionary<ObservedComparisonMemoKey, Expression>? _observedMemo;
 
+            /// <summary>The saved count of common divisors offered (mission M2, phase D).</summary>
+            private readonly long _divisorOffers;
+
             /// <summary>Captures the current thread's session state.</summary>
             /// <param name="capture">Ignored; distinguishes this constructor from the default one.</param>
             private ComparisonMemoScope(bool capture)
@@ -175,13 +180,17 @@ namespace Utils.Mathematics.Expressions
                 _retained = _comparisonMemoRetained;
                 _memo = _comparisonMemo;
                 _observedMemo = _observedComparisonMemo;
+                _divisorOffers = t_commonDivisorOffers;
             }
 
             /// <summary>Captures the current thread's session state for later restoration.</summary>
             /// <returns>The captured state.</returns>
             internal static ComparisonMemoScope CaptureCurrent() => new(capture: true);
 
-            /// <summary>Restores the saved state.</summary>
+            /// <summary>
+            /// Restores the saved state. The divisors offered by the closing operation are added to the caller's count instead of being
+            /// discarded: its result returns into the caller's trees.
+            /// </summary>
             public void Dispose()
             {
                 _comparisonMemoDepth = _depth;
@@ -189,6 +198,7 @@ namespace Utils.Mathematics.Expressions
                 _comparisonMemoRetained = _retained;
                 _comparisonMemo = _memo;
                 _observedComparisonMemo = _observedMemo;
+                t_commonDivisorOffers += _divisorOffers;
             }
         }
 

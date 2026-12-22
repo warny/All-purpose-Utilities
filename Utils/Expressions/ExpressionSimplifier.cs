@@ -1451,7 +1451,8 @@ namespace Utils.Mathematics.Expressions
         /// <summary>
         /// Whether the comparer's form of an operand may stand for its second preparation as far as the common divisor of mission M2
         /// (phase D) is concerned: always outside a refused chain, for an operand of another group, while the divisor is switched off, and
-        /// for a form structurally equal to its operand (the comparer changed nothing, so the divisor did not apply).
+        /// for a form structurally equal to its operand (the comparer changed nothing, so the divisor did not apply), and while the operation
+        /// has offered no divisor at all (<see cref="t_commonDivisorOffers"/>: no form of it was built with one).
         /// </summary>
         /// <param name="operand">The prepared operand.</param>
         /// <param name="form">Its form simplified by the comparer.</param>
@@ -1463,6 +1464,7 @@ namespace Utils.Mathematics.Expressions
         private bool KeepsPartialChainForm(Expression operand, Expression form)
             => ReferenceEquals(operand, form)
                 || t_coefficientGcdDisabled
+                || t_commonDivisorOffers == 0
                 || RefusedChainState is not { } refused
                 || !ReferenceEquals(RefusedChainStateOf(operand), refused)
                 || ExpressionComparer.StructuralEqualsRaw(operand, form);

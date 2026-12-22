@@ -206,4 +206,63 @@ public class ExpressionSimplifierCoefficientDivisorTests
             }
         }
     }
+
+    /// <summary>Counts the transformation visits.</summary>
+    private sealed class VisitCounter : IExpressionTransformTracer
+    {
+        /// <summary>Gets the number of treatments entered.</summary>
+        public long Visits { get; private set; }
+
+        /// <inheritdoc/>
+        public void OnEvent(in ExpressionTransformEvent traceEvent)
+        {
+            if (traceEvent.Kind == ExpressionTransformEventKind.TransformEnter) Visits++;
+        }
+    }
+
+    /// <summary>Simplifies <paramref name="source"/> without limits and returns its visits and comparer simplifications.</summary>
+    /// <param name="source">The tree.</param>
+    /// <returns>The result, the transformation visits and the simplifications requested from the comparer.</returns>
+    private static (string Result, long Visits, long ComparerSimplifications) Cost(Expression source)
+    {
+        var counter = new VisitCounter();
+        var statistics = new SimplificationMetadataStatistics();
+        ExpressionSimplifier.MetadataStatistics = statistics;
+        try
+        {
+            using (ExpressionTransformTracing.Begin(counter))
+            {
+                return (Text(new ExpressionSimplifier(ExpressionResourceLimits.Unlimited).Simplify(source)), counter.Visits, statistics.ComparerSimplifications);
+            }
+        }
+        finally
+        {
+            ExpressionSimplifier.MetadataStatistics = null;
+        }
+    }
+
+    /// <summary>
+    /// An operation that offers no divisor reuses the comparer's forms of the parts of its refused chains as the engine without the
+    /// divisor does: the guard of those forms costs nothing where the divisor never applies (<c>x0/q - (2*x1 + 2*y1) - …</c>, the family
+    /// <c>scfactneg</c> of the audit, cost 25 % more visits and crossed the structural budget at n = 256 when the guard ran on every part).
+    /// </summary>
+    [TestMethod]
+    public void OperationsWithoutDivisor_KeepTheCostOfTheEngineWithoutIt()
+    {
+        foreach (int n in new[] { 4, 8, 12 })
+        {
+            Expression source = Expression.Divide(Expression.Parameter(typeof(double), "x0"), Expression.Parameter(typeof(double), "q"));
+            for (int i = 1; i < n; i++)
+            {
+                source = Expression.Add(source, Expression.Negate(Expression.Add(
+                    Mul(K(2), Expression.Parameter(typeof(double), "x" + i)),
+                    Mul(K(2), Expression.Parameter(typeof(double), "y" + i)))));
+            }
+
+            (string Result, long Visits, long ComparerSimplifications) withDivisor = Cost(source);
+            (string Result, long Visits, long ComparerSimplifications) withoutDivisor = default;
+            WithoutDivisor(() => withoutDivisor = Cost(source));
+            Assert.AreEqual(withoutDivisor, withDivisor, $"n = {n}");
+        }
+    }
 }
