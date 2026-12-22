@@ -140,7 +140,7 @@ public class ExpressionSimplifierCoefficientDivisorTests
     public void OutsideTheDomain_NothingChanges()
     {
         Expression Holders(Expression first, Expression second) => Expression.Add(Expression.Add(Mul(first, A, X), Mul(second, A, Y)), B);
-        foreach ((double first, double second) in new[] { (1.5, 3.0), (9007199254740994.0, 2.0), (6.0, 10.0 + 5.0 - 14.0), (4.0, 9.0) })
+        foreach ((double first, double second) in new[] { (1.5, 3.0), (2.5, 4.0), (9007199254740994.0, 2.0), (6.0, 10.0 + 5.0 - 14.0), (4.0, 9.0) })
         {
             Expression source = Holders(K(first), K(second));
             string historical = null!;
@@ -207,6 +207,33 @@ public class ExpressionSimplifierCoefficientDivisorTests
         }
     }
 
+    /// <summary>
+    /// Coefficients of one magnitude are the historical equal-coefficient candidate's: no divisor is offered for them
+    /// (<c>2*a*x + 2*a*y + b</c>, <c>-3*x*z + 3*y*z</c>), while distinct magnitudes offer one.
+    /// </summary>
+    [TestMethod]
+    public void EqualMagnitudes_OfferNoDivisor()
+    {
+        long Divisors(Expression source)
+        {
+            var statistics = new FlattenAdmissionStatistics();
+            ExpressionSimplifier.AdmissionStatistics = statistics;
+            try
+            {
+                S(source);
+            }
+            finally
+            {
+                ExpressionSimplifier.AdmissionStatistics = null;
+            }
+
+            return statistics.CoefficientDivisors;
+        }
+
+        Assert.AreEqual(0, Divisors(Expression.Add(Expression.Add(Mul(K(2), A, X), Mul(K(2), A, Y)), B)));
+        Assert.AreEqual(0, Divisors(Expression.Add(Mul(K(-3), X, Z), Mul(K(3), Y, Z))));
+        Assert.IsTrue(Divisors(Expression.Add(Expression.Add(Mul(K(6), A, X), Mul(K(9), A, Y)), B)) > 0);
+    }
     /// <summary>Counts the transformation visits.</summary>
     private sealed class VisitCounter : IExpressionTransformTracer
     {

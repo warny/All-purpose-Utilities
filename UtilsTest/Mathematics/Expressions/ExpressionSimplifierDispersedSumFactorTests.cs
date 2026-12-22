@@ -268,6 +268,30 @@ public class ExpressionSimplifierDispersedSumFactorTests
     }
 
     /// <summary>
+    /// The comparer's simplifications keep the historical result, as the binary finishing does: inside them the dispersed sum is not
+    /// gathered, so the comparer's forms of <c>x + (y + a*(x + y))</c> and <c>(1 + a) * (x + y)</c> stay distinct, as on the engine of
+    /// <c>master</c>, while the simplification of the first gives the second.
+    /// </summary>
+    [TestMethod]
+    public void ComparerSimplifications_KeepTheHistoricalForm()
+    {
+        Expression source = Add(X, Add(Y, M(A, Add(X, Y))));
+        Expression gathered = M(Add(K(1), A), Add(X, Y));
+        Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(gathered, S(source)), Text(S(source)));
+        bool historical = false;
+        ExpressionSimplifier.CompositeGroupRecognitionDisabled = true;
+        try
+        {
+            historical = ExpressionComparer.Default.Equals(source, gathered);
+        }
+        finally
+        {
+            ExpressionSimplifier.CompositeGroupRecognitionDisabled = false;
+        }
+
+        Assert.AreEqual(historical, ExpressionComparer.Default.Equals(source, gathered));
+    }
+    /// <summary>
     /// An extension node the engine never reads: the operation holding it can reach user code (category <c>OpaqueNode</c>), so every
     /// mechanism guarded by <c>UserCodeReachable</c> stays off in it.
     /// </summary>
