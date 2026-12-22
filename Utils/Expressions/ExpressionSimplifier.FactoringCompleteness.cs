@@ -157,6 +157,15 @@ public partial class ExpressionSimplifier
         return shape && ExpressionEffectAnalysis.IsInert(ExpressionEffectAnalysis.Analyze(expression));
     }
 
+    /// <summary>
+    /// The depth of the canonicalizations of a factored coefficient (K, <c>CanonicalizeFactoredCoefficient</c>) running on this thread:
+    /// above zero, the global factoring of that coefficient merges the <c>c * (sum)</c> pairs of the residue sums it builds
+    /// (<see cref="MergeCoefficientPairsOfASum"/>, mission M2, phase H, stability p3grow n = 6 and 8). Never set elsewhere, so a chain keeps
+    /// the level-by-level result of the Flatten contract.
+    /// </summary>
+    [ThreadStatic]
+    private static int t_coefficientCanonicalizationDepth;
+
     /// <summary>The number of terms of a refused boundary result <see cref="FinishDispersedSumFactor"/> searches; a longer one is left alone.</summary>
     private const int DispersedChainTerms = 16;
 

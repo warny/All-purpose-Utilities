@@ -468,6 +468,10 @@ public partial class ExpressionSimplifier
             }
 
             Expression sum = CanonicalizeAdditiveTerms(residues, type, recordMetadata: false, AdditiveFactoring.CommonFactors);
+            // Mission M2 (H): in the coefficient of a binary factoring (K), the residues of a common factor may give a term c * (sum) beside
+            // another term of the coefficient c (2*x5 + 2*(x1 + (x2 + x3)), stability p3grow n = 6): the binary rule of the next call merged
+            // the pair; it is merged here, within the bounds of MergeCoefficientPairsOfASum. A chain's own factoring never does it.
+            if (t_coefficientCanonicalizationDepth > 0 && !t_coefficientCommonFactorsDisabled && !ExpressionResourceBudget.UserCodeReachable && MergeCoefficientPairsOfASum(sum, type) is { } mergedPairs) sum = mergedPairs;
             if (!TryBuildFactoredTerm(best, sum, type, out Expression? factored, out bool factoredIsNegative))
             {
                 rejected.Add(best);

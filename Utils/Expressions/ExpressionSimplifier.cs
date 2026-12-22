@@ -2588,7 +2588,16 @@ namespace Utils.Mathematics.Expressions
                 return BuildNegation(CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, added && factoring != AdditiveFactoring.MergedFactors ? AdditiveFactoring.Monomials : factoring));
             }
 
-            Expression canonical = CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, factoring);
+            Expression canonical;
+            t_coefficientCanonicalizationDepth++;
+            try
+            {
+                canonical = CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, factoring);
+            }
+            finally
+            {
+                t_coefficientCanonicalizationDepth--;
+            }
 
             // Mission M2 (H): a coefficient built from completed ones may hold a term c * (sum), the form the completion gives merged
             // monomials, beside another term of the coefficient c (2*x1 + 2*(1 + (x1 + x2)), stability p3grow n=4 bound): the binary rule

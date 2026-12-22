@@ -1345,6 +1345,40 @@ public class ExpressionSimplifierFactoredCoefficientTests
         }
     }
 
+    /// <summary>
+    /// Mission M2 (H, review R1): in the coefficient of a binary factoring, the residues of the common factor <c>y</c> merge into a term
+    /// <c>2 * (x1 + (x2 + x3))</c> beside <c>2 * x5</c>, the pair the binary rule of the next call merged (stability <c>p3grow</c> n = 6): the
+    /// global factoring of the coefficient merges it in the same call. With the completion switched off, the historical result needs the
+    /// second call.
+    /// </summary>
+    [TestMethod]
+    public void CoefficientPairsOfAResidueSum_AreMergedInOneCall()
+    {
+        ParameterExpression[] x = Enumerable.Range(0, 6).Select(i => Expression.Parameter(typeof(double), "x" + i)).ToArray();
+        Expression Common() => Add(Add(x[1], x[2]), x[3]);
+        Expression Holder(ParameterExpression last) => M(K(2), M(Y, Add(Common(), last)));
+        Expression chain = Add(Add(Holder(x[4]), Holder(x[5])), Add(Holder(x[5]), K(2)));
+
+        Expression once = S(chain);
+        Assert.AreEqual("2 * (1 + (y * (x4 + (x1 + (x2 + (x3 + (2 * (x1 + (x2 + (x3 + x5))))))))))", Text(once));
+        Assert.IsTrue(StrictlyEqual(once, S(once)), "not a fixed point: " + Text(once));
+
+        Expression historical = WithoutCoefficientCommonFactors(() => S(chain));
+        Assert.AreEqual("2 * (1 + ((y * (x1 + (x2 + (x3 + x5)))) + (y * (x4 + (x5 + ((2 * x1) + ((2 * x2) + (2 * x3))))))))", Text(historical));
+        Assert.IsFalse(StrictlyEqual(historical, WithoutCoefficientCommonFactors(() => S(historical))), "the historical result is a fixed point");
+
+        // Values: the form computes the source up to the reassociation of the symbolic contract (S3).
+        var parameters = x.Skip(1).Append(Y).ToArray();
+        Delegate source = Expression.Lambda(chain, parameters).Compile(), result = Expression.Lambda(once, parameters).Compile();
+        var random = new Random(43);
+        for (int sample = 0; sample < 50; sample++)
+        {
+            object[] values = parameters.Select(_ => (object)(random.NextDouble() * 4 - 2)).ToArray();
+            double expected = (double)source.DynamicInvoke(values)!, actual = (double)result.DynamicInvoke(values)!;
+            Assert.IsTrue(Math.Abs(actual - expected) <= 1e-12 * Math.Max(1, Math.Abs(expected)), $"{actual} against {expected}");
+        }
+    }
+
     /// <summary>A holder of a mutable field (a member read refused by the walk).</summary>
     private sealed class Holder
     {
