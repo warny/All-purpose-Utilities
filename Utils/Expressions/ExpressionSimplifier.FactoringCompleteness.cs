@@ -228,12 +228,19 @@ public partial class ExpressionSimplifier
         }
 
         if (!anyComposite) return null;
+
+        // The split of each composite term (its sum factor and other factors), computed once for all the comparisons below.
+        var splits = new (Expression? Sum, List<Expression>? Others)[terms.Count];
+        for (int index = 0; index < terms.Count; index++)
+        {
+            if (parts[index].Factors is null && TrySplitSumFactor(terms[index].Term, type, out Expression? split, out List<Expression>? splitOthers)) splits[index] = (split, splitOthers);
+        }
+
         bool[] consumed = new bool[terms.Count];
         List<(Expression Term, bool IsNegative)>? rebuilt = null;
         for (int index = 0; index < terms.Count; index++)
         {
-            if (consumed[index] || parts[index].Factors is not null) continue;
-            if (!TrySplitSumFactor(terms[index].Term, type, out Expression? sum, out List<Expression>? others)) continue;
+            if (consumed[index] || splits[index] is not { Sum: { } sum, Others: { } others }) continue;
 
             var sumTerms = new List<(Expression Term, bool IsNegative)>();
             if (!TryCollectBoundedAdditiveTerms(sum, DispersedSumTerms, sumTerms) || sumTerms.Count < 2 || !sumTerms.TrueForAll(term => IsSmallTerm(term.Term) && IsFactorableTerm(term.Term, type))) continue;
@@ -270,12 +277,12 @@ public partial class ExpressionSimplifier
 
             // (k + k' + ... + r) * S: the coefficient k of the sum (the other factors, with the sign of the composite term), those of the
             // later composite terms of the same sum (2*(x + y) + b*(x + y), which the binary rule merged on the next call), plus the ratio.
-            var coefficientTerms = new List<(Expression Term, bool IsNegative)> { (CoefficientOf(others!), terms[index].IsNegative) };
+            var coefficientTerms = new List<(Expression Term, bool IsNegative)> { (CoefficientOf(others), terms[index].IsNegative) };
             List<int>? sameSum = null;
             for (int other = index + 1; other < terms.Count; other++)
             {
                 ExpressionResourceBudget.ConsumeStructuralVisit();
-                if (consumed[other] || parts[other].Factors is not null || !TrySplitSumFactor(terms[other].Term, type, out Expression? otherSum, out List<Expression>? otherFactors)) continue;
+                if (consumed[other] || splits[other] is not { Sum: { } otherSum, Others: { } otherFactors }) continue;
                 if (!ExpressionComparer.StructuralEqualsRaw(sum, otherSum)) continue;
                 coefficientTerms.Add((CoefficientOf(otherFactors), terms[other].IsNegative));
                 (sameSum ??= []).Add(other);
