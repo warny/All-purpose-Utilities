@@ -458,13 +458,13 @@ public partial class ExpressionSimplifier
         return true;
     }
 
-    /// <summary>A leaf paired with a single term for the bounded walk of <see cref="HasFewExtractionNodes"/>.</summary>
+    /// <summary>A leaf paired with a single term for the bounded walk of <see cref="HasFewExtractionNodes(Expression, Expression, out int)"/>.</summary>
     private static readonly Expression s_compositeTermLeaf = Expression.Constant(0.0);
 
     /// <summary>
     /// Whether a term of a factored coefficient that is neither atomic nor a constant call is a small inert composite term (mission M1,
     /// KM): at most <see cref="ExtractionNodes"/> - 1 nodes, each a parameter, a constant, an ordinary arithmetic operator, an ordinary
-    /// negation or a static call of a runtime method (the domain of <see cref="HasFewExtractionNodes"/>), whose whole evaluation the
+    /// negation or a static call of a runtime method (the domain of <see cref="HasFewExtractionNodes(Expression, Expression, out int)"/>), whose whole evaluation the
     /// effect analysis proves inert (<see cref="ExpressionEffectAnalysis.IsInert"/>): <c>Sin(x)</c>, <c>Sin(x + y)</c>,
     /// <c>y * (1 + x)</c>, <c>z / (y * x ** 5)</c>.
     /// </summary>

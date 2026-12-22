@@ -117,7 +117,7 @@ public partial class ExpressionSimplifier
     /// <b>Order.</b> The switches and the depth; the negated coefficient of F (<c>-(u) - v</c> is <c>-(u + v)</c>: <c>u + v</c> is
     /// extracted and negated with <see cref="BuildNegation"/>, as the canonicalization negates a coefficient whose terms are all
     /// subtracted); the domain (one ordinary product at least, by type tests and provenance); the bounded walk of the pair
-    /// (<see cref="HasFewExtractionNodes"/>, which also refuses any node it cannot count); the type of the pair (read only once the
+    /// (<see cref="HasFewExtractionNodes(Expression, Expression, out int)"/>, which also refuses any node it cannot count); the type of the pair (read only once the
     /// walk proved every node a framework node of runtime provenance); then the user-code guard, the F3 refusal and the rule.
     /// </para>
     /// <para>
@@ -266,7 +266,7 @@ public partial class ExpressionSimplifier
     }
 
     /// <summary>
-    /// The largest number of nodes the two coefficients of an extraction may hold together (<see cref="HasFewExtractionNodes"/>).
+    /// The largest number of nodes the two coefficients of an extraction may hold together (<see cref="HasFewExtractionNodes(Expression, Expression, out int)"/>).
     /// </summary>
     internal const int ExtractionNodes = CoefficientWalkNodes;
 
