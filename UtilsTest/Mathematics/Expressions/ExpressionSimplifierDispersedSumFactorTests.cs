@@ -192,6 +192,53 @@ public class ExpressionSimplifierDispersedSumFactorTests
     }
 
     /// <summary>
+    /// Review R8 of #745: the reduction of the KM sub-sum guard, through K, on coefficients whose sum the merge of the monomials or the
+    /// pair of coefficients alters (<c>z*(a + b + a) + z*(y*(a + b))</c>: the merged <c>2*a + b</c> holds no <c>a + b</c> any more, E
+    /// recognizes nothing). Every case gives in one call a fixed point no larger than the fixed point the guard kept (recognition switched
+    /// off, the guard refusing), and computes the source's values: lifting the guard loses no factoring the historical engine kept.
+    /// </summary>
+    [TestMethod]
+    public void SpineSubSumReduction_LosesNoFactoringOfTheGuard()
+    {
+        Expression sum = Add(A, B), composite = M(Y, sum);
+        foreach (Expression source in new[]
+        {
+            Add(M(Z, Add(sum, A)), M(Z, composite)),
+            Add(M(Z, sum), M(Z, Add(A, composite))),
+            Add(M(Z, sum), M(Z, Add(composite, A))),
+            Add(M(Z, Add(sum, B)), M(Z, Add(A, composite))),
+            Add(M(Z, Add(M(K(2), A), M(K(2), B))), M(Z, composite)),
+            Add(M(Z, Add(Sub(A, A), B)), M(Z, composite)),
+            Add(M(Z, Add(sum, X)), M(Z, composite)),
+            Add(M(Z, sum), M(Z, Add(composite, composite))),
+        })
+        {
+            Expression once = S(source);
+            Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(once, S(once)), $"{Text(source)}: not a fixed point: {Text(once)}");
+            Expression guarded = Historical(source);
+            for (int call = 0; call < 4; call++) guarded = Historical(guarded);
+            Assert.IsTrue(CountNodes(once) <= CountNodes(guarded), $"{Text(source)}: {Text(once)} against {Text(guarded)}");
+            AssertSameValues(source, once);
+        }
+
+        // The case of the review: the merged sum has no sum factor; the guarded engine reaches the same form after two calls.
+        Expression review = Add(M(Z, sum), M(Z, Add(A, composite)));
+        Assert.AreEqual("z * (b + ((2 * a) + (y * (a + b))))", Text(S(review)));
+        Assert.AreEqual(Text(S(review)), Text(Historical(Historical(review))));
+    }
+
+    /// <summary>Counts the nodes of a tree.</summary>
+    /// <param name="expression">The tree.</param>
+    /// <returns>Its node count (a call counts its arguments).</returns>
+    private static int CountNodes(Expression expression) => expression switch
+    {
+        BinaryExpression binary => 1 + CountNodes(binary.Left) + CountNodes(binary.Right),
+        UnaryExpression unary => 1 + CountNodes(unary.Operand),
+        MethodCallExpression call => 1 + call.Arguments.Sum(CountNodes),
+        _ => 1,
+    };
+
+    /// <summary>
     /// Review R4, the reduction of the KM sub-sum guard: a factored coefficient holding a sub-sum <c>a + b</c> and a composite term
     /// <c>y * (a + b)</c> was kept as the historical node, gathered by the next call; E now recognizes the sum once the canonicalization
     /// flattened it, so the second call's fixed point comes in one call. A sum E does not recognize (nine terms) keeps the guard and the
