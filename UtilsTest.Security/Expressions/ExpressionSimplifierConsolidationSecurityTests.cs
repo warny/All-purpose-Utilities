@@ -182,6 +182,33 @@ public class ExpressionSimplifierConsolidationSecurityTests
         }
     }
 
+    /// <summary>
+    /// The search of degree 4 (M4-Q) stays bounded on hostile quartics: values with many divisors (720,720 = 2^4·3^2·5·7·11·13), values
+    /// beyond 10^6 at every point, coefficients at 2^53. Each one finishes under the default limits, in well under a second, with at
+    /// most 65,536 candidates of each degree charged to the structural budget.
+    /// </summary>
+    [TestMethod]
+    public void QuarticSearch_StaysBounded()
+    {
+        Expression Quartic(double constant, double linear) => Expression.Add(Expression.Add(Expression.Power(X, Expression.Constant(4.0)), Expression.Multiply(Expression.Constant(linear), X)), Expression.Constant(constant));
+        Expression[] sources = [Quartic(720_720, 0), Quartic(720_720, 1), Quartic(55_440, 2), Quartic(9_007_199_254_740_991, 1), Quartic(5_040, 7)];
+        ExpressionSimplifier.PolynomialFactoringEnabled = true;
+        try
+        {
+            foreach (Expression source in sources)
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                Expression result = new ExpressionSimplifier(ExpressionResourceLimits.Default).Simplify(source);
+                watch.Stop();
+                Console.WriteLine($"{ExpressionTraceFormatter.Format(source)} => {ExpressionTraceFormatter.Format(result)} ({watch.Elapsed.TotalMilliseconds:F1} ms)");
+                Assert.IsTrue(watch.Elapsed < TimeSpan.FromSeconds(5), ExpressionTraceFormatter.Format(source));
+            }
+        }
+        finally
+        {
+            ExpressionSimplifier.PolynomialFactoringEnabled = false;
+        }
+    }
     /// <summary>Whether <paramref name="expression"/> holds one of the user methods.</summary>
     /// <param name="expression">The tree.</param>
     /// <returns><see langword="true"/> when a user method is referenced.</returns>

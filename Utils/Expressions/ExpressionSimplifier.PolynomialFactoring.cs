@@ -10,7 +10,8 @@ namespace Utils.Mathematics.Expressions;
 /// Mission M4 — polynomial factoring (<c>docs/expressions/SimplifierFlatten.md</c> §47), opt-in
 /// (<see cref="PolynomialFactoringEnabled"/>, D7): an additive chain that is a polynomial with integral coefficients in one parameter
 /// is factored over the rationals by its content, its lowest power, the substitution <c>u = x ** g</c> (D6), its rational roots of
-/// degree 2 (exact discriminant, D4) and 3 (bounded divisors, D5), and its integer roots in <c>-100..100</c> for any degree (D9), with
+/// degree 2 (exact discriminant, D4) and 3 (bounded divisors, D5), its integer roots in <c>-10..10</c> for any degree (D9), and, at
+/// degree 4, its factors of degree 1 and 2 found from its values at the integers of <c>-10..10</c> (Kronecker, M4-Q), with
 /// exact <see cref="BigInteger"/> evaluation and synthetic division, multiplicities included; a chain it cannot split keeps the
 /// historical result (D8: Horner, the global factoring).
 /// </summary>
@@ -31,8 +32,11 @@ namespace Utils.Mathematics.Expressions;
 /// would not compute.
 /// </para>
 /// <para>
-/// <b>Bounds.</b> Integer candidates in <c>-100..100</c> dividing the constant coefficient; rational candidates <c>p / q</c> for
-/// degree 3 only when both extreme coefficients are at most 10^6 (their divisors are enumerated by trial division); a synthetic division
+/// <b>Bounds.</b> Integer candidates in <c>-10..10</c> dividing the constant coefficient (the owner reduced D9 from <c>-100..100</c>:
+/// the powers of the larger candidates grow the exact values needlessly); rational candidates <c>p / q</c> (integers beyond 10 included)
+/// for degree 3 only when both extreme coefficients are at most 10^6 (their divisors are enumerated by trial division); at degree 4, the
+/// values at <c>-10..10</c>, of which the <c>k + 1</c> smallest non-zero ones of magnitude at most 10^6 are factored, and at most
+/// 65,536 interpolated candidates of degree <c>k</c> (1, then 2); a synthetic division
 /// is kept only while the quotient holds at most 64 terms (a sparse high-degree polynomial is not densified); every evaluation and
 /// division charges the iterative structural visits of the resource budget. No Cardano, no search over subsets.
 /// </para>
@@ -48,8 +52,11 @@ public partial class ExpressionSimplifier
     /// <summary>The largest number of terms of a quotient of synthetic division.</summary>
     private const int PolynomialMaxQuotientTerms = 64;
 
-    /// <summary>The bound of the integer root search (D9).</summary>
-    private const int PolynomialRootBound = 100;
+    /// <summary>The bound of the integer root search (D9) and of the evaluation points of degree 4 (M4-Q): the integers of <c>-10..10</c>.</summary>
+    private const int PolynomialRootBound = 10;
+
+    /// <summary>The largest number of interpolated candidates of one degree in the search of degree 4 (M4-Q).</summary>
+    private const long PolynomialKroneckerCandidates = 1 << 16;
 
     /// <summary>The largest extreme coefficient whose divisors are enumerated for the rational roots of degree 3 (D5).</summary>
     private const long PolynomialDivisorBound = 1_000_000;
@@ -266,13 +273,15 @@ public partial class ExpressionSimplifier
             }
 
             // A split that grows the tree by more than three terms is not taken (x ** 50 - 1 keeps its two terms rather than the 50 of
-            // its quotient by x - 1); u ** 3 - v ** 3 grows by exactly three.
+            // its quotient by x - 1); u ** 3 - v ** 3 grows by exactly three. A quartic may grow to the six terms of two quadratics or of a
+            // linear and a cubic factor (x ** 4 + 4 = (x ** 2 - 2 * x + 2) * (x ** 2 + 2 * x + 2), M4-Q).
             List<PolynomialFactor>? pieces = TrySplit(current);
             if (pieces is not null)
             {
                 int grown = 0;
                 foreach (PolynomialFactor piece in pieces) grown += piece.Polynomial.Count;
-                if (grown > current.Count + 3) pieces = null;
+                int allowed = Degree(current) == 4 ? Math.Max(current.Count + 3, 6) : current.Count + 3;
+                if (grown > allowed) pieces = null;
             }
 
             if (pieces is null)
@@ -286,12 +295,13 @@ public partial class ExpressionSimplifier
         }
 
         if (!split) return null;
-        return new PolynomialFactorization(variable, content, lowest, factors);
+        return new PolynomialFactorization(variable, content, lowest, MergeEqualFactors(factors));
     }
 
     /// <summary>
     /// Splits a primitive polynomial of degree at least 2 with <c>P(0) ≠ 0</c>: by the substitution <c>u = x ** g</c> (D6), by its rational
-    /// roots (D4 discriminant at degree 2, D5 bounded divisors at degree 3, D9 integer roots in <c>-100..100</c>), or not at all.
+    /// roots (D4 discriminant at degree 2, D5 bounded divisors at degree 3, D9 integer roots in <c>-10..10</c>), at degree 4 by a factor
+/// of degree 1 or 2 interpolated from its values (M4-Q), or not at all.
     /// </summary>
     /// <param name="polynomial">The polynomial.</param>
     /// <returns>The pieces (each with its multiplicity), or <see langword="null"/>.</returns>
@@ -342,7 +352,7 @@ public partial class ExpressionSimplifier
             return pieces;
         }
 
-        return null;
+        return degree == 4 ? TrySplitQuartic(polynomial) : null;
     }
 
     /// <summary>D4: <c>a x² + b x + c</c> splits over the rationals when its discriminant is an exact square.</summary>
@@ -406,8 +416,9 @@ public partial class ExpressionSimplifier
     }
 
     /// <summary>
-    /// The candidate roots <c>p / q</c> of a primitive polynomial: the integers of <c>-100..100</c> dividing the constant coefficient
-    /// (D9), then, at degree 3, the fractions of the bounded divisors of the extreme coefficients (D5).
+    /// The candidate roots <c>p / q</c> of a primitive polynomial: the integers of <c>-10..10</c> dividing the constant coefficient
+    /// (D9), then, at degree 3, the other fractions of the bounded divisors of the extreme coefficients (D5), the integers beyond 10
+    /// included (the rational root theorem keeps degree 3 complete within its bound).
     /// </summary>
     /// <param name="polynomial">The polynomial, <c>P(0) ≠ 0</c>.</param>
     /// <param name="degree">Its degree.</param>
@@ -424,13 +435,13 @@ public partial class ExpressionSimplifier
 
         if (degree != 3) yield break;
         BigInteger leading = polynomial[degree];
-        if (constant > PolynomialDivisorBound || leading > PolynomialDivisorBound || leading.IsOne) yield break;
+        if (constant > PolynomialDivisorBound || leading > PolynomialDivisorBound) yield break;
         List<long> numerators = Divisors((long)constant), denominators = Divisors((long)leading);
         foreach (long q in denominators)
         {
-            if (q == 1) continue;
             foreach (long p in numerators)
             {
+                if (q == 1 && p <= PolynomialRootBound) continue;
                 if (!BigInteger.GreatestCommonDivisor(p, q).IsOne) continue;
                 yield return (p, q);
                 yield return (-p, q);
@@ -508,8 +519,263 @@ public partial class ExpressionSimplifier
         return last.IsZero && quotient.Count > 0 ? quotient : null;
     }
 
-    // ------------------------------------------------------------------------------------------------ reconstruction
+    // ------------------------------------------------------------------------------------------------ M4-Q: degree 4
 
+    /// <summary>
+    /// Splits a primitive quartic without an integer root in <c>-10..10</c> (Kronecker's method on bounded values): a factor of degree
+    /// <c>k</c> (1, then 2) takes at <c>k + 1</c> integers <c>t</c> of <c>-10..10</c> a divisor of <c>P(t)</c>; every choice of divisors
+    /// is interpolated, and a candidate with integral coefficients that divides <c>P</c> exactly is a factor. A quartic is reducible
+    /// over the rationals exactly when it has a factor of degree 1 or 2, so the search is complete within its bounds.
+    /// </summary>
+    /// <param name="polynomial">The primitive quartic, positive leading coefficient, <c>P(0) ≠ 0</c>.</param>
+    /// <returns>The two pieces (one with multiplicity 2 for a square), or <see langword="null"/>.</returns>
+    private static List<PolynomialFactor>? TrySplitQuartic(SortedDictionary<int, BigInteger> polynomial)
+    {
+        // The values at -10..10, the smallest magnitudes first (the fewest divisors), of magnitude at most 10^6 (divisors enumerable).
+        var points = new List<(long T, BigInteger Value)>();
+        for (long t = -PolynomialRootBound; t <= PolynomialRootBound; t++)
+        {
+            BigInteger value = EvaluatePolynomial(polynomial, t);
+            if (value.IsZero) return null;
+            if (BigInteger.Abs(value) <= PolynomialDivisorBound) points.Add((t, value));
+        }
+
+        points.Sort((left, right) =>
+        {
+            int byValue = BigInteger.Abs(left.Value).CompareTo(BigInteger.Abs(right.Value));
+            if (byValue != 0) return byValue;
+            int byPoint = Math.Abs(left.T).CompareTo(Math.Abs(right.T));
+            return byPoint != 0 ? byPoint : left.T.CompareTo(right.T);
+        });
+
+        for (int factorDegree = 1; factorDegree <= 2; factorDegree++)
+        {
+            if (TryFindKroneckerFactor(polynomial, points, factorDegree) is not { } factor) continue;
+            SortedDictionary<int, BigInteger> quotient = TryDividePolynomial(polynomial, factor)!;
+            if (SamePolynomial(factor, quotient)) return [new PolynomialFactor(factor, 2)];
+            return [new PolynomialFactor(factor, 1), new PolynomialFactor(quotient, 1)];
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The first primitive factor of degree <paramref name="factorDegree"/> of <paramref name="polynomial"/> interpolated through divisors
+    /// of its values at the first <c>k + 1</c> points, or <see langword="null"/> (none, too few points, or more than 65,536 candidates).
+    /// </summary>
+    /// <param name="polynomial">The primitive polynomial.</param>
+    /// <param name="points">The evaluation points with their non-zero values, the chosen ones first.</param>
+    /// <param name="factorDegree">The degree <c>k</c> of the factor.</param>
+    /// <returns>The factor, positive leading coefficient, or <see langword="null"/>.</returns>
+    private static SortedDictionary<int, BigInteger>? TryFindKroneckerFactor(SortedDictionary<int, BigInteger> polynomial, List<(long T, BigInteger Value)> points, int factorDegree)
+    {
+        int count = factorDegree + 1;
+        if (points.Count < count) return null;
+        var divisors = new List<long>[count];
+        long candidates = 1L << factorDegree;
+        for (int i = 0; i < count; i++)
+        {
+            divisors[i] = Divisors((long)BigInteger.Abs(points[i].Value));
+            candidates *= divisors[i].Count;
+            if (candidates > PolynomialKroneckerCandidates) return null;
+        }
+
+        // Lagrange: g = Σ vᵢ Nᵢ / Dᵢ with Nᵢ = Π (x - tⱼ), Dᵢ = Π (tᵢ - tⱼ); scaled by L = lcm |Dᵢ| to stay integral.
+        var scaled = new BigInteger[count][];
+        BigInteger lcm = BigInteger.One;
+        var bases = new (BigInteger[] Numerator, BigInteger Denominator)[count];
+        for (int i = 0; i < count; i++)
+        {
+            BigInteger[] numerator = [BigInteger.One];
+            BigInteger denominator = BigInteger.One;
+            for (int j = 0; j < count; j++)
+            {
+                if (j == i) continue;
+                var next = new BigInteger[numerator.Length + 1];
+                for (int m = 0; m < numerator.Length; m++)
+                {
+                    next[m + 1] += numerator[m];
+                    next[m] -= points[j].T * numerator[m];
+                }
+
+                numerator = next;
+                denominator *= points[i].T - points[j].T;
+            }
+
+            bases[i] = (numerator, denominator);
+            BigInteger magnitude = BigInteger.Abs(denominator);
+            lcm = lcm / BigInteger.GreatestCommonDivisor(lcm, magnitude) * magnitude;
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            BigInteger factor = lcm / bases[i].Denominator;
+            scaled[i] = new BigInteger[count];
+            for (int m = 0; m < count; m++) scaled[i][m] = bases[i].Numerator[m] * factor;
+        }
+
+        BigInteger leading = polynomial[Degree(polynomial)], constant = polynomial[0];
+        var coefficients = new BigInteger[count];
+        for (long candidate = 0; candidate < candidates; candidate++)
+        {
+            ExpressionResourceBudget.ConsumeIterativeStructuralVisits(count);
+
+            // Mixed radix: the divisor of every point, the sign of every point but the first (g and -g divide alike).
+            long rest = candidate;
+            Array.Clear(coefficients);
+            for (int i = 0; i < count; i++)
+            {
+                long divisor = divisors[i][(int)(rest % divisors[i].Count)];
+                rest /= divisors[i].Count;
+                if (i > 0)
+                {
+                    if ((rest & 1) == 1) divisor = -divisor;
+                    rest >>= 1;
+                }
+
+                for (int m = 0; m < count; m++) coefficients[m] += divisor * scaled[i][m];
+            }
+
+            SortedDictionary<int, BigInteger>? factor = TryReadKroneckerCandidate(coefficients, lcm, factorDegree, leading, constant);
+            if (factor is null || !DividesAtEveryPoint(factor, polynomial, points, count)) continue;
+            if (TryDividePolynomial(polynomial, factor) is not null) return factor;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The candidate <c>(Σ vᵢ Sᵢ) / L</c> as a primitive integral polynomial of exact degree <paramref name="factorDegree"/>, positive
+    /// leading coefficient, whose extreme coefficients divide those of the polynomial, or <see langword="null"/>.
+    /// </summary>
+    /// <param name="scaledCoefficients">The scaled coefficients, constant first.</param>
+    /// <param name="lcm">The scale <c>L</c>.</param>
+    /// <param name="factorDegree">The degree of the factor.</param>
+    /// <param name="leading">The leading coefficient of the polynomial.</param>
+    /// <param name="constant">Its constant coefficient.</param>
+    /// <returns>The candidate, or <see langword="null"/>.</returns>
+    private static SortedDictionary<int, BigInteger>? TryReadKroneckerCandidate(BigInteger[] scaledCoefficients, BigInteger lcm, int factorDegree, BigInteger leading, BigInteger constant)
+    {
+        var values = new BigInteger[scaledCoefficients.Length];
+        BigInteger content = BigInteger.Zero;
+        for (int m = 0; m < values.Length; m++)
+        {
+            values[m] = BigInteger.DivRem(scaledCoefficients[m], lcm, out BigInteger remainder);
+            if (!remainder.IsZero) return null;
+            content = BigInteger.GreatestCommonDivisor(content, values[m]);
+        }
+
+        if (values[factorDegree].IsZero || values[0].IsZero || !content.IsOne) return null;
+        if (values[factorDegree].Sign < 0)
+        {
+            for (int m = 0; m < values.Length; m++) values[m] = -values[m];
+        }
+
+        if (!(leading % values[factorDegree]).IsZero || !(constant % values[0]).IsZero) return null;
+        var factor = new SortedDictionary<int, BigInteger>();
+        for (int m = 0; m < values.Length; m++)
+        {
+            if (!values[m].IsZero) factor[m] = values[m];
+        }
+
+        return factor;
+    }
+
+    /// <summary>Whether <c>g(t)</c> divides <c>P(t)</c> at every evaluated point beyond the interpolation points (a cheap filter).</summary>
+    /// <param name="factor">The candidate <c>g</c>.</param>
+    /// <param name="polynomial">The polynomial <c>P</c>.</param>
+    /// <param name="points">The evaluated points.</param>
+    /// <param name="first">The first point not used by the interpolation.</param>
+    /// <returns><see langword="true"/> when every value divides.</returns>
+    private static bool DividesAtEveryPoint(SortedDictionary<int, BigInteger> factor, SortedDictionary<int, BigInteger> polynomial, List<(long T, BigInteger Value)> points, int first)
+    {
+        for (int i = first; i < points.Count; i++)
+        {
+            BigInteger value = EvaluatePolynomial(factor, points[i].T);
+            if (value.IsZero || !(points[i].Value % value).IsZero) return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>The exact value of a sparse polynomial at an integer.</summary>
+    /// <param name="polynomial">The polynomial.</param>
+    /// <param name="t">The integer.</param>
+    /// <returns>The value.</returns>
+    private static BigInteger EvaluatePolynomial(SortedDictionary<int, BigInteger> polynomial, long t)
+    {
+        BigInteger sum = BigInteger.Zero;
+        foreach (KeyValuePair<int, BigInteger> entry in polynomial)
+        {
+            ExpressionResourceBudget.ConsumeIterativeStructuralVisits(1);
+            sum += entry.Value * BigInteger.Pow(t, entry.Key);
+        }
+
+        return sum;
+    }
+
+    /// <summary>The exact integral quotient of two polynomials, or <see langword="null"/> when the division leaves a remainder.</summary>
+    /// <param name="dividend">The dividend (degree at most 4 here).</param>
+    /// <param name="divisor">The divisor.</param>
+    /// <returns>The quotient, or <see langword="null"/>.</returns>
+    private static SortedDictionary<int, BigInteger>? TryDividePolynomial(SortedDictionary<int, BigInteger> dividend, SortedDictionary<int, BigInteger> divisor)
+    {
+        int n = Degree(dividend), k = Degree(divisor);
+        if (k > n) return null;
+        var remainder = new BigInteger[n + 1];
+        foreach (KeyValuePair<int, BigInteger> entry in dividend) remainder[entry.Key] = entry.Value;
+        BigInteger head = divisor[k];
+        var quotient = new SortedDictionary<int, BigInteger>();
+        for (int i = n - k; i >= 0; i--)
+        {
+            ExpressionResourceBudget.ConsumeIterativeStructuralVisits(1);
+            BigInteger coefficient = BigInteger.DivRem(remainder[i + k], head, out BigInteger rest);
+            if (!rest.IsZero) return null;
+            if (coefficient.IsZero) continue;
+            quotient[i] = coefficient;
+            foreach (KeyValuePair<int, BigInteger> entry in divisor) remainder[i + entry.Key] -= coefficient * entry.Value;
+        }
+
+        foreach (BigInteger value in remainder)
+        {
+            if (!value.IsZero) return null;
+        }
+
+        return quotient.Count > 0 ? quotient : null;
+    }
+
+    /// <summary>Whether two sparse polynomials are equal.</summary>
+    /// <param name="left">The first polynomial.</param>
+    /// <param name="right">The second polynomial.</param>
+    /// <returns><see langword="true"/> when every coefficient agrees.</returns>
+    private static bool SamePolynomial(SortedDictionary<int, BigInteger> left, SortedDictionary<int, BigInteger> right)
+    {
+        if (left.Count != right.Count) return false;
+        foreach (KeyValuePair<int, BigInteger> entry in left)
+        {
+            if (!right.TryGetValue(entry.Key, out BigInteger value) || value != entry.Value) return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>Merges equal factors (<c>(x² + x + 1)</c> found twice) into one with the summed multiplicity.</summary>
+    /// <param name="factors">The factors.</param>
+    /// <returns>The merged factors.</returns>
+    private static List<PolynomialFactor> MergeEqualFactors(List<PolynomialFactor> factors)
+    {
+        var merged = new List<PolynomialFactor>(factors.Count);
+        foreach (PolynomialFactor factor in factors)
+        {
+            int index = merged.FindIndex(existing => SamePolynomial(existing.Polynomial, factor.Polynomial));
+            if (index < 0) merged.Add(factor);
+            else merged[index] = merged[index] with { Multiplicity = merged[index].Multiplicity + factor.Multiplicity };
+        }
+
+        return merged;
+    }
+
+    // ------------------------------------------------------------------------------------------------ reconstruction
     /// <summary>
     /// Builds <c>content * x ** lowest * Π factorᵏ</c> in the canonical forms of the engine: each factor as its canonical sum (constant
     /// first, then ascending powers, <c>-2 + x</c>, <c>-1 + (2 * x)</c>), a multiplicity as a power, the coefficient leading.
@@ -529,7 +795,17 @@ public partial class ExpressionSimplifier
             int byDegree = Degree(left.Polynomial).CompareTo(Degree(right.Polynomial));
             if (byDegree != 0) return byDegree;
             BigInteger l = left.Polynomial.TryGetValue(0, out BigInteger a) ? a : BigInteger.Zero, r = right.Polynomial.TryGetValue(0, out BigInteger b) ? b : BigInteger.Zero;
-            return l.CompareTo(r);
+            int byConstant = l.CompareTo(r);
+            if (byConstant != 0) return byConstant;
+            // Same degree and constant (x ** 2 - 2 * x + 2 and x ** 2 + 2 * x + 2): the coefficients from the linear one upward.
+            for (int exponent = 1; exponent <= Degree(left.Polynomial); exponent++)
+            {
+                BigInteger lc = left.Polynomial.TryGetValue(exponent, out BigInteger c1) ? c1 : BigInteger.Zero, rc = right.Polynomial.TryGetValue(exponent, out BigInteger c2) ? c2 : BigInteger.Zero;
+                int byCoefficient = lc.CompareTo(rc);
+                if (byCoefficient != 0) return byCoefficient;
+            }
+
+            return 0;
         });
 
         var parts = new List<Expression>(factors.Count + 1);

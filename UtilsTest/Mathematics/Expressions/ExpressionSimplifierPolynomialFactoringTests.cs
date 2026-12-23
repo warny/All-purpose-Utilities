@@ -122,7 +122,7 @@ public class ExpressionSimplifierPolynomialFactoringTests
         AssertFactored(Poly(0, -1, 1, 6), "x * ((-1 + (3 * x)) * (1 + (2 * x)))", Text(S(Poly(0, -1, 1, 6))));
     }
 
-    /// <summary>D6/D9: the substitution <c>u = x ** g</c>, the integer roots of higher degrees, the bounds ±100 and the lowest power.</summary>
+    /// <summary>D6/D9: the substitution <c>u = x ** g</c>, the integer roots of higher degrees, the bound ±10 and the lowest power.</summary>
     [TestMethod]
     public void HigherDegrees_SplitByIntegerRoots()
     {
@@ -133,19 +133,45 @@ public class ExpressionSimplifierPolynomialFactoringTests
         AssertFactored(Poly(0, 0, 10000, -200, 1), "(x ** 2) * ((-100 + x) ** 2)", Text(S(Poly(0, 0, 10000, -200, 1))));
         AssertFactored(Poly(-10000, 0, 1), "(-100 + x) * (100 + x)", "-10000 + (x ** 2)");
 
-        // Degree 2 is exact whatever the root (the discriminant); beyond degree 3 a root outside -100..100 is not searched.
+        // Degree 2 is exact whatever the root (the discriminant).
         AssertFactored(Poly(-10201, 0, 1), "(-101 + x) * (101 + x)", "-10201 + (x ** 2)");
         Expression outside = Poly(0, 0, 10201, -202, 1);
         Assert.AreEqual("(x ** 2) * ((-101 + x) ** 2)", Text(On(outside)));
 
-        // (x - 101) * (x ** 3 + x + 1): its only rational root, 101, lies outside the search of degree 4, so it keeps the default.
-        Expression quartic = Poly(-101, -100, 1, -101, 1);
-        string expected = Text(S(quartic));
-        Assert.AreEqual(expected, Text(On(quartic)));
+        // Beyond degree 4, an integer root outside -10..10 is not searched (the owner's bound): (x - 11) * (x ** 4 + x + 1).
+        Expression quintic = Poly(-11, -10, -1, 0, -11, 1);
+        Assert.AreEqual(Text(S(quintic)), Text(On(quintic)));
+
+        // Degree 3 keeps its integer roots beyond 10 through the bounded divisors of D5 (x ** 3 - 8000 = (x - 20) * (...)).
+        Expression cubic = Poly(-8000, 0, 0, 1);
+        Assert.AreEqual("(-20 + x) * (400 + (x * (20 + x)))", Text(On(cubic)));
     }
 
     /// <summary>
-    /// D8 and the bounds: no rational root (<c>x ** 2 + 1</c>, <c>x ** 3 - 2</c>, <c>x ** 4 + 4</c>), a growth beyond three terms (<c>x ** 7 - 1</c> by <c>x - 1</c>), a second parameter, a fractional or
+    /// M4-Q: a quartic without an integer root in -10..10 splits into a factor of degree 1 or 2 interpolated from its values at the integers
+    /// of -10..10 (Kronecker): two quadratics (x ** 4 + 4, x ** 4 + x ** 2 + 1), a square, a linear factor whose root lies beyond 10 or is
+    /// rational, and an irreducible quartic keeps the default result.
+    /// </summary>
+    [TestMethod]
+    public void Quartics_SplitByTheirValues()
+    {
+        AssertFactored(Poly(4, 0, 0, 0, 1), "(2 + (x * (-2 + x))) * (2 + (x * (2 + x)))", "4 + (x ** 4)");
+        AssertFactored(Poly(1, 0, 1, 0, 1), "(1 + (x * (-1 + x))) * (1 + (x * (1 + x)))", Text(S(Poly(1, 0, 1, 0, 1))));
+        AssertFactored(Poly(1, 2, 3, 2, 1), "(1 + (x * (1 + x))) ** 2", Text(S(Poly(1, 2, 3, 2, 1))));
+        AssertFactored(Poly(6, 3, 5, 1, 1), "(2 + (x * (1 + x))) * (3 + (x ** 2))", Text(S(Poly(6, 3, 5, 1, 1))));
+
+        // A linear factor whose root lies beyond 10 (101) or is rational (1 / 2): found from the values at -10..10, not from the root.
+        AssertFactored(Poly(-101, -100, 1, -101, 1), "(-101 + x) * (1 + (x * (1 + (x ** 2))))", Text(S(Poly(-101, -100, 1, -101, 1))));
+        AssertFactored(Poly(-1, 1, 2, -1, 2), "(-1 + (2 * x)) * (1 + (x * (1 + (x ** 2))))", Text(S(Poly(-1, 1, 2, -1, 2))));
+
+        // Irreducible over the rationals, or with every value at -10..10 beyond 10^6 (nothing to factor within the bound): the default.
+        foreach (Expression irreducible in new[] { Poly(3, 0, 0, 0, 1), Poly(2, 0, 0, 0, 1), Poly(1, 1, 1, 1, 1), Poly(4_000_000, 0, 0, 0, 1) })
+        {
+            Assert.AreEqual(Text(S(irreducible)), Text(On(irreducible)), Text(irreducible));
+        }
+    }
+    /// <summary>
+    /// D8 and the bounds: no rational root (<c>x ** 2 + 1</c>, <c>x ** 3 - 2</c>; <c>x ** 4 + 4</c> splits since M4-Q), a growth beyond three terms (<c>x ** 7 - 1</c> by <c>x - 1</c>), a second parameter, a fractional or
     /// special coefficient keep the default result.
     /// </summary>
     [TestMethod]
@@ -155,7 +181,6 @@ public class ExpressionSimplifierPolynomialFactoringTests
         [
             Poly(1, 0, 1),
             Poly(-2, 0, 0, 1),
-            Poly(4, 0, 0, 0, 1),
             Sparse((7, 1), (0, -1)),
             Expression.Add(Poly(6, -5, 1), Y),
             Poly(6, -5.5, 1),

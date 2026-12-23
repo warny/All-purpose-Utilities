@@ -10274,11 +10274,20 @@ rule on its root returns the factored form.
 - **D2** content (with the sign of the leading coefficient) and lowest power; alone they are the global factoring's and do not admit.
 - **D6** substitution `u = x ** d` for the divisors `d` of the exponent gcd (largest first, reduced degree at least 2).
 - **D4** degree 2: exact discriminant, primitive linear factors (Gauss's lemma), double roots as a square.
-- **D5** degree 3: integer candidates, then `p / q` over the divisors of the extreme coefficients when both are at most 10^6.
-- **D9** any degree: integer roots in -100..100 dividing the constant term, exact evaluation `Σ aᵢ pⁱ q^(n−i)`, synthetic division by
-  `q x − p`, multiplicities by repeated division; a quotient of more than 64 terms is refused (no densification).
+- **D5** degree 3: integer candidates, then `p / q` over the divisors of the extreme coefficients when both are at most 10^6, the
+  integers beyond 10 included (`x ** 3 - 8000` keeps its root 20 since the D9 bound is 10).
+- **D9** any degree: integer roots in -10..10 dividing the constant term (the owner reduced the bound from -100..100: the powers of the
+  larger candidates grow the exact values needlessly), exact evaluation `Σ aᵢ pⁱ q^(n−i)`, synthetic division by `q x − p`,
+  multiplicities by repeated division; a quotient of more than 64 terms is refused (no densification).
+- **M4-Q degree 4** (Kronecker on bounded values, no Ferrari). A quartic without an integer root is reducible over the rationals exactly
+  when it has a factor of degree 1 or 2. Its exact values at the integers of -10..10 are computed; the `k + 1` smallest non-zero ones of
+  magnitude at most 10^6 are factored (trial division), every choice of divisors (signs included, the first fixed: `g` and `-g` divide
+  alike) is interpolated (Lagrange, scaled by the lcm of the denominators to stay integral), and a primitive integral candidate of exact
+  degree `k` whose extreme coefficients divide those of the quartic, whose values divide the other values and that divides the quartic
+  exactly is a factor; `k = 1` then `k = 2`, at most 65,536 candidates for each, every candidate charged to the structural budget. Equal
+  factors are merged into a power (`x ** 4 + 2 x ** 3 + 3 x ** 2 + 2 x + 1 = (x ** 2 + x + 1) ** 2`).
 - **Growth guard.** A split that grows the term count by more than three is not taken (`x ** 7 - 1` keeps two terms; `x ** 3 - 8`, which
-  grows by exactly three, splits).
+  grows by exactly three, splits); a quartic may grow to six terms (two quadratics, or a linear and a cubic factor).
 - **D8** a chain that does not split keeps the historical result (Horner, global factoring). Irreducible factors of degree ≥ 2 are
   simplified as ordinary sums (`TransformCore`), so `x ** 3 - 8` gives `(-2 + x) * (4 + (x * (2 + x)))` in one call.
 
@@ -10291,14 +10300,18 @@ rule on its root returns the factored form.
 | `x ** 4 - 5 * x ** 2 + 4` | Horner in `x ** 2` | `(-2 + x) * ((-1 + x) * ((1 + x) * (2 + x)))` |
 | `x ** 4 - 1` | `-1 + (x ** 4)` | `(-1 + x) * ((1 + x) * (1 + (x ** 2)))` |
 | `x ** 200 - 1` | unchanged | `(-1 + (x ** 25)) * ((1 + (x ** 25)) * ((1 + (x ** 50)) * (1 + (x ** 100))))` |
-| `x ** 2 + 1`, `x ** 3 - 2`, `x ** 4 + 4` | unchanged | unchanged |
+| `x ** 4 + 4` | `4 + (x ** 4)` | `(2 + (x * (-2 + x))) * (2 + (x * (2 + x)))` |
+| `x ** 4 + x ** 2 + 1` | Horner in `x ** 2` | `(1 + (x * (-1 + x))) * (1 + (x * (1 + x)))` |
+| `x ** 4 - 101 x ** 3 + x ** 2 - 100 x - 101` | Horner | `(-101 + x) * (1 + (x * (1 + (x ** 2))))` (root beyond 10, from the values) |
+| `x ** 2 + 1`, `x ** 3 - 2`, `x ** 4 + 2`, `x ** 4 + x ** 3 + x ** 2 + x + 1` | unchanged | unchanged |
 
 **Why opt-in (§47.6, arbitration).** The factored and expanded forms are the same polynomial, not the same IEEE-754 computation: rounding,
 overflow thresholds and the values at infinities differ (`x = ∞`: `NaN` for `x ** 2 - 5 * x + 6`, `∞` for the product). That is beyond
 the reassociation latitude S3. The owner decides whether a policy axis (opt-in per simplifier, like `NaNFoldingMode`) should expose it.
 
 **Limitations.** Multivariate identities (`x ** 2 - y ** 2`, `(u + v) ** 3` with two parameters) are not projected (one parameter only);
-`x ** 4 + 4` (no rational root) is not split; the Horner residue of a factor kept irreducible may be factored at the next call
+beyond degree 4 a factor of degree 2 or more is not searched (`x ** 6 + 4` keeps its form), and beyond degree 3 an integer root outside
+-10..10 is not searched; a quartic whose values at -10..10 all exceed 10^6 in magnitude is not searched either; the Horner residue of a factor kept irreducible may be factored at the next call
 (`x ** 12 - 1` reaches its fixed point at call 2: the residue `-1 + x ** 2` of `1 - x ** 2 + x ** 4` is admitted on the second call).
 Tests: `ExpressionSimplifierPolynomialFactoringTests`.
 
