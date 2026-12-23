@@ -605,7 +605,7 @@ public class ExpressionSimplifierFlattenPowerReviewTests
     /// D5 (families J): a power of a composite base (a product, a quotient, a negation) stays refused by the chain normalization, so the
     /// residual domain of L-16b is exactly the composite bases: in a long chain a composite power is one more factor, merged with nothing
     /// (<c>x1 * (... * ((a * b) ** 0.5 * Sin(z)))</c>); an occurrence of its bare base adjacent to it is merged by the binary rules, as
-    /// before L-16b (gen#2609); a bare occurrence separated by other factors stays apart, as before L-16b: these results are those of the
+    /// before L-16b (gen#2609); a bare occurrence of a negated base separated by other factors stays apart, as before L-16b (those of a product or a quotient base join their power since M2b, L-16c): these results are those of the
     /// engine before L-16b for the three representations, fixed points after one call, and keep the finite values. Two powers of one
     /// composite base are atomic factors (L-16b) and merge by base wherever they stand.
     /// </summary>
@@ -621,11 +621,7 @@ public class ExpressionSimplifierFlattenPowerReviewTests
                 Product(xs.Cast<Expression>().Append(Mul(pow(ab, C(0.5)), Sin(Z)))),
                 Product(xs.Cast<Expression>().Append(Mul(pow(quotient, Y), Sin(Z)))),
                 Product(xs.Cast<Expression>().Append(Mul(pow(negated, Y), Sin(Z)))),
-                Mul(ab, pow(ab, Y)),
-                Mul(quotient, pow(quotient, Expression.Negate(Y))),
                 Mul(negated, pow(negated, Y)),
-                Mul(Mul(pow(ab, Y), Sin(Z)), ab),
-                Mul(Mul(Mul(X, pow(quotient, Y)), Sin(Z)), quotient),
                 Mul(Mul(Mul(negated, Sin(Z)), X), pow(negated, Y)),
             ];
             foreach (Expression source in sources)
@@ -635,6 +631,35 @@ public class ExpressionSimplifierFlattenPowerReviewTests
                 double e = Evaluate(source, xs), r = Evaluate(result, xs);
                 if (double.IsNaN(e)) Assert.IsTrue(double.IsNaN(r), Text(source) + " -> " + Text(result));
                 else Assert.AreEqual(e, r, 1e-12 * Math.Abs(e), Text(source) + " -> " + Text(result));
+            }
+
+            // Mission M2b (A2, L-16c): a separated bare occurrence of a product or quotient base joins its power (the contract change of
+            // SimplifierFlatten.md §44); the historical result is kept under CompositeBaseRecognitionDisabled.
+            Expression[] recognized =
+            [
+                Mul(ab, pow(ab, Y)),
+                Mul(quotient, pow(quotient, Expression.Negate(Y))),
+                Mul(Mul(pow(ab, Y), Sin(Z)), ab),
+                Mul(Mul(Mul(X, pow(quotient, Y)), Sin(Z)), quotient),
+            ];
+            foreach (Expression source in recognized)
+            {
+                Expression result = OneCall(source);
+                StringAssert.Contains(Text(result), "** (1 ", Text(source));
+                ExpressionSimplifier.CompositeBaseRecognitionDisabled = true;
+                try
+                {
+                    // The adjacent occurrence of a Power node was merged by the binary rule before M2b, its call representations were not.
+                    if (pow == Representations[0] && ReferenceEquals(source, recognized[0])) continue;
+                    Assert.AreEqual(Text(Historical(source)), Text(S(source)), Text(source));
+                }
+                finally
+                {
+                    ExpressionSimplifier.CompositeBaseRecognitionDisabled = false;
+                }
+
+                double e = Evaluate(source, xs), r = Evaluate(result, xs);
+                Assert.AreEqual(e, r, 1e-12 * Math.Abs(e), Text(source) + " -> " + Text(result));
             }
 
             // Two separated powers of one composite base are atomic factors of the chain, merged by base (L-16b), with the value kept;
@@ -652,7 +677,7 @@ public class ExpressionSimplifierFlattenPowerReviewTests
             }
 
             Expression separated = OneCall(Mul(Mul(pow(ab, Y), Sin(Z)), ab));
-            StringAssert.Contains(Text(separated), " ** y", Text(separated));
+            StringAssert.Contains(Text(separated), " ** (1 + y)", Text(separated));
         }
     }
 

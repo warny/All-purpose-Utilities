@@ -1011,7 +1011,12 @@ public partial class ExpressionSimplifier
         /// <returns>The analysis.</returns>
         public static FactoringAnalysis Build(AdditiveTermFamily family, ConstantExpression? coefficient, ReadOnlySpan<Expression> factors)
         {
-            bool mergeable = family is AdditiveTermFamily.Parameter or AdditiveTermFamily.Product or AdditiveTermFamily.Power or AdditiveTermFamily.Function
+            // Mission M2b (A3): inside a residue sum only (t_residueFactoringDepth), a reciprocal 1 / d ** k of an inverse base
+            // (IsInverseMultiplicity) is a monomial of that base, so the residue 1 / b of a / b keeps the factor it shares with a / b ** 2. A
+            // reciprocal term of a whole chain keeps its historical treatment (merged with its identical occurrences, never factored: M1, R3).
+            bool mergeable = (family is AdditiveTermFamily.Parameter or AdditiveTermFamily.Product or AdditiveTermFamily.Power or AdditiveTermFamily.Function
+                    || family is AdditiveTermFamily.Reciprocal or AdditiveTermFamily.Opaque && factors.Length == 1 && t_residueFactoringDepth > 0 && IsInverseMultiplicity(factors[0], out _, out _)
+            || family == AdditiveTermFamily.Opaque && factors.Length == 1 && IsSumPowerMonomial(factors[0]))
                 && (coefficient is null || IsFiniteValue(coefficient.Value!));
             if (mergeable)
             {
@@ -1334,10 +1339,37 @@ public partial class ExpressionSimplifier
         // Mission M2 (phase B): the squares of a sine and a cosine admitted as call powers are recorded during the walk; a chain holding
         // both is refused, so that AdditionOfCos2andSin2Number still applies level by level (sin² + cos² = 1).
         int callerSquares = t_trigonometricSquares;
+        int callerQuotients = t_quotientChainAdmission;
+        int callerSums = t_sumChainAdmission;
         t_trigonometricSquares = 0;
+        t_quotientChainAdmission = t_inverseBaseMultiplicityDisabled ? 0 : QuotientAdmissionActive;
+        t_sumChainAdmission = t_sumPowerFactoringDisabled ? 0 : SumAdmissionActive;
         try
         {
             if (!IsFactorableChainWalk(root, statistics, out refusalDepth)) return false;
+
+            // Mission M2b (A4): a sum factor is admitted beside a power of a sum only (the directed case); without one the chain keeps the
+            // historical refusal (D-2: no sum is a first-class factor), recording no depth.
+            if ((t_sumChainAdmission & (SumAdmissionFactor | SumAdmissionPower)) == SumAdmissionFactor)
+            {
+                if (statistics is not null) statistics.SumFactorRefusals++;
+                refusalDepth = 0;
+                return false;
+            }
+
+            if ((t_sumChainAdmission & SumAdmissionPower) != 0 && statistics is not null) statistics.SumPowerAdmissions++;
+
+            // Mission M2b (A3): linear quotients are admitted beside a composite quotient only; a chain of linear quotients without one
+            // stays with the linear and grouped quotient families (§15, §16), as before. The refusal records no depth (the
+            // conservative 0): the sub-chains are walked again, each refused the same way, since their terms are terms of the root.
+            if ((t_quotientChainAdmission & (QuotientAdmissionLinear | QuotientAdmissionComposite)) == QuotientAdmissionLinear)
+            {
+                if (statistics is not null) statistics.LinearQuotientRefusals++;
+                refusalDepth = 0;
+                return false;
+            }
+
+            if ((t_quotientChainAdmission & QuotientAdmissionLinear) != 0 && statistics is not null) statistics.LinearQuotientAdmissions++;
             if (t_trigonometricSquares != BothTrigonometricSquares) return true;
             refusalDepth = 0;
             return false;
@@ -1345,6 +1377,8 @@ public partial class ExpressionSimplifier
         finally
         {
             t_trigonometricSquares = callerSquares;
+            t_quotientChainAdmission = callerQuotients;
+            t_sumChainAdmission = callerSums;
         }
     }
 
@@ -1599,6 +1633,13 @@ public partial class ExpressionSimplifier
         // R7 of the review of #740: an ordinary double quotient of factorable products, its divisor not a zero constant, whose factors the
         // global factoring reads with their orientation (ExpandQuotientFactors).
         BinaryExpression { NodeType: ExpressionType.Divide } quotient => IsFactorableQuotient(quotient, type, ref calls),
+        // Mission M2b (A3, L-14): an integer power of a factorable quotient, inside the walk of a chain only.
+        BinaryExpression { NodeType: ExpressionType.Power, Left: BinaryExpression { NodeType: ExpressionType.Divide } powered, Right: ConstantExpression exponent } node
+            => IsFactorableQuotientPower(node, powered, exponent, type, ref calls),
+        // Mission M2b (A4): an integer power of a small sum, and a small sum factor beside it, inside the walk of a chain only.
+        BinaryExpression { NodeType: ExpressionType.Power, Left: BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.Subtract } powered, Right: ConstantExpression exponent } node
+            => IsFactorableSumPower(node, powered, exponent, type),
+        BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.Subtract } sum => IsFactorableSumFactor(sum, type),
         _ => false,
     };
 
@@ -1612,13 +1653,56 @@ public partial class ExpressionSimplifier
         ExpressionResourceBudget.EnsureStack();
         if (t_multiplicativeFlattenDisabled || t_quotientFactoringDisabled || !ReferenceEquals(type, typeof(double))) return false;
         if (!IsFactorShape(quotient.Left) || !IsFactorShape(quotient.Right) || IsOrdinaryZeroConstant(quotient.Right)) return false;
-        // A quotient of two parameters is a linear quotient, the business of the linear and grouped quotient families (§15, §16).
-        if (quotient.Left is not BinaryExpression && quotient.Right is not BinaryExpression) return false;
+        // A quotient of two parameters is a linear quotient, the business of the linear and grouped quotient families (§15, §16). Mission
+        // M2b (A3): inside the walk of a chain that also holds a composite quotient (x / y ** 2 + z / y), it is a factorable term of that
+        // chain (IsFactorableChain refuses a chain of linear quotients alone, which stays with its families).
+        bool linear = quotient.Left is not BinaryExpression && quotient.Right is not BinaryExpression;
+        if (linear && (t_quotientChainAdmission & QuotientAdmissionActive) == 0) return false;
         if (quotient.Right is ConstantExpression) return false;
         if (!IsOrdinaryBinaryArithmetic(quotient) || !ReferenceEquals(quotient.Type, type)) return false;
         if (!IsFactorableProduct(quotient.Left, type) || !IsFactorableProduct(quotient.Right, type)) return false;
+        if ((t_quotientChainAdmission & QuotientAdmissionActive) != 0) t_quotientChainAdmission |= linear ? QuotientAdmissionLinear : QuotientAdmissionComposite;
         return true;
     }
+
+    /// <summary>
+    /// Mission M2b (A3): whether <paramref name="power"/> is a factorable power of a quotient, <c>(n / d) ** k</c> with <c>k</c> an integer
+    /// from 2 to 2^53 and <c>n / d</c> a factorable quotient (a linear one included): its preparation distributes it into
+    /// <c>n ** k / d ** k</c> (the multiplicative chain), whose factors the quotient expansion and the inverse bases read
+    /// (<see cref="IsInverseMultiplicity"/>), so <c>(a / b) ** 2 + a / b</c> shares <c>a</c> and <c>1 / b</c>. It counts as a composite quotient.
+    /// </summary>
+    /// <param name="power">The power node.</param>
+    /// <param name="quotient">Its base.</param>
+    /// <param name="exponent">Its exponent.</param>
+    /// <param name="type">The type of the chain.</param>
+    /// <param name="calls">The number of calls met in the term so far.</param>
+    /// <returns><see langword="true"/> for such a power.</returns>
+    private static bool IsFactorableQuotientPower(BinaryExpression power, BinaryExpression quotient, ConstantExpression exponent, Type type, ref int calls)
+    {
+        if (t_inverseBaseMultiplicityDisabled || (t_quotientChainAdmission & QuotientAdmissionActive) == 0) return false;
+        if (!ReferenceEquals(power.Type, type) || !IsOrdinaryBinaryArithmetic(power) || !TryGetIntegerExponent(exponent, out long value) || value < 2) return false;
+        int state = t_quotientChainAdmission;
+        if (!IsFactorableQuotient(quotient, type, ref calls)) return false;
+        t_quotientChainAdmission = state | QuotientAdmissionComposite;
+        return true;
+    }
+
+    /// <summary>
+    /// The state of the quotient terms of the chain <see cref="IsFactorableChain"/> walks on this thread (M2b, A3): a set of
+    /// <see cref="QuotientAdmissionActive"/>, <see cref="QuotientAdmissionLinear"/> and <see cref="QuotientAdmissionComposite"/>; <c>0</c>
+    /// outside the walk, so every other reader of <see cref="IsFactorableTerm"/> keeps refusing the linear quotients.
+    /// </summary>
+    [ThreadStatic]
+    private static int t_quotientChainAdmission;
+
+    /// <summary>The walk of a chain admits the linear quotients provisionally (<see cref="t_quotientChainAdmission"/>).</summary>
+    private const int QuotientAdmissionActive = 1;
+
+    /// <summary>The walked chain holds a linear quotient (<see cref="t_quotientChainAdmission"/>).</summary>
+    private const int QuotientAdmissionLinear = 2;
+
+    /// <summary>The walked chain holds a composite quotient or a power of a quotient (<see cref="t_quotientChainAdmission"/>).</summary>
+    private const int QuotientAdmissionComposite = 4;
 
     /// <summary>
     /// Whether <paramref name="call"/> is a factorable call: a static call of a runtime method of <see cref="Math"/> or
@@ -1684,9 +1768,23 @@ public partial class ExpressionSimplifier
         // Mission M2 (D): a factorable chain admitted inside a refused chain of its own group is only a part of that chain (a crossed
         // operand of its levels), whose terms the enclosing canonicalization collects again: it gives up no common divisor.
         bool callerPartial = t_partialChainFactoring;
+        bool callerSumPowers = t_sumPowerChain;
         t_partialChainFactoring = RefusedChainState is { } refused && ReferenceEquals(refused, RefusedChainStateOf(source));
         try
         {
+            // Mission M2b (A4): a chain holding a power of a sum reads its terms c * S as monomials of the base S (IsSumPowerMonomial), after
+            // the terms of a sum S dispersed in the chain are regrouped (x + y + a*(x + y) + (x + y)**2: E before the factoring).
+            if (HoldsSumPower(signedTerms))
+            {
+                t_sumPowerChain = true;
+                if (statistics is not null) statistics.SumPowerChains++;
+                if (!t_partialChainFactoring && RegroupDispersedSumFactors(signedTerms, source.Type, statistics) is { } regrouped)
+                {
+                    signedTerms.Clear();
+                    CollectAdditiveTerms(signedTerms, regrouped, false);
+                }
+            }
+
             Expression result = CanonicalizeAdditiveTerms(signedTerms, source.Type, recordMetadata: false, AdditiveFactoring.CommonFactors);
 
             // Mission M2 (G, G6): the factoring may leave a sum factor whose terms are terms of the chain (a*x + a*y + x + y gives
@@ -1697,6 +1795,7 @@ public partial class ExpressionSimplifier
         finally
         {
             t_partialChainFactoring = callerPartial;
+            t_sumPowerChain = callerSumPowers;
         }
     }
 

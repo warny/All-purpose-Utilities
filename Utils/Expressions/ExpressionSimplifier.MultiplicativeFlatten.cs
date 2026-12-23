@@ -1575,8 +1575,12 @@ public partial class ExpressionSimplifier
         if (t_admissionStatistics is { } statistics) statistics.PowerMergeClassifications++;
         bool cancels = !t_multiplicativeCancellationDisabled;
         var outcome = new PowerMergeOutcome { AllowsSpecialConstants = allowsSpecialConstants };
+
+        // Mission M2b (A2, L-16c): the occurrences of a composite power base dispersed in the chain join the group of their power.
+        List<CompositeBaseOccurrence>? compositeOccurrences = RecognizeCompositePowerBases(form, cancels);
         MergeEqualBasePowersOnSide(form, direct: true, cancels, ref outcome);
         MergeEqualBasePowersOnSide(form, direct: false, cancels, ref outcome);
+        RestoreCompositeBaseOccurrences(form, compositeOccurrences);
 
         // One compaction, in order: the consumed occurrences are dropped.
         if (outcome.Merged) atomics.RemoveAll(atomic => atomic.Up == 0 && atomic.Down == 0 && atomic.Factor is not ConstantExpression);
