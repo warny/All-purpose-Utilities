@@ -9,8 +9,8 @@ namespace UtilsTest.Mathematics.Expressions;
 
 /// <summary>
 /// Mission M3 — canonical signs (<c>docs/expressions/SimplifierFlatten.md</c> §45): a negative leading coefficient absorbs the
-/// negation of its product or quotient (L-11: <c>(-2) * (-x)</c> gave <c>-(-2 * x)</c>), and no sign is left in the denominator of a
-/// rebuilt normal form (P2). Each case is checked against the historical engine (<see cref="ExpressionSimplifier.CanonicalSignConventionDisabled"/>),
+/// negation of its product or quotient (L-11: <c>(-2) * (-x)</c> gave <c>-(-2 * x)</c>), and two signs cancel across a constant
+/// denominator, a lone one keeping its place (P2). Each case is checked against the historical engine (<see cref="ExpressionSimplifier.CanonicalSignConventionDisabled"/>),
 /// as a fixed point, and bit for bit on the values.
 /// </summary>
 [TestClass]
@@ -87,6 +87,12 @@ public class ExpressionSimplifierCanonicalSignTests
             (Expression.Divide(X, Expression.Negate(Y)), "-(x / y)", "-(x / y)"),
             (Expression.Divide(Expression.Negate(X), K(-2)), "x / 2", "-(x / -2)"),
             (Expression.Negate(Expression.Divide(X, K(-2))), "x / 2", "-(x / -2)"),
+            // Review of #746: two signs cancel, whichever side holds them; a lone sign keeps its place (no node is added to move it).
+            (Expression.Divide(Expression.Multiply(K(-3), X), K(-2)), "(3 * x) / 2", "(-3 * x) / -2"),
+            (Expression.Divide(K(-3), Expression.Multiply(K(-2), X)), "3 / (2 * x)", "-3 / (-2 * x)"),
+            (Expression.Divide(X, K(-2)), "x / -2", "x / -2"),
+            (Expression.Add(Y, Expression.Divide(X, K(-2))), "y + (x / -2)", "y + (x / -2)"),
+            (Expression.Subtract(Y, Expression.Divide(X, K(-2))), "y + (x / 2)", "y + (0 - (x / -2))"),
         ];
         foreach ((Expression source, string expected, string historical) in cases)
         {
