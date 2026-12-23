@@ -9,7 +9,7 @@ All notable changes to this project will be documented in this file.
   gives `2 * (1 + (y * (1 + (x1 + x2))))` and `2*(b + y1) + 2*(c + y1) + 2*(b + y2) + 2*(c + y2)` gives `4 * (b + (y1 + (c + y2)))` in one
   call (two before); gen#3666 (L-17) converges in one call. Never while user code is reachable, never for a coefficient holding a constant
   call, never past 32 nodes of an undecided coefficient (the constant calls are now detected on the coefficients holding a subtraction
-  too: `z*(cos(0.5) - x) + z*(y*cos(0.5))` keeps its historical result). A completion that would make a coefficient a numeric multiple of
+  too: `z*(cos(0.5) - x) + z*(y*cos(0.5))` keeps its historical result, and inside the composite terms K admits: `z*(a + x*cos(0.5))` A completion that would make a coefficient a numeric multiple of
   one sum is kept for the root of the chain, so the enclosing levels still share its coefficient: `m2coef` n = 8 gives 23 nodes in one call
   (43 before M2). Three fixed points stay larger than before (`p3grow` n = 3, 4, 8: a factored group `2 * (1 + (x1 + x2))` is not
   redistributed).

@@ -777,7 +777,7 @@ the directed recognition alone, no prototype S), the multiplicative counterpart 
 `FlattenPairRules`, powers of composite bases. The stability corpus goes from 18 to 11 multi-pass cases, all behind the 32-node bound of
 the P3 extraction and the H completion (§43.5, R1). Second review (§43.8): the residue constants join the divisor, H no longer makes an
 intermediate coefficient a numeric multiple of a sum (`m2coef` smaller than `master`, `p3grow` n = 8 in two calls as on `master`), and the
-constant-call guard of H holds on every path; three larger results remain (`p3grow` n = 3, 4, 8), L-14 and L-16c go to M2b.
+constant-call guard of H holds on every path (the unshaped coefficients, R10, and the constant calls inside the composite terms of K, (`p3grow` n = 3, 4, 8), L-14 and L-16c go to M2b.
 
 **OPTIMIZATION-BACKLOG** (no mission planned): `scfactneg` quadratic re-entries, L-23, L-18 (by design), L-22 (needs an argument index per
 rule), the p3calldag unlimited case; L-19 if mission 1 does not absorb it.

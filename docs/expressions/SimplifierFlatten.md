@@ -10045,5 +10045,42 @@ with the same paths over `Sin(p1)` still completed; the differential oracle is n
   visits and results; the bytes per operation of those are as in §43.6 (`m2gcd` +12 to +18 %, at most +13 % at n = 8 elsewhere). The
   review changes two points: `m2coef` n = 8 goes from +114 % visits and +47 % bytes to **+14 % visits and −5 % bytes** (1,058 visits
   instead of 1,988, 23 nodes instead of 81); `p3grow` n = 8 goes from +21 % to **+27.5 % visits** (3,431 instead of 3,266) and from +11 % to
-  +17 % bytes, the cost of the factoring of the restored sum and of the inner sums of the pair merge, for the call it saves. `scfactneg`
-  keeps the counters of `master`; `m2atom` stays linear (766 visits at n = 256, where `master` crosses the structural budget).
+  +17 % bytes, the cost of the factoring of the restored sum and of the inner sums of the pair merge, for the call it saves against the
+  first version of M2 (`master` needs two calls too). `scfactneg` keeps the counters of `master`; `m2atom` stays linear (766 visits at
+  n = 256, where `master` crosses the structural budget).
+- These campaigns and measures ran on `4801a4d6` (R7 to R10); `fe87170b` (documentation crefs) and R12 (§43.9) came after them.
+
+### 43.9 Third review of #745 (R12) — constant calls inside composite terms
+
+**The path around the guard.** The constant-call guard of H (gen#402, the probes of diff#3627) read `CoefficientShape.HasConstantCalls`,
+which `ShapeFactoredCoefficient` sets only for a term that is itself a call of constant arguments (`IsConstantCallTerm`). A term holding
+one inside a product, a quotient or another call is admitted by KM as a composite term (`IsCompositeCoefficientTerm`), whose size walk
+ignored the calls: the coefficient was `Added`, `Admitted`, `HasCompositeTerms`, with `HasConstantCalls` false, and H completed it. R10
+had closed the unshaped coefficients only (§43.8).
+
+**Reproduction (before the fix, counters of `FlattenAdmissionStatistics`).** `z*(a + x*cos(0.5)) + z*(y*cos(0.5))`: one admission, one
+composite admission, no constant-call admission, **one completion**; one call gave `z * (a + ((x + y) * Math.Cos(0.5)))`, which the engine
+without H reaches in two calls (no other result, no numeric difference beyond the reassociation of the symbolic contract). The same
+holds for a quotient (`z*(a + cos(0.5)/x) + z*(y + cos(0.5)/y)` gave `((1 / x) + (1 / y)) * cos(0.5)`, a form the engine without H never
+reaches), a call of a product (`Sin(x * cos(0.5))`) and constant calls mixed with `Sin(x)` (completed, the result unchanged). So: the
+classification was wrong (defect 1), H was triggered on those coefficients (defect 2), and the consequence was a different form in one
+call, the historical fixed point otherwise (no regression of values was shown).
+
+**Fix.** `IsCompositeCoefficientTerm` reads the constant-call flag of the size walk it already runs (the `HasFewExtractionNodes` overload of
+R10); `ShapeFactoredCoefficient` reports it as `HasNestedConstantCalls`, apart from `HasConstantCalls`, whose meaning (and the counter
+`CoefficientConstantCallAdmissions`) is unchanged; H skips a coefficient with either. No new walk: the same nodes are visited and charged,
+the bounds, the provenance checks, the effect analysis and the KM admission are unchanged; `HasFewCoefficientTerms` (no composite terms)
+is not concerned. Every guarded case now gives the result of the engine without H, and the same fixed point.
+
+**Tests.** `Shape_TellsTheConstantCallsOfTheCompositeTerms` (classification: product, quotient, call of a product; a standalone constant call
+keeps `HasConstantCalls`; `Sin(p1)` sets nothing; a conversion refuses the term) and `Engine_ConstantCallGuardHoldsInsideCompositeTerms`
+(engine: product, quotient, call of a product, two composite terms, constant and non-constant calls mixed, standalone constant call,
+refused composite term: no completion, the result and the fixed point of the engine without H, the source's values; the same composite
+over `Sin(p1)` still completed). Targeted mutations: removing the propagation from the composite walk (`hasNestedConstantCalls |= …`) and
+removing the guard in K are both detected (the engine test alone detects both).
+
+**Validation (on `174c2df3`).** Unit (Expressions) 2,610 passed, 1 skipped; Security (Expressions) 331/331; the fixed points of `m2coef`
+n = 2, 4, 8, `p3grow` n = 3, 4, 8, gen#402 and nested#3627 identical to `m2-final6`, with the same number of calls. One complementary
+campaign only, for the risk the targeted tests leave (a case of the corpus completed through a composite constant call, which the fix
+could make multi-pass): stability free and bound, default policy (`m2-r12`, isolated worktree): the anomaly files are byte for byte those
+of `m2-final6` (the same 11 cases, free and bound). The s5, signs, performance and mutation campaigns were not rerun.
