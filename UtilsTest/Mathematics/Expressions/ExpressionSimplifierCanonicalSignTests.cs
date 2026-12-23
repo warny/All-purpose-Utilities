@@ -78,7 +78,9 @@ public class ExpressionSimplifierCanonicalSignTests
             (Expression.Multiply(K(-2), Expression.Negate(X)), "2 * x", "-(-2 * x)"),
             (Expression.Negate(Expression.Multiply(K(-2), X)), "2 * x", "-(-2 * x)"),
             (Expression.Negate(Expression.Multiply(X, K(-2))), "2 * x", "-(-2 * x)"),
-            (Expression.Negate(Expression.Divide(K(-3), X)), "3 / x", "-(-3 / x)"),
+            // A quotient c / u keeps its negation (the canonical sums keep 0 - (c / u); folding it was reached at the second call only).
+            (Expression.Negate(Expression.Divide(K(-3), X)), "-(-3 / x)", "-(-3 / x)"),
+            (Expression.Subtract(Expression.Constant(0.0), Expression.Divide(Expression.Divide(X, K(0)), K(-2))), "-((x / 0) / -2)", "-((x / 0) / -2)"),
             (Expression.Negate(Expression.Multiply(K(4), X)), "-(4 * x)", "-(4 * x)"),
             (Expression.Multiply(K(-4), X), "-4 * x", "-4 * x"),
             (Expression.Divide(Expression.Negate(X), Y), "-(x / y)", "-(x / y)"),
