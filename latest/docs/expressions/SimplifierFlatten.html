@@ -2827,6 +2827,13 @@ only match a whole sub-sum, and two terms match on a factor or a coefficient: ph
 terms at once. The logarithm and trigonometric rules cannot apply (§13.4). So no applicable rule is lost: the global result
 applies every identity the levels apply, among all the terms instead of the pairs the source's grouping forms. Nothing calls
 the dispatcher level by level: the guarantee comes from the admission, not from a fallback.</p>
+<p><strong>Mission M2 (§43).</strong> Two premises of this argument change. Phase B now holds atomic bases (inert runtime calls and inert sums, with
+their integer multiplicities, §43.3), so a factor of a factorable term may be a call power, and a sub-sum may match a base of a term; the
+argument still holds because a base is only ever matched whole, as a sub-sum was, and the trigonometric squares whose identity the levels
+apply stay refused (<code>t_trigonometricSquares</code>). And the levels see <code>(x + y) + a*(x + y)</code> as two terms sharing the factor <code>x + y</code>, which a
+chain of other groupings hides from the pairs: the admission is not widened for it (the prototype S of #743 regresses); the directed
+recognition <code>FinishDispersedSumFactor</code> (§43.4) recovers the identity after the canonicalization, at the boundary and at the end of a whole
+chain. The common divisor (§43.2) is offered on whole factorable chains only, so a linear chain keeps the exact level-by-level result.</p>
 <h3 id="136-canonical-shapes">13.6 Canonical shapes</h3>
 <ul>
 <li><strong>Factored products</strong>: the binary factoring of the built-in type builds the canonical product when the coefficient is not a
@@ -20161,6 +20168,472 @@ three switches (<code>ExpressionSimplifier.Convergence.cs</code>).</p>
 <p><strong>Not done (out of scope, unchanged).</strong> The common-factor search in composite coefficients and the 17 remaining cases (M2), L-17
 (gen#3666, M2), the factoring of reciprocals (phase B), merges of <code>c1 / d + c2 / d</code>, M3/M4, L-22, L-23, scfactneg, L-18, the 1,024-leaf
 bound, any new cache; no budget or limit raised, no historical numeric policy changed beyond the accepted diff#3627.</p>
+<h2 id="43-completeness-of-the-global-factoring-mission-m2--factoring-completeness">43. Completeness of the global factoring (mission M2 — FACTORING-COMPLETENESS)</h2>
+<p>Branch <code>feature/expression-global-factoring-completeness</code>, base <code>master</code> <code>f3ec4f73</code> (#744). Mission M1 left 17 cases of the stability
+corpus not stable after one call (§42.7), all needing a common factor that no mechanism found in the call that built the form, plus
+L-17 (gen#3666), G6 and the dispersed composite factors of the audit of #743 (<code>GlobalFactoringAudit.md</code> §B, §H). M2 completes the
+existing structures (D1: no second factoring engine, no relaxed admission — the prototype S of #743 regresses), each change a directed
+recognition with its own internal switch; <code>FactoringCompletenessDisabled</code> sets all four and gives the engine of <code>master</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>Change</th>
+<th>Switch</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>H</td>
+<td>common factors of the factored coefficient (K completion), merge of its <code>c * (sum)</code> pairs</td>
+<td><code>CoefficientCommonFactorsDisabled</code></td>
+</tr>
+<tr>
+<td>D</td>
+<td>common divisor of the coefficients of a whole factorable chain</td>
+<td><code>CoefficientGcdDisabled</code></td>
+</tr>
+<tr>
+<td>B</td>
+<td>multiplicities of atomic bases (integer powers of factorable calls)</td>
+<td><code>AtomicBaseMultiplicityDisabled</code></td>
+</tr>
+<tr>
+<td>E, G</td>
+<td>sum factors dispersed in a chain, composite terms of one sum</td>
+<td><code>CompositeGroupRecognitionDisabled</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="431-h--common-factors-of-the-factored-coefficient">43.1 H — common factors of the factored coefficient</h3>
+<p><strong>Cause.</strong> K (<code>CanonicalizeFactoredCoefficient</code>) merged the monomials of a coefficient but never searched its common factors: the next
+call's global factoring did (<code>2*(b + z) + 2*(c + z)</code>, the R1 residue of #743, D5 of M1).</p>
+<p><strong>Change.</strong> When K keeps the monomials, the common factors are searched in the same call, never while user code is reachable, never for a
+coefficient holding an inert call of constant arguments (gen#402, the probes of diff#3627):</p>
+<ul>
+<li>an admitted coefficient holding a small composite term of KM: <code>AdditiveFactoring.CommonFactors</code>;</li>
+<li>an admitted coefficient of parameters: <code>AdditiveFactoring.MergedFactors</code>, the common factors only when the merge built a term
+(<code>x3 + x1 + x2 + x1 + x2</code> gives <code>x3 + 2 * (x1 + x2)</code>);</li>
+<li>a coefficient K does not decide (a difference, two constants, two single terms) when it is small (<code>HasFewExtractionNodes</code>), F3's
+opposite pairs excepted (<code>IsRelatedSumFactorPair</code>).
+A coefficient holding a term <code>c * (sum)</code> (opaque to the global factoring, <code>AdditiveTermAnalysis.Decompose</code>) is not completed
+(<code>IsCoefficientTimesSum</code>). A coefficient whose common factor was extracted keeps the factor first (<code>factorFirst</code>, the order of the next call).</li>
+</ul>
+<p><strong>Pairs of a sum (stability <code>p3grow</code> n = 4).</strong> The completion gives merged monomials the canonical form of the global factoring
+(<code>c * (sum)</code>); a coefficient built later from completed ones may hold such a term beside another term of the coefficient <code>c</code>
+(<code>2*x1 + 2*(1 + (x1 + x2))</code>), which the binary rule of the next call merged. <code>MergeCoefficientPairsOfASum</code> merges them in the same call (at
+most 16 terms, <code>double</code>, engine-built inert arithmetic). Without it, the completion introduced one new multi-pass case (<code>p3grow</code> n = 4,
+bound) in the default stability campaign; with it, none.</p>
+<h3 id="432-d--the-common-divisor-of-the-coefficients">43.2 D — the common divisor of the coefficients</h3>
+<p><code>FindBestCandidate</code> offers a divisor candidate (<code>TryFindCommonDivisor</code>): <code>double</code> coefficients only, each finite, integral, non-zero, of
+magnitude at most 2^53, every term holding one (a term without coefficient has <code>1</code>: no divisor), magnitudes not all equal (the historical
+equal-magnitude candidate keeps that case), divisor by Euclid on exact <code>long</code>s, quotients exact. Each holder keeps <code>|c| / g</code> and its sign
+(<code>FlipsSign</code>). <code>6*a*x + 9*a*y + b</code> gives <code>b + 3 * (a * ((2 * x) + (3 * y)))</code>.</p>
+<p><strong>Whole chains only.</strong> A part of a chain gives up no divisor (<code>t_partialChainFactoring</code>: a factorable chain admitted inside a refused
+chain of its own group, the suffix of <code>FinishRefusedSuffix</code>), since which terms it holds depends on the grouping. The comparer's reuse of
+the simplified forms (<code>EqualsKeepingSimplifiedForms</code>, S5 P16) is limited to forms the partial-chain rule leaves unchanged
+(<code>KeepsPartialChainForm</code>): the comparer's own session would otherwise factor a divisor the levels never see (<code>4*((0 - 2*x6) + 25*x0)</code>,
+negatedInLambda, historical convention). The guard runs only once the operation has offered a divisor (<code>t_commonDivisorOffers</code>, saved,
+reset and summed by the comparison-memo scope of each detached operation): before the performance review it ran on every part of every
+refused chain, and <code>scfactneg</code>, where no divisor ever applies, cost 25 % more visits and 37 % more bytes than <code>master</code> and crossed the
+structural budget at n = 256 (§43.6).</p>
+<p><strong>Not done: linear chains (owner decision).</strong> <code>6*x + 9*y</code> alone is a linear chain, whose contract is the exact level-by-level result
+(§3, §20); a divisor there broke the differential tests of every grouping (EveryGrouping, RandomChains, AnchoredChains, GroupedQuotient),
+so it is left unchanged. Extending the divisor to linear chains means changing that contract.</p>
+<h3 id="433-b--multiplicities-of-atomic-bases">43.3 B — multiplicities of atomic bases</h3>
+<p>An integer power (2 to 2^53) of a factorable call is that call's multiplicity, as an integer power of a parameter is (I3):
+<code>FactoringAnalysis.Bases</code> holds any base (<code>IsFactoringBase</code>: parameters, inert runtime calls, inert ordinary sums), <code>PowerOfBase</code> rebuilds
+their powers, and the admission is widened by one directed shape only (<code>IsFactorableCallPower</code>, counted as the term's one call).
+<code>Sin(x)**2 + Sin(x)</code> gives <code>(1 + Math.Sin(x)) * Math.Sin(x)</code>, <code>Sin(x)**3 + Sin(x)**2</code> gives <code>(1 + Math.Sin(x)) * (Math.Sin(x) ** 2)</code>.
+<strong>Identity guard.</strong> A chain holding both a sine and a cosine square (any declaring type) stays refused (<code>t_trigonometricSquares</code>), so
+<code>AdditionOfCos2andSin2Number</code> applies level by level. Unchanged: non-integer, negative and over-2^53 exponents, unknown or user methods,
+two calls per term (<code>Sin(x)*Sin(y) + Sin(x)**2</code>), powers of sums (<code>(x+y)**2 + a*(x+y)</code>, not admitted), <code>(a/b)**n</code> (distributed into
+<code>a**n / b**n</code> by the levels; negative exponents would be needed).</p>
+<h3 id="434-e-and-g--dispersed-sum-factors">43.4 E and G — dispersed sum factors</h3>
+<p><code>FinishDispersedSumFactor</code> recognizes, in a finished chain, a composite term <code>k * S</code> (<code>S</code> an ordinary <code>double</code> sum of factorable terms,
+<code>k</code> factorable factors) whose every term <code>s</code> is also a term <code>r * s</code> of the chain, one exact ratio <code>r</code> for all (<code>r * cs == ct</code> bit for bit,
+finite, non-zero), and rebuilds <code>(k + r) * S</code>; the later composite terms of the same sum merge their coefficients (<code>2*(x + y) + b*(x + y)</code>
+gives <code>(2 + b) * (x + y)</code>). Greedy in the canonical order (D6): two sum factors sharing a term give the first one only. Applied:</p>
+<ul>
+<li>to a refused boundary result, after the binary finishing (E): <code>x + (y + a*(x + y))</code> → <code>(1 + a) * (x + y)</code> (O4, every grouping),
+<code>(x + y)*a - (x + y)</code> → <code>(-1 + a) * (x + y)</code> (O5);</li>
+<li>to the result of a whole factorable chain (G6): <code>a*x + a*y + x + y</code> → <code>(1 + a) * (x + y)</code>, <code>b*x + b*y + 2*x + 2*y</code> →
+<code>(2 + b) * (x + y)</code>;</li>
+<li>to every K coefficient: <code>(a + b) + z + y*(a + b)</code> → <code>z + (1 + y) * (a + b)</code>, gen#1142 <code>-10 - x + y*(10 + x)</code> → <code>(-1 + y) * (10 + x)</code>.
+Never inside a comparer simplification (<code>_comparisonMemoDepth</code>), never while user code is reachable, never for a sum holding a user or
+observable call; at most 16 chain terms and sums of at most 8 terms. Admission unchanged (<code>IsFactorableChain</code>).</li>
+</ul>
+<p><strong>What E reuses.</strong> The term decomposition is <code>AdditiveTermAnalysis.Decompose</code> and the admission predicates are <code>IsFactorableTerm</code> /
+<code>IsFactorableFactor</code>, those of the global path; the coefficient <code>k + k' + r</code> is canonicalized with <code>AdditiveFactoring.CommonFactors</code>, so its
+common factors are those of <code>FactorCommonFactors</code> (nested#671: <code>x*S + 2*x**2*S</code> gives <code>x * (S * (1 + 2*x))</code>), and the product is rebuilt by
+<code>BuildCanonicalProduct</code>. E itself searches no common factor: it is the recognition of composite groups of <code>GlobalFactoringAudit.md</code> §H.2,
+not a third factoring mechanism beside K and P3. The global path cannot take it over: a lone sum factor is no monomial for <code>Decompose</code>, and
+admitting sums as first-class factors without this recognition regresses (prototype S, D-2). Delegating the group <code>[k*S, r*S]</code> to the
+global factoring was tried in the review and leaves <code>x + (y + a*(x + y))</code> unchanged.</p>
+<h3 id="435-review-of-the-mission-r1r5">43.5 Review of the mission (R1–R5)</h3>
+<p><strong>R1 — the multi-pass cases left.</strong> Traced through K: the 16-term bound of K (<code>FinishedCoefficientTerms</code>) refuses none of them.</p>
+<ul>
+<li><code>p3grow</code> n = 6, 8 (first cause): the pair <code>2*x5 + 2*(x1 + (x2 + x3))</code> is born in the residue sum <code>FactorCommonFactors</code> builds inside K, below
+the level <code>MergeCoefficientPairsOfASum</code> looked at. <code>MergeCoefficientPairsOfASum</code> is applied to those residue sums, only inside K
+(<code>t_coefficientCanonicalizationDepth</code>), so a chain keeps the level-by-level result. Their residue is now the shape below.</li>
+<li>The 11 cases left (<code>p3call</code> n = 6, 8; <code>p3calldag</code> n = 3, 6, 8; <code>p3callsame</code> n = 8; <code>p3sum</code> n = 8; <code>p3wide</code> n = 8; <code>p3grow</code> n = 6, 8;
+<code>p3nested</code> n = 8) are one mechanism: a coefficient <code>y*A + y*B</code> of two single products whose pair exceeds the 32 nodes of
+<code>HasFewExtractionNodes</code> (<code>ExtractionNodes = CoefficientWalkNodes</code>), the bound of both the P3 extraction and the H completion; the second
+call factors <code>y</code> out of the fresh node <code>y*A + y*B</code> (<code>AdditionOfEqualsElements</code>), then K merges <code>A + B</code>.</li>
+<li><strong>The bound is still necessary.</strong> Lifted for the H completion (experiment only, <code>measure --unlimited</code>): <code>p3sum</code> and <code>p3call</code> cost less
+(n = 32: 16,120 visits instead of 32,744, 38 MB instead of 95 MB), but <code>p3nested</code> becomes superlinear (bytes per operation 189 KB → 1.39 MB
+from n = 8 to n = 32, ×7.4 for ×4, time ×6; with the bound ×2.3): the coefficient grows level by level and is re-factored at each level, the
+argument of §14.8. No bound is raised. The only way to reach these cases without a budget would be one finishing of the coefficient of a
+root factored product at the boundary of its chain — a new mechanism, left to the owner (§43.7).</li>
+</ul>
+<p><strong>R2 — E</strong> is above (what E reuses). The splits of the composite terms were recomputed for each comparison (at most 16 × 16): computed once.</p>
+<p><strong>R3 — cost (corrected by review R11 of #745).</strong> Per invocation of E: at most 16 chain terms (collection at most 64 nodes, charged), and
+for each composite term (at most 16): the collection of its sum (at most 8 terms), then, for each term of that sum, a search over every
+chain term (at most 16) for the same term with one exact ratio, so at most 8 × 16 = 128 ratio tests <strong>per sum factor</strong> and
+16 × 8 × 16 = 2,048 per invocation; then, for each composite term, a structural comparison of its sum with the sums of the later composite
+terms (at most 16 × 15 / 2 = 120 comparisons of sums of at most 8 small terms); one canonicalization of at most 16 coefficient terms per
+rebuilt group, and one of the rebuilt chain. Every term compared is small (<code>IsSmallTerm</code>) and every visit is charged, so the worst case is
+a constant per invocation, which the earlier text (16 × 8) gave per sum factor only. No optimisation is made (review R11). Invocations: one per refused-chain boundary, one per
+whole factorable chain, one per K coefficient (that is, per binary factoring that builds a coefficient, so up to once per level of a
+level-by-level treatment), none in a comparer simplification: the total is linear in those events, not a constant of the whole
+simplification. The pair merge of H costs at most 16 terms per coefficient and per residue sum of K's factoring.</p>
+<p><strong>R4 — compensations.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Mechanism</th>
+<th>Responsibility at its origin</th>
+<th>Now</th>
+<th>Duplication left</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P3 (<code>TryExtractCoefficientFactor</code>)</td>
+<td>a further common factor of the two coefficients, by the binary rule on the pair (SIGN-P3)</td>
+<td>the same, for pairs holding an ordinary product, ≤ 32 nodes</td>
+<td>H covers the pairs P3 refuses (no product, depth bound): no pair is factored twice</td>
+<td>kept</td>
+</tr>
+<tr>
+<td>K (<code>CanonicalizeFactoredCoefficient</code>)</td>
+<td>order and merge of the coefficient (C3d, K/N/F, KM)</td>
+<td>plus the common factors (H), the pair merges, E</td>
+<td>none: H uses the global factoring</td>
+<td>completed</td>
+</tr>
+<tr>
+<td>N, F (orientation of negated sums and factored products)</td>
+<td>the sign K/N/F gives a sum holding both signs</td>
+<td>unchanged</td>
+<td>the five orientation places of <code>GlobalFactoringAudit.md</code> §H.3</td>
+<td>deferred to M3 (CANONICAL-FORMS)</td>
+</tr>
+<tr>
+<td>F3 (<code>MergeOppositeFactorProducts</code>)</td>
+<td>products of opposite sum factors</td>
+<td>unchanged; E's same-sum merge is structural equality only, and H refuses F3's pairs (<code>IsRelatedSumFactorPair</code>)</td>
+<td>none</td>
+<td>kept</td>
+</tr>
+<tr>
+<td>P1 (opposite coefficients in the binary rules)</td>
+<td><code>c*t - (-c)*t</code> pairs</td>
+<td>unchanged</td>
+<td>none found</td>
+<td>kept</td>
+</tr>
+<tr>
+<td><code>HasSpineSumFactor</code> (KM sub-sum guard, M1)</td>
+<td><code>(a + b) + y*(a + b)</code> would lose its factor in the merge</td>
+<td>refuses only the sums E cannot take over (one refusing term, two to eight small factorable terms, recognition on)</td>
+<td>none</td>
+<td>reduced</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R5 — objectives, verified on the final head</strong> (one call each, every result a fixed point; <code>master</code> is the engine with
+<code>FactoringCompletenessDisabled</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Objective</th>
+<th>Source</th>
+<th><code>master</code></th>
+<th>M2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>O1 common factors of the coefficient (H)</td>
+<td><code>(2 + 2*(y*(x1 + x2))) + 2*y</code></td>
+<td>two calls</td>
+<td><code>2 * (1 + (y * (1 + (x1 + x2))))</code></td>
+</tr>
+<tr>
+<td>O1</td>
+<td><code>2*(b + y1) + 2*(c + y1) + 2*(b + y2) + 2*(c + y2)</code> (<code>m2coef</code> n = 2)</td>
+<td>two calls</td>
+<td><code>4 * (b + (y1 + (c + y2)))</code></td>
+</tr>
+<tr>
+<td>O2 global numeric divisor (D)</td>
+<td><code>6*x*z + 9*y*z</code></td>
+<td><code>z * ((6 * x) + (9 * y))</code></td>
+<td><code>3 * (z * ((2 * x) + (3 * y)))</code></td>
+</tr>
+<tr>
+<td>O2 divisor of the holders of a symbolic factor</td>
+<td><code>6*a*x + 9*a*y + b</code></td>
+<td><code>b + (a * ((6 * x) + (9 * y)))</code></td>
+<td><code>b + (3 * (a * ((2 * x) + (3 * y))))</code></td>
+</tr>
+<tr>
+<td>O2 nested holders (§E.1)</td>
+<td><code>6*a**2*b + 9*a*b**2 + 3*a*c</code></td>
+<td><code>a * ((3 * c) + (b * ((6 * a) + (9 * b))))</code></td>
+<td><code>3 * (a * (c + (b * ((2 * a) + (3 * b)))))</code></td>
+</tr>
+<tr>
+<td>O2 linear chain (contract §3, owner decision)</td>
+<td><code>6*x + 9*y</code></td>
+<td>unchanged</td>
+<td>unchanged</td>
+</tr>
+<tr>
+<td>O3 atomic base multiplicities (B)</td>
+<td><code>Sin(x)**2 + Sin(x)</code></td>
+<td>unchanged</td>
+<td><code>(1 + Sin(x)) * Sin(x)</code></td>
+</tr>
+<tr>
+<td>O3</td>
+<td><code>Sin(x)**2 - 3*Sin(x) + 2</code></td>
+<td><code>2 + ((-3 * Sin(x)) + (Sin(x) ** 2))</code></td>
+<td><code>2 + ((-3 + Sin(x)) * Sin(x))</code></td>
+</tr>
+<tr>
+<td>O3 composite base</td>
+<td><code>(a + b)**2 - 3*(a + b) + 2</code></td>
+<td>unchanged</td>
+<td><strong>unchanged</strong> (a power of a sum is not admitted)</td>
+</tr>
+<tr>
+<td>O4 dispersed composite factors, every grouping (E)</td>
+<td><code>x + (y + a*(x + y))</code>, <code>y + a*(x + y) + x</code>, <code>a*(x + y) + x + y</code></td>
+<td>unchanged</td>
+<td><code>(1 + a) * (x + y)</code></td>
+</tr>
+<tr>
+<td>O5 subtractions (add/sub asymmetry)</td>
+<td><code>(x + y)*a - (x + y)</code></td>
+<td><code>(0 - x) + ((0 - y) + (a * (x + y)))</code></td>
+<td><code>(-1 + a) * (x + y)</code></td>
+</tr>
+<tr>
+<td>O5</td>
+<td><code>x + y - a*(x + y)</code></td>
+<td><code>(1 + (0 - a)) * (x + y)</code></td>
+<td>the same (the sign form <code>1 + (0 - a)</code> is M3's)</td>
+</tr>
+<tr>
+<td>O6 the global result finished, G6 (§E.5)</td>
+<td><code>a*x + a*y + x + y</code></td>
+<td><code>x + (y + (a * (x + y)))</code></td>
+<td><code>(1 + a) * (x + y)</code></td>
+</tr>
+<tr>
+<td>O6 K coefficient holding a sub-sum (KM guard reduced)</td>
+<td><code>(a + b) + z + y*(a + b)</code></td>
+<td><code>a + (b + (z + (y * (a + b))))</code></td>
+<td><code>z + ((1 + y) * (a + b))</code></td>
+</tr>
+<tr>
+<td>successive groupings (§E.2)</td>
+<td><code>a*b + a*c + d*b + d*c</code>, <code>a*x + b*x + a*y + b*y + a + b</code></td>
+<td>factored</td>
+<td>the same</td>
+</tr>
+<tr>
+<td>L-17 (gen#3666)</td>
+<td>stability corpus</td>
+<td>two calls</td>
+<td>one call (removed from the list)</td>
+</tr>
+<tr>
+<td>L-14 residual</td>
+<td><code>(a / b) ** 2 + a / b</code></td>
+<td><code>(a / b) + ((a ** 2) / (b ** 2))</code></td>
+<td><strong>unchanged, open</strong>: the levels distribute the power of the quotient before any factoring; a quotient base needs negative exponents (§43.3)</td>
+</tr>
+<tr>
+<td>L-16c</td>
+<td><code>(a * b) ** x * Sin(z) * (a * b)</code></td>
+<td><code>a * (b * (((a * b) ** x) * Sin(z)))</code></td>
+<td><strong>unchanged, open</strong>: the multiplicative counterpart of E (a group of atoms of a <code>MultiplicativeNormalForm</code> equal to a composite base) was not built</td>
+</tr>
+</tbody>
+</table>
+<h3 id="436-results">43.6 Results</h3>
+<p>The figures of this section are those of the head of the first review (<code>fbaa7fcd</code>); the second review (§43.8) changes the stability of
+<code>p3grow</code> n = 8 (back to two calls) and the <code>m2coef</code> results (now smaller than <code>master</code>).</p>
+<p><strong>Stability</strong> (<code>m2-final5</code>, the final head, against <code>m2-master4</code>, <code>master</code> <code>f3ec4f73</code> with the corpus of the M2 families, 71,200 cases;
+identical under the five NaN policies, free and bound): 18 → 11 not stable after one call, 0 new, 0 cycle. Fixed in one call: <code>p3call</code> n = 4,
+<code>p3calldag</code> n = 4, <code>p3multi</code> n = 8, <code>p3nested</code> n = 6, <code>p3shared</code> n = 8, <code>m2coef</code> n = 2, gen#3666 (L-17). Calls needed: <code>p3callsame</code> n = 8 3 → 2,
+<code>p3nested</code> n = 8 4 → 3, <code>p3grow</code> n = 8 <strong>2 → 3</strong> (worse). Summary of the converge corpus: fixed@1 68,610 (<code>master</code> 68,603), fixed@2 9 (15),
+fixed@3 2 (2), fixed@4 0 (1), error@1 2 (2). The same lists as before the fix of the guard of D (<code>m2-final4</code>).</p>
+<p><strong>Campaigns s5 and signs.</strong> The anomaly files are byte for byte those of <code>master</code> under the five policies (canon 17, comparer 0, 20
+permissive, converge 2, diff 1, 46 permissive, effects 1, 3 permissive, inventory 0, s3 1, terminate 0, signs 0). Unchanged by the fix of the guard of D.</p>
+<p><strong>Results that differ from <code>master</code></strong> (converge campaign, case by case, 71,200 cases): 71,177 identical, 9 smaller, 8 of equal size,
+6 larger. The 6 larger ones are <code>m2coef</code> n = 4, 6, 8 (27 → 33, 35 → 57, 43 → 81 nodes) and <code>p3grow</code> n = 3, 4, 8 (23 → 25, 29 → 31,
+53 → 63), all fixed points, all caused by H: a completion builds a term <code>c * (sum)</code> in an inner K, which no later level distributes
+(<code>m2coef</code>: <code>4 * (b + …)</code> then shares no equal coefficient with <code>2 * (b + y3)</code>, and the binary rules give up no divisor; <code>p3grow</code>:
+<code>1 + x1 + … + 2 * (1 + (x1 + x2))</code> instead of <code>3 + … + 3 * x1 + 2 * x2</code>). Applying the <code>c * (sum)</code> guard of H to every completion
+changes none of them (tried): the term comes from an earlier completion. Distributing it again is a canonical form (M3); §43.7.</p>
+<p><strong>Performance</strong> (<code>measure</code>, one process per point, <code>master</code> <code>f3ec4f73</code> against M2, 36 families at n = 8, 64, 256). 108 points, 83 finished by both engines (the others are the budget refusals of <code>master</code>, identical in M2, but for <code>m2atom</code>
+and <code>scfactneg</code> n = 256). Identical visits and results on 69 of the 83; on those, the bytes per operation grow by 2 to 12 % at n = 8 on
+11 families (<code>p3sum</code> +12 %, <code>r16coef</code> +9 %, <code>p3nomatch</code> and <code>m2disp</code> +8 %, <code>dualfactored</code> +7 %: the checks of H, D and E on small chains) and by at most
+3.6 % at n = 64 and 256 (<code>scneg</code>, <code>scalt</code>, <code>dualfactored</code>). Changes of visits or results:</p>
+<ul>
+<li><code>m2atom</code> (powers of <code>Sin(z)</code>): <code>master</code> is exponential (n = 64: 92,879 visits, 1.1 s; n = 256: structural budget), M2 linear (190
+visits, 6 ms; n = 256: 766 visits, 24 ms);</li>
+<li><code>p3callsame</code> n = 8: −24 % visits, −19 % bytes; <code>p3call</code>, <code>p3multi</code>, <code>p3shared</code> n = 8: −1 to −3 % visits, smaller results (39 instead of 51
+nodes for <code>p3multi</code> and <code>p3shared</code>); <code>p3calldag</code> n = 8: +0.1 % visits, 127 instead of 131 nodes;</li>
+<li><code>p3grow</code> n = 8: +21 % visits, +11 % bytes, 79 instead of 123 nodes (and one more call, the stability list);</li>
+<li><code>m2gcd</code>: identical visits, +12 to +18 % bytes (the divisor and the quotients), the factored result;</li>
+<li><code>m2coef</code> n = 8: +114 % visits, +47 % bytes, the larger result above;</li>
+<li><code>scneg</code>, <code>scalt</code>: identical visits, +2 to +4 % bytes;</li>
+<li><code>scfactneg</code>: +25 % visits and +37 % bytes, and the structural budget at n = 256, before the fix of the guard of D (§43.2); after it, the
+counters of <code>master</code> exactly (391, 17,751 and 266,194 visits at n = 8, 64 and 256).
+Timings of the points under 1 ms vary by ±30 % between runs on this machine; the counters are the comparison.</li>
+</ul>
+<p><strong>Mutations</strong> (a local script, not committed: 51 textual mutations of H, D, B, E/G and of the review changes R1 to R4, each run against
+the targeted Unit and Security classes on a dedicated worktree, two halves on two worktrees, never two campaigns on one). The campaign
+detected 29; the 22 survivors were each studied:</p>
+<table>
+<thead>
+<tr>
+<th>Outcome</th>
+<th>Mutations</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Detected by the campaign (29)</td>
+<td>H1, H2, H5, H6, H8, H9, D1, D2, D4, D6, D7, D8, B1, B5, E1, E5 to E8, E10 to E14, E17, R2a, R4a to R4c</td>
+</tr>
+<tr>
+<td>Detected by a test added after the campaign (16)</td>
+<td>H3, H4 (completion guards, counted completions), H11, H12 (pair merge, called directly), D5 (fractional coefficients), D9 (divisor count of nested operations), B2, B3 (gates of an atomic base), B6, B7 (call powers), E2, E3, E4 (recognition in the comparer, with user code, inexact ratios), E15 (node cap of the bounded collection), R4d, R4e (counted admissions of the KM reduction)</td>
+</tr>
+<tr>
+<td>Equivalent (4)</td>
+<td>H7 (the cost of the completion only, the results identical); D3 (the caller offers the divisor search only for two distinct magnitudes or more, <code>numeric.Count &gt;= 2</code>, so the <code>distinct</code> test never refuses); B4 (the effect analysis, untrusted by default, already refuses a non-runtime method; the provenance test stays first, S5 A-10); E16 (the factor bound of the small product always refuses before its node cap)</td>
+</tr>
+<tr>
+<td>No observable difference (2)</td>
+<td>H10 (the pair merge in every chain: no residue sum outside K holds two <code>c * (sum)</code> terms of one coefficient), E9 (G6 on partial chains): no difference on the probes nor on the 2,000 records of the differential campaign; both kept as the bound of the Flatten contract (level-by-level results outside K, partial chains untouched)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Tests.</strong> On the final production code (<code>fbaa7fcd</code>, the later commits add tests and documents only), Release and Debug builds of <code>Utils.sln</code> without error; Unit 15,667 passed and 1 skipped (15,668), Functional 383/383, Security 598 passed and 3 skipped (601). Eleven test methods (and one case of an existing one, D5) were added after the mutation campaign (Unit), each verified to pass on the engine and to fail on the mutant it targets.</p>
+<h3 id="437-owner-decisions">43.7 Owner decisions</h3>
+<ol>
+<li><strong>The 11 multi-pass cases behind the 32-node bound</strong> (R1): keep them, or add one finishing of the coefficient of a root factored product
+at the boundary of its chain (a new mechanism, no budget raised).</li>
+<li><strong>The divisor on linear chains</strong> (<code>6*x + 9*y</code>): left unchanged by the contract of §3; extending it changes that contract.</li>
+<li><strong>The constant-call guard of the H completion</strong> (gen#402, diff#3627): kept; lifting it needs the probes of diff#3627 rewritten.</li>
+<li><strong>The larger results of <code>m2coef</code> and <code>p3grow</code></strong> (§43.6): accept them as the price of H (two more fixed in one call, <code>m2coef</code> n = 2 and
+gen#3666), or give up the completion for coefficients whose merge builds a <code>c * (sum)</code> term, or leave the distribution to M3.</li>
+<li><strong><code>p3grow</code> n = 8 needs three calls instead of two</strong> (stability): same cause as the bound of point 1.</li>
+<li><strong><code>p3wide</code></strong> n = 8 stays multi-pass: same mechanism as point 1.</li>
+<li><strong>L-14 residual and L-16c</strong> stay open (R5): the multiplicative recognition of composite bases is M2's E for products, not built; a quotient
+base needs negative exponents.</li>
+</ol>
+<p>Owner arbitration (review of #745): the 32-node bound kept; the 11 multi-pass cases and <code>p3wide</code> accepted provisionally; <code>p3grow</code> n = 8
+(2 → 3 calls) corrected before merge; the larger results treated at the source, in H; the divisor on linear chains left to a separate
+contract change; the constant-call guard kept and verified; L-14 and L-16c left to a mission M2b (multiplicative completeness). §43.8.</p>
+<h3 id="438-second-review-of-745-r7r11">43.8 Second review of #745 (R7–R11)</h3>
+<p><strong>R7 — constant terms in the divisor.</strong> <code>FindBestCandidate</code> offered the divisor only for two distinct non-constant magnitudes, so the
+residue <code>6*x + 9</code> of <code>6*a*x + 9*a + b</code> gave none. Inside the residue sums of <code>FactorCommonFactors</code> only (<code>t_residueFactoringDepth</code>), a
+<code>double</code> constant now takes part as a magnitude: <code>6*a*x + 9*a + b</code> gives <code>b + (3 * (a * (3 + (2 * x))))</code>, <code>4*a*x - 6*a + b</code> gives
+<code>b + (2 * (a * (-3 + (2 * x))))</code>. The domain is that of §43.2 (a constant 7 or 9.5 offers nothing), and a whole chain <code>6*x + 9</code> keeps the
+contract of the linear chains (<code>9 + (6 * x)</code>). Two historical forms change, each kept under <code>CoefficientGcdDisabled</code> in its test:
+<code>-2*x + 2*x*y</code> gives <code>2 * (x * (-1 + y))</code> (was <code>x * (-2 + (2 * y))</code>), and <code>2*x**2 - 2*x</code> the same form as <code>2*x**2 + -2*x</code> already had. The
+guard of the partial chains (<code>t_commonDivisorOffers</code>, §43.2) is untouched: <code>scfactneg</code> keeps the counters of <code>master</code>.</p>
+<p><strong>R8 — the KM guard reduction.</strong> Eight coefficients reaching K with a sub-sum the monomial merge or the pair of coefficients alters
+(<code>z*(a + b + a) + z*(y*(a + b))</code>, <code>z*(a + b) + z*(a + y*(a + b))</code>, …) give, in one call, a fixed point no larger than the fixed point the
+guard kept (recognition off, five calls), and the source's values (<code>SpineSubSumReduction_LosesNoFactoringOfTheGuard</code>). The reason: when
+the merge destroys the sum, E recognizes nothing and K gives the flattened coefficient, which is what the guarded engine's next call gave;
+the guard only kept a factor for a sum E does not take over (nine terms), which <code>RecognizesDispersedSum</code> still refuses. An unconditional
+lift of the guard passes the new test and is killed by <code>SpineSubSum_IsAdmittedWhenERecognizesIt</code>.</p>
+<p><strong>R9 — H factored intermediate results too early.</strong> A completion (or the pair merge) turned a whole coefficient into a numeric multiple of
+one sum, <code>2 * (2*c + 2*y2 + 2*(b + y1))</code>, whose constant then folded into the product's (<code>4 * (…)</code>): the enclosing level shared no equal
+coefficient with it any more (<code>2 * (b + y3)</code>), and <code>m2coef</code> grew to 81 nodes at n = 8. Such a completion is withdrawn on the levels (the
+historical coefficient kept, <code>CoefficientCompletionsWithdrawn</code>) and given back at the root of the refused chain
+(<code>FinishWithdrawnCompletion</code>, called by <code>FinishRefusedChain</code>), whose sum receives the boundary factoring of a refused chain and E
+(<code>CoefficientCompletionsRestored</code>). The slot (<code>t_withdrawnCompletion</code>) is saved, reset and restored by the comparison-memo scope of every
+detached operation. The inner sum of a pair merge is factored as the next call factored it (<code>AdditiveFactoring.CommonFactors</code>), unless it
+already holds a term <code>c * (sum)</code> (<code>2*x1 + 2*x2</code> in it gave <code>2*(x1 + x2)</code> one call later: <code>p3grow</code> n = 8 in three calls). No new factoring
+mechanism, no budget changed. The <code>SharesAMonomialWithTheRest</code> variant (no pair merge when the merged term shares a monomial with its
+siblings) was tried and dropped: <code>p3grow</code> n = 4, 6, 8 became multi-pass.</p>
+<p><strong>R10 — the constant-call guard of H.</strong> The guard read the shape of K, which classifies the calls of an added coefficient only; a
+coefficient holding a subtraction (NotAdded), a difference of products or two single terms left the shape at its default, and H factored
+a constant call (<code>z*(cos(0.5) - x) + z*(y*cos(0.5))</code> gave <code>z * ((0 - x) + ((1 + y) * cos(0.5)))</code> in one call). <code>HasFewExtractionNodes</code>
+now tells whether the pair holds a call of constant arguments, in the same bounded walk at no extra visit, and such a pair keeps the
+historical monomials (two calls, as on <code>master</code>). Tested on the four unshaped paths (<code>Engine_ConstantCallGuardHoldsOnTheUnshapedCoefficients</code>),
+with the same paths over <code>Sin(p1)</code> still completed; the differential oracle is not modified.</p>
+<p><strong>R11</strong> — the cost of E is corrected in §43.5 (R3).</p>
+<p><strong>Results (<code>m2-final6</code>, head <code>4801a4d6</code>, against <code>m2-master4</code>).</strong></p>
+<ul>
+<li>Stability: the same 11 cases not stable after one call as <code>m2-final5</code> (18 on <code>master</code>), 0 new, 0 cycle.</li>
+<li>Calls: <code>p3grow</code> n = 8 <strong>3 → 2</strong>, as on <code>master</code>. Converge corpus: fixed@1 68,610 (<code>master</code> 68,603), fixed@2 10 (15), fixed@3 1 (2),
+fixed@4 0 (1), error@1 2 (2).</li>
+<li>s5 and signs: the anomaly files are byte for byte those of <code>master</code> and of <code>m2-final5</code> under the five NaN policies.</li>
+<li>Results that differ from <code>master</code> (71,200 cases): 71,177 identical, 13 smaller, 7 of equal size, <strong>3 larger</strong> (6 before):
+<code>m2coef</code> n = 4, 6, 8 are now smaller than <code>master</code> (15, 19 and 23 nodes against 27, 35 and 43); <code>p3grow</code> n = 3, 4, 8 stay larger
+(23 → 25, 29 → 31, 53 → 63): their coefficient holds <code>2 * (1 + (x1 + x2))</code> beside <code>x1</code> and <code>1</code>, which <code>master</code> distributes into
+<code>3 + 3*x1 + 2*x2</code>; reaching that form means redistributing a factored group, which the review excludes (no systematic
+redistribution), so it stays with M3 (canonical forms).</li>
+<li>Performance (<code>measure</code>, the 108 points of §43.6 rerun on both engines, one process per point): 85 points finished, 72 with identical
+visits and results; the bytes per operation of those are as in §43.6 (<code>m2gcd</code> +12 to +18 %, at most +13 % at n = 8 elsewhere). The
+review changes two points: <code>m2coef</code> n = 8 goes from +114 % visits and +47 % bytes to <strong>+14 % visits and −5 % bytes</strong> (1,058 visits
+instead of 1,988, 23 nodes instead of 81); <code>p3grow</code> n = 8 goes from +21 % to <strong>+27.5 % visits</strong> (3,431 instead of 3,266) and from +11 % to
++17 % bytes, the cost of the factoring of the restored sum and of the inner sums of the pair merge, for the call it saves against the
+first version of M2 (<code>master</code> needs two calls too). <code>scfactneg</code> keeps the counters of <code>master</code>; <code>m2atom</code> stays linear (766 visits at
+n = 256, where <code>master</code> crosses the structural budget).</li>
+<li>These campaigns and measures ran on <code>4801a4d6</code> (R7 to R10); <code>fe87170b</code> (documentation crefs) and R12 (§43.9) came after them.</li>
+</ul>
+<h3 id="439-third-review-of-745-r12--constant-calls-inside-composite-terms">43.9 Third review of #745 (R12) — constant calls inside composite terms</h3>
+<p><strong>The path around the guard.</strong> The constant-call guard of H (gen#402, the probes of diff#3627) read <code>CoefficientShape.HasConstantCalls</code>,
+which <code>ShapeFactoredCoefficient</code> sets only for a term that is itself a call of constant arguments (<code>IsConstantCallTerm</code>). A term holding
+one inside a product, a quotient or another call is admitted by KM as a composite term (<code>IsCompositeCoefficientTerm</code>), whose size walk
+ignored the calls: the coefficient was <code>Added</code>, <code>Admitted</code>, <code>HasCompositeTerms</code>, with <code>HasConstantCalls</code> false, and H completed it. R10
+had closed the unshaped coefficients only (§43.8).</p>
+<p><strong>Reproduction (before the fix, counters of <code>FlattenAdmissionStatistics</code>).</strong> <code>z*(a + x*cos(0.5)) + z*(y*cos(0.5))</code>: one admission, one
+composite admission, no constant-call admission, <strong>one completion</strong>; one call gave <code>z * (a + ((x + y) * Math.Cos(0.5)))</code>, which the engine
+without H reaches in two calls (no other result, no numeric difference beyond the reassociation of the symbolic contract). The same
+holds for a quotient (<code>z*(a + cos(0.5)/x) + z*(y + cos(0.5)/y)</code> gave <code>((1 / x) + (1 / y)) * cos(0.5)</code>, a form the engine without H never
+reaches), a call of a product (<code>Sin(x * cos(0.5))</code>) and constant calls mixed with <code>Sin(x)</code> (completed, the result unchanged). So: the
+classification was wrong (defect 1), H was triggered on those coefficients (defect 2), and the consequence was a different form in one
+call, the historical fixed point otherwise (no regression of values was shown).</p>
+<p><strong>Fix.</strong> <code>IsCompositeCoefficientTerm</code> reads the constant-call flag of the size walk it already runs (the <code>HasFewExtractionNodes</code> overload of
+R10); <code>ShapeFactoredCoefficient</code> reports it as <code>HasNestedConstantCalls</code>, apart from <code>HasConstantCalls</code>, whose meaning (and the counter
+<code>CoefficientConstantCallAdmissions</code>) is unchanged; H skips a coefficient with either. No new walk: the same nodes are visited and charged,
+the bounds, the provenance checks, the effect analysis and the KM admission are unchanged; <code>HasFewCoefficientTerms</code> (no composite terms)
+is not concerned. Every guarded case now gives the result of the engine without H, and the same fixed point.</p>
+<p><strong>Tests.</strong> <code>Shape_TellsTheConstantCallsOfTheCompositeTerms</code> (classification: product, quotient, call of a product; a standalone constant call
+keeps <code>HasConstantCalls</code>; <code>Sin(p1)</code> sets nothing; a conversion refuses the term) and <code>Engine_ConstantCallGuardHoldsInsideCompositeTerms</code>
+(engine: product, quotient, call of a product, two composite terms, constant and non-constant calls mixed, standalone constant call,
+refused composite term: no completion, the result and the fixed point of the engine without H, the source's values; the same composite
+over <code>Sin(p1)</code> still completed). Targeted mutations: removing the propagation from the composite walk (<code>hasNestedConstantCalls |= …</code>) and
+removing the guard in K are both detected (the engine test alone detects both).</p>
+<p><strong>Validation (on <code>174c2df3</code>).</strong> Unit (Expressions) 2,610 passed, 1 skipped; Security (Expressions) 331/331; the fixed points of <code>m2coef</code>
+n = 2, 4, 8, <code>p3grow</code> n = 3, 4, 8, gen#402 and nested#3627 identical to <code>m2-final6</code>, with the same number of calls. One complementary
+campaign only, for the risk the targeted tests leave (a case of the corpus completed through a composite constant call, which the fix
+could make multi-pass): stability free and bound, default policy (<code>m2-r12</code>, isolated worktree): the anomaly files are byte for byte those
+of <code>m2-final6</code> (the same 11 cases, free and bound). The s5, signs, performance and mutation campaigns were not rerun.</p>
 
 </article>
 

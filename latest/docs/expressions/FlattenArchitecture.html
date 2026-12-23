@@ -1465,6 +1465,23 @@ its bounded part. Small inert composite terms (the domain of <code>HasFewExtract
 are admitted with the order-and-merge finishing only (<code>AdditiveFactoring.Monomials</code>), never with a common-factor search, and refused
 when a sum factor is also a sub-sum of the coefficient. The quotient numerators built by a rule (L-17) stay outside K.</li>
 </ul>
+<h2 id="factoring-completeness-note-mission-m2--factoring-completeness">Factoring completeness note (mission M2 — FACTORING-COMPLETENESS)</h2>
+<p><code>SimplifierFlatten.md</code> §43. No change of the engine (<code>ExpressionTransformer</code>), no second factoring engine, no relaxed admission of the
+factorable family, no new cache and no public API change; every change completes an existing structure, with its internal switch:</p>
+<ul>
+<li><strong>K, the coefficient of a binary factoring (H).</strong> <code>CanonicalizeFactoredCoefficient</code> searches the common factors it left to the next
+call (<code>AdditiveFactoring.CommonFactors</code> or <code>MergedFactors</code>, within the K bounds and the 32-node bound of <code>HasFewExtractionNodes</code>), and
+merges the <code>c * (sum)</code> pairs of the coefficient and of the residue sums its global factoring builds (<code>MergeCoefficientPairsOfASum</code>,
+only inside K: a chain keeps the level-by-level result).</li>
+<li><strong>Phase B of the factorable family (D, B).</strong> <code>FindBestCandidate</code> may offer a common divisor of the coefficients of a whole chain
+(<code>TryFindCommonDivisor</code>, never on a part of a chain, never on a linear chain); <code>FactoringAnalysis</code> holds atomic bases (inert runtime calls,
+inert sums) with their integer multiplicities, and the admission accepts an integer power of a factorable call.</li>
+<li><strong>Composite groups (E, G).</strong> <code>FinishDispersedSumFactor</code> is the directed recognition of the target architecture (<code>GlobalFactoringAudit.md</code>
+§H.2): it only matches the dispersed terms of a sum factor (one exact ratio) and hands the coefficient to <code>CanonicalizeAdditiveTerms</code>
+(<code>CommonFactors</code>) and the product to <code>BuildCanonicalProduct</code>. It runs at the boundary of a refused chain, at the end of a whole factorable
+chain and at the end of K, never in a comparer simplification, bounded per invocation (16 chain terms, sums of 8 terms). It reduces the
+KM sub-sum guard of M1 (<code>HasSpineSumFactor</code>) to the sums it cannot take over.</li>
+</ul>
 
 </article>
 

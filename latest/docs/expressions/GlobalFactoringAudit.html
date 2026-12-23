@@ -2129,6 +2129,15 @@ own decisions.</p>
 </tr>
 </tbody>
 </table>
+<p><strong>Status of mission 2 (M2, <code>SimplifierFlatten.md</code> §43).</strong> Done: the common factors of the factored coefficient (H), the numeric GCD over
+whole factorable chains and the holders of a symbolic factor (D, D-3), the multiplicities of inert call bases (B), the dispersed sum factors of
+§D.5 with the reintegration of §E.5 (E, G6), the <code>(x + y) * a - (x + y)</code> parity, L-17 (gen#3666), H1 (every grouping of
+<code>x</code>, <code>y</code>, <code>a*(x + y)</code>); the KM sub-sum guard reduced, P3, F3, P1 kept, N and F left to mission 3. Not done: sums as first-class factors (D-2:
+the directed recognition alone, no prototype S), the multiplicative counterpart (L-16c open), the L-14 residual, the additive pair rules of
+<code>FlattenPairRules</code>, powers of composite bases. The stability corpus goes from 18 to 11 multi-pass cases, all behind the 32-node bound of
+the P3 extraction and the H completion (§43.5, R1). Second review (§43.8): the residue constants join the divisor, H no longer makes an
+intermediate coefficient a numeric multiple of a sum (<code>m2coef</code> smaller than <code>master</code>, <code>p3grow</code> n = 8 in two calls as on <code>master</code>), and the
+constant-call guard of H holds on every path (the unshaped coefficients, R10, and the constant calls inside the composite terms of K, (<code>p3grow</code> n = 3, 4, 8), L-14 and L-16c go to M2b.</p>
 <p><strong>OPTIMIZATION-BACKLOG</strong> (no mission planned): <code>scfactneg</code> quadratic re-entries, L-23, L-18 (by design), L-22 (needs an argument index per
 rule), the p3calldag unlimited case; L-19 if mission 1 does not absorb it.</p>
 <hr>
@@ -2141,9 +2150,11 @@ nested sums admitted (KM), one differential seed (diff#3627, <code>float</code>)
 value and no longer overflows where the source does. Options: accept KM (39 multi-pass cases), keep calls only (K: 47 cases, E family
 fixed, no differential change), or keep today's K. <em>Decided: KM (mission M1).</em></li>
 <li><strong>D-2 (mission 2).</strong> Make sums first-class factors of the global factoring, <strong>together with</strong> the directed composite-group recognition
-(prototype S shows that one without the other regresses). This changes the proof of §13.5 of <code>SimplifierFlatten.md</code>.</li>
+(prototype S shows that one without the other regresses). This changes the proof of §13.5 of <code>SimplifierFlatten.md</code>. <em>Mission M2: the
+recognition only (E, G6, <code>SimplifierFlatten.md</code> §43.4), sums stay outside the monomials; §13.5 gains the M2 paragraph, its proof unchanged.</em></li>
 <li><strong>D-3.</strong> Numeric GCD of coefficients: none (today), over the holders of a symbolic candidate, or over the whole chain; domain: integer-valued
-<code>double</code> ≤ 2^53 only, or the integral types too.</li>
+<code>double</code> ≤ 2^53 only, or the integral types too. <em>Mission M2: over the whole factorable chain (which covers the holders of a
+symbolic candidate through their residues), integer-valued <code>double</code> ≤ 2^53 only; linear chains keep the level-by-level contract (§3).</em></li>
 <li><strong>D-4.</strong> Canonical place of the sign of a lone negated product and of a quotient (<code>-4 * x</code> or <code>-(4 * x)</code>; <code>-(x / 2)</code>, <code>-0.5 * x</code> or
 <code>x / -2</code>), on which CANONICAL-FORMS depends. SIGN-QC is not resumed.</li>
 <li><strong>D-5.</strong> Polynomial levels to open (G.6) and acceptance of their new <code>rounding</code> / <code>signedZero</code> / <code>extreme</code> differences.</li>
