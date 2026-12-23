@@ -1267,7 +1267,7 @@ Found by the same audit, same base, default policy, also present under every pol
 | L-15 | ~~a refused chain whose refusal is only at its top (a raw call times a long product) walks the products its levels rebuild again~~ **fixed** by mission FLATTEN-SUBCACHE: the raw operands the refused root's walk proved admissible keep the full bound (linear walks, 3 ms at 400 factors) | FLATTEN-MULT-GLOBAL §37.20, FLATTEN-SUBCACHE §38 | fixed |
 | L-16 | ~~a raw call at the bottom of a right-associated product (`x1 * (x2 * (... * (x0 ** 2 * Sin(z))))`, families `atomequal` and the second call of `topcall`) is treated level by level in exponential time (2^n transformation visits), on `master` as well~~ **fixed for inert calls** by mission FLATTEN-MULT-GROUPS: cause demonstrated (each level compares `x(k)` with its prepared suffix, the comparison simplifies the suffix again, `T(n) = 2 T(n - 1) + C(n)`, and the suffix escapes both memos: P9 refuses calls, P15 the `Math.Pow` power); an inert raw call is now a leaf of the admitted chain, prepared once, and the trigonometric pair rules run on the preselected pairs of atomic factors: linear (3 transformation visits, 2,820 structural visits at 256 factors). Open: a chain holding an **observable** call (a user method) or reached while user code is reachable keeps the levels (by contract); the exponential needs then a suffix the memos refuse (see L-20) | FLATTEN-SUBCACHE §38, FINAL §39.5, FLATTEN-MULT-GROUPS §40 | fixed (inert calls); observable calls by contract |
 | L-16b | ~~the same comb whose bottom also holds a **fractional or symbolic power** (`x1 * (… * ((x0 ** 0.5) * Sin(z)))`, `(x0 ** z) * Sin(z)`) is still refused and exponential, as on `master`: 523, 2,061, 8,207, 32,785 transformation visits at n = 6, 8, 10, 12~~ **fixed** by mission FLATTEN-POWER: a raw ordinary inert power of a fractional or symbolic exponent is an atomic factor of the normal form (prepared once), and `MergeEqualBasePowers` (the generalization of `MergeParameterPowers`) makes the merges of `MultiplicationOfEqualsElements` wherever the factors stand (`x ** a * Sin(z) * x ** b` gives `(x ** (a + b)) * Sin(z)` in one call); families E to I: 16,400 → 6 or 7 visits at n = 12, constant up to 512 factors; no merge across the fraction bar, no power of a power merged with its base, no distribution; review of #742 (§41.10): one merge per form, no integer multiplicity rounded around `2^53` (residual occurrences grouped, exponent constants bounded), bounded exponent walk, merge results reintegrated (C7) | FLATTEN-MULT-GROUPS §40.10, FLATTEN-POWER §41, §41.10 | fixed |
-| L-16c | (review of #742, D5) a bare composite base (a product, a quotient, a negation) separated from its power on the levels of a chain (`(a * b) ** y * Sin(z) * (a * b)`) stays apart: the bare base is a composite factor the chain crosses, so only adjacent occurrences are merged, by the binary rules, as before L-16b (gen#2609); two powers of one composite base do merge | FLATTEN-POWER §41.10 | open (composite-base architecture out of scope) |
+| L-16c | ~~(review of #742, D5) a bare composite base (a product, a quotient, a negation) separated from its power on the levels of a chain (`(a * b) ** y * Sin(z) * (a * b)`) stays apart: the bare base is a composite factor the chain crosses, so only adjacent occurrences are merged, by the binary rules, as before L-16b (gen#2609); two powers of one composite base do merge~~ **fixed** by mission M2b (A2, composite power bases, `SimplifierFlatten.md` §44.1) | FLATTEN-POWER §41.10 | open (composite-base architecture out of scope) |
 | L-23 | (review of #742) the second call on a power whose exponent is a long right comb ending with a factored term (`x0 ** (1 + (y1 + (… + (yn + n * (s)))))`, family `powshared`) grows quadratically (129 → 67,089 transformation visits from n = 8 to 256): the cost is the additive chain's (the same entries on `master`, `c0a26a93` and the review for the sum alone), not the power merge's; the first call is linear | FLATTEN-POWER §41.10 | open (additive, out of scope) |
 | L-22 | (review of #741, R3) a group of atomic factors whose search, in canonical order, needs more than 256 dispatches (17 sines over 17 cosines of distinct arguments) or 65,536 examinations is left whole, a valid pair included: the search is undone at the bound so that its result does not depend on the order of the factors (an interrupted search reached `Tan(z)` only at the second call) | FLATTEN-MULT-GROUPS §40.14 | yes, needs an argument index valid per rule |
 | L-20 | ~~the observed comparison memo (P15, `ObservedComparisonMemo.HashBinary`) refuses every binary node whose `Method` is set, so the ordinary `double` power (`Math.Pow`) escapes it, while P9 refuses calls: an expression holding both (`(x ** 2) * Sin(z)`) escapes both memos~~ **fixed** by mission FLATTEN-POWER (owner decision D3 of #741): P15 keys the predefined operators that carry a method (the `double` power, the `decimal` operators), their provenance checked first (`IsOrdinaryBinaryArithmetic`, `IsOrdinaryUnaryNegate`); custom, lifted and impersonated operators and conversions are still refused. `l16c` at 12 factors with the rule groups off: 16,400 → 222 visits | FLATTEN-MULT-GROUPS §40.1, FLATTEN-POWER §41 | fixed |
@@ -1297,8 +1297,8 @@ OB optimization backlog (no mission).
 | L-5, L-6, L-7 | as recorded | D / E | OPTIMIZATION-BACKLOG | OB | low |
 | L-11 | still two forms per value class (`-(4 * x)` / `-4 * x`); every sign form factors alike, only the reconstruction differs | C | CANONICAL-FORMS | M3 | medium (D-4) |
 | L-12 | reproduced; cause: K's atomic domain (root cause R1, 25 of the 47); prototype K fixes the call variants, KM 8 corpus cases | B | FACTORING-COMPLETENESS | M1, M2 | high |
-| L-14 (residual) | `(a / b) ** 2 + a / b` not factored | C | FACTORING-COMPLETENESS | M2 | medium |
-| L-16c | reproduced; same cause as sub-sums spread over flattened terms (composite groups recognized only as source nodes) | C | FACTORING-COMPLETENESS | M2 | medium |
+| L-14 (residual) | `(a / b) ** 2 + a / b` not factored (assigned to M2, left by M2 to M2b, see below) | C | MULTIPLICATIVE-COMPLETENESS | M2b | medium |
+| L-16c | reproduced; same cause as sub-sums spread over flattened terms (composite groups recognized only as source nodes; assigned to M2, left by M2 to M2b) | C | MULTIPLICATIVE-COMPLETENESS | M2b | medium |
 | L-17 (gen#3666) | reproduced, two calls; a sum built as a quotient numerator is not finished (R1) | B | FACTORING-COMPLETENESS | M1 | high |
 | L-18 | by design | E | — | — | — |
 | L-19 | uncharged walks (`HasAdditiveNegation`, `CountAdditiveConstants`), cost only | D | OPTIMIZATION-BACKLOG | M1 (absorbed by the K rewrite) | low |
@@ -1336,8 +1336,8 @@ policies, 0 new, 0 cycle.
 |---|---|---|
 | L-12 | **fixed for the coefficients the H completion reaches** (`p3call` n = 4, `p3calldag` n = 4, `p3multi` n = 8, `p3nested` n = 6, `p3shared` n = 8, `m2coef` n = 2); the 11 cases left (`p3call` n = 6, 8, `p3calldag` n = 3, 6, 8, `p3callsame` n = 8, `p3sum` n = 8, `p3wide` n = 8, `p3grow` n = 6, 8, `p3nested` n = 8) hold a pair `y*A + y*B` past the 32-node bound of the P3 extraction and the H completion, kept (lifting it makes `p3nested` superlinear) | owner (§43.7) |
 | L-17 (gen#3666) | **fixed**: one call (H completion of an undecided coefficient) | M2 (done) |
-| L-14 (residual) | open: `(a / b) ** 2 + a / b` unchanged; the power of the quotient is distributed before any factoring | M3 / M4 |
-| L-16c | open: `(a * b) ** x * Sin(z) * (a * b)` unchanged; the multiplicative counterpart of E was not built | later mission |
+| L-14 (residual) | ~~open: `(a / b) ** 2 + a / b` unchanged; the power of the quotient is distributed before any factoring~~ **fixed** by M2b A3 (inverse bases): `(a * (1 + (a / b))) / b` (`SimplifierFlatten.md` §44.2) | M2b (done) |
+| L-16c | ~~open: `(a * b) ** x * Sin(z) * (a * b)` unchanged; the multiplicative counterpart of E was not built~~ **fixed** by M2b A2 (composite power bases): `((a * b) ** (1 + x)) * Sin(z)` in every association (§44.1) | M2b (done) |
 | H1 (association of composite groups) | **fixed for additive groups**: every grouping of `x`, `y`, `a*(x + y)` gives `(1 + a) * (x + y)`; `(x + y)*a - (x + y)` gives `(-1 + a) * (x + y)` | M2 (done) |
 | G6 (reintegration) | **fixed**: `a*x + a*y + x + y` gives `(1 + a) * (x + y)` | M2 (done) |
 | D-3 (numeric GCD) | **done** over whole factorable chains, integer-valued `double` ≤ 2^53; linear chains unchanged | M2 (done) |
@@ -1492,3 +1492,23 @@ On the audit branch (no production code changed; `master` differs only by the 18
 | `UtilsTest.Mathematics.Expressions` (Debug, S5 and P9–P17 suites) | 1,147 passed, 1 not executed |
 
 The `S5-Audit` category runs in about 1 s. No exclusion or inconclusive test was added.
+
+### Status after the consolidation (M2b, M3, Flatten C1, M4)
+
+Branch `feature/expression-simplifier-consolidation`, base `master` `79c946b9`; record `docs/expressions/SimplifierFlatten.md` §44–§48.
+
+| Id | Status | Mission |
+|---|---|---|
+| L-14 (residual) | **fixed** (A3, inverse bases) | M2b |
+| L-16c | **fixed** (A2, composite power bases) | M2b |
+| powers of composite bases | **fixed** for products, quotients and small sums (A2, A4); `(a * b) ** 3 + (a * b) ** 2` was already factored | M2b |
+| L-11 | **partly fixed**: `-(-2 * x)` → `2 * x`, no sign in the constant denominator of a plain monomial; `-(4 * x)` / `-4 * x` stay two forms (owner's decision, §45), `-(-3 / x)` keeps its negation | M3 |
+| P2 | **fixed** for constant denominators (§45) | M3 |
+| D-3 on linear chains | **delivered opt-in** (`LinearChainDivisorEnabled`): breaks Flatten ≡ level by level, arbitration §46.2 | Flatten C1 |
+| additive pair rules (C2) | open: design in §46.3 | next Flatten mission |
+| polynomial factoring (D1–D9) | **delivered opt-in** (`PolynomialFactoringEnabled`): numeric contract arbitration §47 | M4 |
+| `p3grow` n = 3, 4, 8 larger; 11 multi-pass | unchanged by design (no bound raised, no redistribution), see §48.1 | — |
+
+Correction of earlier entries: the `m2coef` sizes quoted before review R9 of #745 (27 → 33, 35 → 57, 43 → 81 nodes, "6 larger") are
+superseded by the R9 results (15, 19 and 23 nodes, smaller than `master`); L-14 (residual) and L-16c were assigned to M2 in the S5 table and
+left by M2 to M2b, which fixed them.

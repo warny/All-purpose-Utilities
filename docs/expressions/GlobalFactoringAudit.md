@@ -882,3 +882,22 @@ a sub-sum guard and reproduced these 8 cases and the single `extreme` seed, `Sim
 The four other policies (`nanmath`, `nantrust`, `nanaggr`, `permissive`) were replayed on `2cdb1a70`: their stability summaries, free and
 bound, are identical to master's default policy (47 not stable, same distribution) and to the review run of #742. None of the three root
 causes depends on the `NaN` policy.
+
+## O. Follow-up: consolidation (M2b, M3, Flatten C1, M4)
+
+The open items of §D–§J after M2 were taken by the consolidation branch (`SimplifierFlatten.md` §44–§48):
+
+- **L-16c** (§H, the multiplicative counterpart of the composite-group recognition): fixed by `RecognizeCompositePowerBases`, a directed
+  lookup over the atoms of a `MultiplicativeNormalForm` bounded like the other indexes (8 parts, 16 powers), the grouping of equal bases
+  doing the merge (no second engine). `(a * b) ** x * Sin(z) * (a * b)` gives `((a * b) ** (1 + x)) * Sin(z)` in every association.
+- **L-14 residual** (§C table): fixed by the inverse bases (`IsInverseMultiplicity`): the `1 / b` of the quotient expansion is a
+  multiplicity of the base `1 / b`, inside residue sums; `(a / b) ** 2 + a / b` gives `(a * (1 + (a / b))) / b`.
+- **D-2** (no sum as a first-class factor): relaxed in a directed way only, for integer powers of small sums with their sum factors
+  (A4); chains of sum factors alone keep the refusal.
+- **D-3 on linear chains**: delivered opt-in; turning it on breaks the Flatten ≡ level by level invariant (§46.2), an arbitration.
+- **Canonical signs** (§I, L-11): a negative coefficient absorbs a negation; the full "sign in the coefficient" convention is measured
+  (65 pinned tests, DUAL forms of sums) and left to the owner (§45).
+- **Polynomial factoring**: built as an opt-in projection of the chain (D1), not as a second factoring of the general chains (§47).
+
+Correction: the `m2coef` sizes of §43.6 before review R9 (27 → 33, 35 → 57, 43 → 81 nodes) are superseded by the R9 results (15, 19,
+23 nodes, smaller than `master`).

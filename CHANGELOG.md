@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed — `omy.Utils` (`ExpressionSimplifier`, consolidation: M2b, M3, Flatten C1, M4)
+- M2b (L-16c): the dispersed occurrences of a composite power base join their power whatever the association of the source:
+  `(a*b)**x * Sin(z) * (a*b)` and `(a*b)**x * Sin(z) * a * b` give `((a * b) ** (1 + x)) * Sin(z)`, `a*a*b*b*(a*b)**x` gives
+  `(a * b) ** (2 + x)`, `(a/b)**x * a/b` gives `(a / b) ** (1 + x)` (before: the factors stayed apart).
+- M2b (L-14): the inverse bases of the quotient expansion are multiplicities: `(a/b)**2 + a/b` gives `(a * (1 + (a / b))) / b`,
+  `x/y**2 + z/y` gives `(z + (x / y)) / y`; chains of linear quotients alone keep their results.
+- M2b: integer powers of small sums are factored with their sum factors: `(a+b)**3 + (a+b)**2` gives `(1 + (a + b)) * ((a + b) ** 2)`,
+  `(a+b)**2 + c*(a+b)` gives `(a + b) * (a + (b + c))`; sum factors alone keep the historical refusal.
+- M3 (L-11, P2): a negative leading coefficient absorbs the negation of its product or quotient (`(-2) * (-x)` gives `2 * x`, was
+  `-(-2 * x)`), and no sign stays in the constant denominator of a plain monomial (`-(x / -2)` gives `x / 2`). `-(4 * x)` and `-(-3 / x)`
+  keep their negation (the first is the owner's decision, the second would only be folded at the next call).
+- Flatten C1 (opt-in, internal `LinearChainDivisorEnabled`, off): the common coefficient divisor of a linear chain (`6*x + 9*y` →
+  `3 * ((2 * x) + (3 * y))`); off by default because the Flatten result would no longer be the level by level result (arbitration, §46.2).
+- M4 (opt-in, internal `PolynomialFactoringEnabled`, off): factoring of one-parameter polynomials over the rationals (degree 2
+  discriminant, degree 3 rational roots, integer roots in -100..100 for any degree, `u = x ** d`, multiplicities, sparse projection);
+  `x**2 - 5*x + 6` gives `(-3 + x) * (-2 + x)`. Off by default: the factored form rounds and overflows differently (D7, §47).
+- Internal switches `CompositeBaseRecognitionDisabled`, `InverseBaseMultiplicityDisabled`, `SumPowerFactoringDisabled`,
+  `MultiplicativeCompletenessDisabled` (the three) and `CanonicalSignConventionDisabled` restore `master` `79c946b9`
+  (`docs/expressions/SimplifierFlatten.md` §44–§48).
 ### Changed — `omy.Utils` (`ExpressionSimplifier`, completeness of the global factoring, mission M2 — FACTORING-COMPLETENESS)
 - H: the coefficient of a binary factoring has its common factors searched in the call that builds it: `(2 + 2*(y*(x1 + x2))) + 2*y`
   gives `2 * (1 + (y * (1 + (x1 + x2))))` and `2*(b + y1) + 2*(c + y1) + 2*(b + y2) + 2*(c + y2)` gives `4 * (b + (y1 + (c + y2)))` in one

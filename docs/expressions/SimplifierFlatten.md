@@ -10084,3 +10084,258 @@ n = 2, 4, 8, `p3grow` n = 3, 4, 8, gen#402 and nested#3627 identical to `m2-fina
 campaign only, for the risk the targeted tests leave (a case of the corpus completed through a composite constant call, which the fix
 could make multi-pass): stability free and bound, default policy (`m2-r12`, isolated worktree): the anomaly files are byte for byte those
 of `m2-final6` (the same 11 cases, free and bound). The s5, signs, performance and mutation campaigns were not rerun.
+
+## 44. Multiplicative completeness (mission M2b — composite bases and multiplicities)
+
+Branch `feature/expression-simplifier-consolidation`, base `master` `79c946b9` (#745). M2 left open L-14 (residual) and L-16c (§43.8,
+R5): the multiplicative counterpart of the composite-group recognition E did not exist, and the inverse factors that the quotient
+expansion prepares (R7: `a / b ** 2` is `a * (1 / b) ** 2`) were no multiplicity of any base. M2b completes the existing structures
+(no second factoring engine): the `MultiplicativeNormalForm` grouping of equal bases, the `FactoringAnalysis` table and the factorable
+admission. `MultiplicativeCompletenessDisabled` sets the three switches and gives the engine of `master`.
+
+| Phase | Change | Switch |
+|---|---|---|
+| A2 | dispersed occurrences of a composite power base joined to their power (L-16c) | `CompositeBaseRecognitionDisabled` |
+| A3 | inverse bases `1 / d` as multiplicities; linear quotients and quotient powers admitted beside them (L-14) | `InverseBaseMultiplicityDisabled` |
+| A4 | integer powers of small sums admitted with their sum factors; dispersed sum terms regrouped first | `SumPowerFactoringDisabled` |
+
+### 44.1 A2 — composite power bases (L-16c)
+
+**Cause.** `MergeEqualBasePowers` groups the atomic factors of a normal form by base. `(a * b) ** x` is one atomic power whose base is a
+product; the bare `a` and `b` of the same chain are two other atoms, so no group held them together: `(a * b) ** x * Sin(z) * (a * b)`
+gave `a * (b * (((a * b) ** x) * Sin(z)))`, and the result depended on the association of the source.
+
+**Change.** `RecognizeCompositePowerBases` (`ExpressionSimplifier.CompositeBases.cs`) runs before the grouping: for each mergeable atomic
+power whose base is an ordinary product or quotient, the base is analysed with the accumulation of the normal form (prepared, so no
+second preparation), at most 8 parts, no coefficient, no sign, no special constant, no raised power. Its multiplicity in the form is the
+smallest count of its parts among the atoms (parameters by identity; other atomic parts by `MultiplicationBasesEqual`, charged, refused
+when user code is reachable). The occurrences are consumed and the base added as an atom with that multiplicity, so the existing
+grouping merges `B ** x * B ** k` into `B ** (x + k)` exactly as it merges a parameter. Occurrences no group takes are given back
+(`RestoreCompositeBaseOccurrences`), so a form the grouping does not change is the historical one.
+
+| Source | `master` | M2b |
+|---|---|---|
+| `(a * b) ** x * Sin(z) * (a * b)` (every association) | `a * (b * (((a * b) ** x) * Sin(z)))` | `((a * b) ** (1 + x)) * Sin(z)` |
+| `a * a * b * b * (a * b) ** x` | unchanged | `(a * b) ** (2 + x)` |
+| `(a / b) ** x * a / b` | unchanged | `(a / b) ** (1 + x)` |
+| `z / ((a * b) ** x * a * b)` | unchanged | `z / ((a * b) ** (1 + x))` |
+| `(a * b) ** 0.5 * a * b` | `a * (b * ((a * b) ** 0.5))` | `(a * b) ** 1.5` |
+| `(a * b) ** x * a` | unchanged | unchanged (no complete occurrence) |
+
+Shared factors are served greedily in the order of the form (`(a*b)**x * (a*c)**y * a*b*c`: `a` goes to the first power), a
+deterministic choice; no subset search. With free parameters, the canonical tie order of `a` and `b` may give `(b * a)` in some
+associations (L-3, unchanged); bound parameters give one form.
+
+### 44.2 A3 — inverse bases (L-14)
+
+**Cause.** The levels distribute `(a / b) ** 2` into `a ** 2 / b ** 2` before any factoring (§43.3); the quotient expansion of R7
+prepares `a / b ** 2` as `a * (1 / b) ** 2`, and the residue `1 / b` of `a / b` was a reciprocal term (family `Reciprocal`), no monomial.
+Moreover a chain of a linear quotient beside a quotient power was refused (linear quotients go to §15 and §16).
+
+**Change.** `IsInverseMultiplicity` makes `1 / d` (base itself, `k = 1`) and `1 / d ** k` (base `1 / d`, exponent `k`) multiplicities of
+the inverse base, `d` a parameter or an atomic base; `IsFactoringBase` and `PowerOfBase` read them. Inside a residue sum only
+(`t_residueFactoringDepth`), a reciprocal (or opaque) single-factor monomial of an inverse base is mergeable (`FactoringAnalysis.Build`):
+a reciprocal term of a whole chain keeps its historical treatment, which M1's R3 pins (`x ** -1 * y + x ** -1`). The factorable admission
+accepts a linear quotient provisionally (`t_quotientChainAdmission`) and refuses, after the walk, a chain whose quotients are all linear
+(`LinearQuotientRefusals`): `x / y + z / y` and `1 - x / y - z / y` keep §15/§16. Integer powers of a factorable quotient are admitted
+(`IsFactorableQuotientPower`).
+
+| Source | `master` | M2b |
+|---|---|---|
+| `(a / b) ** 2 + a / b` | `(a / b) + ((a ** 2) / (b ** 2))` | `(a * (1 + (a / b))) / b` |
+| `(a / b) ** 2 - a / b` | two terms | `(a * (-1 + (a / b))) / b` |
+| `(a / b) ** 3 + (a / b) ** 2` | two terms | `((1 + (a / b)) * (a ** 2)) / (b ** 2)` |
+| `x / y ** 2 + z / y` | two terms | `(z + (x / y)) / y` |
+| `x / y + z / y`, `a / b + c / d` | §15/§16 | unchanged |
+
+### 44.3 A4 — powers of sums
+
+**Cause.** D-2 of #743: no sum is a first-class factor of the global factoring, so `(a + b) ** 3 + (a + b) ** 2` and
+`(a + b) ** 2 + c * (a + b)` were refused chains.
+
+**Change.** An integer power (at least 2) of a small sum (at most 8 factorable terms, `IsAtomicBase`, both provisional admissions
+suspended inside) is admitted (`IsFactorableSumPower`); a sum factor (`c * (a + b)`) only beside such a power (`SumFactorRefusals`
+otherwise: D-2 stands for chains of sum factors alone). In a chain holding a sum power (`t_sumPowerChain`) a single-factor opaque term
+`c * (sum)` is a monomial of the sum (`IsSumPowerMonomial`), and the dispersed terms of a sum are regrouped by E before the factoring
+(`RegroupDispersedSumFactors`), which keeps the result of `master` on `(x + y) + a * (x + y) + (x + y) ** 2` and improves it.
+
+| Source | `master` | M2b |
+|---|---|---|
+| `(a + b) ** 3 + (a + b) ** 2` | two terms | `(1 + (a + b)) * ((a + b) ** 2)` |
+| `(a + b) ** 2 + c * (a + b)` | two terms | `(a + b) * (a + (b + c))` |
+| `(a + b) ** 2 - 3 * (a + b) + 2` | three terms | `2 + ((-3 + (a + b)) * (a + b))` |
+| `2 * (a + b) ** 2 + 4 * (a + b)` | two terms | `2 * ((2 + (a + b)) * (a + b))` |
+| `(x + y) + a * (x + y) + (x + y) ** 2` | `((1 + a) * (x + y)) + ((x + y) ** 2)` | `(1 + (a + (x + y))) * (x + y)` |
+| `(a + b) ** 0.5 + (a + b)`, `c * (a + b) + x * (a + b)` | unchanged | unchanged |
+| `(a * b) ** 3 + (a * b) ** 2` | already factored | unchanged |
+
+### 44.4 Safety, state and cost
+
+Every recognition reads type tests and runtime reflection objects only; atomic parts are compared with the charged comparer, never when
+user code is reachable (`OpaqueNode` tests). `t_sumPowerChain` is saved and reset by the comparison-memo scope like the other
+thread-static flags of the factoring. New counters: `CompositeBaseCandidates`, `CompositeBaseComparisons`, `CompositeBaseRecognitions`,
+`CompositeBaseRestorations`, `LinearQuotientAdmissions`, `LinearQuotientRefusals`, `SumPowerAdmissions`, `SumFactorRefusals`,
+`SumPowerChains`. Tests: `ExpressionSimplifierMultiplicativeCompletenessTests` (associations, multiplicities, shared factors, exponent
+contract, DAG copies, user code, historical results under each switch); `CompositeBases_KeepTheHistoricalDomain` (#742) now pins the
+recognized forms and keeps the historical ones under `CompositeBaseRecognitionDisabled`.
+
+## 45. Canonical signs (mission M3 — L-11, P2)
+
+**Inventory.** The sign of a term is carried, during normalization, by one analytical sign: `MultiplicativeNormalForm.Negated`, the
+sign of the coefficients and the magnitude index of the additive analysis. The places that write it back are `BuildNegation` (S5A-10),
+`BuildOrientedNegation` (N, F), `NegateSubtractedSum`, `NegateSubtractedConstant`, `NormalizeSubtractedCoefficients` (DUAL),
+`OrientNegativeFactoredProducts`, `MergeOppositeFactorProducts` (F3), `CanonicalizeFactoredCoefficient` (K), `BuildFactoredProduct`,
+`TryExtractCoefficientFactor`, `FinishDivision` and `BuildCanonicalProduct`. None is redundant with another on the corpus: each writes
+the sign at a different construction site, and the P1, P3, K, N, F, F3 and M2 guards still decide their own cases (every test that pins
+them passes unchanged); none was removed.
+
+**Defects.** L-11: `(-2) * (-x)` gave `-(-2 * x)`, a negation of a negative coefficient (two signs for a positive value); P2: `x / -2` and
+`-(x / -2)` kept a sign in a constant denominator.
+
+**Convention (implemented).** One analytical sign; at the reconstruction of a lone product, a **negative** leading coefficient
+absorbs the negation (`-(-2 * x)` → `2 * x`), and **no sign stays in a constant denominator** of a plain monomial (`x / -2` → `-(x / 2)`,
+`-(x / -2)` → `x / 2`; `MoveDenominatorSign` in the normal form, `TryCarrySignByCoefficient` for the negation of a quotient).
+**Measured exclusions.** The first version also folded `-(-3 / x)` into `3 / x` and `-((x / 0) / -2)` into `(x / 0) / 2`: the stability
+campaign went from 10 to 22 cases fixed at call 2 (free and bound), all of the form `0 - (c / u)` that the canonical sums keep and that
+only the next call folded. A quotient with a constant numerator and a quotient whose dividend is not a plain monomial (`IsPlainDividend`:
+parameters, finite constants, products and powers of them) keep their negation; the campaign is back to `master`'s 10. It runs after N and F (their priority kept: `-(-2 * (x - y))` keeps F2's orientation), at the three construction sites
+(`BuildNegation`, `BuildOrientedNegation`, the finalization of a `Negate` node), only with the DUAL convention on, finite non-zero
+`double`/`float` and `int`/`long` coefficients (`int.MinValue`, NaN, infinities and `decimal` keep their negation). Exact: negation is
+exact and the IEEE-754 product and quotient are symmetric in the sign of each operand; in wrapping integral arithmetic the identities hold
+modulo 2^n. Switch: `CanonicalSignConventionDisabled`.
+
+**Decision left to the owner (§45.1).** The proposed full convention ("the sign is carried by the numeric coefficient when there is one")
+also rewrites `-(4 * x)` as `-4 * x`. Measured: it changes 65 pinned tests, among them the DUAL forms of the canonical sums
+(`0 - (3 * z)` → `-3 * z`) and the comparer call counts of the opaque chains (fewer calls, other digests). It is not taken: a positive
+coefficient keeps its negation, so the result holds one sign fewer, never one more, and the sums keep their DUAL forms. The residue of
+that choice: `-(-(-2 * x))` gives `-(2 * x)` where `0 - (-(-2 * x))` gives `-2 * x` (two forms of one value class, as on `master` for
+`-(2 * x)` against `0 - (2 * x)`).
+
+**Results.** `nested#3002` under the global multiplicative flatten switched off now factors its coefficient `2` in one call (the binary
+finishing sees `2 * t` instead of `-(-2 * t)`). The historical assertions of the sign pins run under the switch (`CanonicalSignHistory`)
+next to the new ones. Tests: `ExpressionSimplifierCanonicalSignTests` (matrix, exclusions, DUAL dependency, associations, bit-exact
+values on signed zeros and non-finite samples).
+
+**Not done.** The three `p3grow` results larger than `master` (§43.6) and the 11 multi-pass cases of the M2 campaign were not
+reworked (no raised 32-node bound, no systematic redistribution of factored groups, as the brief requires); their state on this branch is
+the one the campaign comparison of §48.1 reports.
+
+## 46. Flatten contract (C1 linear divisors, C2 additive pairs, C3 admissions)
+
+### 46.1 C1 — the common divisor of a linear chain (opt-in)
+
+`TryFactorLinearChainDivisor` (`ExpressionSimplifier.LinearChainDivisor.cs`) factors the greatest common divisor of the coefficients of a
+linear chain with the divisor of M2 phase D (`TryGetExactMagnitude`, `GreatestCommonDivisor`): one pass over the collected terms, stopped
+at the first term that brings the divisor to 1 (a long chain without a useful divisor is not analysed further), `double` only, finite
+integral coefficients up to 2^53, the whole chain only (never a part, `t_partialChainFactoring`). A whole chain `c * x + c` gives its
+divisor through the global factoring too (the constant term holds the divisor, as in a residue sum).
+
+| Source | default (historical) | `LinearChainDivisorEnabled` |
+|---|---|---|
+| `6*x + 9*y` | `(6 * x) + (9 * y)` | `3 * ((2 * x) + (3 * y))` |
+| `6*x + 9` | `9 + (6 * x)` | `3 * (3 + (2 * x))` |
+| `6*x + 6` | `6 + (6 * x)` | `6 * (1 + x)` |
+| `6*x + 9*y + 12*z` | three terms | `3 * ((2 * x) + ((3 * y) + (4 * z)))` |
+| `6*x - 9*y` | `(6 * x) + (-9 * y)` | `3 * ((2 * x) + (-3 * y))` |
+
+### 46.2 Why C1 is off by default (arbitration)
+
+With C1 on, the Unit suite shows 10 failures, all of the same nature: the Flatten result of a chain is no longer the level by level
+result (`EveryGrouping_GivesTheLevelByLevelResult`, `RandomChains_KeepTheLevelByLevelResult`, `AnchoredChains_GiveTheLevelByLevelResult`,
+`SeededCorpus_GivesTheHistoricalStructure`, `Fallback_GivesTheHistoricalStructure`), and parts of a refused chain give up a divisor
+(`PartsOfARefusedChain_GiveUpNoDivisor`). The divisor of a chain is not the composition of the divisors of its levels, so the invariant
+"Flatten ≡ level by level" (§3, §10) cannot hold for C1 unless the levels factor too, which M2 refused on purpose (whole chains only).
+The owner decides between: (a) keep C1 opt-in (current); (b) redefine the invariant for linear chains (Flatten result = level result
+followed by the whole-chain divisor) and turn C1 on; (c) drop C1.
+
+### 46.3 C2 — declarative additive pair rules (not done, design)
+
+The multiplicative group dispatches its preselected pairs through `FlattenPairRules`/`ApplyPairRules` (§40). The additive counterpart
+needs an additive pair index over the terms of a factorable chain and a consumer in `FlattenFactorableChain`; `Sin(x) ** 2 + Cos(x) ** 2`
+is today recognized by the factorable walk (`t_trigonometricSquares`) and keeps giving `1` (tested). The declaration side exists
+(`[Flatten(...)]` group bindings, `EnsurePairRules`); the consumer was not built in this PR: it would be a third pair path whose
+interaction with the global factoring (a pair rule that rewrites two terms changes the candidates of every other term) needs its own
+campaign. Kept as the next Flatten mission.
+
+### 46.4 C3 — admission restrictions (reviewed, unchanged)
+
+One call per product, call arguments limited to parameters and constants, and the power/composite-factor restrictions of the factorable
+admission were re-examined against M2b: A2–A4 lifted the composite-base and sum-power ones in a directed way; the call restrictions stay
+(they bound the comparer work on user-reachable trees, R10, and no corpus case of the missions needs them lifted).
+
+## 47. Polynomial factoring (mission M4, opt-in)
+
+`ExpressionSimplifier.PolynomialFactoring.cs`, switch `PolynomialFactoringEnabled` (off by default, D7). The admission of an additive
+chain first tries a polynomial projection (nothing is read when the switch is off); a chain that splits is admitted and the next flatten
+rule on its root returns the factored form.
+
+- **D1 projection.** One walk of the raw chain: `c`, `x`, `c * x`, `x ** k`, `c * (x ** k)`, negations and subtractions, one `double`
+  parameter, integral exponents 1..256, finite integral coefficients up to 2^53, at most 32 terms; a sparse map exponent → `BigInteger`.
+- **D2** content (with the sign of the leading coefficient) and lowest power; alone they are the global factoring's and do not admit.
+- **D6** substitution `u = x ** d` for the divisors `d` of the exponent gcd (largest first, reduced degree at least 2).
+- **D4** degree 2: exact discriminant, primitive linear factors (Gauss's lemma), double roots as a square.
+- **D5** degree 3: integer candidates, then `p / q` over the divisors of the extreme coefficients when both are at most 10^6.
+- **D9** any degree: integer roots in -100..100 dividing the constant term, exact evaluation `Σ aᵢ pⁱ q^(n−i)`, synthetic division by
+  `q x − p`, multiplicities by repeated division; a quotient of more than 64 terms is refused (no densification).
+- **Growth guard.** A split that grows the term count by more than three is not taken (`x ** 7 - 1` keeps two terms; `x ** 3 - 8`, which
+  grows by exactly three, splits).
+- **D8** a chain that does not split keeps the historical result (Horner, global factoring). Irreducible factors of degree ≥ 2 are
+  simplified as ordinary sums (`TransformCore`), so `x ** 3 - 8` gives `(-2 + x) * (4 + (x * (2 + x)))` in one call.
+
+| Source | default | M4 |
+|---|---|---|
+| `x ** 2 - 5 * x + 6` | `6 + (x * (-5 + x))` | `(-3 + x) * (-2 + x)` |
+| `2 * x ** 2 - 6 * x + 4` | `2 * (2 + (x * (-3 + x)))` | `2 * ((-2 + x) * (-1 + x))` |
+| `4 * x ** 2 - 1` | `-1 + (4 * (x ** 2))` | `(-1 + (2 * x)) * (1 + (2 * x))` |
+| `x ** 3 + 3 * x ** 2 + 3 * x + 1` | Horner | `(1 + x) ** 3` |
+| `x ** 4 - 5 * x ** 2 + 4` | Horner in `x ** 2` | `(-2 + x) * ((-1 + x) * ((1 + x) * (2 + x)))` |
+| `x ** 4 - 1` | `-1 + (x ** 4)` | `(-1 + x) * ((1 + x) * (1 + (x ** 2)))` |
+| `x ** 200 - 1` | unchanged | `(-1 + (x ** 25)) * ((1 + (x ** 25)) * ((1 + (x ** 50)) * (1 + (x ** 100))))` |
+| `x ** 2 + 1`, `x ** 3 - 2`, `x ** 4 + 4` | unchanged | unchanged |
+
+**Why opt-in (§47.6, arbitration).** The factored and expanded forms are the same polynomial, not the same IEEE-754 computation: rounding,
+overflow thresholds and the values at infinities differ (`x = ∞`: `NaN` for `x ** 2 - 5 * x + 6`, `∞` for the product). That is beyond
+the reassociation latitude S3. The owner decides whether a policy axis (opt-in per simplifier, like `NaNFoldingMode`) should expose it.
+
+**Limitations.** Multivariate identities (`x ** 2 - y ** 2`, `(u + v) ** 3` with two parameters) are not projected (one parameter only);
+`x ** 4 + 4` (no rational root) is not split; the Horner residue of a factor kept irreducible may be factored at the next call
+(`x ** 12 - 1` reaches its fixed point at call 2: the residue `-1 + x ** 2` of `1 - x ** 2 + x ** 4` is admitted on the second call).
+Tests: `ExpressionSimplifierPolynomialFactoringTests`.
+
+## 48. Consolidation (phase E) and validation
+
+**Consolidation.** No mechanism was removed: the inventory of §45 found no responsibility fully taken over by another (each removal
+attempt would need its own campaign, and the brief forbids removals without a proving test). The new code reuses the existing
+structures: the normal-form grouping (A2), `FactoringAnalysis`/`IsFactoringBase`/`PowerOfBase` (A3), the factorable admission and E (A4),
+the M2 divisor (C1), the resource budget and the admission statistics everywhere.
+
+**Validation.** See the campaign results below (§48.1) and the PR description.
+
+### 48.1 Campaign results
+
+Head `5607ea0f` against `master` `79c946b9`, same corpus, each on its own detached worktree (`E:\wt\cons-head2`, `E:\wt\cons-master`), steps
+`stability`, `stabilitybind`, `s5`, `signs`, the default policy and the four `NaN`/permissive policies (`nanmath`, `nantrust`, `nanaggr`,
+`permissive`); the C1 and M4 switches off (their defaults).
+
+| Campaign | `master` | head |
+|---|---|---|
+| stability (free) | fixed@0 2,577, fixed@1 68,610, fixed@2 10, fixed@3 1 | fixed@0 2,551, fixed@1 68,636, fixed@2 10, fixed@3 1 |
+| stability (bound) | fixed@0 2,642, fixed@1 68,545, fixed@2 10, fixed@3 1 | fixed@0 2,616, fixed@1 68,571, fixed@2 10, fixed@3 1 |
+| multi-pass families | 10 + 1 (`AdditionOfEqualsElements`, §43) | the same 10 + 1, same reduced examples |
+| S5 anomalies (canon, comparer, converge, diff, effects, inventory, s3, terminate) | 17, 0, 2, 1, 1, 0, 1, 0 | identical files |
+| signs | — | identical summary |
+| four other policies | — | every anomaly file identical to `master`'s of the same policy |
+
+The 26 sources that move from fixed@0 to fixed@1 are the sources the new mechanisms rewrite in their first call (`-(-2 * x)`-like
+negations, composite bases, sum powers), each a fixed point after it. The `terminate` and `inventory` summaries differ only in rule
+counts (the rules that run on those sources), with no anomaly on either side.
+
+The first head (`36eba298`) had fixed@2 22 (free and bound): the 12 extra cases are the quotient folds of M3 corrected in `5607ea0f`
+(§45, measured exclusions).
+
+**Not run in this PR.** The size and call-count campaigns (`complexity`, `dagprobe`) and the performance measures on an idle machine (two
+campaigns and the test suites shared the machine); the mutation campaigns (no new worktree per mutant was prepared). They are listed in the
+PR as owner follow-ups.
+
+**Suites.** Release: Unit 15,698 passed (1 skipped), Security 602 passed (3 skipped), Functional 383 passed. Debug: Unit (Expressions)
+2,633 passed (1 skipped), Security (Expressions) 335 passed.

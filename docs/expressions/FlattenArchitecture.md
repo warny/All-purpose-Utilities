@@ -957,3 +957,14 @@ factorable family, no new cache and no public API change; every change completes
   (`CommonFactors`) and the product to `BuildCanonicalProduct`. It runs at the boundary of a refused chain, at the end of a whole factorable
   chain and at the end of K, never in a comparer simplification, bounded per invocation (16 chain terms, sums of 8 terms). It reduces the
   KM sub-sum guard of M1 (`HasSpineSumFactor`) to the sums it cannot take over.
+- **Composite power bases and inverse bases (M2b).** `MergeEqualBasePowers` first recognizes, in the atoms of the form, the dispersed
+  occurrences of the product or quotient base of an atomic power (`RecognizeCompositePowerBases`) and gives back what no group takes; the
+  factorable family reads the inverse factors `1 / d ** k` of the quotient expansion as multiplicities of `1 / d`
+  (`IsInverseMultiplicity`), admits linear quotients only beside a composite quotient, and admits integer powers of small sums with their
+  sum factors (`IsFactorableSumPower`), regrouped by E before the factoring.
+- **Canonical signs (M3).** The construction sites of a negation (`BuildNegation`, `BuildOrientedNegation`, the finalization of `Negate`)
+  let a negative leading coefficient absorb it after N and F; the normal form moves a negative inverted coefficient out of the denominator.
+- **Opt-in families.** Under `LinearChainDivisorEnabled` the linear family factors the divisor of its coefficients
+  (`TryFactorLinearChainDivisor`, whole chains only); under `PolynomialFactoringEnabled` the admission first tries a polynomial projection
+  of the chain (`TryAdmitPolynomialChain`) and the flatten rule returns its factored form. Both are off by default (`SimplifierFlatten.md`
+  §46.2, §47).
