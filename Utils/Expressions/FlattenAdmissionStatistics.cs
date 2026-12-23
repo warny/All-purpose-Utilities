@@ -385,6 +385,9 @@ internal sealed class FlattenAdmissionStatistics
 
     /// <summary>Mission M2b (A4): the factorable chains canonicalized while holding an integer power of a sum.</summary>
     public long SumPowerChains;
+
+    /// <summary>Flatten C1: the linear chains whose common coefficient divisor was factored out.</summary>
+    public long LinearChainDivisors;
     /// <summary>The number of refusals per cause, indexed by <see cref="FlattenRefusalCause"/>.</summary>
     public long[] Causes = new long[(int)FlattenRefusalCause.KnownRefusal + 1];
 

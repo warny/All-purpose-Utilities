@@ -113,6 +113,8 @@ public partial class ExpressionSimplifier
             CollectAdditiveTerms(signedTerms, prepared, term.Operation == ExpressionType.Subtract);
         }
 
+        // Flatten C1: the common divisor of the coefficients of the chain (§46).
+        if (TryFactorLinearChainDivisor(signedTerms, source.Type) is { } factored) return factored;
         return CanonicalizeAdditiveTerms(signedTerms, source.Type, recordMetadata: false, AdditiveFactoring.None);
     }
 
