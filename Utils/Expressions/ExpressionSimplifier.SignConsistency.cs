@@ -203,6 +203,13 @@ public partial class ExpressionSimplifier
         /// <summary>Gets whether a term is an inert call of constant arguments (gen#402).</summary>
         public bool HasConstantCalls { get; init; }
 
+        /// <summary>
+        /// Gets whether an admitted composite term holds a call of constant arguments (<c>x * cos(0.5)</c>), as reported by the size walk
+        /// of <see cref="IsCompositeCoefficientTerm"/> (review R12 of #745). Kept apart from <see cref="HasConstantCalls"/>, which keeps its
+        /// historical meaning (a term that is itself a constant call, the gen#402 admission and its counter).
+        /// </summary>
+        public bool HasNestedConstantCalls { get; init; }
+
         /// <summary>Gets whether a term is a small inert composite term (KM, <see cref="IsCompositeCoefficientTerm"/>).</summary>
         public bool HasCompositeTerms { get; init; }
 
@@ -263,6 +270,7 @@ public partial class ExpressionSimplifier
         bool hasProducts = false;
         bool hasConstantCalls = false;
         bool hasCompositeTerms = false;
+        bool hasNestedConstantCalls = false;
         Expression? spineSumTerm = null;
         int terms = 0;
         int constants = 0;
@@ -337,9 +345,10 @@ public partial class ExpressionSimplifier
                 continue;
             }
 
-            if (admitsCompositeTerms && IsCompositeCoefficientTerm(node))
+            if (admitsCompositeTerms && IsCompositeCoefficientTerm(node, out bool nestedConstantCalls))
             {
                 hasCompositeTerms = true;
+                hasNestedConstantCalls |= nestedConstantCalls;
                 if (node is not MethodCallExpression) composites[compositeCount++] = node;
                 continue;
             }
@@ -385,6 +394,7 @@ public partial class ExpressionSimplifier
             HasProducts = hasProducts,
             HasConstantCalls = hasConstantCalls,
             HasCompositeTerms = hasCompositeTerms,
+            HasNestedConstantCalls = hasNestedConstantCalls,
             SpineSumTerm = spineSumTerm,
         };
 
@@ -469,6 +479,8 @@ public partial class ExpressionSimplifier
     /// <c>y * (1 + x)</c>, <c>z / (y * x ** 5)</c>.
     /// </summary>
     /// <param name="term">A term of the coefficient.</param>
+    /// <param name="constantCalls">Receives whether the term holds a call of constant arguments, told by the same size walk (review R12
+    /// of #745); meaningful when the term is admitted.</param>
     /// <returns><see langword="true"/> for such a term.</returns>
     /// <remarks>
     /// <para>
@@ -490,8 +502,8 @@ public partial class ExpressionSimplifier
     /// call is one factor: two equal calls are merged as identical monomials, as <c>AdditionOfEqualsElements</c> merges them.
     /// </para>
     /// </remarks>
-    private static bool IsCompositeCoefficientTerm(Expression term)
-        => HasFewExtractionNodes(term, s_compositeTermLeaf, out _)
+    private static bool IsCompositeCoefficientTerm(Expression term, out bool constantCalls)
+        => HasFewExtractionNodes(term, s_compositeTermLeaf, out _, out constantCalls)
             && ExpressionEffectAnalysis.IsInert(ExpressionEffectAnalysis.Analyze(term));
 
     /// <summary>

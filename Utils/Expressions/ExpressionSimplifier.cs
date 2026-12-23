@@ -2552,7 +2552,8 @@ namespace Utils.Mathematics.Expressions
             // A constant call (gen#402) keeps the historical monomials: the K refusal of calls protects the probes of diff#3627. The shape of K
             // tells it for an added coefficient only; on a coefficient K does not decide (shape left at its default by a subtraction, by two
             // single terms, or by NotAdded), the bounded walk of the pair tells it (review R10 of #745: (cos(0.5) - x) + y * cos(0.5) was
-            // factored into (0 - x) + (1 + y) * cos(0.5)). Two products
+            // factored into (0 - x) + (1 + y) * cos(0.5)). A constant call inside an admitted composite term (a + x * cos(0.5), KM) is told by
+            // the size walk of that term (HasNestedConstantCalls, review R12 of #745: it gave a + (x + y) * cos(0.5) in one call). Two products
             // of one sum factor in both orientations are F3's (MergeOppositeFactorProducts merges them in this canonicalization, after the
             // common factors): they keep the historical path, as the P3 extraction refuses them (IsRelatedSumFactorPair).
             // A term c * (sum) is opaque to the global factoring (its lone sum factor is no monomial, AdditiveTermAnalysis.Decompose), while
@@ -2560,7 +2561,7 @@ namespace Utils.Mathematics.Expressions
             // coefficient holding one keeps the historical monomials, so the completion never stops halfway (p3grow n=4).
             AdditiveFactoring historicalFactoring = factoring;
             if (factoring == AdditiveFactoring.Monomials && !t_coefficientCommonFactorsDisabled && !t_multiplicativeFlattenDisabled
-                && !shape.HasConstantCalls && !ExpressionResourceBudget.UserCodeReachable
+                && !shape.HasConstantCalls && !shape.HasNestedConstantCalls && !ExpressionResourceBudget.UserCodeReachable
                 && !(shape.HasCompositeTerms && terms.Exists(static term => IsCoefficientTimesSum(term.Term))))
             {
                 AdditiveFactoring completion = added ? (shape.HasCompositeTerms ? AdditiveFactoring.CommonFactors : AdditiveFactoring.MergedFactors)

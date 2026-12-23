@@ -483,6 +483,121 @@ public class ExpressionSimplifierCoefficientAdmissionTests
         }
     }
 
+    /// <summary>
+    /// Review R12 of #745, classification: the walk of K tells a call of constant arguments inside an admitted composite term
+    /// (<c>p1 * cos(0.5)</c>, <c>cos(0.5) / p1</c>, <c>Sin(p1 * cos(0.5))</c>) apart from a term that is itself a constant call (the
+    /// historical <see cref="ExpressionSimplifier.CoefficientShape.HasConstantCalls"/>, unchanged); a composite term over <c>Sin(p1)</c>
+    /// holds none; a composite term the walk refuses (a conversion) leaves the coefficient refused.
+    /// </summary>
+    [TestMethod]
+    public void Shape_TellsTheConstantCallsOfTheCompositeTerms()
+    {
+        Expression sine = Expression.Call(SinMethod, P(1));
+        ExpressionSimplifier.CoefficientShape Shape(Expression left, Expression right) => ExpressionSimplifier.ShapeFactoredCoefficient(left, right, typeof(double), true, true);
+
+        foreach (Expression composite in new Expression[]
+        {
+            Expression.Multiply(P(1), ConstantCos),
+            Expression.Divide(ConstantCos, P(1)),
+            Expression.Call(SinMethod, Expression.Multiply(P(1), ConstantCos)),
+        })
+        {
+            ExpressionSimplifier.CoefficientShape shape = Shape(Expression.Add(P(0), composite), P(2));
+            Assert.IsTrue(shape.Admitted && shape.HasCompositeTerms, composite.ToString());
+            Assert.IsTrue(shape.HasNestedConstantCalls, composite.ToString());
+            Assert.IsFalse(shape.HasConstantCalls, composite.ToString());
+        }
+
+        ExpressionSimplifier.CoefficientShape standalone = Shape(Expression.Add(P(0), ConstantCos), P(2));
+        Assert.IsTrue(standalone.Admitted && standalone.HasConstantCalls && !standalone.HasNestedConstantCalls && !standalone.HasCompositeTerms);
+
+        ExpressionSimplifier.CoefficientShape overSine = Shape(Expression.Add(P(0), Expression.Multiply(P(2), sine)), P(3));
+        Assert.IsTrue(overSine.Admitted && overSine.HasCompositeTerms && !overSine.HasNestedConstantCalls && !overSine.HasConstantCalls);
+
+        Expression converted = Expression.Convert(Expression.Convert(ConstantCos, typeof(float)), typeof(double));
+        ExpressionSimplifier.CoefficientShape refused = Shape(Expression.Add(P(0), Expression.Multiply(P(1), converted)), P(2));
+        Assert.IsFalse(refused.Admitted || refused.HasCompositeTerms || refused.HasNestedConstantCalls);
+    }
+
+    /// <summary>
+    /// Review R12 of #745, engine: a coefficient admitted by K with a composite term holding a call of constant arguments
+    /// (<c>x*(p0 + p1*cos(0.5)) + x*(p2*cos(0.5))</c>) was completed by H (<c>p0 + (p1 + p2) * cos(0.5)</c> in one call); it now keeps the
+    /// historical monomials, the result of the engine without H, whatever the composite (product, quotient, call of a product, several
+    /// composites, constant and non-constant calls mixed); the next calls reach the same fixed point as without H. The same shapes over
+    /// <c>Sin(p1)</c> are still completed, a standalone constant call keeps its historical admission, and a refused composite term its
+    /// refusal.
+    /// </summary>
+    [TestMethod]
+    public void Engine_ConstantCallGuardHoldsInsideCompositeTerms()
+    {
+        Expression cos = ConstantCos, sine = Expression.Call(SinMethod, P(1));
+        Expression Pair(Expression left, Expression right) => Expression.Add(Expression.Multiply(X, left), Expression.Multiply(X, right));
+        Expression Sum(Expression left, Expression right) => Expression.Add(left, right);
+        Expression Product(Expression left, Expression right) => Expression.Multiply(left, right);
+        Expression converted = Expression.Convert(Expression.Convert(cos, typeof(float)), typeof(double));
+
+        var guarded = new (string Name, Expression Source, int Admitted)[]
+        {
+            ("product", Pair(Sum(P(0), Product(P(1), cos)), Product(P(2), cos)), 1),
+            ("quotient", Pair(Sum(P(0), Expression.Divide(cos, P(1))), Sum(P(1), Expression.Divide(cos, P(2)))), 1),
+            ("nested call", Pair(Sum(P(0), Expression.Call(SinMethod, Product(P(1), cos))), Product(P(2), cos)), 1),
+            ("several composites", Pair(Sum(P(0), Product(P(1), cos)), Sum(P(3), Product(P(2), cos))), 1),
+            ("mixed calls", Pair(Sum(P(0), Product(P(2), cos)), Sum(Product(P(3), sine), Product(P(2), sine))), 1),
+            ("standalone call", Pair(Sum(Sum(P(0), sine), cos), P(0)), 1),
+            ("refused composite", Pair(Sum(P(0), Product(P(1), converted)), Product(P(2), cos)), 0),
+        };
+        foreach ((string name, Expression source, int admitted) in guarded)
+        {
+            FlattenAdmissionStatistics statistics = Measure(source, out Expression once);
+            Assert.AreEqual(1, statistics.CoefficientAdmissions, name);
+            Assert.AreEqual(admitted, statistics.CoefficientAdmitted, name);
+            Assert.AreEqual(0, statistics.CoefficientCompletions, name);
+            (Expression historical, Expression historicalFixedPoint) = WithoutCoefficientCommonFactors(source);
+            Assert.AreEqual(historical.ToString(), once.ToString(), name);
+            Assert.AreEqual(historicalFixedPoint.ToString(), FixedPoint(once).ToString(), name);
+            AssertSameValues(source, once);
+        }
+
+        // The standalone constant call keeps its historical counter (gen#402); the composite paths count no constant-call admission.
+        Assert.AreEqual(1, Measure(guarded[5].Source, out _).CoefficientConstantCallAdmissions);
+        Assert.AreEqual(0, Measure(guarded[0].Source, out _).CoefficientConstantCallAdmissions);
+
+        // The same composite over Sin(p1) is completed in one call.
+        Expression completedSource = Pair(Sum(P(0), Product(P(2), sine)), Product(P(3), sine));
+        FlattenAdmissionStatistics completed = Measure(completedSource, out Expression completedOnce);
+        Assert.AreEqual(1, completed.CoefficientCompletions);
+        Assert.AreEqual(completedOnce.ToString(), FixedPoint(completedOnce).ToString());
+        AssertSameValues(completedSource, completedOnce);
+    }
+
+    /// <summary>Simplifies <paramref name="source"/> once with H switched off, and gives that result and its fixed point.</summary>
+    private static (Expression Once, Expression FixedPoint) WithoutCoefficientCommonFactors(Expression source)
+    {
+        ExpressionSimplifier.CoefficientCommonFactorsDisabled = true;
+        try
+        {
+            Expression once = new ExpressionSimplifier().Simplify(source);
+            return (once, FixedPoint(once));
+        }
+        finally
+        {
+            ExpressionSimplifier.CoefficientCommonFactorsDisabled = false;
+        }
+    }
+
+    /// <summary>Simplifies <paramref name="expression"/> until it no longer changes (at most four calls).</summary>
+    private static Expression FixedPoint(Expression expression)
+    {
+        for (int call = 0; call < 4; call++)
+        {
+            Expression next = new ExpressionSimplifier().Simplify(expression);
+            if (ExpressionComparer.StructuralEqualsRaw(next, expression)) return next;
+            expression = next;
+        }
+
+        return expression;
+    }
+
     /// <summary>Simplifies <paramref name="source"/> once while recording the admission counters.</summary>
     private static FlattenAdmissionStatistics Measure(Expression source, out Expression once)
     {
