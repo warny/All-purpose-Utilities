@@ -1488,6 +1488,9 @@ public partial class ExpressionSimplifier
             negated = !negated;
         }
 
+        // Mission M3 (P2): no sign is left in the denominator.
+        MoveDenominatorSign(ref inverse, ref negated);
+
         // The coefficient of a quotient of symbolic factors stays outside it, c * (n / d), the monomial the additive grouping and
         // factoring read (a coefficient and a factor), never (c * n) / d, where it would hide in the dividend (§37.7).
         bool outerCoefficient = direct != 1 && numerator.Count > 0 && denominator.Count > 0;

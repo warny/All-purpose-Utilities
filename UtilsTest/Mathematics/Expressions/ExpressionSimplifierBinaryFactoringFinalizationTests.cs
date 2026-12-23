@@ -291,7 +291,10 @@ public class ExpressionSimplifierBinaryFactoringFinalizationTests
             Assert.AreEqual("2 * (-2 + ((0 - z) + (x / (z * x))))", Text(S(nested3002)));
         });
 
-        AssertHistorical(nested3002);
+        // Mission M3 (L-11): -(-2 * t) is 2 * t, so the binary finishing sees the coefficient 2 of nested#3002 and factors it, where the
+        // reference H does not; the historical equality under the switch.
+        CanonicalSignHistory.Run(() => AssertHistorical(nested3002));
+        Assert.AreEqual("2 * (-2 + ((0 - z) + (x / (z * x))))", Text(S(nested3002)));
         Assert.AreEqual("-1E+300 + ((-0.25 / y) + ((-2 * y) + (-2 * (z / -2))))", Text(H(nested3674)));
         foreach (Expression source in new[] { nested3674, nested3002 })
         {

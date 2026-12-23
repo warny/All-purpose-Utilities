@@ -142,7 +142,9 @@ public class ExpressionSimplifierConstantNegationTests
     [TestMethod]
     public void NegatedProduct_KeepsItsNegation()
     {
-        Assert.AreEqual("-(-2 * x)", Text(S(Expression.Negate(Expression.Multiply(Expression.Constant(-2.0), X)))));
+        // Mission M3 (L-11): a negative leading coefficient absorbs the negation; the historical form under the switch.
+        CanonicalSignHistory.Run(() => Assert.AreEqual("-(-2 * x)", Text(S(Expression.Negate(Expression.Multiply(Expression.Constant(-2.0), X))))));
+        Assert.AreEqual("2 * x", Text(S(Expression.Negate(Expression.Multiply(Expression.Constant(-2.0), X)))));
         Assert.AreEqual("-(2 * x)", Text(S(Expression.Negate(Expression.Multiply(Expression.Constant(2.0), X)))));
         Assert.AreEqual("x + (2 * y)", Text(S(Expression.Subtract(X, Expression.Negate(Expression.Multiply(Expression.Constant(2.0), Expression.Parameter(typeof(double), "y")))))));
     }

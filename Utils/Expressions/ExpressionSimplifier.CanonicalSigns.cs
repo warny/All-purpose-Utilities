@@ -1,0 +1,108 @@
+using System;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq.Expressions;
+using Utils.Expressions;
+
+namespace Utils.Mathematics.Expressions;
+
+/// <summary>
+/// Mission M3 — canonical forms (<c>docs/expressions/SimplifierFlatten.md</c> §45): one sign convention for the lone products and
+/// quotients (L-11, P2). The sign is analytical while a chain is normalized (<see cref="MultiplicativeNormalForm.Negated"/>, the sign of
+/// the coefficients, the magnitude index of the additive analysis); at the reconstruction it is carried by the leading numeric
+/// coefficient of the numerator when there is one, otherwise by one negation of the positive expression, and never by a denominator.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>The convention.</b> <c>-(4 * x)</c>, <c>(-4) * x</c> and <c>4 * (-x)</c> give <c>-4 * x</c>; <c>(-2) * (-x)</c> gives <c>2 * x</c>
+/// (was <c>-(-2 * x)</c>); <c>x / -2</c> and <c>-(x / 2)</c> give <c>-(x / 2)</c>; <c>(-x) / y</c> and <c>x / (-y)</c> give
+/// <c>-(x / y)</c> (unchanged); <c>-(3 / x)</c> gives <c>-3 / x</c>. It is the convention of the canonical sums since mission DUAL
+/// (a subtracted term whose coefficient is admitted carries its sign in the coefficient: <c>(0 - q) + (-2 * s)</c>), applied to a term
+/// alone, so a term has one form inside and outside a sum.
+/// </para>
+/// <para>
+/// <b>Exactness.</b> The negation is exact and the IEEE-754 multiplication and division are symmetric in the sign of each operand, so
+/// <c>-(c * t)</c>, <c>(-c) * t</c>, <c>-(t / c)</c> and <c>t / (-c)</c> are bit for bit the same value for every <c>t</c> (signed zeros
+/// and infinities included; only the sign bit of a <c>NaN</c> may differ, which no comparison observes); in the wrapping integral
+/// arithmetic the same identities hold modulo 2^n. Nothing is evaluated, moved or merged: the reconstruction only chooses where the sign
+/// is written.
+/// </para>
+/// <para>
+/// <b>Switch.</b> <see cref="CanonicalSignConventionDisabled"/> restores the reconstruction of <c>master</c> <c>79c946b9</c>.
+/// </para>
+/// </remarks>
+public partial class ExpressionSimplifier
+{
+    /// <summary>Backing field of <see cref="CanonicalSignConventionDisabled"/>.</summary>
+    [ThreadStatic]
+    private static bool t_canonicalSignConventionDisabled;
+
+    /// <summary>
+    /// Gets or sets, for this thread, whether the reconstruction keeps the historical sign places (M3 off: <c>-(4 * x)</c>, <c>x / -2</c>
+    /// and <c>-(-2 * x)</c> as on <c>master</c> <c>79c946b9</c>). Audits and tests only; <see langword="false"/> by default.
+    /// </summary>
+    internal static bool CanonicalSignConventionDisabled
+    {
+        get => t_canonicalSignConventionDisabled;
+        set => t_canonicalSignConventionDisabled = value;
+    }
+
+    /// <summary>
+    /// The negation of a product <c>c * t</c> or of a quotient <c>c / t</c> whose left operand is a numeric constant, written in the
+    /// coefficient (M3): <c>(-c) * t</c>, <c>(-c) / t</c>.
+    /// </summary>
+    /// <param name="operand">The operand of the negation: an ordinary product or quotient whose left operand is a constant.</param>
+    /// <param name="folded">Receives the product or quotient with the negated coefficient, or <see langword="null"/>.</param>
+    /// <returns><see langword="true"/> when the sign was carried by the coefficient.</returns>
+    /// <remarks>
+    /// Only an ordinary operator (<see cref="IsOrdinaryBinaryArithmetic(BinaryExpression)"/>: no user, lifted or checked operator) of the
+    /// constant's type, a finite non-zero coefficient of a floating type or an integral one <see cref="TryNegateConstant"/> negates (a
+    /// <c>NaN</c> or infinite coefficient keeps the negation, left to the policies of the special constants), and a quotient's divisor is
+    /// never a constant (<c>-(3 / 4)</c> folds elsewhere). Type tests and runtime reflection objects only; nothing is walked.
+    /// </remarks>
+    private static bool TryCarrySignByCoefficient(Expression operand, [NotNullWhen(true)] out Expression? folded)
+    {
+        folded = null;
+        if (t_canonicalSignConventionDisabled || DualSignConventionDisabled) return false;
+
+        // P2: -(t / c) with a negative divisor is t / (-c), so no sign stays in a constant denominator (-(x / -2) is x / 2).
+        if (operand is BinaryExpression { NodeType: ExpressionType.Divide, Left: not ConstantExpression, Right: ConstantExpression { Value: double divisor } divisorNode } quotient
+            && divisor < 0 && double.IsFinite(divisor)
+            && IsOrdinaryBinaryArithmetic(quotient) && quotient.Type == typeof(double)
+            && TryNegateConstant(divisorNode, out ConstantExpression? positive))
+        {
+            folded = quotient.Update(quotient.Left, quotient.Conversion, positive);
+            return true;
+        }
+
+        if (operand is not BinaryExpression { NodeType: ExpressionType.Multiply or ExpressionType.Divide, Left: ConstantExpression coefficient } binary) return false;
+        if (!IsOrdinaryBinaryArithmetic(binary) || !ReferenceEquals(binary.Type, coefficient.Type)) return false;
+        if (binary.NodeType == ExpressionType.Divide && binary.Right is ConstantExpression) return false;
+        // Only a negative coefficient absorbs the negation (-(-2 * x) is 2 * x): the result holds one sign fewer, never one more, so the
+        // sums keep their DUAL forms (0 - (3 * z) stays, -(4 * x) stays, the decision recorded in §45 for the owner).
+        bool admitted = coefficient.Value switch
+        {
+            double value => double.IsFinite(value) && value < 0,
+            float value => float.IsFinite(value) && value < 0,
+            int value => value < 0 && value != int.MinValue,
+            long value => value < 0 && value != long.MinValue,
+            _ => false,
+        };
+        if (!admitted || !TryNegateConstant(coefficient, out ConstantExpression? negated)) return false;
+        folded = binary.Update(negated, binary.Conversion, binary.Right);
+        return true;
+    }
+
+    /// <summary>
+    /// The sign of a negative inverted coefficient of a normal form moved out of the denominator (M3, P2): <c>x / -2</c> is rebuilt as
+    /// <c>-(x / 2)</c>, the same value bit for bit (see the remarks of the class).
+    /// </summary>
+    /// <param name="inverse">The inverted coefficient; made positive.</param>
+    /// <param name="negated">The sign of the form; flipped when the coefficient was negative.</param>
+    private static void MoveDenominatorSign(ref double inverse, ref bool negated)
+    {
+        if (t_canonicalSignConventionDisabled || DualSignConventionDisabled || !(inverse < 0) || !double.IsFinite(inverse)) return;
+        inverse = -inverse;
+        negated = !negated;
+    }
+
+}
