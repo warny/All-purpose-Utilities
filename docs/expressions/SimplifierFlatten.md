@@ -10330,14 +10330,14 @@ Owner's requests, under the same switch (`PolynomialFactoringEnabled`), each wit
   one or none; the constants are pooled. A chain over several variables is a sum `Σ Pᵢ(uᵢ) + C` with no mixed term. A group
   `a u² + b u` (`b ≠ 0`) takes the share `b² / (4a)` of the constants when it is an integer, and is completed into `a (u + b / 2a)²` by
   the factoring of degree 2 (D4, a double root); a group of degree 1 or `a u²` keeps its terms. The sum is admitted only when every
-  group of degree 2 completes, at least one does, no group exceeds degree 2, and the shares absorb the constants **exactly**; the
-  result is simplified once as an ordinary sum (its terms are no monomials any more, so it is not admitted again).
+  group of degree 2 completes, at least one does, and no group exceeds degree 2; the constants the shares leave are a constant term
+  (owner's choice: `x ** 2 + 2 x + cos(x) ** 2 - 2 cos(x) + 3` gives `1 + (((-1 + Math.Cos(x)) ** 2) + ((1 + x) ** 2))`, where the
+  default keeps `3 + ((x * (2 + x)) + ((-2 + Math.Cos(x)) * Math.Cos(x)))`); the result is simplified once as an ordinary sum (its terms are no monomials any more, so it is not admitted again).
   `x ** 2 + cos(x) ** 2 + 2 * x - 2 * cos(x) + 2` gives `((-1 + Math.Cos(x)) ** 2) + ((1 + x) ** 2)`;
   `2 x ** 2 + 4 x - y ** 2 + 6 y - 7` gives the squares `2 (1 + x) ** 2` and `-(-3 + y) ** 2`.
 - **Kept.** `double.Sin(x) ** 2 + double.Cos(x) ** 2` still gives `1` (two variables, no linear term: nothing to complete, the identity
   rule applies); a user method of the same shape is never a variable.
-- **Limitations.** A remainder that the shares do not absorb (`x ** 2 + 2 x + cos(x) ** 2 - 2 cos(x) + 3`) keeps the default form rather
-  than `(...)² + (...)² + 1` (a choice, open to the owner); a non-integral share (`x ** 2 + x`) refuses; a term mixing two variables
+- **Limitations.** A non-integral share (`x ** 2 + x`) refuses; a term mixing two variables
   (`x * cos(x)`) refuses; no square completion for a single variable (M4 factors it, or keeps the default).
   Tests: `IdenticalSubFunctions_AreAVariable`, `DistinctOrUserSubFunctions_AreNotAVariable`, `SeparableSums_CompleteTheirSquares`,
   `SeparableSums_RefuseInexactCompletions`; Security `PolynomialAtoms_AreRuntimeAndInert`, `QuarticSearch_StaysBounded`.

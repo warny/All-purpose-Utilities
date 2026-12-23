@@ -306,11 +306,17 @@ public class ExpressionSimplifierPolynomialFactoringTests
         StringAssert.Contains(Text(twoResult), "(1 + x) ** 2");
         StringAssert.Contains(Text(twoResult), "(-3 + y) ** 2");
         foreach ((double x, double y) in new[] { (0.0, 0.0), (1.0, 2.0), (-3.0, 5.0), (7.0, -1.0) }) Assert.AreEqual(left(x, y), right(x, y));
+
+        // The constants the shares leave are a constant term (owner's choice): + 3 gives the two squares + 1.
+        Expression remainder = Expression.Add(Expression.Subtract(Expression.Add(Expression.Add(Square(X), Square(Cos())), Expression.Multiply(Expression.Constant(2.0), X)), Expression.Multiply(Expression.Constant(2.0), Cos())), Expression.Constant(3.0));
+        Expression remainderResult = On(remainder);
+        Assert.AreEqual($"1 + (((-1 + {cos}) ** 2) + ((1 + x) ** 2))", Text(remainderResult));
+        AssertCloseValues(remainder, remainderResult);
+        Assert.AreEqual("3 + ((x * (2 + x)) + ((-2 + " + cos + ") * " + cos + "))", Text(S(remainder)), "default");
     }
 
     /// <summary>
-    /// M4-S refusals: constants the shares do not absorb exactly, a share that is not an integer, a group of degree 3, and the separation
-    /// disabled keep the default result.
+    /// M4-S refusals: a share that is not an integer, a group of degree 3, and the separation disabled keep the default result.
     /// </summary>
     [TestMethod]
     public void SeparableSums_RefuseInexactCompletions()
@@ -320,7 +326,6 @@ public class ExpressionSimplifierPolynomialFactoringTests
             => Expression.Add(Expression.Add(Expression.Add(Expression.Add(Square(a), Expression.Multiply(Expression.Constant(linearA), a)), Square(b)), Expression.Multiply(Expression.Constant(linearB), b)), Expression.Constant(constant));
         Expression[] sources =
         [
-            Sum(X, Cos(), 2, -2, 3),
             Sum(X, Y, 1, 2, 1),
             Expression.Add(Sum(X, Y, 2, 2, 2), Expression.Power(Cos(), Expression.Constant(3.0))),
         ];

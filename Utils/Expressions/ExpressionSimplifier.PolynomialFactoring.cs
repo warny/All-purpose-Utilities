@@ -149,7 +149,7 @@ public partial class ExpressionSimplifier
     {
         Expression? admitted = t_admittedPolynomialRoot;
         PolynomialFactorization? result = t_admittedPolynomialResult;
-        List<SeparableGroup>? separable = t_admittedSeparableResult;
+        SeparableSum? separable = t_admittedSeparableResult;
         t_admittedPolynomialRoot = null;
         t_admittedPolynomialResult = null;
         t_admittedSeparableResult = null;
@@ -160,7 +160,7 @@ public partial class ExpressionSimplifier
         // The groups in the order of their first occurrence; the sum is simplified once (its terms are no polynomial monomials any more,
         // so the admission does not see it again).
         Expression? sum = null;
-        foreach (SeparableGroup group in separable)
+        foreach (SeparableGroup group in separable.Groups)
         {
             Expression term = group.Square is { } square
                 ? BuildFactoredPolynomial(square.Variable, square.Content, square.Lowest, square.Factors)
@@ -168,6 +168,8 @@ public partial class ExpressionSimplifier
             sum = sum is null ? term : Expression.Add(sum, term);
         }
 
+        // The constants the shares leave (owner's choice: x ** 2 + 2 x + cos(x) ** 2 - 2 cos(x) + 3 = (x + 1) ** 2 + (cos(x) - 1) ** 2 + 1).
+        if (!separable.Remainder.IsZero) sum = Expression.Add(sum!, Expression.Constant((double)separable.Remainder));
         return TransformCore(sum!);
     }
 
@@ -178,7 +180,7 @@ public partial class ExpressionSimplifier
 
     /// <summary>The separable sum computed by the admission for <see cref="t_admittedPolynomialRoot"/> (M4-S).</summary>
     [ThreadStatic]
-    private static List<SeparableGroup>? t_admittedSeparableResult;
+    private static SeparableSum? t_admittedSeparableResult;
 
     /// <summary>Backing field of <see cref="PolynomialSeparationDisabled"/>.</summary>
     [ThreadStatic]
@@ -200,18 +202,24 @@ public partial class ExpressionSimplifier
     /// <param name="Square">The factorization of the group completed by its share of the constants, or <see langword="null"/>.</param>
     private sealed record SeparableGroup(Expression Variable, SortedDictionary<int, BigInteger> Polynomial, PolynomialFactorization? Square);
 
+    /// <summary>A separable sum with its squares completed: its groups and the constants their shares leave.</summary>
+    /// <param name="Groups">The groups, in the order of first occurrence.</param>
+    /// <param name="Remainder">The pooled constants minus the shares, added as a constant term when not zero.</param>
+    private sealed record SeparableSum(List<SeparableGroup> Groups, BigInteger Remainder);
+
     /// <summary>
     /// M4-S: completes the squares of a separable sum <c>Σ Pᵢ(uᵢ) + C</c> (no term mixes two variables). A group <c>a u² + b u</c> with
     /// <c>b ≠ 0</c> takes the share <c>b² / (4a)</c> of the constants when it is an integer, and becomes <c>a (u + b / 2a)²</c> through the
     /// factoring of degree 2 (D4, a double root); the other groups (degree 1, or <c>a u²</c>) keep their terms. The sum is admitted only
-    /// when every group of degree 2 completes, at least one does, and the shares absorb the constants exactly
-    /// (<c>x ** 2 + 2 * x + cos(x) ** 2 - 2 * cos(x) + 2 = (x + 1) ** 2 + (cos(x) - 1) ** 2</c>); a group of higher degree refuses.
+    /// when every group of degree 2 completes and at least one does; the constants the shares leave are a constant term
+    /// (<c>x ** 2 + 2 * x + cos(x) ** 2 - 2 * cos(x) + 2 = (x + 1) ** 2 + (cos(x) - 1) ** 2</c>, and <c>+ 3</c> adds <c>+ 1</c>); a group
+    /// of higher degree refuses.
     /// </summary>
     /// <param name="variables">The distinct variables, at least two.</param>
     /// <param name="groups">Their polynomials, without constant terms.</param>
     /// <param name="constant">The pooled constants.</param>
-    /// <returns>The groups, or <see langword="null"/>.</returns>
-    private static List<SeparableGroup>? TryCompleteSeparableSquares(List<Expression> variables, List<SortedDictionary<int, BigInteger>> groups, BigInteger constant)
+    /// <returns>The completed sum, or <see langword="null"/>.</returns>
+    private static SeparableSum? TryCompleteSeparableSquares(List<Expression> variables, List<SortedDictionary<int, BigInteger>> groups, BigInteger constant)
     {
         BigInteger remainder = constant;
         bool completed = false;
@@ -237,7 +245,7 @@ public partial class ExpressionSimplifier
             result.Add(new SeparableGroup(variables[index], polynomial, factored));
         }
 
-        return completed && remainder.IsZero ? result : null;
+        return completed ? new SeparableSum(result, remainder) : null;
     }
 
     // ------------------------------------------------------------------------------------------------ D1: projection

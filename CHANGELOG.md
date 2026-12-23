@@ -21,7 +21,8 @@ All notable changes to this project will be documented in this file.
   discriminant, degree 3 rational roots, integer roots in -10..10 for any degree, degree 4 factors of degree 1 and 2 from the values at
   -10..10 (Kronecker: `x ** 4 + 4` gives `(x ** 2 - 2 x + 2) * (x ** 2 + 2 x + 2)`), `u = x ** d`, multiplicities, sparse projection;
   identical runtime sub-functions as the variable: `cos(x) ** 2 - 2 cos(x) + 1` gives `(cos(x) - 1) ** 2`; separable sums complete their
-  squares when the constants are absorbed exactly: `x ** 2 + cos(x) ** 2 + 2 x - 2 cos(x) + 2` gives `(x + 1) ** 2 + (cos(x) - 1) ** 2`);
+  squares, the constants left over as a constant term: `x ** 2 + cos(x) ** 2 + 2 x - 2 cos(x) + 2` gives `(x + 1) ** 2 + (cos(x) - 1) ** 2`,
+  and `+ 3` gives the same squares `+ 1`);
   `x**2 - 5*x + 6` gives `(-3 + x) * (-2 + x)`. Off by default: the factored form rounds and overflows differently (D7, §47).
 - Internal switches `CompositeBaseRecognitionDisabled`, `InverseBaseMultiplicityDisabled`, `SumPowerFactoringDisabled`,
   `MultiplicativeCompletenessDisabled` (the three) and `CanonicalSignConventionDisabled` restore `master` `79c946b9`
