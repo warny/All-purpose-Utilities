@@ -5799,3 +5799,21 @@ code); diff#3627 `float` moves from `same` to `extreme` (exact value), accepted 
 admission, charged per visit, linear on shared spines; `HasAdditiveNegation` removed. Stability 47 → 17 not stable after one call, free and
 bound (0 new, 0 cycle; the 19 R2, 3 R3 and 8 KM cases); the 17 left need a common factor of a coefficient (M2), L-17 (gen#3666) included.
 Switches `UnitDivisorFinishingDisabled`, `ReciprocalMergeDisabled`, `CompositeCoefficientTermsDisabled` restore `master`.
+
+### Completeness of the global factoring, mission M2 — FACTORING-COMPLETENESS (2026-12-22)
+
+Branch `feature/expression-global-factoring-completeness`, base `master` `f3ec4f73`; record `docs/expressions/SimplifierFlatten.md` §43,
+statuses in `Utils/TODO-2026-11-04-s5-simplifier-deep-audit.md` §11b and `docs/expressions/GlobalFactoringAudit.md` §I. H: K searches the
+common factors of the coefficients it builds (completion; pairs `c * (sum)` merged, in K and in the residue sums of its factoring). D: the
+greatest common divisor of the integer-valued `double` coefficients of a whole factorable chain (never a part of a refused chain, never
+a linear chain: owner decision). B: integer powers of inert runtime calls are multiplicities (`Sin(x)**2 + Sin(x)`). E/G: a sum factor
+dispersed in a finished chain or a K coefficient is recognized (every grouping of `x`, `y`, `a*(x + y)`; `(x + y)*a - (x + y)`;
+`a*x + a*y + x + y`), the KM sub-sum guard reduced to the sums E cannot gather. Stability 18 → 11 not stable after one call on the corpus with
+the M2 families (0 new, 0 cycle, five policies), all behind the 32-node bound of the P3 extraction and the H completion, kept (R1: lifting
+it makes `p3nested` superlinear). The guard of D runs only once an operation has offered a divisor (`scfactneg` back to `master`).
+Second review (R7–R11, §43.8): constant terms of a residue sum in the divisor (R7), KM reduction checked through K (R8), completions
+making a coefficient a numeric multiple of a sum kept for the root of the chain (R9: `m2coef` smaller than `master`, `p3grow` n = 8 back to
+two calls), constant-call guard of H on the unshaped coefficients (R10), cost of E documented (R11). Open: L-14 residual and L-16c (mission
+M2b, multiplicative completeness), powers of composite bases, the three larger results of `p3grow` n = 3, 4, 8 (a factored group not
+redistributed, M3), the divisor on linear chains (a contract change). Switches `CoefficientCommonFactorsDisabled`, `CoefficientGcdDisabled`, `AtomicBaseMultiplicityDisabled`,
+`CompositeGroupRecognitionDisabled`, `FactoringCompletenessDisabled` restore `master`.

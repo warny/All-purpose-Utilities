@@ -69,12 +69,16 @@ public class ExpressionSimplifierBinaryFactoringFinalizationTests
     /// <returns>The simplified expression.</returns>
     private static Expression S(Expression expression) => new ExpressionSimplifier().Simplify(expression);
 
-    /// <summary>Simplifies with the binary finishing switched off: the result of <c>master</c> <c>7664b9ca</c> (reference H).</summary>
+    /// <summary>
+    /// Simplifies with the binary finishing switched off: the result of <c>master</c> <c>7664b9ca</c> (reference H). Mission M2 (E): the
+    /// recognition of dispersed sum factors, which finishes the same boundaries, is switched off with it, so the reference stays that one.
+    /// </summary>
     /// <param name="expression">The expression.</param>
     /// <returns>The simplified expression.</returns>
     private static Expression H(Expression expression)
     {
         ExpressionSimplifier.RefusedBinaryFinishingDisabled = true;
+        ExpressionSimplifier.CompositeGroupRecognitionDisabled = true;
         try
         {
             return S(expression);
@@ -82,6 +86,7 @@ public class ExpressionSimplifierBinaryFactoringFinalizationTests
         finally
         {
             ExpressionSimplifier.RefusedBinaryFinishingDisabled = false;
+            ExpressionSimplifier.CompositeGroupRecognitionDisabled = false;
         }
     }
 

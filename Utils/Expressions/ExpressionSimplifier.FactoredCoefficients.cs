@@ -117,7 +117,7 @@ public partial class ExpressionSimplifier
     /// <b>Order.</b> The switches and the depth; the negated coefficient of F (<c>-(u) - v</c> is <c>-(u + v)</c>: <c>u + v</c> is
     /// extracted and negated with <see cref="BuildNegation"/>, as the canonicalization negates a coefficient whose terms are all
     /// subtracted); the domain (one ordinary product at least, by type tests and provenance); the bounded walk of the pair
-    /// (<see cref="HasFewExtractionNodes"/>, which also refuses any node it cannot count); the type of the pair (read only once the
+    /// (<see cref="HasFewExtractionNodes(Expression, Expression, out int)"/>, which also refuses any node it cannot count); the type of the pair (read only once the
     /// walk proved every node a framework node of runtime provenance); then the user-code guard, the F3 refusal and the rule.
     /// </para>
     /// <para>
@@ -266,7 +266,7 @@ public partial class ExpressionSimplifier
     }
 
     /// <summary>
-    /// The largest number of nodes the two coefficients of an extraction may hold together (<see cref="HasFewExtractionNodes"/>).
+    /// The largest number of nodes the two coefficients of an extraction may hold together (<see cref="HasFewExtractionNodes(Expression, Expression, out int)"/>).
     /// </summary>
     internal const int ExtractionNodes = CoefficientWalkNodes;
 
@@ -304,9 +304,22 @@ public partial class ExpressionSimplifier
     /// also checks the stack.
     /// </para>
     /// </remarks>
-    internal static bool HasFewExtractionNodes(Expression left, Expression right, out int visited)
+    internal static bool HasFewExtractionNodes(Expression left, Expression right, out int visited) => HasFewExtractionNodes(left, right, out visited, out _);
+
+    /// <summary>
+    /// <see cref="HasFewExtractionNodes(Expression, Expression, out int)"/>, telling also whether the pair holds a call whose arguments are
+    /// all constants (review R10 of #745: the completion H keeps the historical monomials of a coefficient holding one, gen#402, on the
+    /// coefficients K does not shape too). The flag is set by the same walk, at no extra visit; it is meaningful when the pair is small.
+    /// </summary>
+    /// <param name="left">The left coefficient.</param>
+    /// <param name="right">The right coefficient.</param>
+    /// <param name="visited">The nodes visited.</param>
+    /// <param name="constantCalls">Whether a call of constant arguments was met.</param>
+    /// <returns>Whether the pair holds at most <see cref="ExtractionNodes"/> nodes of the counted domain.</returns>
+    internal static bool HasFewExtractionNodes(Expression left, Expression right, out int visited, out bool constantCalls)
     {
         visited = 0;
+        constantCalls = false;
         var stack = new CoefficientWalkStack();
         int count = 0;
         stack[count++] = right;
@@ -335,7 +348,14 @@ public partial class ExpressionSimplifier
                 case MethodCallExpression { Object: null } call when ExpressionReflectionProvenance.IsRuntime(call.Method):
                     int arguments = call.Arguments.Count;
                     if (count + arguments > CoefficientWalkNodes + 2 || visited + arguments > ExtractionNodes) return false;
-                    for (int index = arguments - 1; index >= 0; index--) stack[count++] = call.Arguments[index];
+                    bool constantArguments = true;
+                    for (int index = arguments - 1; index >= 0; index--)
+                    {
+                        stack[count++] = call.Arguments[index];
+                        constantArguments &= call.Arguments[index] is ConstantExpression;
+                    }
+
+                    constantCalls |= constantArguments;
                     continue;
                 default:
                     return false;

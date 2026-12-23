@@ -568,6 +568,10 @@ internal static class Families
         ("mdaglongtree", "the tree copy of mdaglong (control, small n only)"),
         ("Lmullong", "x * y * x * y * ... over long, n factors, left-associated (control of mdaglong without sharing)"),
         ("mdagcustom", "s = x*y; s = s*s with a custom operator method, n times (variant G: custom operator)"),
+        ("m2disp", "x1 + ... + xn + a*(x1 + ... + xk), k = min(n, 8) (mission M2, E: a sum factor dispersed in the chain; refused past 16 terms)"),
+        ("m2gcd", "6*(a*x1) + 12*(a*x2) + 18*(a*x3) + 24*(a*x4) + ... (mission M2, D: a common divisor of the coefficients of a whole chain)"),
+        ("m2atom", "Sin(z)*x1 + Sin(z)**2*x2 + Sin(z)**3*x3 + ... (mission M2, B: multiplicities of an atomic base)"),
+        ("m2coef", "2*(b + y1) + 2*(c + y1) + 2*(b + y2) + 2*(c + y2) + ... (mission M2, H: common factors of the factored coefficient)"),
     ];
 
     /// <summary>Builds family <paramref name="name"/> at size <paramref name="n"/>.</summary>
@@ -799,6 +803,10 @@ internal static class Families
             "subdivBM" => Expression.Subtract(Expression.Constant(1.0), Balanced(Quotients(n, false).ToList(), 0)),
             "subdivBF" => Expression.Subtract(Expression.Constant(1f), Balanced(Quotients(n, false, typeof(float)).ToList())),
             "bal" => Balanced(Enumerable.Range(0, Math.Max(1, n / 2)).Select(i => (Expression)Expression.Subtract(xs[2 * i % n], xs[(2 * i + 1) % n])).ToList()),
+            "m2disp" => LeftChain(xs.Skip(1).DefaultIfEmpty(x).Cast<Expression>().Append(Expression.Multiply(A, LeftChain(xs.Skip(1).DefaultIfEmpty(x).Take(8).Cast<Expression>(), Expression.Add))), Expression.Add),
+            "m2gcd" => LeftChain(xs.Skip(1).DefaultIfEmpty(x).Select((v, i) => (Expression)Expression.Multiply(Expression.Constant(6.0 * (i % 4 + 1)), Expression.Multiply(A, v))), Expression.Add),
+            "m2atom" => LeftChain(xs.Skip(1).DefaultIfEmpty(x).Select((v, i) => (Expression)Expression.Multiply(i % 3 == 0 ? Expression.Call(Sin, Z) : Expression.Power(Expression.Call(Sin, Z), Expression.Constant(i % 3 + 1.0)), v)), Expression.Add),
+            "m2coef" => (Expression.Parameter(typeof(double), "b"), Expression.Parameter(typeof(double), "c")) is var (m2b, m2c) ? LeftChain(Ys(n).SelectMany(y => new Expression[] { Expression.Multiply(Expression.Constant(2.0), Expression.Add(m2b, y)), Expression.Multiply(Expression.Constant(2.0), Expression.Add(m2c, y)) }), Expression.Add) : x,
             _ => throw new ArgumentException("Unknown family " + name),
         };
     }

@@ -4,6 +4,28 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed — `omy.Utils` (`ExpressionSimplifier`, completeness of the global factoring, mission M2 — FACTORING-COMPLETENESS)
+- H: the coefficient of a binary factoring has its common factors searched in the call that builds it: `(2 + 2*(y*(x1 + x2))) + 2*y`
+  gives `2 * (1 + (y * (1 + (x1 + x2))))` and `2*(b + y1) + 2*(c + y1) + 2*(b + y2) + 2*(c + y2)` gives `4 * (b + (y1 + (c + y2)))` in one
+  call (two before); gen#3666 (L-17) converges in one call. Never while user code is reachable, never for a coefficient holding a constant
+  call, never past 32 nodes of an undecided coefficient (the constant calls are now detected on the coefficients holding a subtraction
+  too: `z*(cos(0.5) - x) + z*(y*cos(0.5))` keeps its historical result, and inside the composite terms K admits: `z*(a + x*cos(0.5))` A completion that would make a coefficient a numeric multiple of
+  one sum is kept for the root of the chain, so the enclosing levels still share its coefficient: `m2coef` n = 8 gives 23 nodes in one call
+  (43 before M2). Three fixed points stay larger than before (`p3grow` n = 3, 4, 8: a factored group `2 * (1 + (x1 + x2))` is not
+  redistributed).
+- D: the greatest common divisor of the integer-valued `double` coefficients (at most 2^53) of a whole factorable chain is factored out:
+  `6*a*x + 9*a*y + b` gives `b + (3 * (a * ((2 * x) + (3 * y))))`, `6*x*z + 9*y*z` gives `3 * (z * ((2 * x) + (3 * y)))`; the constant
+  terms of a residue sum take part (`6*a*x + 9*a + b` gives `b + (3 * (a * (3 + (2 * x))))`, `-2*x + 2*x*y` gives `2 * (x * (-1 + y))`). Linear chains
+  (`6*x + 9*y`), the parts of a refused chain and the other types keep their results.
+- B: an integer power (2 to 2^53) of an inert runtime call is a multiplicity of that call: `Sin(x)**2 + Sin(x)` gives `(1 + Sin(x)) * Sin(x)`.
+  A chain holding both a sine and a cosine square stays level by level (`Sin(x)**2 + Cos(x)**2`); powers of sums are not admitted.
+- E/G: a sum factor whose terms are dispersed in the chain is recognized: every grouping of `x`, `y`, `a*(x + y)` gives `(1 + a) * (x + y)`,
+  `(x + y)*a - (x + y)` gives `(-1 + a) * (x + y)`, `a*x + a*y + x + y` gives `(1 + a) * (x + y)`, `(a + b) + z + y*(a + b)` gives
+  `z + ((1 + y) * (a + b))`; at most 16 chain terms and sums of at most 8 terms, never in a comparer simplification or with reachable user code.
+- Stability campaign: 18 → 11 cases not stable after one call (`docs/expressions/SimplifierFlatten.md` §43); the 11 left are behind the
+  32-node bound of the P3 extraction, which is not raised. Internal switches `CoefficientCommonFactorsDisabled`, `CoefficientGcdDisabled`,
+  `AtomicBaseMultiplicityDisabled`, `CompositeGroupRecognitionDisabled` and `FactoringCompletenessDisabled` (all four) restore `master`.
+
 ### Changed — `omy.Utils` (`ExpressionSimplifier`, convergence of the finishing, mission M1 — CONVERGENCE)
 - R2: a division the finishing declines because an operand is a special constant (`Infinity`, `NaN`) no longer keeps a divisor `1`:
   `(1 / 0) / (-1 / x)` gives `-(Infinity * x)` in one call (it gave `-((Infinity * x) / 1)`, finished by the next call). The special

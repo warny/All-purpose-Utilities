@@ -939,3 +939,21 @@ API change; the responsibilities stay where they were:
   its bounded part. Small inert composite terms (the domain of `HasFewExtractionNodes`, proven inert, never while user code is reachable)
   are admitted with the order-and-merge finishing only (`AdditiveFactoring.Monomials`), never with a common-factor search, and refused
   when a sum factor is also a sub-sum of the coefficient. The quotient numerators built by a rule (L-17) stay outside K.
+
+## Factoring completeness note (mission M2 — FACTORING-COMPLETENESS)
+
+`SimplifierFlatten.md` §43. No change of the engine (`ExpressionTransformer`), no second factoring engine, no relaxed admission of the
+factorable family, no new cache and no public API change; every change completes an existing structure, with its internal switch:
+
+- **K, the coefficient of a binary factoring (H).** `CanonicalizeFactoredCoefficient` searches the common factors it left to the next
+  call (`AdditiveFactoring.CommonFactors` or `MergedFactors`, within the K bounds and the 32-node bound of `HasFewExtractionNodes`), and
+  merges the `c * (sum)` pairs of the coefficient and of the residue sums its global factoring builds (`MergeCoefficientPairsOfASum`,
+  only inside K: a chain keeps the level-by-level result).
+- **Phase B of the factorable family (D, B).** `FindBestCandidate` may offer a common divisor of the coefficients of a whole chain
+  (`TryFindCommonDivisor`, never on a part of a chain, never on a linear chain); `FactoringAnalysis` holds atomic bases (inert runtime calls,
+  inert sums) with their integer multiplicities, and the admission accepts an integer power of a factorable call.
+- **Composite groups (E, G).** `FinishDispersedSumFactor` is the directed recognition of the target architecture (`GlobalFactoringAudit.md`
+  §H.2): it only matches the dispersed terms of a sum factor (one exact ratio) and hands the coefficient to `CanonicalizeAdditiveTerms`
+  (`CommonFactors`) and the product to `BuildCanonicalProduct`. It runs at the boundary of a refused chain, at the end of a whole factorable
+  chain and at the end of K, never in a comparer simplification, bounded per invocation (16 chain terms, sums of 8 terms). It reduces the
+  KM sub-sum guard of M1 (`HasSpineSumFactor`) to the sums it cannot take over.

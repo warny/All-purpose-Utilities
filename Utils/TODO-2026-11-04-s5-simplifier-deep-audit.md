@@ -1326,6 +1326,24 @@ call, free and bound, 0 new, 0 cycle.
 | L-19 | **fixed**: one iterative walk, charged per visit, linear on shared spines, decisions unchanged | M1 (done) |
 | diff#3627 | accepted (`float`, `same` → `extreme`, exact value, D-1) | — |
 
+### 11b.2 After mission M2 — FACTORING-COMPLETENESS (2026-12-22)
+
+Branch `feature/expression-global-factoring-completeness`; record `docs/expressions/SimplifierFlatten.md` §43. Stability 18 → 11 not stable
+after one call on the corpus with the M2 families (`master` `f3ec4f73` has 18 there, the 17 of M1 and `m2coef` n = 2), free and bound, five
+policies, 0 new, 0 cycle.
+
+| Id | Status after M2 | Mission |
+|---|---|---|
+| L-12 | **fixed for the coefficients the H completion reaches** (`p3call` n = 4, `p3calldag` n = 4, `p3multi` n = 8, `p3nested` n = 6, `p3shared` n = 8, `m2coef` n = 2); the 11 cases left (`p3call` n = 6, 8, `p3calldag` n = 3, 6, 8, `p3callsame` n = 8, `p3sum` n = 8, `p3wide` n = 8, `p3grow` n = 6, 8, `p3nested` n = 8) hold a pair `y*A + y*B` past the 32-node bound of the P3 extraction and the H completion, kept (lifting it makes `p3nested` superlinear) | owner (§43.7) |
+| L-17 (gen#3666) | **fixed**: one call (H completion of an undecided coefficient) | M2 (done) |
+| L-14 (residual) | open: `(a / b) ** 2 + a / b` unchanged; the power of the quotient is distributed before any factoring | M3 / M4 |
+| L-16c | open: `(a * b) ** x * Sin(z) * (a * b)` unchanged; the multiplicative counterpart of E was not built | later mission |
+| H1 (association of composite groups) | **fixed for additive groups**: every grouping of `x`, `y`, `a*(x + y)` gives `(1 + a) * (x + y)`; `(x + y)*a - (x + y)` gives `(-1 + a) * (x + y)` | M2 (done) |
+| G6 (reintegration) | **fixed**: `a*x + a*y + x + y` gives `(1 + a) * (x + y)` | M2 (done) |
+| D-3 (numeric GCD) | **done** over whole factorable chains, integer-valued `double` ≤ 2^53; linear chains unchanged | M2 (done) |
+| `scfactneg` | cost of `master` (391, 17,751, 266,194 visits at n = 8, 64, 256) once the guard of D runs only after a divisor was offered | OB |
+| `m2coef` n = 4, 6, 8, `p3grow` n = 3, 4, 8 | new: larger fixed points than `master` (a `c * (sum)` built by an inner completion is not distributed) | owner (§43.7), M3 |
+
 ## 12. Generated campaigns (Phase I)
 
 - **Termination, convergence, differential, effects:** see §5, §6, §9, §8.

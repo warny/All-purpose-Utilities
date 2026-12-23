@@ -191,6 +191,30 @@ internal sealed class FlattenAdmissionStatistics
     /// </summary>
     public long CoefficientScanVisits;
 
+    /// <summary>
+    /// The factored coefficients whose common factors mission M2 (H) searched where the historical K left them to the next call (a
+    /// composite coefficient, merged monomials, or a small coefficient K does not decide).
+    /// </summary>
+    public long CoefficientCompletions;
+
+    /// <summary>
+    /// The factored coefficients whose completion by mission M2 (H), or pair merge, gave a numeric multiple of one sum, a factor of the
+    /// whole product the enclosing chain factors with its own: the historical form was kept (review R9 of #745).
+    /// </summary>
+    public long CoefficientCompletionsWithdrawn;
+
+    /// <summary>The root products of refused chains given back the completion withdrawn from their coefficient (review R9 of #745).</summary>
+    public long CoefficientCompletionsRestored;
+
+    /// <summary>The common divisors of the coefficients of a whole chain offered to the global factoring (mission M2, phase D).</summary>
+    public long CoefficientDivisors;
+
+    /// <summary>The K coefficients whose terms c * (sum) and the other terms of the coefficient c were merged (mission M2, phase H).</summary>
+    public long CoefficientSumPairMerges;
+
+    /// <summary>The sum factors recognized in a refused boundary result from their dispersed terms (mission M2, phase E).</summary>
+    public long DispersedSumFactorings;
+
     /// <summary>The number of multiplicative chain roots admitted.</summary>
     public long MultiplicativeAccepted;
 

@@ -1435,12 +1435,39 @@ namespace Utils.Mathematics.Expressions
                 && IsInertArithmetic(formX)
                 && IsInertArithmetic(formY))
             {
-                simplifiedX = formX;
-                simplifiedY = formY;
+                // Mission M2 (D): inside a refused chain, an operand of its group is a part of that chain, which a second preparation treats
+                // as such (no common divisor, t_partialChainFactoring), while the comparer simplified it as a whole chain: a form that
+                // differs from its operand is not what preparing it again would build.
+                if (KeepsPartialChainForm(x, formX) && KeepsPartialChainForm(y, formY))
+                {
+                    simplifiedX = formX;
+                    simplifiedY = formY;
+                }
             }
 
             return ExpressionComparer.RuleCandidatesEqualAfterSimplification(formX, formY);
         }
+
+        /// <summary>
+        /// Whether the comparer's form of an operand may stand for its second preparation as far as the common divisor of mission M2
+        /// (phase D) is concerned: always outside a refused chain, for an operand of another group, while the divisor is switched off, and
+        /// for a form structurally equal to its operand (the comparer changed nothing, so the divisor did not apply), and while the operation
+        /// has offered no divisor at all (<see cref="t_commonDivisorOffers"/>: no form of it was built with one).
+        /// </summary>
+        /// <param name="operand">The prepared operand.</param>
+        /// <param name="form">Its form simplified by the comparer.</param>
+        /// <returns><see langword="false"/> when the second preparation must run.</returns>
+        /// <remarks>
+        /// The canonical rest of a chain, the operand of the S5 P16 path, is its own form, so that path keeps its reuse. The structural
+        /// comparison runs only for an additive operand inside a refused chain whose form is another object, at most once per operand.
+        /// </remarks>
+        private bool KeepsPartialChainForm(Expression operand, Expression form)
+            => ReferenceEquals(operand, form)
+                || t_coefficientGcdDisabled
+                || t_commonDivisorOffers == 0
+                || RefusedChainState is not { } refused
+                || !ReferenceEquals(RefusedChainStateOf(operand), refused)
+                || ExpressionComparer.StructuralEqualsRaw(operand, form);
 
         /// <summary>
         /// Determines whether <paramref name="expression"/> is inert arithmetic: numeric parameters and non-null constants
@@ -2283,9 +2310,10 @@ namespace Utils.Mathematics.Expressions
             Expression? extracted = foldedCoefficient is null ? TryExtractCoefficientFactor(nodeType, leftCoefficient, rightCoefficient) : null;
             // Mission M1 (L-19): a coefficient the K walk proved to hold fewer than two constants is not walked again for the aggregation.
             bool noAggregation = false;
+            bool completed = false;
             Expression coefficient = foldedCoefficient
                 ?? extracted
-                ?? (StabilizesRebuiltForms ? CanonicalizeFactoredCoefficient(nodeType, leftCoefficient, rightCoefficient, out noAggregation) : null)
+                ?? (StabilizesRebuiltForms ? CanonicalizeFactoredCoefficient(nodeType, leftCoefficient, rightCoefficient, out noAggregation, out completed) : null)
                 ?? (noAggregation ? null : AggregateFactoredCoefficient(nodeType, leftCoefficient, rightCoefficient))
                 ?? (nodeType == ExpressionType.Add ? Expression.Add(leftCoefficient, rightCoefficient) : Expression.Subtract(leftCoefficient, rightCoefficient));
 
@@ -2294,11 +2322,14 @@ namespace Utils.Mathematics.Expressions
                 // Mission C3c: a symbolic coefficient gives the canonical product a second call would build ((a + b) * x became
                 // x * (a + b) at the next call), the shape the global factoring builds too. Mission SIGN-P3: the next call met an
                 // extracted coefficient as the right operand of factor * (u op v) and collected it after the factor; the same order is
-                // kept, so factors the canonical order ties (free parameters, L-3) keep the order the second call gave them.
+                // kept, so factors the canonical order ties (free parameters, L-3) keep the order the second call gave them. Mission M2
+                // (H): a coefficient whose common factor K extracted (a product) is that extracted coefficient, in the same order.
+                bool factorFirst = extracted is not null
+                    || (completed && coefficient is BinaryExpression { NodeType: ExpressionType.Multiply } or UnaryExpression { NodeType: ExpressionType.Negate, Operand: BinaryExpression { NodeType: ExpressionType.Multiply } });
                 var factors = new List<Expression>(4);
-                if (extracted is not null) CollectMultiplicativeFactors(factors, factor);
+                if (factorFirst) CollectMultiplicativeFactors(factors, factor);
                 CollectMultiplicativeFactors(factors, coefficient);
-                if (extracted is null) CollectMultiplicativeFactors(factors, factor);
+                if (!factorFirst) CollectMultiplicativeFactors(factors, factor);
                 return BuildCanonicalProduct(factors, record: null);
             }
 
@@ -2376,6 +2407,11 @@ namespace Utils.Mathematics.Expressions
         /// Set to <see langword="true"/> when the walk of the coefficient proved it a sum of added terms holding fewer than two constants
         /// (mission M1, L-19): <see cref="AggregateFactoredCoefficient"/> would find nothing to aggregate, so the caller does not walk it again.
         /// </param>
+        /// <param name="completed">
+        /// Set to <see langword="true"/> when mission M2 (H) searched common factors that the historical K left to the next call (a
+        /// composite coefficient, merged monomials, or a small coefficient K does not decide), so that <see cref="BuildFactoredProduct"/>
+        /// orders an extracted factor as the next call ordered it.
+        /// </param>
         /// <returns>The canonical coefficient, or <see langword="null"/> when the coefficients are not of one <see cref="Types.Number"/> type.</returns>
         /// <remarks>
         /// The coefficient was built with the ordinary factory, so <c>x*y + (1 - x)*y</c> gave <c>y * (x + (1 + (0 - x)))</c> and
@@ -2398,9 +2434,10 @@ namespace Utils.Mathematics.Expressions
         /// <c>SimplifierFlatten.md</c> §42.3 and §42.4.
         /// </para>
         /// </remarks>
-        private Expression? CanonicalizeFactoredCoefficient(ExpressionType nodeType, Expression leftCoefficient, Expression rightCoefficient, out bool noAggregation)
+        private Expression? CanonicalizeFactoredCoefficient(ExpressionType nodeType, Expression leftCoefficient, Expression rightCoefficient, out bool noAggregation, out bool completed)
         {
             noAggregation = false;
+            completed = false;
 
             // Decimal sums are never canonicalized (their operators throw on overflow, CanonicalizesOperator).
             Type type = leftCoefficient.Type;
@@ -2424,6 +2461,12 @@ namespace Utils.Mathematics.Expressions
                 // is admitted too, never while user code is reachable in the operation.
                 bool composites = !t_compositeCoefficientTermsDisabled && !t_multiplicativeFlattenDisabled && !ExpressionResourceBudget.UserCodeReachable;
                 shape = ShapeFactoredCoefficient(leftCoefficient, rightCoefficient, type, !t_multiplicativeFlattenDisabled, composites);
+
+                // Mission M2 (review R4): the KM sub-sum guard refused the coefficient for a composite term whose sum factor is a sub-sum of
+                // it ((a + b) + y * (a + b)), because the merge would flatten the sub-sum and lose the common factor. When E recognizes that
+                // sum, it finds the flattened terms again at the end of this canonicalization ((1 + y) * (a + b), the next call's result):
+                // the coefficient is admitted. Any other refusal of the guard stays.
+                if (shape.SpineSumTerm is { } spineSumTerm && RecognizesDispersedSum(spineSumTerm, type)) shape = shape with { Admitted = true };
                 added = shape.Added;
             }
 
@@ -2497,6 +2540,42 @@ namespace Utils.Mathematics.Expressions
                 factoring = AdditiveFactoring.CommonFactors;
             }
 
+            // Mission M2 (H): the common factors the historical K left to the next call are searched in the call that builds the
+            // coefficient, never while user code is reachable in the operation (the guard of DUAL, OCE-I and SIGN-P3):
+            // - an admitted coefficient holding a small composite term of KM ((1 + y) + y * (x1 + x2) gives 1 + y * (1 + (x1 + x2)));
+            // - an admitted coefficient of parameters whose merge builds monomials (x3 + x1 + x2 + x1 + x2 gives x3 + 2 * (x1 + x2)),
+            //   factored only when a term was merged (MergedFactors);
+            // - a coefficient K does not decide (a difference, a subtraction or two constants in it, two single terms), canonicalized
+            //   whatever its size, when it is small (HasFewExtractionNodes, the bound of the P3 extraction: at most ExtractionNodes nodes of
+            //   ordinary arithmetic and runtime calls), so the work added per factoring stays constant: (0 - z) + x * z gives z * (-1 + x),
+            //   as the next call factored it, and the pair past the depth bound of the nested P3 extraction is factored as P3 would.
+            // A constant call (gen#402) keeps the historical monomials: the K refusal of calls protects the probes of diff#3627. The shape of K
+            // tells it for an added coefficient only; on a coefficient K does not decide (shape left at its default by a subtraction, by two
+            // single terms, or by NotAdded), the bounded walk of the pair tells it (review R10 of #745: (cos(0.5) - x) + y * cos(0.5) was
+            // factored into (0 - x) + (1 + y) * cos(0.5)). A constant call inside an admitted composite term (a + x * cos(0.5), KM) is told by
+            // the size walk of that term (HasNestedConstantCalls, review R12 of #745: it gave a + (x + y) * cos(0.5) in one call). Two products
+            // of one sum factor in both orientations are F3's (MergeOppositeFactorProducts merges them in this canonicalization, after the
+            // common factors): they keep the historical path, as the P3 extraction refuses them (IsRelatedSumFactorPair).
+            // A term c * (sum) is opaque to the global factoring (its lone sum factor is no monomial, AdditiveTermAnalysis.Decompose), while
+            // the binary rule of the next call factors its coefficient with another term's (2*x3 + 2*(x1 + x2) gives 2*(x3 + (x1 + x2))): a
+            // coefficient holding one keeps the historical monomials, so the completion never stops halfway (p3grow n=4).
+            AdditiveFactoring historicalFactoring = factoring;
+            if (factoring == AdditiveFactoring.Monomials && !t_coefficientCommonFactorsDisabled && !t_multiplicativeFlattenDisabled
+                && !shape.HasConstantCalls && !shape.HasNestedConstantCalls && !ExpressionResourceBudget.UserCodeReachable
+                && !(shape.HasCompositeTerms && terms.Exists(static term => IsCoefficientTimesSum(term.Term))))
+            {
+                AdditiveFactoring completion = added ? (shape.HasCompositeTerms ? AdditiveFactoring.CommonFactors : AdditiveFactoring.MergedFactors)
+                    : HasFewExtractionNodes(leftCoefficient, rightCoefficient, out _, out bool pairConstantCalls) && !pairConstantCalls
+                        && !IsRelatedSumFactorPair(leftCoefficient, rightCoefficient) ? AdditiveFactoring.CommonFactors
+                    : AdditiveFactoring.Monomials;
+                if (completion != AdditiveFactoring.Monomials)
+                {
+                    factoring = completion;
+                    completed = true;
+                    if (t_admissionStatistics is { } completionStatistics) completionStatistics.CoefficientCompletions++;
+                }
+            }
+
             // A coefficient whose terms are all subtracted, a negative constant counting as one, is negated as a whole, the sign
             // the levels and the global factoring give such a group (-2*d - x*d gives -(d * (2 + x)), not d * (-2 + (0 - x))).
             if (IsSubtractedCoefficient(terms, type))
@@ -2520,10 +2599,49 @@ namespace Utils.Mathematics.Expressions
                 }
 
                 // The factoring of a subtracted coefficient stays the monomials one, but for a power the next call factored (I3).
-                return BuildNegation(CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, added ? AdditiveFactoring.Monomials : factoring));
+                return BuildNegation(CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, added && factoring != AdditiveFactoring.MergedFactors ? AdditiveFactoring.Monomials : factoring));
             }
 
-            return CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, factoring);
+            // Review R9 of #745: the terms are kept for the historical canonicalization a completion may have to give back (below).
+            List<(Expression Term, bool IsNegative)>? historicalTerms = completed ? new List<(Expression Term, bool IsNegative)>(terms) : null;
+            Expression canonical;
+            t_coefficientCanonicalizationDepth++;
+            try
+            {
+                canonical = CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, factoring);
+            }
+            finally
+            {
+                t_coefficientCanonicalizationDepth--;
+            }
+
+            // Mission M2 (H): a coefficient built from completed ones may hold a term c * (sum), the form the completion gives merged
+            // monomials, beside another term of the coefficient c (2*x1 + 2*(1 + (x1 + x2)), stability p3grow n=4 bound): the binary rule
+            // of the next call merged the pair, which the global factoring cannot see (the sum is an opaque factor). It is merged here.
+            Expression unmerged = canonical;
+            if (!t_coefficientCommonFactorsDisabled && !ExpressionResourceBudget.UserCodeReachable && MergeCoefficientPairsOfASum(canonical, type) is { } merged) canonical = merged;
+
+            // Review R9 of #745: a factor H finds in every term of the coefficient is a factor of the whole factored product; a numeric one
+            // folds into the coefficient of the product (2 * (2*c + 2*y2 + 2*(b + y1)) gives 4 * (c + (y2 + (b + y1)))), which then shares no
+            // coefficient with the neighbours of the enclosing chain (2*(b + y3), stability family m2coef): the coefficient keeps the
+            // historical form, whose terms the enclosing chain still factors with its own.
+            // Without a completion, the form before the pair merge is the historical one; after one, the kept terms are canonicalized as before.
+            if ((historicalTerms is not null || !ReferenceEquals(unmerged, canonical)) && IsNumericMultipleOfASum(canonical))
+            {
+                Expression completedForm = canonical;
+                canonical = historicalTerms is null ? unmerged : CanonicalizeAdditiveTerms(historicalTerms, type, recordMetadata: false, historicalFactoring);
+                completed = false;
+
+                // The boundary of the chain, if this product is its root, gives the completed form back (FinishWithdrawnCompletion).
+                t_withdrawnCompletion = (canonical, completedForm);
+                if (t_admissionStatistics is { } withdrawnStatistics) withdrawnStatistics.CoefficientCompletionsWithdrawn++;
+            }
+
+            // Mission M2 (E): a coefficient holding a composite term, of KM or any product of a sum, may hold the dispersed terms of its sum
+            // factor too ((a + b) + z + y * (a + b) gives z + (1 + y) * (a + b); gen#1142: -10 - x + y * (10 + x) gives (-1 + y) * (10 + x)),
+            // which the next call recognized on the factored product's coefficient chain.
+            if (IsTransparentAdditiveNode(canonical) && FinishDispersedSumFactor((BinaryExpression)canonical, t_admissionStatistics) is { } dispersed) return dispersed;
+            return canonical;
         }
 
         /// <summary>
@@ -3284,7 +3402,10 @@ namespace Utils.Mathematics.Expressions
                 if (factoring != AdditiveFactoring.None)
                 {
                     MergeIdenticalMonomials(terms, type, scopes, recordMetadata, out AdditiveTermAnalysis? analyzed, out int[]? sources);
-                    if (factoring == AdditiveFactoring.CommonFactors) FactorCommonFactors(terms, type, scopes, analyzed, sources);
+                    if (factoring == AdditiveFactoring.CommonFactors || (factoring == AdditiveFactoring.MergedFactors && HasMergedTerm(sources, terms.Count)))
+                    {
+                        FactorCommonFactors(terms, type, scopes, analyzed, sources);
+                    }
                 }
 
                 NegateSubtractedConstant(terms, type, StabilizesRebuiltForms);

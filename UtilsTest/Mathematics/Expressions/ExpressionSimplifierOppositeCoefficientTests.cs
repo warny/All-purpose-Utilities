@@ -449,7 +449,8 @@ public class ExpressionSimplifierOppositeCoefficientTests
             (Add(M(K(-2), Sub(X, Y)), M(K(2), Sub(X, Y))), "0"),
             (Add(M(K(-2), Sub(X, Y)), M(K(2), Sub(Y, X))), "4 * ((0 - x) + y)"),
             (Add(M(K(-2), M(X, Y)), M(K(2), M(X, Z))), "2 * (x * ((0 - y) + z))"),
-            (Add(M(K(-2), X), M(K(2), M(X, Y))), "x * (-2 + (2 * y))"),
+            // Review R7 of #745: the residue -2 + 2*y gives up its divisor 2, as the residue (0 - y) + z of the previous line.
+            (Add(M(K(-2), X), M(K(2), M(X, Y))), "2 * (x * (-1 + y))"),
             (Add(M(K(-2), X), M(K(2), Y)), "2 * ((0 - x) + y)"),
         })
         {
@@ -460,6 +461,17 @@ public class ExpressionSimplifierOppositeCoefficientTests
                 Assert.IsTrue(StrictlyEqual(once, S(once)), "not a fixed point: " + Text(source));
                 Assert.AreEqual(expected, Historical(() => Text(Body(S(input)))), "historical " + Text(source));
             }
+        }
+
+        // The form before review R7, with the common divisor switched off.
+        ExpressionSimplifier.CoefficientGcdDisabled = true;
+        try
+        {
+            Assert.AreEqual("x * (-2 + (2 * y))", Text(S(Add(M(K(-2), X), M(K(2), M(X, Y))))));
+        }
+        finally
+        {
+            ExpressionSimplifier.CoefficientGcdDisabled = false;
         }
 
         // F3 owns the pair: the recognition declines, nothing is counted.

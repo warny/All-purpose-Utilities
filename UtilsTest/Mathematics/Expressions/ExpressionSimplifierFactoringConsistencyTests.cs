@@ -436,7 +436,20 @@ public class ExpressionSimplifierFactoringConsistencyTests
         Expression sharedSource = Expression.Subtract(shared, Expression.Subtract(Y, Expression.Subtract(shared, Y)));
         Expression copied = Expression.Subtract(Expression.Multiply(K(2), X), Expression.Subtract(Y, Expression.Subtract(Expression.Multiply(K(2), X), Y)));
         Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(S(copied), S(sharedSource)));
-        AssertOneCall(sharedSource, "(-2 * y) + (4 * x)");
+
+        // The historical result, without the common divisor of mission M2 (phase D).
+        ExpressionSimplifier.CoefficientGcdDisabled = true;
+        try
+        {
+            AssertOneCall(sharedSource, "(-2 * y) + (4 * x)");
+        }
+        finally
+        {
+            ExpressionSimplifier.CoefficientGcdDisabled = false;
+        }
+
+        // Mission M2 (D): the whole factorable chain gives up the divisor 2 of its coefficients, -2 and 4.
+        AssertOneCall(sharedSource, "2 * ((0 - y) + (2 * x))");
     }
 
     /// <summary>

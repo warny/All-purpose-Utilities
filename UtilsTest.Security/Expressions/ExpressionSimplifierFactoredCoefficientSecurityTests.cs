@@ -33,14 +33,20 @@ public class ExpressionSimplifierFactoredCoefficientSecurityTests
     /// <returns>The text.</returns>
     private static string Text(Expression expression) => ExpressionTraceFormatter.Format(expression);
 
-    /// <summary>Runs <paramref name="action"/> with the extraction switched off on this thread (the engine of <c>03234a6b</c>).</summary>
+    /// <summary>
+    /// Runs <paramref name="action"/> with the extraction switched off on this thread (the engine of <c>03234a6b</c>). Mission M2 (H): the
+    /// common factors K searches in a coefficient reach the extraction's result by another path, so they are switched off with it, as in
+    /// the Unit fixture (<c>ExpressionSimplifierFactoredCoefficientTests.Historical</c>).
+    /// </summary>
     /// <typeparam name="T">The result type.</typeparam>
     /// <param name="action">The action.</param>
     /// <returns>Its result.</returns>
     private static T Historical<T>(Func<T> action)
     {
         bool previous = ExpressionSimplifier.FactoredCoefficientExtractionDisabled;
+        bool previousCompletion = ExpressionSimplifier.CoefficientCommonFactorsDisabled;
         ExpressionSimplifier.FactoredCoefficientExtractionDisabled = true;
+        ExpressionSimplifier.CoefficientCommonFactorsDisabled = true;
         try
         {
             return action();
@@ -48,6 +54,7 @@ public class ExpressionSimplifierFactoredCoefficientSecurityTests
         finally
         {
             ExpressionSimplifier.FactoredCoefficientExtractionDisabled = previous;
+            ExpressionSimplifier.CoefficientCommonFactorsDisabled = previousCompletion;
         }
     }
 

@@ -421,8 +421,6 @@ public class ExpressionSimplifierConvergenceTests
         foreach (Expression source in new[]
         {
             Add(M(K(2), Add(A, B)), M(K(2), M(Y, Add(A, B)))),
-            // The sum factor equals a deeper addition of the spine, not its root.
-            Add(M(K(2), Add(Z, Add(A, B))), M(K(2), M(Y, Add(A, B)))),
             Add(M(K(2), probe), M(K(2), Add(K(1), probe))),
             // A runtime call that may throw is not inert: never merged (its evaluations are kept).
             Add(M(K(2), Parse), M(K(2), Add(K(1), Parse))),
@@ -436,14 +434,34 @@ public class ExpressionSimplifierConvergenceTests
             Assert.AreEqual(0, t_probeCalls, "the simplification called user code: " + Text(source));
         }
 
+        // The sum factor equals a deeper addition of the spine, not its root: the guard kept the historical node, gathered by the next call.
+        // Mission M2 (review R4): E recognizes the sum once the merge flattened it, so the second call's fixed point comes in one call; with
+        // the recognition switched off, the guard refuses as before.
+        Expression deeper = Add(M(K(2), Add(Z, Add(A, B))), M(K(2), M(Y, Add(A, B))));
+        ExpressionSimplifier.CompositeGroupRecognitionDisabled = true;
+        try
+        {
+            AssertUnchanged(name, deeper);
+        }
+        finally
+        {
+            ExpressionSimplifier.CompositeGroupRecognitionDisabled = false;
+        }
+
+        AssertConvergesInOneCall(name, deeper);
+
         // A composite term past the extraction bound (40 nested calls, which no rule shortens) is not admitted.
         Expression deep = X;
         for (int index = 0; index < 40; index++) deep = C(Sin, deep);
         AssertUnchanged(name, Add(M(K(2), deep), M(K(2), Add(K(1), deep))));
 
-        // Composite terms are ordered and merged, their common factor never searched: x * sin(x) and y * sin(x) stay two terms.
+        // Composite terms are ordered and merged, their common factor never searched by M1: x * sin(x) and y * sin(x) stay two terms.
+        // Mission M2 (H) searches it: the factor sin(x) of the two terms is extracted in the same call, the fixed point of the M1 engine.
         Expression common = Add(M(K(2), M(X, C(Sin, X))), M(K(2), Add(M(Y, C(Sin, X)), K(1))));
-        Assert.AreEqual("2 * (1 + ((x * Math.Sin(x)) + (y * Math.Sin(x))))", Text(S(common)));
+        Expression m1Common = Off(nameof(ExpressionSimplifier.CoefficientCommonFactorsDisabled), () => S(common));
+        Assert.AreEqual("2 * (1 + ((x * Math.Sin(x)) + (y * Math.Sin(x))))", Text(m1Common));
+        Assert.AreEqual("2 * (1 + ((x + y) * Math.Sin(x)))", Text(S(common)));
+        Assert.IsTrue(StrictlyEqual(S(common), Off(nameof(ExpressionSimplifier.CoefficientCommonFactorsDisabled), () => S(m1Common))), "the fixed point of the M1 engine");
         AssertSameValues(common, S(common));
 
         // (a + b) + z is reassociated into a + (b + z) by the factory, so no addition of the spine is the sum factor: KM orders the

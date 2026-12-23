@@ -32,6 +32,31 @@ public partial class ExpressionSimplifier
 
         /// <summary>The identical monomials, then the common factors of a whole chain (<see cref="FactorCommonFactors"/>).</summary>
         CommonFactors,
+
+        /// <summary>
+        /// The identical monomials, then the common factors only when the merge built a term (mission M2, H): a sum of parameters and
+        /// constants has no common factor of its own, but its merged monomials have coefficients (<c>x1 + x2 + x1 + x2</c> gives
+        /// <c>2 * x1 + 2 * x2</c>, factored into <c>2 * (x1 + x2)</c>).
+        /// </summary>
+        MergedFactors,
+    }
+
+    /// <summary>
+    /// Whether the merge of identical monomials (<see cref="MergeIdenticalMonomials"/>) built a term: one of the first
+    /// <paramref name="count"/> sources is <c>-1</c>.
+    /// </summary>
+    /// <param name="sources">The analyzed term of each term, <c>-1</c> for a merged one; <see langword="null"/> when nothing was merged.</param>
+    /// <param name="count">The number of terms after the merge.</param>
+    /// <returns><see langword="true"/> when a term was merged.</returns>
+    private static bool HasMergedTerm(int[]? sources, int count)
+    {
+        if (sources is null) return false;
+        for (int index = 0; index < count; index++)
+        {
+            if (sources[index] < 0) return true;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -442,7 +467,21 @@ public partial class ExpressionSimplifier
                 for (int index = 0; index < residues.Count; index++) residues[index] = (residues[index].Term, !residues[index].IsNegative);
             }
 
-            Expression sum = CanonicalizeAdditiveTerms(residues, type, recordMetadata: false, AdditiveFactoring.CommonFactors);
+            Expression sum;
+            t_residueFactoringDepth++;
+            try
+            {
+                sum = CanonicalizeAdditiveTerms(residues, type, recordMetadata: false, AdditiveFactoring.CommonFactors);
+            }
+            finally
+            {
+                t_residueFactoringDepth--;
+            }
+
+            // Mission M2 (H): in the coefficient of a binary factoring (K), the residues of a common factor may give a term c * (sum) beside
+            // another term of the coefficient c (2*x5 + 2*(x1 + (x2 + x3)), stability p3grow n = 6): the binary rule of the next call merged
+            // the pair; it is merged here, within the bounds of MergeCoefficientPairsOfASum. A chain's own factoring never does it.
+            if (t_coefficientCanonicalizationDepth > 0 && !t_coefficientCommonFactorsDisabled && !ExpressionResourceBudget.UserCodeReachable && MergeCoefficientPairsOfASum(sum, type) is { } mergedPairs) sum = mergedPairs;
             if (!TryBuildFactoredTerm(best, sum, type, out Expression? factored, out bool factoredIsNegative))
             {
                 rejected.Add(best);
@@ -480,10 +519,20 @@ public partial class ExpressionSimplifier
     {
         var symbolic = new Dictionary<Expression, FactoringCandidate>(FactorEqualityComparer.Instance);
         var numeric = new Dictionary<object, FactoringCandidate>();
+
+        // Review R7 of #745: a constant term holds no candidate, but its value takes part in the common divisor of a residue sum (the
+        // residue 6*x + 9 of 6*a*x + 9*a: 3), so it counts among the magnitudes that decide the search; read from the monomial, no walk.
+        // Residue sums only (t_residueFactoringDepth): a whole chain c*x + d keeps the contract of the linear chains.
+        bool constantMagnitude = false;
         for (int index = 0; index < monomials.Count; index++)
         {
             FactoringMonomial monomial = monomials[index];
-            if (!monomial.IsMergeable) continue;
+            if (!monomial.IsMergeable)
+            {
+                constantMagnitude |= t_residueFactoringDepth > 0 && monomial.IsConstant && monomial.NumericValue is double;
+                continue;
+            }
+
             Expression[] factors = monomial.Factors;
             for (int position = 0; position < factors.Length; position++)
             {
@@ -502,7 +551,7 @@ public partial class ExpressionSimplifier
                 int slot = monomial.Analysis.SlotOf(position);
                 if (slot >= 0)
                 {
-                    (ParameterExpression powered, long multiplicity, int first) = monomial.Analysis.Bases[slot];
+                    (Expression powered, long multiplicity, int first) = monomial.Analysis.Bases[slot];
                     if (first != position) continue;
                     key = powered;
 
@@ -529,7 +578,104 @@ public partial class ExpressionSimplifier
         FactoringCandidate? best = null;
         foreach (FactoringCandidate candidate in symbolic.Values) best = Better(candidate, best, scopes, rejected);
         foreach (FactoringCandidate candidate in numeric.Values) best = Better(candidate, best, scopes, rejected);
+        if ((numeric.Count >= 2 || (numeric.Count == 1 && constantMagnitude)) && TryFindCommonDivisor(monomials) is { } divisor) best = Better(divisor, best, scopes, rejected);
         return best;
+    }
+
+    /// <summary>
+    /// The greatest common divisor of the numeric coefficients of every term (mission M2, phase D), as a coefficient candidate held by all
+    /// of them: <c>6*x + 9*y</c> gives the candidate <c>3</c>, which <see cref="FactorCommonFactors"/> factors into <c>3*(2*x + 3*y)</c>.
+    /// </summary>
+    /// <param name="monomials">The current terms.</param>
+    /// <returns>
+    /// The candidate, or <see langword="null"/> when there is no common divisor greater than <c>1</c>, the magnitudes are all equal (the
+    /// equal-magnitude candidate's case) or the domain is not met.
+    /// </returns>
+    /// <remarks>
+    /// <para>
+    /// <b>Domain (D4).</b> <see cref="double"/> coefficients only, each finite, integral and of magnitude at most 2^53 (exactly
+    /// representable, as are their quotients by a divisor), with every term holding one: a term without a numeric coefficient has the
+    /// implicit coefficient <c>1</c> and a constant term is its own coefficient (<c>6*x + 9*y + 1</c> has no divisor; <c>6*x + 9*y + 12</c>
+    /// has <c>3</c>). Fractional coefficients, special constants, the other types and custom operators keep the historical
+    /// equal-magnitude candidate only: an integral type's multiplication may overflow and its division truncates; <see cref="float"/> and
+    /// <see cref="decimal"/> are left for a later mission. A set whose magnitudes are all equal is the historical candidate's own (no
+    /// divisor is added, so its results are unchanged).
+    /// </para>
+    /// <para>
+    /// <b>Exactness.</b> The magnitudes are converted to <see cref="long"/> exactly (at most 2^53), the divisor computed by Euclid's
+    /// algorithm on the integers, and every quotient <c>|c| / g</c> is an integer of at most 2^53, so <c>g * (c / g)</c> is <c>c</c> bit
+    /// for bit: the factoring is the distributive identity on exact values, the reassociation latitude of the symbolic-equivalence
+    /// contract (S3) for the rounding of the sum it multiplies.
+    /// </para>
+    /// <para>
+    /// <b>Holders of a factor (D3).</b> Only the whole chain is searched, never a subset of the coefficients; the divisor of the holders
+    /// of a symbolic factor comes from the factoring of their residues, which <see cref="FactorCommonFactors"/> canonicalizes with the
+    /// common factors (<c>6*a*x + 9*a*y + b</c>: <c>a</c> first, then the divisor <c>3</c> of <c>6*x + 9*y</c>), so no second algorithm
+    /// and no combinatorial search exists.
+    /// </para>
+    /// <para>
+    /// <b>Whole chains only.</b> A part of a chain (<see cref="t_partialChainFactoring"/>) gives up no divisor; the linear and spine
+    /// chains never reach the global factoring, so their results stay those of the level by level treatment (their contract,
+    /// <c>docs/expressions/SimplifierFlatten.md</c> §3 and §20): <c>6*x + 9*y</c> alone is unchanged.
+    /// </para>
+    /// <para>One pass over the terms, one structural visit per term; switch <see cref="CoefficientGcdDisabled"/>.</para>
+    /// </remarks>
+    private static FactoringCandidate? TryFindCommonDivisor(List<FactoringMonomial> monomials)
+    {
+        if (t_coefficientGcdDisabled || t_partialChainFactoring || monomials.Count < 2) return null;
+
+        long divisor = 0, firstMagnitude = 0;
+
+        // Equal magnitudes are the historical equal-coefficient candidate's, except when a constant term of a residue sum holds one: a
+        // constant holds no candidate, so the residue 6*x + 6 of 6*a*x + 6*a gives the divisor 6 (review R7 of #745).
+        bool residue = t_residueFactoringDepth > 0;
+        bool distinct = false;
+        ConstantExpression? first = null;
+        for (int index = 0; index < monomials.Count; index++)
+        {
+            ExpressionResourceBudget.ConsumeIterativeStructuralVisits(1);
+            FactoringMonomial monomial = monomials[index];
+            if (monomial.NumericValue is not double value || monomial.NumericConstant?.Type != typeof(double) || !TryGetExactMagnitude(value, out long magnitude)) return null;
+            if (first is null)
+            {
+                first = monomial.NumericConstant;
+                firstMagnitude = magnitude;
+            }
+
+            distinct |= magnitude != firstMagnitude || (residue && monomial.IsConstant);
+            divisor = GreatestCommonDivisor(divisor, magnitude);
+            if (divisor == 1) return null;
+        }
+
+        if (!distinct) return null;
+        t_commonDivisorOffers++;
+        if (t_admissionStatistics is { } statistics) statistics.CoefficientDivisors++;
+        return FactoringCandidate.CommonDivisor(first!, (double)divisor, monomials.Count);
+    }
+
+    /// <summary>
+    /// The magnitude of a <see cref="double"/> coefficient as an exact integer: finite, integral, other than <c>0</c>, at most 2^53.
+    /// </summary>
+    /// <param name="value">The coefficient.</param>
+    /// <param name="magnitude">Receives its magnitude.</param>
+    /// <returns><see langword="false"/> outside the domain of the divisor.</returns>
+    private static bool TryGetExactMagnitude(double value, out long magnitude)
+    {
+        magnitude = 0;
+        double absolute = Math.Abs(value);
+        if (!double.IsFinite(value) || absolute == 0 || absolute > MultiplicativeMaxExponent || Math.Floor(absolute) != absolute) return false;
+        magnitude = (long)absolute;
+        return true;
+    }
+
+    /// <summary>The greatest common divisor of two non-negative integers (Euclid); <c>gcd(0, b)</c> is <c>b</c>.</summary>
+    /// <param name="a">The first integer.</param>
+    /// <param name="b">The second integer.</param>
+    /// <returns>The divisor.</returns>
+    private static long GreatestCommonDivisor(long a, long b)
+    {
+        while (b != 0) (a, b) = (b, a % b);
+        return a;
     }
 
     /// <summary>
@@ -722,6 +868,8 @@ public partial class ExpressionSimplifier
         /// <returns><see langword="true"/> when it holds it.</returns>
         public bool Holds(FactoringCandidate candidate, FlattenAdmissionStatistics? statistics)
         {
+            // Mission M2 (phase D): every term of the chain holds its common divisor (TryFindCommonDivisor checked each of them).
+            if (candidate.IsDivisor) return NumericValue is double;
             if (candidate.IsNumeric) return NumericValue is { } value && IsFactorableCoefficient(value) && Equals(CoefficientMagnitude(value), candidate.Magnitude);
             return IndexOf(candidate.Factor, statistics) >= 0;
         }
@@ -760,8 +908,12 @@ public partial class ExpressionSimplifier
             if (candidate.IsNumeric)
             {
                 rest.AddRange(Factors);
+
+                // Mission M2 (phase D): a holder of a common divisor keeps the exact quotient of its coefficient's magnitude (its sign is the
+                // holder's, FlipsSign); a quotient of 1 leaves the factors alone, as an equal coefficient does.
+                if (candidate.QuotientOf(NumericValue!) is { } quotient) rest.Add(Expression.Constant(quotient, type));
             }
-            else if (candidate.Factor is ParameterExpression @base && IsMultiplicityBase(@base, out _, out _))
+            else if (IsFactoringBase(candidate.Factor, out Expression? @base, out long baseExponent) && baseExponent == 1)
             {
                 // I3 and R5: the multiplicity m of the candidate is removed from the factors of its base, in order (x ** k keeps
                 // x ** (k - m); a * a gives up both occurrences of a for m = 2), exact integers, m at most the term's multiplicity.
@@ -775,7 +927,7 @@ public partial class ExpressionSimplifier
                         long exponent = Analysis.FactorExponents![index];
                         long taken = Math.Min(remaining, exponent);
                         remaining -= taken;
-                        if (exponent > taken) rest.Add(PowerOfParameter(powered, exponent - taken));
+                        if (exponent > taken) rest.Add(PowerOfBase(powered, exponent - taken));
                         continue;
                     }
 
@@ -846,7 +998,10 @@ public partial class ExpressionSimplifier
         public int SlotOf(int position) => BaseSlots is null ? -1 : BaseSlots[position];
 
         /// <summary>Gets the bases, with their multiplicity in the term (the sum of their factors' exponents) and their first factor.</summary>
-        public required (ParameterExpression Base, long Multiplicity, int First)[] Bases { get; init; }
+        /// <remarks>
+        /// A base is a parameter, or, since mission M2 (phase B), an atomic factor: an inert call or a factor sum (<see cref="IsFactoringBase"/>).
+        /// </remarks>
+        public required (Expression Base, long Multiplicity, int First)[] Bases { get; init; }
 
 
         /// <summary>Builds the analysis of a decomposed term.</summary>
@@ -872,7 +1027,7 @@ public partial class ExpressionSimplifier
             Expression[]? keys = null;
             int[]? slots = null;
             long[]? exponents = null;
-            List<(ParameterExpression Base, long Multiplicity, int First)>? bases = null;
+            List<(Expression Base, long Multiplicity, int First)>? bases = null;
             Dictionary<Expression, int>? index = kept.Length > BaseIndexThreshold ? new Dictionary<Expression, int>(FactorEqualityComparer.Instance) : null;
             if (t_admissionStatistics is { } statistics)
             {
@@ -883,13 +1038,14 @@ public partial class ExpressionSimplifier
             for (int position = 0; position < kept.Length; position++)
             {
                 Expression factor = kept[position];
-                if (TryGetIndexedPower(factor, out ParameterExpression? indexed, out _))
+                if (!IsFactoringBase(factor, out Expression? powered, out long exponent)) continue;
+
+                // An integer power is indexed under its base (I3; since mission M2, phase B, the power of an atomic factor too).
+                if (!ReferenceEquals(powered, factor))
                 {
                     keys ??= (Expression[])kept.Clone();
-                    keys[position] = indexed;
+                    keys[position] = powered;
                 }
-
-                if (!IsMultiplicityBase(factor, out ParameterExpression? powered, out long exponent)) continue;
 
                 if (slots is null)
                 {
@@ -978,7 +1134,7 @@ public partial class ExpressionSimplifier
         public long MinExponent { get; private set; }
 
         /// <summary>The factor set aside by the factoring: <see cref="Factor"/>, raised to <see cref="MinExponent"/> when it exceeds <c>1</c>.</summary>
-        public Expression FactoredFactor => MinExponent > 1 ? PowerOfParameter((ParameterExpression)Factor, MinExponent) : Factor;
+        public Expression FactoredFactor => MinExponent > 1 ? PowerOfBase(Factor, MinExponent) : Factor;
 
         /// <summary>Counts the term at <paramref name="term"/>, once, holding the factor with <paramref name="exponent"/>.</summary>
         /// <param name="term">The index of a term holding the candidate.</param>
@@ -1000,6 +1156,36 @@ public partial class ExpressionSimplifier
         {
             Value = value;
             Magnitude = magnitude;
+        }
+
+        /// <summary>
+        /// Creates the common divisor candidate of mission M2 (phase D, <see cref="TryFindCommonDivisor"/>): the positive divisor of the
+        /// coefficients of all <paramref name="terms"/> terms, held by every one of them.
+        /// </summary>
+        /// <param name="constant">The constant node of a holder's coefficient, for the type of the candidate.</param>
+        /// <param name="divisor">The divisor, an exact positive integer greater than <c>1</c>.</param>
+        /// <param name="terms">The number of terms, all holders.</param>
+        /// <returns>The candidate.</returns>
+        public static FactoringCandidate CommonDivisor(ConstantExpression constant, double divisor, int terms)
+            => new(constant, divisor, divisor, 0) { IsDivisor = true, Terms = terms };
+
+        /// <summary>
+        /// Gets whether the candidate is a common divisor of the coefficients (mission M2, phase D): each holder keeps the quotient of its
+        /// coefficient's magnitude by <see cref="Magnitude"/>, instead of giving up an equal coefficient.
+        /// </summary>
+        public bool IsDivisor { get; private init; }
+
+        /// <summary>
+        /// The residual coefficient of a holder of value <paramref name="value"/>: the exact quotient of its magnitude by the divisor, or
+        /// <see langword="null"/> when it is <c>1</c> (nothing left) or the candidate is not a divisor.
+        /// </summary>
+        /// <param name="value">The boxed coefficient of a holder.</param>
+        /// <returns>The boxed quotient.</returns>
+        public object? QuotientOf(object value)
+        {
+            if (!IsDivisor) return null;
+            double quotient = Math.Abs((double)value) / (double)Magnitude!;
+            return quotient == 1 ? null : quotient;
         }
 
         /// <summary>The factor, or the constant node of a coefficient.</summary>
@@ -1049,7 +1235,8 @@ public partial class ExpressionSimplifier
         /// </summary>
         /// <param name="value">The boxed value of a holder's coefficient.</param>
         /// <returns><see langword="true"/> for the holders of the opposite value.</returns>
-        public bool FlipsSign(object value) => IsNumeric && !Equals(value, FactoredValue);
+        /// <remarks>Mission M2 (phase D): a holder of a common divisor flips when its coefficient is negative (it keeps its magnitude's quotient).</remarks>
+        public bool FlipsSign(object value) => IsDivisor ? (double)value < 0 : IsNumeric && !Equals(value, FactoredValue);
 
         /// <summary>
         /// The canonical-order key of the candidate's node: of the factor, or of the magnitude of a coefficient, so that a tie
@@ -1062,7 +1249,8 @@ public partial class ExpressionSimplifier
 
         /// <inheritdoc/>
         public bool Equals(FactoringCandidate? other)
-            => other is not null && IsNumeric == other.IsNumeric && (IsNumeric ? Equals(Magnitude, other.Magnitude) : FactorEqualityComparer.Instance.Equals(Factor, other.Factor));
+            => other is not null && IsNumeric == other.IsNumeric && IsDivisor == other.IsDivisor
+                && (IsNumeric ? Equals(Magnitude, other.Magnitude) : FactorEqualityComparer.Instance.Equals(Factor, other.Factor));
 
         /// <inheritdoc/>
         public override bool Equals(object? obj) => Equals(obj as FactoringCandidate);
@@ -1142,6 +1330,30 @@ public partial class ExpressionSimplifier
     /// </para>
     /// </remarks>
     private bool IsFactorableChain(BinaryExpression root, FlattenAdmissionStatistics? statistics, out int refusalDepth)
+    {
+        // Mission M2 (phase B): the squares of a sine and a cosine admitted as call powers are recorded during the walk; a chain holding
+        // both is refused, so that AdditionOfCos2andSin2Number still applies level by level (sin² + cos² = 1).
+        int callerSquares = t_trigonometricSquares;
+        t_trigonometricSquares = 0;
+        try
+        {
+            if (!IsFactorableChainWalk(root, statistics, out refusalDepth)) return false;
+            if (t_trigonometricSquares != BothTrigonometricSquares) return true;
+            refusalDepth = 0;
+            return false;
+        }
+        finally
+        {
+            t_trigonometricSquares = callerSquares;
+        }
+    }
+
+    /// <summary>The walk of <see cref="IsFactorableChain"/>, every term tested by <see cref="IsFactorableTerm"/>.</summary>
+    /// <param name="root">The raw root of the chain.</param>
+    /// <param name="statistics">The opt-in counters of the thread, or <see langword="null"/>.</param>
+    /// <param name="refusalDepth">Receives the spine depth of the first refusal.</param>
+    /// <returns><see langword="true"/> when every node and term is admitted.</returns>
+    private bool IsFactorableChainWalk(BinaryExpression root, FlattenAdmissionStatistics? statistics, out int refusalDepth)
     {
         refusalDepth = 0;
         Type type = root.Type;
@@ -1381,6 +1593,9 @@ public partial class ExpressionSimplifier
         BinaryExpression { NodeType: ExpressionType.Power, Left: ParameterExpression power, Right: ConstantExpression exponent } node
             => ReferenceEquals(power.Type, type) && IsFactorableConstant(exponent, exponent.Type) && IsOrdinaryBinaryArithmetic(node) && ReferenceEquals(node.Type, type),
         MethodCallExpression call => ++calls <= 1 && IsFactorableCall(call, type),
+        // Mission M2 (phase B): an integer power of a factorable call is that call's multiplicity (IsFactoringBase), counted as its call.
+        BinaryExpression { NodeType: ExpressionType.Power, Left: MethodCallExpression powered, Right: ConstantExpression exponent } node
+            => IsFactorableCallPower(node, powered, exponent, type, ref calls),
         // R7 of the review of #740: an ordinary double quotient of factorable products, its divisor not a zero constant, whose factors the
         // global factoring reads with their orientation (ExpandQuotientFactors).
         BinaryExpression { NodeType: ExpressionType.Divide } quotient => IsFactorableQuotient(quotient, type, ref calls),
@@ -1466,9 +1681,34 @@ public partial class ExpressionSimplifier
             CollectAdditiveTerms(signedTerms, prepared, term.Operation == ExpressionType.Subtract);
         }
 
-        Expression result = CanonicalizeAdditiveTerms(signedTerms, source.Type, recordMetadata: false, AdditiveFactoring.CommonFactors);
-        return NegateSubtractedSum(result, source.Type);
+        // Mission M2 (D): a factorable chain admitted inside a refused chain of its own group is only a part of that chain (a crossed
+        // operand of its levels), whose terms the enclosing canonicalization collects again: it gives up no common divisor.
+        bool callerPartial = t_partialChainFactoring;
+        t_partialChainFactoring = RefusedChainState is { } refused && ReferenceEquals(refused, RefusedChainStateOf(source));
+        try
+        {
+            Expression result = CanonicalizeAdditiveTerms(signedTerms, source.Type, recordMetadata: false, AdditiveFactoring.CommonFactors);
+
+            // Mission M2 (G, G6): the factoring may leave a sum factor whose terms are terms of the chain (a*x + a*y + x + y gives
+            // x + y + a*(x + y)); on a whole chain they are recognized as on a refused boundary result (FinishDispersedSumFactor).
+            if (!t_partialChainFactoring && IsTransparentAdditiveNode(result) && FinishDispersedSumFactor((BinaryExpression)result, statistics) is { } dispersed) result = dispersed;
+            return NegateSubtractedSum(result, source.Type);
+        }
+        finally
+        {
+            t_partialChainFactoring = callerPartial;
+        }
     }
+
+    /// <summary>
+    /// Whether the global factoring running on this thread factors only a part of an additive chain (mission M2, phase D): a factorable
+    /// chain admitted inside a refused chain of its group (<see cref="FlattenFactorableChain"/>), or the suffix of a refused boundary
+    /// result (<see cref="FinishRefusedSuffix"/>, which emulates that admission). Such a part gives up no common divisor of its
+    /// coefficients (<see cref="TryFindCommonDivisor"/>): which terms it holds depends on the grouping and on the canonical order of the
+    /// enclosing chain, so its divisor would too. Set and restored in <c>finally</c> by those two paths only.
+    /// </summary>
+    [ThreadStatic]
+    private static bool t_partialChainFactoring;
 
     /// <summary>
     /// Gives the result of a refused chain boundary to the global factoring when that result is a factorable chain (mission
@@ -1519,6 +1759,9 @@ public partial class ExpressionSimplifier
         // Mission FLATTEN-MULT-GLOBAL: a refused multiplicative chain is finished by the multiplicative normalization of its result.
         if (AsCrossedAdditiveNode(root) is null) return FinishRefusedMultiplicativeChain(root, result);
 
+        // Review R9 of #745: the root product of the chain gets back the completion H withdrew from its coefficient for the enclosing levels.
+        if (FinishWithdrawnCompletion(result) is { } restored) return restored;
+
         FlattenAdmissionStatistics? statistics = t_admissionStatistics;
         for (int round = 0; ; round++)
         {
@@ -1545,6 +1788,9 @@ public partial class ExpressionSimplifier
             // Mission B: no factoring of the whole chain or of a suffix; a binary rule of the next call may still factor a pair the
             // last canonicalization built.
             if (finished is null && !t_refusedBinaryFinishingDisabled) finished = FinishRefusedBinaryPair(chain, statistics);
+
+            // Mission M2 (E): no binary pair either; a sum factor whose terms are dispersed in the chain is recognized.
+            finished ??= FinishDispersedSumFactor(chain, statistics);
             if (finished is null) return result;
             result = negated ? BuildOrientedNegation(finished) : finished;
         }
@@ -1634,8 +1880,19 @@ public partial class ExpressionSimplifier
         // The suffix comes out of a canonicalization of the levels, which merged its identical monomials and aggregated its
         // constants: only a common factor can still remove a term. Its candidates are indexed once (no key, no sort) before the
         // whole canonicalization runs, so a suffix without any common factor costs one indexing pass.
-        if (!HasFactoringCandidate(terms, type, statistics)) return null;
-        Expression factored =NegateSubtractedSum(CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, AdditiveFactoring.CommonFactors), type);
+        // Mission M2 (D): the suffix is a part of the chain, as on the next call (t_partialChainFactoring): no common divisor.
+        bool callerPartial = t_partialChainFactoring;
+        t_partialChainFactoring = true;
+        Expression factored;
+        try
+        {
+            if (!HasFactoringCandidate(terms, type, statistics)) return null;
+            factored = NegateSubtractedSum(CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, AdditiveFactoring.CommonFactors), type);
+        }
+        finally
+        {
+            t_partialChainFactoring = callerPartial;
+        }
 
         // Only a factoring or a merge removes terms. A suffix that keeps all its terms (no common factor, or only a new sign
         // representation such as 0 - a + (0 - b) as -(a + b)) is rebuilt by the levels of the prefix into the historical result:

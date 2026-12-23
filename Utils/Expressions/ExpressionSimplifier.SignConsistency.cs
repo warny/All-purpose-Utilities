@@ -203,8 +203,21 @@ public partial class ExpressionSimplifier
         /// <summary>Gets whether a term is an inert call of constant arguments (gen#402).</summary>
         public bool HasConstantCalls { get; init; }
 
+        /// <summary>
+        /// Gets whether an admitted composite term holds a call of constant arguments (<c>x * cos(0.5)</c>), as reported by the size walk
+        /// of <see cref="IsCompositeCoefficientTerm"/> (review R12 of #745). Kept apart from <see cref="HasConstantCalls"/>, which keeps its
+        /// historical meaning (a term that is itself a constant call, the gen#402 admission and its counter).
+        /// </summary>
+        public bool HasNestedConstantCalls { get; init; }
+
         /// <summary>Gets whether a term is a small inert composite term (KM, <see cref="IsCompositeCoefficientTerm"/>).</summary>
         public bool HasCompositeTerms { get; init; }
+
+        /// <summary>
+        /// Gets the composite term whose sum factor is also a sub-sum of the coefficient, when it is the only reason of the refusal (the
+        /// KM sub-sum guard, <see cref="HasSpineSumFactor"/>); <see langword="null"/> otherwise (mission M2, review R4).
+        /// </summary>
+        public Expression? SpineSumTerm { get; init; }
     }
 
     /// <summary>
@@ -257,6 +270,8 @@ public partial class ExpressionSimplifier
         bool hasProducts = false;
         bool hasConstantCalls = false;
         bool hasCompositeTerms = false;
+        bool hasNestedConstantCalls = false;
+        Expression? spineSumTerm = null;
         int terms = 0;
         int constants = 0;
         var stack = new CoefficientWalkStack();
@@ -330,9 +345,10 @@ public partial class ExpressionSimplifier
                 continue;
             }
 
-            if (admitsCompositeTerms && IsCompositeCoefficientTerm(node))
+            if (admitsCompositeTerms && IsCompositeCoefficientTerm(node, out bool nestedConstantCalls))
             {
                 hasCompositeTerms = true;
+                hasNestedConstantCalls |= nestedConstantCalls;
                 if (node is not MethodCallExpression) composites[compositeCount++] = node;
                 continue;
             }
@@ -347,9 +363,15 @@ public partial class ExpressionSimplifier
             // sum factor that is also a sub-sum of the coefficient (the monomial merge would flatten it and lose the common factor).
             admitted = true;
             admissionVisits = visited;
-            for (int index = 0; index < compositeCount && admitted; index++)
+            for (int index = 0; index < compositeCount; index++)
             {
-                if (HasSpineSumFactor(composites[index]!, spine, spineCount)) admitted = false;
+                if (!HasSpineSumFactor(composites[index]!, spine, spineCount)) continue;
+
+                // Mission M2 (review R4): the first refusing term is recorded, so that K can hand it to the recognition of E; a second one
+                // keeps the refusal whatever E can do.
+                spineSumTerm = spineSumTerm is null ? composites[index] : null;
+                admitted = false;
+                if (spineSumTerm is null) break;
             }
         }
 
@@ -372,6 +394,8 @@ public partial class ExpressionSimplifier
             HasProducts = hasProducts,
             HasConstantCalls = hasConstantCalls,
             HasCompositeTerms = hasCompositeTerms,
+            HasNestedConstantCalls = hasNestedConstantCalls,
+            SpineSumTerm = spineSumTerm,
         };
 
         static CoefficientShape NotAdded(int visited, int admissionVisits, bool pending)
@@ -444,17 +468,19 @@ public partial class ExpressionSimplifier
         return true;
     }
 
-    /// <summary>A leaf paired with a single term for the bounded walk of <see cref="HasFewExtractionNodes"/>.</summary>
+    /// <summary>A leaf paired with a single term for the bounded walk of <see cref="HasFewExtractionNodes(Expression, Expression, out int)"/>.</summary>
     private static readonly Expression s_compositeTermLeaf = Expression.Constant(0.0);
 
     /// <summary>
     /// Whether a term of a factored coefficient that is neither atomic nor a constant call is a small inert composite term (mission M1,
     /// KM): at most <see cref="ExtractionNodes"/> - 1 nodes, each a parameter, a constant, an ordinary arithmetic operator, an ordinary
-    /// negation or a static call of a runtime method (the domain of <see cref="HasFewExtractionNodes"/>), whose whole evaluation the
+    /// negation or a static call of a runtime method (the domain of <see cref="HasFewExtractionNodes(Expression, Expression, out int)"/>), whose whole evaluation the
     /// effect analysis proves inert (<see cref="ExpressionEffectAnalysis.IsInert"/>): <c>Sin(x)</c>, <c>Sin(x + y)</c>,
     /// <c>y * (1 + x)</c>, <c>z / (y * x ** 5)</c>.
     /// </summary>
     /// <param name="term">A term of the coefficient.</param>
+    /// <param name="constantCalls">Receives whether the term holds a call of constant arguments, told by the same size walk (review R12
+    /// of #745); meaningful when the term is admitted.</param>
     /// <returns><see langword="true"/> for such a term.</returns>
     /// <remarks>
     /// <para>
@@ -476,8 +502,8 @@ public partial class ExpressionSimplifier
     /// call is one factor: two equal calls are merged as identical monomials, as <c>AdditionOfEqualsElements</c> merges them.
     /// </para>
     /// </remarks>
-    private static bool IsCompositeCoefficientTerm(Expression term)
-        => HasFewExtractionNodes(term, s_compositeTermLeaf, out _)
+    private static bool IsCompositeCoefficientTerm(Expression term, out bool constantCalls)
+        => HasFewExtractionNodes(term, s_compositeTermLeaf, out _, out constantCalls)
             && ExpressionEffectAnalysis.IsInert(ExpressionEffectAnalysis.Analyze(term));
 
     /// <summary>
