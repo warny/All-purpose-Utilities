@@ -10335,11 +10335,19 @@ Owner's requests, under the same switch (`PolynomialFactoringEnabled`), each wit
   default keeps `3 + ((x * (2 + x)) + ((-2 + Math.Cos(x)) * Math.Cos(x)))`); the result is simplified once as an ordinary sum (its terms are no monomials any more, so it is not admitted again).
   `x ** 2 + cos(x) ** 2 + 2 * x - 2 * cos(x) + 2` gives `((-1 + Math.Cos(x)) ** 2) + ((1 + x) ** 2)`;
   `2 x ** 2 + 4 x - y ** 2 + 6 y - 7` gives the squares `2 (1 + x) ** 2` and `-(-3 + y) ** 2`.
+- **M4-D, differences of two squares** (owner's request; `PolynomialSquareDifferenceDisabled` keeps the sum of squares). A separable
+  sum of exactly two squares of opposite signs and no remainder, `g m² L₁² - g n² L₂²` (`Lᵢ` the linear forms of the groups, `g` the
+  signed gcd of the contents, `m`, `n` exact square roots; a pure square `a u²` is the square of `u`), is the product
+  `g (m L₁ - n L₂) (m L₁ + n L₂)`, simplified once: `x ** 2 + 2 x - cos(x) ** 2 + 2 cos(x)` gives
+  `(2 + (x + (0 - Math.Cos(x)))) * (x + Math.Cos(x))`; `4 x ** 2 + 8 x + 4 - y ** 2` gives `(2 + (y + (2 * x))) * (2 + ((0 - y) + (2 * x)))`;
+  `-x ** 2 - 2 x + y ** 2 + 2 y` gives `-((2 + (x + y)) * ((0 - y) + x))`. A remainder (`x ** 2 + 2 x - 2 y ** 2 + 4 y`, remainder 1), a ratio
+  of contents that is no square, or a third group keep the sum of squares. The factors mix the two variables; they are linear, so the
+  admission does not see them again (no group of degree 2).
 - **Kept.** `double.Sin(x) ** 2 + double.Cos(x) ** 2` still gives `1` (two variables, no linear term: nothing to complete, the identity
   rule applies); a user method of the same shape is never a variable.
 - **Limitations.** A non-integral share (`x ** 2 + x`) refuses; a term mixing two variables
   (`x * cos(x)`) refuses; no square completion for a single variable (M4 factors it, or keeps the default).
-  Tests: `IdenticalSubFunctions_AreAVariable`, `DistinctOrUserSubFunctions_AreNotAVariable`, `SeparableSums_CompleteTheirSquares`,
+  Tests: `IdenticalSubFunctions_AreAVariable`, `DistinctOrUserSubFunctions_AreNotAVariable`, `SeparableSums_CompleteTheirSquares`, `SeparableSquareDifferences_AreProducts`,
   `SeparableSums_RefuseInexactCompletions`; Security `PolynomialAtoms_AreRuntimeAndInert`, `QuarticSearch_StaysBounded`.
 
 ## 48. Consolidation (phase E) and validation

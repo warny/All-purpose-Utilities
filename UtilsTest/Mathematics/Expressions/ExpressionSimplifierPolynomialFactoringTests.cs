@@ -316,6 +316,62 @@ public class ExpressionSimplifierPolynomialFactoringTests
     }
 
     /// <summary>
+    /// M4-D (owner's request): a separable difference of two squares, no remainder, is a product:
+    /// <c>x ** 2 + 2 x - cos(x) ** 2 + 2 cos(x) = (x + 1)² - (cos(x) - 1)² = (x - cos(x) + 2) (x + cos(x))</c>; square cofactors of the
+    /// contents are taken (<c>4 (x + 1)² - y²</c>); a remainder, or contents whose ratio is no square, keep the sum of squares.
+    /// </summary>
+    [TestMethod]
+    public void SeparableSquareDifferences_AreProducts()
+    {
+        string cos = Text(Cos());
+        Expression Square(Expression u) => Expression.Power(u, Expression.Constant(2.0));
+        Expression C(double value) => Expression.Constant(value);
+        Expression Times(double value, Expression u) => Expression.Multiply(C(value), u);
+
+        Expression source = Expression.Add(Expression.Subtract(Expression.Add(Square(X), Times(2, X)), Square(Cos())), Times(2, Cos()));
+        Expression result = On(source);
+        Assert.AreEqual($"(2 + (x + (0 - {cos}))) * (x + {cos})", Text(result));
+        AssertCloseValues(source, result);
+        Assert.AreEqual("(x * (2 + x)) + ((2 + (0 - " + cos + ")) * " + cos + ")", Text(S(source)), "default");
+
+        ExpressionSimplifier.PolynomialSquareDifferenceDisabled = true;
+        try
+        {
+            Assert.AreEqual($"(0 - ((-1 + {cos}) ** 2)) + ((1 + x) ** 2)", Text(On(source)));
+        }
+        finally
+        {
+            ExpressionSimplifier.PolynomialSquareDifferenceDisabled = false;
+        }
+
+        (Expression Source, string Expected)[] cases =
+        [
+            (Expression.Subtract(Expression.Add(Expression.Add(Square(X), Times(2, X)), C(1)), Square(Y)), "(1 + (x + y)) * (1 + ((0 - y) + x))"),
+            (Expression.Subtract(Expression.Add(Expression.Add(Times(4, Square(X)), Times(8, X)), C(4)), Square(Y)), "(2 + (y + (2 * x))) * (2 + ((0 - y) + (2 * x)))"),
+            (Expression.Add(Expression.Add(Expression.Subtract(Expression.Negate(Square(X)), Times(2, X)), Square(Y)), Times(2, Y)), "-((2 + (x + y)) * ((0 - y) + x))"),
+            (Expression.Add(Expression.Add(Expression.Add(Square(X), Times(2, X)), Times(-2, Square(Y))), Times(4, Y)), "1 + ((-2 * ((-1 + y) ** 2)) + ((1 + x) ** 2))"),
+        ];
+        foreach ((Expression input, string expected) in cases)
+        {
+            ExpressionSimplifier.PolynomialFactoringEnabled = true;
+            Expression output;
+            try
+            {
+                output = new ExpressionSimplifier().Simplify(input);
+                Assert.AreEqual(Text(output), Text(new ExpressionSimplifier().Simplify(output)), "not a fixed point: " + Text(input));
+            }
+            finally
+            {
+                ExpressionSimplifier.PolynomialFactoringEnabled = false;
+            }
+
+            Assert.AreEqual(expected, Text(output), Text(input));
+            var left = Expression.Lambda<Func<double, double, double>>(input, X, Y).Compile();
+            var right = Expression.Lambda<Func<double, double, double>>(output, X, Y).Compile();
+            foreach ((double x, double y) in new[] { (0.0, 0.0), (1.0, 2.0), (-3.0, 5.0), (7.0, -1.0) }) Assert.AreEqual(left(x, y), right(x, y), Text(input));
+        }
+    }
+    /// <summary>
     /// M4-S refusals: a share that is not an integer, a group of degree 3, and the separation disabled keep the default result.
     /// </summary>
     [TestMethod]

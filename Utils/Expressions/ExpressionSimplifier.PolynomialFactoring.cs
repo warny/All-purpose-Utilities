@@ -156,6 +156,7 @@ public partial class ExpressionSimplifier
         if (!ReferenceEquals(admitted, root)) return null;
         if (result is not null) return BuildFactoredPolynomial(result.Variable, result.Content, result.Lowest, result.Factors);
         if (separable is null) return null;
+        if (TryBuildSquareDifference(separable) is { } product) return product;
 
         // The groups in the order of their first occurrence; the sum is simplified once (its terms are no polynomial monomials any more,
         // so the admission does not see it again).
@@ -248,6 +249,99 @@ public partial class ExpressionSimplifier
         return completed ? new SeparableSum(result, remainder) : null;
     }
 
+    /// <summary>Backing field of <see cref="PolynomialSquareDifferenceDisabled"/>.</summary>
+    [ThreadStatic]
+    private static bool t_polynomialSquareDifferenceDisabled;
+
+    /// <summary>
+    /// Gets or sets, for this thread, whether a separable difference of two squares stays a sum of squares (M4-D off). Audits and tests
+    /// only.
+    /// </summary>
+    internal static bool PolynomialSquareDifferenceDisabled
+    {
+        get => t_polynomialSquareDifferenceDisabled;
+        set => t_polynomialSquareDifferenceDisabled = value;
+    }
+
+    /// <summary>
+    /// M4-D (owner's request): a separable sum of exactly two squares of opposite signs and no remainder,
+    /// <c>g m² L₁² - g n² L₂²</c> with <c>Lᵢ</c> the linear forms of the groups, is the product <c>g (m L₁ - n L₂) (m L₁ + n L₂)</c>:
+    /// <c>(x + 1) ** 2 - (cos(x) - 1) ** 2 = (x - cos(x) + 2) * (x + cos(x))</c>. A pure square <c>a u²</c> is the square of <c>u</c>.
+    /// The contents must share their sign-free part <c>g</c> with square cofactors (<c>4 (x + 1)² - y²</c> gives <c>(2 x + 2 - y) (2 x + 2 + y)</c>);
+    /// anything else keeps the sum of squares.
+    /// </summary>
+    /// <param name="separable">The completed separable sum.</param>
+    /// <returns>The product, simplified once, or <see langword="null"/>.</returns>
+    private Expression? TryBuildSquareDifference(SeparableSum separable)
+    {
+        if (t_polynomialSquareDifferenceDisabled || separable.Groups.Count != 2 || !separable.Remainder.IsZero) return null;
+        if (!TryReadSquare(separable.Groups[0], out BigInteger firstContent, out BigInteger firstLinear, out BigInteger firstConstant)
+            || !TryReadSquare(separable.Groups[1], out BigInteger secondContent, out BigInteger secondLinear, out BigInteger secondConstant)
+            || firstContent.Sign == secondContent.Sign)
+        {
+            return null;
+        }
+
+        // g m² and -g n²: g the signed gcd (sign of the first content), m and n exact square roots.
+        BigInteger common = BigInteger.GreatestCommonDivisor(firstContent, secondContent) * firstContent.Sign;
+        if (!TryExactSquareRoot(firstContent / common, out BigInteger m) || !TryExactSquareRoot(-secondContent / common, out BigInteger n)) return null;
+
+        Expression first = separable.Groups[0].Variable is ParameterExpression ? separable.Groups[0].Variable : TransformCore(separable.Groups[0].Variable);
+        Expression second = separable.Groups[1].Variable is ParameterExpression ? separable.Groups[1].Variable : TransformCore(separable.Groups[1].Variable);
+        Expression difference = BuildTwoVariableLinear(first, m * firstLinear, second, -n * secondLinear, m * firstConstant - n * secondConstant);
+        Expression sum = BuildTwoVariableLinear(first, m * firstLinear, second, n * secondLinear, m * firstConstant + n * secondConstant);
+        Expression product = Expression.Multiply(difference, sum);
+        if (common == BigInteger.MinusOne) product = Expression.Negate(product);
+        else if (!common.IsOne) product = Expression.Multiply(Expression.Constant((double)common), product);
+        return TransformCore(product);
+    }
+
+    /// <summary>Reads a group as <c>content * (q u + k) ** 2</c>: a completed square of degree 2, or a pure square <c>a u²</c>.</summary>
+    /// <param name="group">The group.</param>
+    /// <param name="content">Receives the signed content.</param>
+    /// <param name="linear">Receives <c>q</c>.</param>
+    /// <param name="constant">Receives <c>k</c>.</param>
+    /// <returns><see langword="true"/> for such a square.</returns>
+    private static bool TryReadSquare(SeparableGroup group, out BigInteger content, out BigInteger linear, out BigInteger constant)
+    {
+        content = linear = constant = BigInteger.Zero;
+        if (group.Square is { } square)
+        {
+            if (square.Lowest != 0 || square.Factors.Count != 1 || square.Factors[0].Multiplicity != 2 || Degree(square.Factors[0].Polynomial) != 1) return false;
+            SortedDictionary<int, BigInteger> factor = square.Factors[0].Polynomial;
+            content = square.Content;
+            linear = factor[1];
+            constant = factor.TryGetValue(0, out BigInteger value) ? value : BigInteger.Zero;
+            return true;
+        }
+
+        if (group.Polynomial.Count != 1 || !group.Polynomial.TryGetValue(2, out BigInteger quadratic)) return false;
+        content = quadratic;
+        linear = BigInteger.One;
+        return true;
+    }
+
+    /// <summary>The sum <c>a u + b v + k</c>, its zero terms omitted (a unit coefficient writes the variable alone).</summary>
+    /// <param name="u">The first variable.</param>
+    /// <param name="a">Its coefficient.</param>
+    /// <param name="v">The second variable.</param>
+    /// <param name="b">Its coefficient.</param>
+    /// <param name="k">The constant.</param>
+    /// <returns>The sum.</returns>
+    private static Expression BuildTwoVariableLinear(Expression u, BigInteger a, Expression v, BigInteger b, BigInteger k)
+    {
+        var terms = new List<Expression>(3);
+        if (!k.IsZero) terms.Add(Expression.Constant((double)k));
+        foreach ((Expression variable, BigInteger coefficient) in new[] { (u, a), (v, b) })
+        {
+            if (coefficient.IsZero) continue;
+            terms.Add(coefficient.IsOne ? variable : coefficient == BigInteger.MinusOne ? Expression.Negate(variable) : Expression.Multiply(Expression.Constant((double)coefficient), variable));
+        }
+
+        Expression sum = terms[^1];
+        for (int index = terms.Count - 2; index >= 0; index--) sum = Expression.Add(terms[index], sum);
+        return sum;
+    }
     // ------------------------------------------------------------------------------------------------ D1: projection
 
     /// <summary>
