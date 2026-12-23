@@ -960,10 +960,10 @@ factorable family, no new cache and no public API change; every change completes
 - **Composite power bases and inverse bases (M2b).** `MergeEqualBasePowers` first recognizes, in the atoms of the form, the dispersed
   occurrences of the product or quotient base of an atomic power (`RecognizeCompositePowerBases`) and gives back what no group takes; the
   factorable family reads the inverse factors `1 / d ** k` of the quotient expansion as multiplicities of `1 / d`
-  (`IsInverseMultiplicity`), admits linear quotients only beside a composite quotient, and admits integer powers of small sums with their
+  (`IsInverseMultiplicity`), admits linear quotients only beside a composite quotient of the same divisor, and admits integer powers of small sums with their
   sum factors (`IsFactorableSumPower`), regrouped by E before the factoring.
 - **Canonical signs (M3).** The construction sites of a negation (`BuildNegation`, `BuildOrientedNegation`, the finalization of `Negate`)
-  let a negative leading coefficient absorb it after N and F; the normal form moves a negative inverted coefficient out of the denominator.
+  let a negative leading coefficient absorb it after N and F; the normal form cancels a negative inverted coefficient with another sign.
 - **Opt-in families.** Under `LinearChainDivisorEnabled` the linear family factors the divisor of its coefficients
   (`TryFactorLinearChainDivisor`, whole chains only); under `PolynomialFactoringEnabled` the admission first tries a polynomial projection
   of the chain (`TryAdmitPolynomialChain`) and the flatten rule returns its factored form. Both are off by default (`SimplifierFlatten.md`

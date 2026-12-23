@@ -10169,7 +10169,26 @@ otherwise: D-2 stands for chains of sum factors alone). In a chain holding a sum
 | `(a + b) ** 0.5 + (a + b)`, `c * (a + b) + x * (a + b)` | unchanged | unchanged |
 | `(a * b) ** 3 + (a * b) ** 2` | already factored | unchanged |
 
-### 44.4 Safety, state and cost
+### 44.4 Review of #746: mixed chains need a match
+
+The first version admitted a mixed chain on the *presence* of a composite term; several results were larger than `master`'s or needed two
+calls. Corrections (`MixedChainTerms`, `ExpressionSimplifier.CompositeBases.cs`):
+
+- a sum factor `c * S` is admitted only beside a power of **the same** sum (`(a+b) + (a+b) * (x+y) ** 2` and
+  `(x+b) ** 2 + (a - a*(y+1))` keep `master`'s result), a linear quotient only beside a composite quotient of **the same** divisor
+  (`d + d/x + c/(x*b)`, `a/x ** 3 + a/b`), and a form a linear quotient makes larger is not taken (`KeepSmallerQuotientForm`:
+  `a/x ** 3 + a/x`);
+- the refusal records the depth of the deepest unmatched term, so the sub-chains are not walked again (`p1*(a+b) + p2*(a+b) + ...` cost
+  a quadratic number of visits);
+- a composite base is recognized only once its chain is complete, never in a refused level: `((a/b) ** 2 * (a/b) ** x) / (a/b) ** 2`
+  gives `(a / b) ** x` again;
+- a refused chain factors its longest *matched* suffix in the same call (`FindFactorableSuffix`, at most four admission walks):
+  `a/b + 2*z/x + (y/x) ** 2`; the negated product a group leaves is collected with the other terms (`CollectNegatedTerms`).
+
+Some results stay slightly larger than `master`'s because a common factor is taken out: `(a+b) ** 2 - (a+b) ** 3` gives
+`(1 + ((0 - a) + (0 - b))) * ((a + b) ** 2)`, as `x ** 2 - x ** 3` gives `(1 + (0 - x)) * (x ** 2)`.
+
+### 44.5 Safety, state and cost
 
 Every recognition reads type tests and runtime reflection objects only; atomic parts are compared with the charged comparer, never when
 user code is reachable (`OpaqueNode` tests). `t_sumPowerChain` is saved and reset by the comparison-memo scope like the other
@@ -10193,8 +10212,11 @@ them passes unchanged); none was removed.
 `-(x / -2)` kept a sign in a constant denominator.
 
 **Convention (implemented).** One analytical sign; at the reconstruction of a lone product, a **negative** leading coefficient
-absorbs the negation (`-(-2 * x)` → `2 * x`), and **no sign stays in a constant denominator** of a plain monomial (`x / -2` → `-(x / 2)`,
-`-(x / -2)` → `x / 2`; `MoveDenominatorSign` in the normal form, `TryCarrySignByCoefficient` for the negation of a quotient).
+absorbs the negation (`-(-2 * x)` → `2 * x`), and **two signs cancel** in a plain monomial with a constant denominator
+(`-(x / -2)` → `x / 2`, `(-3 * x) / -2` → `(3 * x) / 2`, `-3 / (-2 * x)` → `3 / (2 * x)`, `y - x / -2` → `y + (x / 2)`;
+`CancelDenominatorSign` in the normal form, `TryCarrySignByCoefficient` and `TryCancelDivisorSign` for the negation of a quotient).
+**A lone sign keeps its place** (review of #746): `x / -2` stays as on `master`. The first version moved it out (`-(x / 2)`), which added
+a node, made `z + x / -2` larger and wrote `(-3 * x) / -2` as `-((-3 * x) / 2)`.
 **Measured exclusions.** The first version also folded `-(-3 / x)` into `3 / x` and `-((x / 0) / -2)` into `(x / 0) / 2`: the stability
 campaign went from 10 to 22 cases fixed at call 2 (free and bound), all of the form `0 - (c / u)` that the canonical sums keep and that
 only the next call folded. A quotient with a constant numerator and a quotient whose dividend is not a plain monomial (`IsPlainDividend`:
@@ -10237,6 +10259,10 @@ divisor through the global factoring too (the constant term holds the divisor, a
 | `6*x + 6` | `6 + (6 * x)` | `6 * (1 + x)` |
 | `6*x + 9*y + 12*z` | three terms | `3 * ((2 * x) + ((3 * y) + (4 * z)))` |
 | `6*x - 9*y` | `(6 * x) + (-9 * y)` | `3 * ((2 * x) + (-3 * y))` |
+| `-4 - 2*x` | `-4 + (-2 * x)` | `2 * (-2 + (0 - x))` |
+
+A quotient `-1` is written as a subtracted term, and the divisor is also taken from the linear result of a refused chain
+(`FinishLinearChainDivisor`), so both forms are fixed points of the first call (review of #746).
 
 ### 46.2 Why C1 is off by default (arbitration)
 
@@ -10305,7 +10331,8 @@ rule on its root returns the factored form.
 | `x ** 4 - 101 x ** 3 + x ** 2 - 100 x - 101` | Horner | `(-101 + x) * (1 + (x * (1 + (x ** 2))))` (root beyond 10, from the values) |
 | `x ** 2 + 1`, `x ** 3 - 2`, `x ** 4 + 2`, `x ** 4 + x ** 3 + x ** 2 + x + 1` | unchanged | unchanged |
 
-**Why opt-in (§47.6, arbitration).** The factored and expanded forms are the same polynomial, not the same IEEE-754 computation: rounding,
+**Why opt-in (§47.6, arbitration).** A factor may cancel with a denominator: `(x ** 2 - 5 * x + 6) / (x - 2)` gives `-3 + x`, defined at
+`x = 2` where the source is `NaN`. The factored and expanded forms are the same polynomial, not the same IEEE-754 computation: rounding,
 overflow thresholds and the values at infinities differ (`x = ∞`: `NaN` for `x ** 2 - 5 * x + 6`, `∞` for the product). That is beyond
 the reassociation latitude S3. The owner decides whether a policy axis (opt-in per simplifier, like `NaNFoldingMode`) should expose it.
 
@@ -10330,7 +10357,8 @@ Owner's requests, under the same switch (`PolynomialFactoringEnabled`), each wit
   one or none; the constants are pooled. A chain over several variables is a sum `Σ Pᵢ(uᵢ) + C` with no mixed term. A group
   `a u² + b u` (`b ≠ 0`) takes the share `b² / (4a)` of the constants when it is an integer, and is completed into `a (u + b / 2a)²` by
   the factoring of degree 2 (D4, a double root); a group of degree 1 or `a u²` keeps its terms. The sum is admitted only when every
-  group of degree 2 completes, at least one does, and no group exceeds degree 2; the constants the shares leave are a constant term
+  group of degree 2 completes, no group exceeds degree 2, and **at least two groups complete or no constant remains** (owner's choice,
+  review of #746: `x ** 2 + 2 x + y` keeps `y + (x * (2 + x))`, `x ** 2 + 2 x + y + 1` gives `y + ((1 + x) ** 2)`); the constants the shares leave are a constant term
   (owner's choice: `x ** 2 + 2 x + cos(x) ** 2 - 2 cos(x) + 3` gives `1 + (((-1 + Math.Cos(x)) ** 2) + ((1 + x) ** 2))`, where the
   default keeps `3 + ((x * (2 + x)) + ((-2 + Math.Cos(x)) * Math.Cos(x)))`); the result is simplified once as an ordinary sum (its terms are no monomials any more, so it is not admitted again).
   `x ** 2 + cos(x) ** 2 + 2 * x - 2 * cos(x) + 2` gives `((-1 + Math.Cos(x)) ** 2) + ((1 + x) ** 2)`;
@@ -10343,12 +10371,19 @@ Owner's requests, under the same switch (`PolynomialFactoringEnabled`), each wit
   `-x ** 2 - 2 x + y ** 2 + 2 y` gives `-((2 + (x + y)) * ((0 - y) + x))`. A remainder (`x ** 2 + 2 x - 2 y ** 2 + 4 y`, remainder 1), a ratio
   of contents that is no square, or a third group keep the sum of squares. The factors mix the two variables; they are linear, so the
   admission does not see them again (no group of degree 2).
-- **Kept.** `double.Sin(x) ** 2 + double.Cos(x) ** 2` still gives `1` (two variables, no linear term: nothing to complete, the identity
-  rule applies); a user method of the same shape is never a variable.
+- **Bounded shares** (review of #746). The shares total at most 1,000,000, or the magnitude of the constant of the source when it is
+  larger, and every coefficient written is an exact `double`: completing `x ** 2 + 2e9 x + y + 1` introduced `1e18`, beside which `y` and
+  `1` vanish (`0` instead of `6` at `x = 0, y = 5`). A difference of two squares is not bounded: its product holds no share.
+- **Kept.** `Sin(x) ** 2 + Cos(x) ** 2` still gives `1`, now before any square is completed and whatever the other terms:
+  `sin(x) ** 2 + cos(x) ** 2 - 2 cos(x)` gives `1 + (-2 * Math.Cos(x))` (the first version completed `cos(x)` and lost the identity)
+  (`FoldTrigonometricSquares`); a user method of the same shape is never a variable.
 - **Limitations.** A non-integral share (`x ** 2 + x`) refuses; a term mixing two variables
   (`x * cos(x)`) refuses; no square completion for a single variable (M4 factors it, or keeps the default).
+- **One call** (review of #746). The projection reads raw monomials (`x * x`, `(x * -1) * x`, at most 8 factors), a chain whose constants
+  the levels fold is projected at its boundary (`FinishPolynomialChain`), and the factors are in the canonical order of the products.
   Tests: `IdenticalSubFunctions_AreAVariable`, `DistinctOrUserSubFunctions_AreNotAVariable`, `SeparableSums_CompleteTheirSquares`, `SeparableSquareDifferences_AreProducts`,
-  `SeparableSums_RefuseInexactCompletions`; Security `PolynomialAtoms_AreRuntimeAndInert`, `QuarticSearch_StaysBounded`.
+  `SeparableSums_RefuseInexactCompletions`, `SeparableSums_KeepSmallTermsVisible`, `SeparableSums_NeedTwoSquaresOrNoRemainder`,
+  `TrigonometricIdentity_ComesBeforeTheSquares`, `FactoredForms_AreFixedPoints`; Security `PolynomialAtoms_AreRuntimeAndInert`, `QuarticSearch_StaysBounded`.
 
 ## 48. Consolidation (phase E) and validation
 

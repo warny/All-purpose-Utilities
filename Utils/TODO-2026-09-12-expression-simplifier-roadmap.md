@@ -5820,6 +5820,6 @@ redistributed, M3), the divisor on linear chains (a contract change). Switches `
 
 Consolidation (branch `feature/expression-simplifier-consolidation`, base `79c946b9`, `docs/expressions/SimplifierFlatten.md` §44–§48):
 M2b fixes L-14 (residual, inverse bases) and L-16c (composite power bases) and factors powers of small sums; M3 makes a negative leading
-coefficient absorb a negation and removes signs from constant denominators (L-11 partly, P2); Flatten C1 (divisor of linear chains) and
+coefficient absorb a negation and cancels two signs across a constant denominator (L-11 partly, P2); Flatten C1 (divisor of linear chains) and
 M4 (polynomial factoring D1–D9) are delivered opt-in, each with an arbitration for the owner (§46.2, §47); C2 (additive pair rules)
 stays open with a design (§46.3). Switches `MultiplicativeCompletenessDisabled` and `CanonicalSignConventionDisabled` restore `master`.

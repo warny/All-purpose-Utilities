@@ -1502,8 +1502,8 @@ Branch `feature/expression-simplifier-consolidation`, base `master` `79c946b9`; 
 | L-14 (residual) | **fixed** (A3, inverse bases) | M2b |
 | L-16c | **fixed** (A2, composite power bases) | M2b |
 | powers of composite bases | **fixed** for products, quotients and small sums (A2, A4); `(a * b) ** 3 + (a * b) ** 2` was already factored | M2b |
-| L-11 | **partly fixed**: `-(-2 * x)` → `2 * x`, no sign in the constant denominator of a plain monomial; `-(4 * x)` / `-4 * x` stay two forms (owner's decision, §45), `-(-3 / x)` keeps its negation | M3 |
-| P2 | **fixed** for constant denominators (§45) | M3 |
+| L-11 | **partly fixed**: `-(-2 * x)` → `2 * x`, two signs cancel across a constant denominator; `-(4 * x)` / `-4 * x` stay two forms (owner's decision, §45), `-(-3 / x)` keeps its negation | M3 |
+| P2 | **fixed** where two signs cancel (`-(x / -2)` → `x / 2`); a lone `x / -2` keeps its sign (§45) | M3 |
 | D-3 on linear chains | **delivered opt-in** (`LinearChainDivisorEnabled`): breaks Flatten ≡ level by level, arbitration §46.2 | Flatten C1 |
 | additive pair rules (C2) | open: design in §46.3 | next Flatten mission |
 | polynomial factoring (D1–D9) | **delivered opt-in** (`PolynomialFactoringEnabled`): numeric contract arbitration §47 | M4 |
