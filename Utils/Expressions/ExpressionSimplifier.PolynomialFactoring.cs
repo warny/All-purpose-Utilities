@@ -1,0 +1,582 @@
+using System;
+using System.Collections.Generic;
+using System.Linq.Expressions;
+using System.Numerics;
+using Utils.Expressions;
+
+namespace Utils.Mathematics.Expressions;
+
+/// <summary>
+/// Mission M4 — polynomial factoring (<c>docs/expressions/SimplifierFlatten.md</c> §47), opt-in
+/// (<see cref="PolynomialFactoringEnabled"/>, D7): an additive chain that is a polynomial with integral coefficients in one parameter
+/// is factored over the rationals by its content, its lowest power, the substitution <c>u = x ** g</c> (D6), its rational roots of
+/// degree 2 (exact discriminant, D4) and 3 (bounded divisors, D5), and its integer roots in <c>-100..100</c> for any degree (D9), with
+/// exact <see cref="BigInteger"/> evaluation and synthetic division, multiplicities included; a chain it cannot split keeps the
+/// historical result (D8: Horner, the global factoring).
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>Why opt-in (D7).</b> <c>x ** 2 - 5 * x + 6</c> and <c>(-2 + x) * (-3 + x)</c> are the same polynomial, but not the same IEEE-754
+/// computation: the rounding, the overflow thresholds and the results at infinities differ (<c>x = 1e200</c> gives <c>+∞</c> for both,
+/// <c>x = 1e154</c> gives a finite square against a finite product of different rounding; <c>x = ∞</c> gives <c>NaN</c> for the expanded
+/// form, <c>∞</c> for the product). That is beyond the reassociation latitude (S3) of the symbolic-equivalence contract, so the factoring
+/// waits for the owner's arbitration (§47.6) and is off by default.
+/// </para>
+/// <para>
+/// <b>Projection (D1).</b> The chain is read once, without preparing anything: its terms are <c>c</c>, <c>x</c>, <c>c * x</c>,
+/// <c>x ** k</c>, <c>c * (x ** k)</c> (either operand order), their ordinary negations and subtractions, with one parameter <c>x</c> of
+/// type <see cref="double"/>, integral exponents <c>1..256</c> and finite integral coefficients of magnitude at most 2^53, at most 32
+/// terms. The projection is a sparse map <c>exponent → coefficient</c> (no dense array: <c>x ** 200 - 1</c> holds two entries); like
+/// terms are summed exactly. Every term is inert (parameters and constants), so nothing is evaluated, moved or merged that the source
+/// would not compute.
+/// </para>
+/// <para>
+/// <b>Bounds.</b> Integer candidates in <c>-100..100</c> dividing the constant coefficient; rational candidates <c>p / q</c> for
+/// degree 3 only when both extreme coefficients are at most 10^6 (their divisors are enumerated by trial division); a synthetic division
+/// is kept only while the quotient holds at most 64 terms (a sparse high-degree polynomial is not densified); every evaluation and
+/// division charges the iterative structural visits of the resource budget. No Cardano, no search over subsets.
+/// </para>
+/// </remarks>
+public partial class ExpressionSimplifier
+{
+    /// <summary>The largest exponent of the projection.</summary>
+    private const int PolynomialMaxDegree = 256;
+
+    /// <summary>The largest number of terms of a projected chain.</summary>
+    private const int PolynomialMaxTerms = 32;
+
+    /// <summary>The largest number of terms of a quotient of synthetic division.</summary>
+    private const int PolynomialMaxQuotientTerms = 64;
+
+    /// <summary>The bound of the integer root search (D9).</summary>
+    private const int PolynomialRootBound = 100;
+
+    /// <summary>The largest extreme coefficient whose divisors are enumerated for the rational roots of degree 3 (D5).</summary>
+    private const long PolynomialDivisorBound = 1_000_000;
+
+    /// <summary>Backing field of <see cref="PolynomialFactoringEnabled"/>.</summary>
+    [ThreadStatic]
+    private static bool t_polynomialFactoringEnabled;
+
+    /// <summary>The chain root the admission recognized as a factorable polynomial, consumed by the next flatten rule on it.</summary>
+    [ThreadStatic]
+    private static Expression? t_admittedPolynomialRoot;
+
+    /// <summary>The factorization computed by the admission for <see cref="t_admittedPolynomialRoot"/>.</summary>
+    [ThreadStatic]
+    private static PolynomialFactorization? t_admittedPolynomialResult;
+
+    /// <summary>A factorization found by the admission: <c>content * x ** lowest * Π factorᵏ</c>.</summary>
+    /// <param name="Variable">The parameter.</param>
+    /// <param name="Content">The signed content.</param>
+    /// <param name="Lowest">The lowest exponent.</param>
+    /// <param name="Factors">The primitive factors with their multiplicities.</param>
+    private sealed record PolynomialFactorization(ParameterExpression Variable, BigInteger Content, int Lowest, List<PolynomialFactor> Factors);
+
+    /// <summary>
+    /// Gets or sets, for this thread, whether the additive chains that are polynomials in one parameter are factored (M4 on). Off by
+    /// default, pending the owner's arbitration of the numeric contract (D7, §47.6). Audits and tests only.
+    /// </summary>
+    internal static bool PolynomialFactoringEnabled
+    {
+        get => t_polynomialFactoringEnabled;
+        set => t_polynomialFactoringEnabled = value;
+    }
+
+    /// <summary>
+    /// The admission of a polynomial chain (M4): when <paramref name="root"/> projects on a polynomial in one parameter that splits,
+    /// records it with its factored form for <see cref="TryTakeAdmittedPolynomial"/>.
+    /// </summary>
+    /// <param name="root">The raw root of an additive chain.</param>
+    /// <returns><see langword="true"/> when the chain is admitted as a polynomial chain.</returns>
+    private bool TryAdmitPolynomialChain(BinaryExpression root)
+    {
+        t_admittedPolynomialRoot = null;
+        t_admittedPolynomialResult = null;
+        if (!t_polynomialFactoringEnabled || root.Type != typeof(double)) return false;
+        if (!TryProjectPolynomial(root, out ParameterExpression? variable, out SortedDictionary<int, BigInteger>? polynomial)) return false;
+        if (TryFactorPolynomial(variable!, polynomial) is not { } factored) return false;
+        if (t_admissionStatistics is { } statistics) statistics.PolynomialFactorings++;
+        t_admittedPolynomialRoot = root;
+        t_admittedPolynomialResult = factored;
+        return true;
+    }
+
+    /// <summary>
+    /// Builds the factored form the admission recorded for <paramref name="root"/>, if any: the linear factors in their canonical
+    /// sums, each factor of degree at least 2 (irreducible over the rationals, or kept because splitting it would grow the tree)
+    /// simplified as an ordinary sum (Horner, the global factoring), as the engine would leave it.
+    /// </summary>
+    /// <param name="root">The root the flatten rule runs on.</param>
+    /// <returns>The factored form, or <see langword="null"/>.</returns>
+    private Expression? TryTakeAdmittedPolynomial(Expression root)
+    {
+        Expression? admitted = t_admittedPolynomialRoot;
+        PolynomialFactorization? result = t_admittedPolynomialResult;
+        t_admittedPolynomialRoot = null;
+        t_admittedPolynomialResult = null;
+        if (!ReferenceEquals(admitted, root) || result is null) return null;
+        return BuildFactoredPolynomial(result.Variable, result.Content, result.Lowest, result.Factors);
+    }
+
+    // ------------------------------------------------------------------------------------------------ D1: projection
+
+    /// <summary>Projects an additive chain on a sparse polynomial in one parameter (see the remarks of the class).</summary>
+    /// <param name="root">The raw root.</param>
+    /// <param name="variable">Receives the parameter.</param>
+    /// <param name="polynomial">Receives the map <c>exponent → coefficient</c>, zero entries removed.</param>
+    /// <returns><see langword="true"/> when the chain is such a polynomial of degree at least 2.</returns>
+    private static bool TryProjectPolynomial(Expression root, out ParameterExpression? variable, out SortedDictionary<int, BigInteger> polynomial)
+    {
+        variable = null;
+        polynomial = [];
+        var pending = new Stack<(Expression Node, bool Negative)>();
+        pending.Push((root, false));
+        int terms = 0;
+        while (pending.Count > 0)
+        {
+            ExpressionResourceBudget.ConsumeIterativeStructuralVisits(1);
+            (Expression node, bool negative) = pending.Pop();
+            switch (node)
+            {
+                case BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.Subtract } sum when IsOrdinaryBinaryArithmetic(sum) && sum.Type == typeof(double):
+                    pending.Push((sum.Right, sum.NodeType == ExpressionType.Subtract ? !negative : negative));
+                    pending.Push((sum.Left, negative));
+                    continue;
+                case UnaryExpression { NodeType: ExpressionType.Negate } negation when IsOrdinaryUnaryNegate(negation):
+                    pending.Push((negation.Operand, !negative));
+                    continue;
+            }
+
+            if (++terms > PolynomialMaxTerms || !TryReadPolynomialTerm(node, ref variable, out int exponent, out BigInteger coefficient)) return false;
+            if (negative) coefficient = -coefficient;
+            polynomial[exponent] = polynomial.TryGetValue(exponent, out BigInteger existing) ? existing + coefficient : coefficient;
+        }
+
+        var zeros = new List<int>();
+        foreach (KeyValuePair<int, BigInteger> entry in polynomial) if (entry.Value.IsZero) zeros.Add(entry.Key);
+        foreach (int zero in zeros) polynomial.Remove(zero);
+        return variable is not null && polynomial.Count >= 2 && Degree(polynomial) >= 2;
+    }
+
+    /// <summary>Reads one term of the projection: <c>c</c>, <c>x</c>, <c>x ** k</c>, <c>c * x</c>, <c>c * (x ** k)</c>.</summary>
+    /// <param name="term">The term.</param>
+    /// <param name="variable">The parameter of the chain so far; set by the first term that holds one.</param>
+    /// <param name="exponent">Receives the exponent.</param>
+    /// <param name="coefficient">Receives the coefficient.</param>
+    /// <returns><see langword="true"/> when the term is a monomial of the projection.</returns>
+    private static bool TryReadPolynomialTerm(Expression term, ref ParameterExpression? variable, out int exponent, out BigInteger coefficient)
+    {
+        exponent = 0;
+        coefficient = BigInteger.One;
+        if (term is ConstantExpression constant) return TryReadPolynomialCoefficient(constant, out coefficient);
+        if (term is BinaryExpression { NodeType: ExpressionType.Multiply } product && IsOrdinaryBinaryArithmetic(product) && product.Type == typeof(double))
+        {
+            if (product.Left is ConstantExpression left) return TryReadPolynomialCoefficient(left, out coefficient) && TryReadPolynomialPower(product.Right, ref variable, out exponent);
+            if (product.Right is ConstantExpression right) return TryReadPolynomialCoefficient(right, out coefficient) && TryReadPolynomialPower(product.Left, ref variable, out exponent);
+            return false;
+        }
+
+        return TryReadPolynomialPower(term, ref variable, out exponent);
+    }
+
+    /// <summary>Reads <c>x</c> or <c>x ** k</c> (an ordinary power of the parameter by an integral constant <c>1..256</c>).</summary>
+    /// <param name="factor">The factor.</param>
+    /// <param name="variable">The parameter of the chain so far.</param>
+    /// <param name="exponent">Receives the exponent.</param>
+    /// <returns><see langword="true"/> for such a factor of the chain's parameter.</returns>
+    private static bool TryReadPolynomialPower(Expression factor, ref ParameterExpression? variable, out int exponent)
+    {
+        exponent = 0;
+        Expression @base = factor;
+        int power = 1;
+        if (factor is BinaryExpression { NodeType: ExpressionType.Power, Right: ConstantExpression { Value: double value } } raised && IsOrdinaryBinaryArithmetic(raised))
+        {
+            if (!(value >= 1 && value <= PolynomialMaxDegree) || Math.Floor(value) != value) return false;
+            @base = raised.Left;
+            power = (int)value;
+        }
+
+        if (@base is not ParameterExpression parameter || parameter.Type != typeof(double) || parameter.IsByRef) return false;
+        if (variable is null) variable = parameter;
+        else if (!ReferenceEquals(variable, parameter)) return false;
+        exponent = power;
+        return true;
+    }
+
+    /// <summary>Reads a coefficient of the projection: a finite integral <see cref="double"/> of magnitude at most 2^53.</summary>
+    /// <param name="constant">The constant.</param>
+    /// <param name="coefficient">Receives the exact value.</param>
+    /// <returns><see langword="true"/> within the domain.</returns>
+    private static bool TryReadPolynomialCoefficient(ConstantExpression constant, out BigInteger coefficient)
+    {
+        coefficient = BigInteger.Zero;
+        if (constant.Type != typeof(double) || constant.Value is not double value) return false;
+        if (!double.IsFinite(value) || Math.Abs(value) > MultiplicativeMaxExponent || Math.Floor(value) != value) return false;
+        coefficient = new BigInteger(value);
+        return true;
+    }
+
+    /// <summary>The degree of a non-empty sparse polynomial.</summary>
+    /// <param name="polynomial">The polynomial.</param>
+    /// <returns>Its largest exponent.</returns>
+    private static int Degree(SortedDictionary<int, BigInteger> polynomial)
+    {
+        int degree = 0;
+        foreach (int key in polynomial.Keys) degree = key;
+        return degree;
+    }
+
+    // ------------------------------------------------------------------------------------------------ D2–D9: factoring
+
+    /// <summary>One factor of the result: a primitive polynomial with a positive leading coefficient, and its multiplicity.</summary>
+    /// <param name="Polynomial">The factor.</param>
+    /// <param name="Multiplicity">Its multiplicity.</param>
+    internal readonly record struct PolynomialFactor(SortedDictionary<int, BigInteger> Polynomial, int Multiplicity);
+
+    /// <summary>
+    /// Factors a projected polynomial and builds the product, or returns <see langword="null"/> when no root, substitution or identity
+    /// splits it (the content and the lowest power alone are the global factoring's, D2, and keep the historical result).
+    /// </summary>
+    /// <param name="variable">The parameter.</param>
+    /// <param name="polynomial">The polynomial.</param>
+    /// <returns>The factorization, or <see langword="null"/>.</returns>
+    private static PolynomialFactorization? TryFactorPolynomial(ParameterExpression variable, SortedDictionary<int, BigInteger> polynomial)
+    {
+        // D2: the content (sign of the leading coefficient included) and the lowest power.
+        BigInteger content = BigInteger.Zero;
+        foreach (BigInteger value in polynomial.Values) content = BigInteger.GreatestCommonDivisor(content, value);
+        if (polynomial[Degree(polynomial)].Sign < 0) content = -content;
+        int lowest = int.MaxValue;
+        foreach (int key in polynomial.Keys) lowest = Math.Min(lowest, key);
+        var primitive = new SortedDictionary<int, BigInteger>();
+        foreach (KeyValuePair<int, BigInteger> entry in polynomial) primitive[entry.Key - lowest] = entry.Value / content;
+
+        var factors = new List<PolynomialFactor>();
+        bool split = false;
+        var work = new Stack<(SortedDictionary<int, BigInteger> Polynomial, int Multiplicity)>();
+        work.Push((primitive, 1));
+        while (work.Count > 0)
+        {
+            (SortedDictionary<int, BigInteger> current, int multiplicity) = work.Pop();
+            if (Degree(current) <= 1)
+            {
+                if (Degree(current) == 1) factors.Add(new PolynomialFactor(current, multiplicity));
+                continue;
+            }
+
+            // A split that grows the tree by more than three terms is not taken (x ** 50 - 1 keeps its two terms rather than the 50 of
+            // its quotient by x - 1); u ** 3 - v ** 3 grows by exactly three.
+            List<PolynomialFactor>? pieces = TrySplit(current);
+            if (pieces is not null)
+            {
+                int grown = 0;
+                foreach (PolynomialFactor piece in pieces) grown += piece.Polynomial.Count;
+                if (grown > current.Count + 3) pieces = null;
+            }
+
+            if (pieces is null)
+            {
+                factors.Add(new PolynomialFactor(current, multiplicity));
+                continue;
+            }
+
+            split = true;
+            foreach (PolynomialFactor piece in pieces) work.Push((piece.Polynomial, piece.Multiplicity * multiplicity));
+        }
+
+        if (!split) return null;
+        return new PolynomialFactorization(variable, content, lowest, factors);
+    }
+
+    /// <summary>
+    /// Splits a primitive polynomial of degree at least 2 with <c>P(0) ≠ 0</c>: by the substitution <c>u = x ** g</c> (D6), by its rational
+    /// roots (D4 discriminant at degree 2, D5 bounded divisors at degree 3, D9 integer roots in <c>-100..100</c>), or not at all.
+    /// </summary>
+    /// <param name="polynomial">The polynomial.</param>
+    /// <returns>The pieces (each with its multiplicity), or <see langword="null"/>.</returns>
+    private static List<PolynomialFactor>? TrySplit(SortedDictionary<int, BigInteger> polynomial)
+    {
+        // D6: u = x ** g, g the divisor of every exponent; the factors in u are rebuilt in x and split again.
+        int step = 0;
+        foreach (int key in polynomial.Keys) step = (int)BigInteger.GreatestCommonDivisor(step, key);
+        // Every divisor of g that leaves a reduced degree of at least 2, largest first (x ** 4 - 1: u = x ** 2, as u = x ** 4 gives u - 1).
+        for (int divisor = step; divisor > 1; divisor--)
+        {
+            if (step % divisor != 0 || Degree(polynomial) / divisor < 2) continue;
+            var reduced = new SortedDictionary<int, BigInteger>();
+            foreach (KeyValuePair<int, BigInteger> entry in polynomial) reduced[entry.Key / divisor] = entry.Value;
+            // A reduced polynomial that does not split (u - 1 for x ** 4 - 1) leaves the roots of x itself to the search below.
+            List<PolynomialFactor>? inner = TrySplit(reduced);
+            if (inner is not null)
+            {
+                var expanded = new List<PolynomialFactor>(inner.Count);
+                foreach (PolynomialFactor piece in inner)
+                {
+                    var back = new SortedDictionary<int, BigInteger>();
+                    foreach (KeyValuePair<int, BigInteger> entry in piece.Polynomial) back[entry.Key * divisor] = entry.Value;
+                    expanded.Add(new PolynomialFactor(back, piece.Multiplicity));
+                }
+
+                return expanded;
+            }
+        }
+
+        int degree = Degree(polynomial);
+        if (degree == 2) return TrySplitQuadratic(polynomial);
+        foreach ((BigInteger p, BigInteger q) in RootCandidates(polynomial, degree))
+        {
+            if (!IsRoot(polynomial, p, q)) continue;
+            var root = new SortedDictionary<int, BigInteger> { [0] = -p, [1] = q };
+            SortedDictionary<int, BigInteger> remainder = polynomial;
+            int multiplicity = 0;
+            while (Degree(remainder) >= 1 && IsRoot(remainder, p, q) && TryDivideByRoot(remainder, p, q) is { } quotient)
+            {
+                remainder = quotient;
+                multiplicity++;
+            }
+
+            if (multiplicity == 0) continue;
+            var pieces = new List<PolynomialFactor> { new(root, multiplicity) };
+            if (Degree(remainder) >= 1) pieces.Add(new PolynomialFactor(remainder, 1));
+            return pieces;
+        }
+
+        return null;
+    }
+
+    /// <summary>D4: <c>a x² + b x + c</c> splits over the rationals when its discriminant is an exact square.</summary>
+    /// <param name="polynomial">The primitive quadratic.</param>
+    /// <returns>The two linear pieces (one with multiplicity 2 for a double root), or <see langword="null"/>.</returns>
+    private static List<PolynomialFactor>? TrySplitQuadratic(SortedDictionary<int, BigInteger> polynomial)
+    {
+        BigInteger a = polynomial[2];
+        BigInteger b = polynomial.TryGetValue(1, out BigInteger linear) ? linear : BigInteger.Zero;
+        BigInteger c = polynomial.TryGetValue(0, out BigInteger constant) ? constant : BigInteger.Zero;
+        BigInteger discriminant = b * b - 4 * a * c;
+        if (discriminant.Sign < 0 || !TryExactSquareRoot(discriminant, out BigInteger root)) return null;
+
+        // Roots (-b ± root) / (2a), each reduced to a primitive linear factor q x - p.
+        SortedDictionary<int, BigInteger> Linear(BigInteger numerator)
+        {
+            BigInteger denominator = 2 * a;
+            BigInteger divisor = BigInteger.GreatestCommonDivisor(numerator, denominator);
+            BigInteger p = numerator / divisor, q = denominator / divisor;
+            if (q.Sign < 0)
+            {
+                p = -p;
+                q = -q;
+            }
+
+            return new SortedDictionary<int, BigInteger> { [0] = -p, [1] = q };
+        }
+
+        if (root.IsZero) return [new PolynomialFactor(Linear(-b), 2)];
+        SortedDictionary<int, BigInteger> first = Linear(-b + root), second = Linear(-b - root);
+
+        // The product of the two primitive factors is a x² + b x + c up to a unit, as a is the product of their leading coefficients
+        // (Gauss's lemma on a primitive polynomial).
+        return [new PolynomialFactor(first, 1), new PolynomialFactor(second, 1)];
+    }
+
+    /// <summary>The exact square root of a non-negative integer, when it is a square.</summary>
+    /// <param name="value">The integer.</param>
+    /// <param name="root">Receives its root.</param>
+    /// <returns><see langword="true"/> for a square.</returns>
+    private static bool TryExactSquareRoot(BigInteger value, out BigInteger root)
+    {
+        ExpressionResourceBudget.ConsumeIterativeStructuralVisits(1);
+        if (value.IsZero)
+        {
+            root = BigInteger.Zero;
+            return true;
+        }
+
+        // Newton's iteration on the integers, from an upper bound.
+        BigInteger x = BigInteger.One << (int)((value.GetBitLength() + 1) / 2);
+        while (true)
+        {
+            BigInteger y = (x + value / x) >> 1;
+            if (y >= x) break;
+            x = y;
+        }
+
+        root = x;
+        return x * x == value;
+    }
+
+    /// <summary>
+    /// The candidate roots <c>p / q</c> of a primitive polynomial: the integers of <c>-100..100</c> dividing the constant coefficient
+    /// (D9), then, at degree 3, the fractions of the bounded divisors of the extreme coefficients (D5).
+    /// </summary>
+    /// <param name="polynomial">The polynomial, <c>P(0) ≠ 0</c>.</param>
+    /// <param name="degree">Its degree.</param>
+    /// <returns>The candidates, smallest magnitude first.</returns>
+    private static IEnumerable<(BigInteger P, BigInteger Q)> RootCandidates(SortedDictionary<int, BigInteger> polynomial, int degree)
+    {
+        BigInteger constant = BigInteger.Abs(polynomial[0]);
+        for (int magnitude = 1; magnitude <= PolynomialRootBound; magnitude++)
+        {
+            if (!(constant % magnitude).IsZero) continue;
+            yield return (magnitude, BigInteger.One);
+            yield return (-magnitude, BigInteger.One);
+        }
+
+        if (degree != 3) yield break;
+        BigInteger leading = polynomial[degree];
+        if (constant > PolynomialDivisorBound || leading > PolynomialDivisorBound || leading.IsOne) yield break;
+        List<long> numerators = Divisors((long)constant), denominators = Divisors((long)leading);
+        foreach (long q in denominators)
+        {
+            if (q == 1) continue;
+            foreach (long p in numerators)
+            {
+                if (!BigInteger.GreatestCommonDivisor(p, q).IsOne) continue;
+                yield return (p, q);
+                yield return (-p, q);
+            }
+        }
+    }
+
+    /// <summary>The positive divisors of a positive integer at most 10^6, by trial division.</summary>
+    /// <param name="value">The integer.</param>
+    /// <returns>The divisors, ascending.</returns>
+    private static List<long> Divisors(long value)
+    {
+        var small = new List<long>();
+        var large = new List<long>();
+        for (long d = 1; d * d <= value; d++)
+        {
+            ExpressionResourceBudget.ConsumeIterativeStructuralVisits(1);
+            if (value % d != 0) continue;
+            small.Add(d);
+            if (d * d != value) large.Add(value / d);
+        }
+
+        large.Reverse();
+        small.AddRange(large);
+        return small;
+    }
+
+    /// <summary>Whether <c>p / q</c> is a root: <c>Σ aᵢ pⁱ q^(n-i) = 0</c>, exactly.</summary>
+    /// <param name="polynomial">The polynomial.</param>
+    /// <param name="p">The numerator.</param>
+    /// <param name="q">The positive denominator.</param>
+    /// <returns><see langword="true"/> for a root.</returns>
+    private static bool IsRoot(SortedDictionary<int, BigInteger> polynomial, BigInteger p, BigInteger q)
+    {
+        int degree = Degree(polynomial);
+        BigInteger sum = BigInteger.Zero;
+        foreach (KeyValuePair<int, BigInteger> entry in polynomial)
+        {
+            ExpressionResourceBudget.ConsumeIterativeStructuralVisits(1);
+            sum += entry.Value * BigInteger.Pow(p, entry.Key) * BigInteger.Pow(q, degree - entry.Key);
+        }
+
+        return sum.IsZero;
+    }
+
+    /// <summary>
+    /// Synthetic division by <c>q x - p</c> of a polynomial that has the root <c>p / q</c>: the exact integral quotient, or
+    /// <see langword="null"/> when it would hold more than 64 terms (a sparse high-degree polynomial is not densified).
+    /// </summary>
+    /// <param name="polynomial">The dividend.</param>
+    /// <param name="p">The numerator of the root.</param>
+    /// <param name="q">Its positive denominator.</param>
+    /// <returns>The quotient, or <see langword="null"/>.</returns>
+    private static SortedDictionary<int, BigInteger>? TryDivideByRoot(SortedDictionary<int, BigInteger> polynomial, BigInteger p, BigInteger q)
+    {
+        int degree = Degree(polynomial);
+        var quotient = new SortedDictionary<int, BigInteger>();
+        BigInteger carry = BigInteger.Zero;
+        for (int exponent = degree; exponent >= 1; exponent--)
+        {
+            ExpressionResourceBudget.ConsumeIterativeStructuralVisits(1);
+            BigInteger coefficient = (polynomial.TryGetValue(exponent, out BigInteger value) ? value : BigInteger.Zero) + carry;
+            BigInteger next = BigInteger.DivRem(coefficient, q, out BigInteger remainder);
+            if (!remainder.IsZero) return null;
+            if (!next.IsZero)
+            {
+                quotient[exponent - 1] = next;
+                if (quotient.Count > PolynomialMaxQuotientTerms) return null;
+            }
+
+            carry = next * p;
+        }
+
+        BigInteger last = (polynomial.TryGetValue(0, out BigInteger constant) ? constant : BigInteger.Zero) + carry;
+        return last.IsZero && quotient.Count > 0 ? quotient : null;
+    }
+
+    // ------------------------------------------------------------------------------------------------ reconstruction
+
+    /// <summary>
+    /// Builds <c>content * x ** lowest * Π factorᵏ</c> in the canonical forms of the engine: each factor as its canonical sum (constant
+    /// first, then ascending powers, <c>-2 + x</c>, <c>-1 + (2 * x)</c>), a multiplicity as a power, the coefficient leading.
+    /// </summary>
+    /// <param name="variable">The parameter.</param>
+    /// <param name="content">The signed content.</param>
+    /// <param name="lowest">The lowest exponent.</param>
+    /// <param name="factors">The primitive factors with their multiplicities.</param>
+    /// <returns>The product.</returns>
+    private Expression BuildFactoredPolynomial(ParameterExpression variable, BigInteger content, int lowest, List<PolynomialFactor> factors)
+    {
+        // A deterministic order, the one the products canonicalize to: simple factors first, by degree, then by constant coefficient.
+        factors.Sort((left, right) =>
+        {
+            int byMultiplicity = (left.Multiplicity > 1).CompareTo(right.Multiplicity > 1);
+            if (byMultiplicity != 0) return byMultiplicity;
+            int byDegree = Degree(left.Polynomial).CompareTo(Degree(right.Polynomial));
+            if (byDegree != 0) return byDegree;
+            BigInteger l = left.Polynomial.TryGetValue(0, out BigInteger a) ? a : BigInteger.Zero, r = right.Polynomial.TryGetValue(0, out BigInteger b) ? b : BigInteger.Zero;
+            return l.CompareTo(r);
+        });
+
+        var parts = new List<Expression>(factors.Count + 1);
+        if (lowest > 0) parts.Add(Power(variable, lowest));
+        foreach (PolynomialFactor factor in factors)
+        {
+            Expression sum = BuildPolynomialSum(variable, factor.Polynomial);
+            if (Degree(factor.Polynomial) >= 2) sum = TransformCore(sum);
+            parts.Add(factor.Multiplicity == 1 ? sum : Expression.Power(sum, Expression.Constant((double)factor.Multiplicity)));
+        }
+
+        // Right-associated, the canonical association of the products (a * (b * c)); the sign of a unit content is a negation (M3).
+        Expression result = parts[^1];
+        for (int index = parts.Count - 2; index >= 0; index--) result = Expression.Multiply(parts[index], result);
+        if (content.IsOne) return result;
+        if (content == BigInteger.MinusOne) return Expression.Negate(result);
+        return Expression.Multiply(Expression.Constant((double)content), result);
+    }
+
+    /// <summary>The canonical sum of a factor: constant first, then ascending powers, each <c>c * x ** k</c> or <c>x ** k</c>.</summary>
+    /// <param name="variable">The parameter.</param>
+    /// <param name="polynomial">The factor.</param>
+    /// <returns>The sum.</returns>
+    private static Expression BuildPolynomialSum(ParameterExpression variable, SortedDictionary<int, BigInteger> polynomial)
+    {
+        var terms = new List<Expression>(polynomial.Count);
+        foreach (KeyValuePair<int, BigInteger> entry in polynomial)
+        {
+            if (entry.Key == 0)
+            {
+                terms.Add(Expression.Constant((double)entry.Value));
+                continue;
+            }
+
+            Expression power = Power(variable, entry.Key);
+            terms.Add(entry.Value.IsOne ? power : Expression.Multiply(Expression.Constant((double)entry.Value), power));
+        }
+
+        Expression sum = terms[^1];
+        for (int index = terms.Count - 2; index >= 0; index--) sum = Expression.Add(terms[index], sum);
+        return sum;
+    }
+
+    /// <summary><c>x</c> or <c>x ** k</c>.</summary>
+    /// <param name="variable">The parameter.</param>
+    /// <param name="exponent">The exponent, at least 1.</param>
+    /// <returns>The power.</returns>
+    private static Expression Power(ParameterExpression variable, int exponent)
+        => exponent == 1 ? variable : Expression.Power(variable, Expression.Constant((double)exponent));
+}

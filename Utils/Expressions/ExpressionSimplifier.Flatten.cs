@@ -76,6 +76,9 @@ public partial class ExpressionSimplifier
         // Mission C3b: the admission, which ran just before the extraction in the same operation, recognized a spine chain (its
         // terms are linear terms, so the test below would take it for a linear chain). The root lives in the operation's
         // session, which a nested operation detaches and whose exit releases it (ExpressionResourceBudget.Session).
+        // Mission M4: the factored form of a polynomial chain the admission recognized just before.
+        if (t_admittedPolynomialRoot is not null && TryTakeAdmittedPolynomial(source) is { } polynomial) return polynomial;
+
         if (ExpressionResourceBudget.ActiveSession is { } session)
         {
             if (session.AdmittedSpineRoot is { } spineRoot)
@@ -370,6 +373,9 @@ public partial class ExpressionSimplifier
 
             return ExpressionRuleRejection.ChainNotAdmitted;
         }
+
+        // Mission M4 (opt-in, §47): a polynomial in one parameter that splits is admitted first; nothing is read when it is off.
+        if (t_polynomialFactoringEnabled && session is not null && TryAdmitPolynomialChain(binary)) return ExpressionRuleRejection.None;
 
         bool admissible = IsLinearChain(binary, statistics, out ChainRefusal refusal, out int anchorDepth);
 

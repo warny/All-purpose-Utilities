@@ -388,6 +388,9 @@ internal sealed class FlattenAdmissionStatistics
 
     /// <summary>Flatten C1: the linear chains whose common coefficient divisor was factored out.</summary>
     public long LinearChainDivisors;
+
+    /// <summary>Mission M4: the polynomial chains admitted because they split.</summary>
+    public long PolynomialFactorings;
     /// <summary>The number of refusals per cause, indexed by <see cref="FlattenRefusalCause"/>.</summary>
     public long[] Causes = new long[(int)FlattenRefusalCause.KnownRefusal + 1];
 
