@@ -171,6 +171,173 @@ public class ExpressionSimplifierPolynomialFactoringTests
         }
     }
     /// <summary>
+    /// Asserts the values agree within a few ulps: a sub-function is not integral, so the expanded and factored computations round
+    /// differently (D7, the reason M4 is opt-in).
+    /// </summary>
+    /// <param name="source">The source.</param>
+    /// <param name="result">The result.</param>
+    private static void AssertCloseValues(Expression source, Expression result)
+    {
+        var left = Expression.Lambda<Func<double, double>>(source, X).Compile();
+        var right = Expression.Lambda<Func<double, double>>(result, X).Compile();
+        foreach (double x in new[] { -7.0, -3.0, -1.0, 0.0, 0.5, 1.0, 2.0, 3.0, 4.0, 11.0 })
+        {
+            double expected = left(x), actual = right(x);
+            Assert.IsTrue(Math.Abs(expected - actual) <= 1e-12 * Math.Max(1.0, Math.Abs(expected)), $"{Text(source)} -> {Text(result)} at {x}: {expected} / {actual}");
+        }
+    }
+
+    /// <summary>A user method with the shape of <see cref="Math.Cos"/>: never a polynomial variable (not a runtime method).</summary>
+    /// <param name="value">The argument.</param>
+    /// <returns>Its cosine.</returns>
+    public static double UserCos(double value) => Math.Cos(value);
+
+    /// <summary>The polynomial <c>Σ cᵢ uⁱ</c> in a sub-expression <paramref name="u"/> (a new node per occurrence, as a source writes it).</summary>
+    /// <param name="u">Builds one occurrence of the variable.</param>
+    /// <param name="coefficients">The coefficients, constant first.</param>
+    /// <returns>The sum, highest power first.</returns>
+    private static Expression PolyOf(Func<Expression> u, params double[] coefficients)
+    {
+        Expression? sum = null;
+        for (int k = coefficients.Length - 1; k >= 0; k--)
+        {
+            if (coefficients[k] == 0) continue;
+            Expression power = k == 0 ? Expression.Constant(1.0) : k == 1 ? u() : Expression.Power(u(), Expression.Constant((double)k));
+            Expression term = k == 0 ? Expression.Constant(coefficients[k]) : coefficients[k] == 1 ? power : Expression.Multiply(Expression.Constant(coefficients[k]), power);
+            sum = sum is null ? term : Expression.Add(sum, term);
+        }
+
+        return sum!;
+    }
+
+    private static Expression Cos() => Expression.Call(typeof(Math).GetMethod(nameof(Math.Cos))!, X);
+
+    private static Expression Sin() => Expression.Call(typeof(Math).GetMethod(nameof(Math.Sin))!, X);
+
+    /// <summary>
+    /// M4-A: identical sub-functions are a polynomial variable (<c>cos(x) ** 2 - 2 * cos(x) + 1 = (cos(x) - 1) ** 2</c>), with the same
+    /// factorizations as a parameter; the default engine, and M4 with the atoms disabled, keep the historical result.
+    /// </summary>
+    [TestMethod]
+    public void IdenticalSubFunctions_AreAVariable()
+    {
+        string cos = Text(Cos());
+        Expression square = PolyOf(Cos, 1, -2, 1);
+        Expression result = On(square);
+        Assert.AreEqual($"(-1 + {cos}) ** 2", Text(result));
+        AssertCloseValues(square, result);
+        Assert.AreEqual("1 + ((-2 + " + cos + ") * " + cos + ")", Text(S(square)));
+
+        Expression quadratic = PolyOf(Cos, 6, -5, 1);
+        Assert.AreEqual($"(-3 + {cos}) * (-2 + {cos})", Text(On(quadratic)));
+        AssertCloseValues(quadratic, On(quadratic));
+        Expression quartic = PolyOf(Sin, 4, 0, 0, 0, 1);
+        string sin = Text(Sin());
+        Assert.AreEqual($"(2 + ((-2 + {sin}) * {sin})) * (2 + ((2 + {sin}) * {sin}))", Text(On(quartic)));
+        AssertCloseValues(quartic, On(quartic));
+
+        // The atoms disabled: the parameter-only projection of M4 (here, the default result).
+        ExpressionSimplifier.PolynomialAtomsDisabled = true;
+        try
+        {
+            Assert.AreEqual(Text(S(square)), Text(On(square)));
+        }
+        finally
+        {
+            ExpressionSimplifier.PolynomialAtomsDisabled = false;
+        }
+    }
+
+    /// <summary>
+    /// M4-A refusals: two distinct sub-functions (<c>Sin(x) ** 2 + Cos(x) ** 2</c> keeps its rule and gives <c>1</c>), a sub-function and its
+    /// parameter, and a user method are never one variable.
+    /// </summary>
+    [TestMethod]
+    public void DistinctOrUserSubFunctions_AreNotAVariable()
+    {
+        // The identity rule is written for double.Sin / double.Cos; the Math pair keeps its default form under M4 too.
+        Expression DoubleCall(string name) => Expression.Call(typeof(double).GetMethod(name, [typeof(double)])!, X);
+        Expression pythagoras = Expression.Add(Expression.Power(DoubleCall(nameof(double.Sin)), Expression.Constant(2.0)), Expression.Power(DoubleCall(nameof(double.Cos)), Expression.Constant(2.0)));
+        Assert.AreEqual("1", Text(On(pythagoras)));
+        Expression mathPythagoras = Expression.Add(Expression.Power(Sin(), Expression.Constant(2.0)), Expression.Power(Cos(), Expression.Constant(2.0)));
+        Assert.AreEqual(Text(S(mathPythagoras)), Text(On(mathPythagoras)));
+
+        Expression mixed = Expression.Add(Expression.Add(Expression.Power(Cos(), Expression.Constant(2.0)), Expression.Multiply(Expression.Constant(-2.0), X)), Expression.Constant(1.0));
+        Assert.AreEqual(Text(S(mixed)), Text(On(mixed)));
+
+        Expression User() => Expression.Call(typeof(ExpressionSimplifierPolynomialFactoringTests).GetMethod(nameof(UserCos))!, X);
+        Expression user = PolyOf(User, 1, -2, 1);
+        Assert.AreEqual(Text(S(user)), Text(On(user)));
+    }
+    /// <summary>
+    /// M4-S: a separable sum of polynomials in distinct variables (no term mixes two of them) completes its squares when the shares
+    /// <c>b² / (4a)</c> of its groups absorb its constants exactly: <c>x ** 2 + cos(x) ** 2 + 2 * x - 2 * cos(x) + 2</c> gives
+    /// <c>(x + 1) ** 2 + (cos(x) - 1) ** 2</c>.
+    /// </summary>
+    [TestMethod]
+    public void SeparableSums_CompleteTheirSquares()
+    {
+        string cos = Text(Cos());
+        Expression Square(Expression u) => Expression.Power(u, Expression.Constant(2.0));
+        Expression source = Expression.Add(Expression.Subtract(Expression.Add(Expression.Add(Square(X), Square(Cos())), Expression.Multiply(Expression.Constant(2.0), X)), Expression.Multiply(Expression.Constant(2.0), Cos())), Expression.Constant(2.0));
+        Expression result = On(source);
+        // The engine orders the sum canonically: the call square first.
+        Assert.AreEqual($"((-1 + {cos}) ** 2) + ((1 + x) ** 2)", Text(result));
+        AssertCloseValues(source, result);
+        string historical = Text(S(source));
+        Assert.AreNotEqual(Text(result), historical);
+
+        // Two parameters, a leading coefficient and a negative group: 2 x² + 4 x - y² + 6 y - 7 = 2 (x + 1)² - (y - 3)².
+        Expression two = Expression.Add(Expression.Add(Expression.Add(Expression.Add(Expression.Multiply(Expression.Constant(2.0), Square(X)), Expression.Multiply(Expression.Constant(4.0), X)), Expression.Negate(Square(Y))), Expression.Multiply(Expression.Constant(6.0), Y)), Expression.Constant(-7.0));
+        Expression twoResult = new ExpressionSimplifier().Simplify(two);
+        ExpressionSimplifier.PolynomialFactoringEnabled = true;
+        try
+        {
+            twoResult = new ExpressionSimplifier().Simplify(two);
+            Assert.AreEqual(Text(twoResult), Text(new ExpressionSimplifier().Simplify(twoResult)), "not a fixed point");
+        }
+        finally
+        {
+            ExpressionSimplifier.PolynomialFactoringEnabled = false;
+        }
+
+        var left = Expression.Lambda<Func<double, double, double>>(two, X, Y).Compile();
+        var right = Expression.Lambda<Func<double, double, double>>(twoResult, X, Y).Compile();
+        StringAssert.Contains(Text(twoResult), "(1 + x) ** 2");
+        StringAssert.Contains(Text(twoResult), "(-3 + y) ** 2");
+        foreach ((double x, double y) in new[] { (0.0, 0.0), (1.0, 2.0), (-3.0, 5.0), (7.0, -1.0) }) Assert.AreEqual(left(x, y), right(x, y));
+    }
+
+    /// <summary>
+    /// M4-S refusals: constants the shares do not absorb exactly, a share that is not an integer, a group of degree 3, and the separation
+    /// disabled keep the default result.
+    /// </summary>
+    [TestMethod]
+    public void SeparableSums_RefuseInexactCompletions()
+    {
+        Expression Square(Expression u) => Expression.Power(u, Expression.Constant(2.0));
+        Expression Sum(Expression a, Expression b, double linearA, double linearB, double constant)
+            => Expression.Add(Expression.Add(Expression.Add(Expression.Add(Square(a), Expression.Multiply(Expression.Constant(linearA), a)), Square(b)), Expression.Multiply(Expression.Constant(linearB), b)), Expression.Constant(constant));
+        Expression[] sources =
+        [
+            Sum(X, Cos(), 2, -2, 3),
+            Sum(X, Y, 1, 2, 1),
+            Expression.Add(Sum(X, Y, 2, 2, 2), Expression.Power(Cos(), Expression.Constant(3.0))),
+        ];
+        foreach (Expression source in sources) Assert.AreEqual(Text(S(source)), Text(On(source)), Text(source));
+
+        Expression exact = Sum(X, Cos(), 2, -2, 2);
+        ExpressionSimplifier.PolynomialSeparationDisabled = true;
+        try
+        {
+            Assert.AreEqual(Text(S(exact)), Text(On(exact)));
+        }
+        finally
+        {
+            ExpressionSimplifier.PolynomialSeparationDisabled = false;
+        }
+    }
+    /// <summary>
     /// D8 and the bounds: no rational root (<c>x ** 2 + 1</c>, <c>x ** 3 - 2</c>; <c>x ** 4 + 4</c> splits since M4-Q), a growth beyond three terms (<c>x ** 7 - 1</c> by <c>x - 1</c>), a second parameter, a fractional or
     /// special coefficient keep the default result.
     /// </summary>

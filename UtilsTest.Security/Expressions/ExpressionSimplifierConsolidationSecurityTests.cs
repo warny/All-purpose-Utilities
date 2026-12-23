@@ -209,6 +209,51 @@ public class ExpressionSimplifierConsolidationSecurityTests
             ExpressionSimplifier.PolynomialFactoringEnabled = false;
         }
     }
+    /// <summary>A user method with the signature of <see cref="Math.Cos"/>.</summary>
+    /// <param name="value">The argument.</param>
+    /// <returns>Its cosine.</returns>
+    public static double UserCos(double value)
+    {
+        t_userCalls++;
+        return Math.Cos(value);
+    }
+
+    /// <summary>
+    /// M4-A/M4-S: a sub-function variable is only an inert runtime call. A user method of the same shape is never called nor projected,
+    /// a call over an extension node is not read, and a separable sum over such calls keeps them.
+    /// </summary>
+    [TestMethod]
+    public void PolynomialAtoms_AreRuntimeAndInert()
+    {
+        var opaque = new OpaqueNode();
+        MethodInfo cos = typeof(Math).GetMethod(nameof(Math.Cos))!;
+        MethodInfo user = typeof(ExpressionSimplifierConsolidationSecurityTests).GetMethod(nameof(UserCos))!;
+        Expression Square(Func<Expression> u) => Expression.Add(Expression.Add(Expression.Power(u(), Expression.Constant(2.0)), Expression.Multiply(Expression.Constant(-2.0), u())), Expression.Constant(1.0));
+        Expression Separable(Func<Expression> u) => Expression.Add(Expression.Add(Expression.Add(Expression.Power(X, Expression.Constant(2.0)), Expression.Multiply(Expression.Constant(2.0), X)), Square(u)), Expression.Constant(1.0));
+
+        foreach (Func<Expression> atom in new Func<Expression>[] { () => Expression.Call(user, X), () => Expression.Call(cos, opaque) })
+        {
+            foreach (Expression source in new[] { Square(atom), Separable(atom) })
+            {
+                string historical = ExpressionTraceFormatter.Format(new ExpressionSimplifier().Simplify(source));
+                t_userCalls = 0;
+                ExpressionSimplifier.PolynomialFactoringEnabled = true;
+                Expression result;
+                try
+                {
+                    result = new ExpressionSimplifier().Simplify(source);
+                }
+                finally
+                {
+                    ExpressionSimplifier.PolynomialFactoringEnabled = false;
+                }
+
+                Assert.AreEqual(0, t_userCalls, ExpressionTraceFormatter.Format(source));
+                Assert.AreEqual(historical, ExpressionTraceFormatter.Format(result), "an unsafe call became a polynomial variable");
+                if (Contains(source, opaque)) Assert.IsTrue(Contains(result, opaque), ExpressionTraceFormatter.Format(result));
+            }
+        }
+    }
     /// <summary>Whether <paramref name="expression"/> holds one of the user methods.</summary>
     /// <param name="expression">The tree.</param>
     /// <returns><see langword="true"/> when a user method is referenced.</returns>

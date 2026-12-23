@@ -8,7 +8,8 @@ namespace Utils.Mathematics.Expressions;
 
 /// <summary>
 /// Mission M4 — polynomial factoring (<c>docs/expressions/SimplifierFlatten.md</c> §47), opt-in
-/// (<see cref="PolynomialFactoringEnabled"/>, D7): an additive chain that is a polynomial with integral coefficients in one parameter
+/// (<see cref="PolynomialFactoringEnabled"/>, D7): an additive chain that is a polynomial with integral coefficients in one variable (a
+/// parameter or, M4-A, an inert runtime call such as <c>Math.Cos(x)</c>; a separable sum over several variables completes its squares, M4-S)
 /// is factored over the rationals by its content, its lowest power, the substitution <c>u = x ** g</c> (D6), its rational roots of
 /// degree 2 (exact discriminant, D4) and 3 (bounded divisors, D5), its integer roots in <c>-10..10</c> for any degree (D9), and, at
 /// degree 4, its factors of degree 1 and 2 found from its values at the integers of <c>-10..10</c> (Kronecker, M4-Q), with
@@ -74,11 +75,11 @@ public partial class ExpressionSimplifier
     private static PolynomialFactorization? t_admittedPolynomialResult;
 
     /// <summary>A factorization found by the admission: <c>content * x ** lowest * Π factorᵏ</c>.</summary>
-    /// <param name="Variable">The parameter.</param>
+    /// <param name="Variable">The variable: a parameter, or an atomic call (M4-A).</param>
     /// <param name="Content">The signed content.</param>
     /// <param name="Lowest">The lowest exponent.</param>
     /// <param name="Factors">The primitive factors with their multiplicities.</param>
-    private sealed record PolynomialFactorization(ParameterExpression Variable, BigInteger Content, int Lowest, List<PolynomialFactor> Factors);
+    private sealed record PolynomialFactorization(Expression Variable, BigInteger Content, int Lowest, List<PolynomialFactor> Factors);
 
     /// <summary>
     /// Gets or sets, for this thread, whether the additive chains that are polynomials in one parameter are factored (M4 on). Off by
@@ -90,9 +91,24 @@ public partial class ExpressionSimplifier
         set => t_polynomialFactoringEnabled = value;
     }
 
+    /// <summary>Backing field of <see cref="PolynomialAtomsDisabled"/>.</summary>
+    [ThreadStatic]
+    private static bool t_polynomialAtomsDisabled;
+
     /// <summary>
-    /// The admission of a polynomial chain (M4): when <paramref name="root"/> projects on a polynomial in one parameter that splits,
-    /// records it with its factored form for <see cref="TryTakeAdmittedPolynomial"/>.
+    /// Gets or sets, for this thread, whether the polynomial variable is restricted to a parameter (M4-A off): an atomic call
+    /// (<c>Math.Cos(x)</c>) is then never a variable. Audits and tests only.
+    /// </summary>
+    internal static bool PolynomialAtomsDisabled
+    {
+        get => t_polynomialAtomsDisabled;
+        set => t_polynomialAtomsDisabled = value;
+    }
+
+    /// <summary>
+    /// The admission of a polynomial chain (M4): when <paramref name="root"/> projects on a polynomial in one variable that splits, or
+    /// (M4-S) on a separable sum of polynomials in distinct variables whose squares complete exactly, records it with its factored form
+    /// for <see cref="TryTakeAdmittedPolynomial"/>.
     /// </summary>
     /// <param name="root">The raw root of an additive chain.</param>
     /// <returns><see langword="true"/> when the chain is admitted as a polynomial chain.</returns>
@@ -100,19 +116,32 @@ public partial class ExpressionSimplifier
     {
         t_admittedPolynomialRoot = null;
         t_admittedPolynomialResult = null;
+        t_admittedSeparableResult = null;
         if (!t_polynomialFactoringEnabled || root.Type != typeof(double)) return false;
-        if (!TryProjectPolynomial(root, out ParameterExpression? variable, out SortedDictionary<int, BigInteger>? polynomial)) return false;
-        if (TryFactorPolynomial(variable!, polynomial) is not { } factored) return false;
+        if (!TryProjectPolynomials(root, out List<Expression> variables, out List<SortedDictionary<int, BigInteger>> groups, out BigInteger constant)) return false;
+        if (variables.Count == 1)
+        {
+            SortedDictionary<int, BigInteger> polynomial = groups[0];
+            if (!constant.IsZero) polynomial[0] = constant;
+            if (polynomial.Count < 2 || Degree(polynomial) < 2 || TryFactorPolynomial(variables[0], polynomial) is not { } factored) return false;
+            t_admittedPolynomialResult = factored;
+        }
+        else
+        {
+            if (t_polynomialSeparationDisabled || TryCompleteSeparableSquares(variables, groups, constant) is not { } separable) return false;
+            t_admittedSeparableResult = separable;
+        }
+
         if (t_admissionStatistics is { } statistics) statistics.PolynomialFactorings++;
         t_admittedPolynomialRoot = root;
-        t_admittedPolynomialResult = factored;
         return true;
     }
 
     /// <summary>
     /// Builds the factored form the admission recorded for <paramref name="root"/>, if any: the linear factors in their canonical
     /// sums, each factor of degree at least 2 (irreducible over the rationals, or kept because splitting it would grow the tree)
-    /// simplified as an ordinary sum (Horner, the global factoring), as the engine would leave it.
+    /// simplified as an ordinary sum (Horner, the global factoring), as the engine would leave it; for a separable sum (M4-S), the sum of
+    /// its completed squares and of its other groups, simplified once as an ordinary sum.
     /// </summary>
     /// <param name="root">The root the flatten rule runs on.</param>
     /// <returns>The factored form, or <see langword="null"/>.</returns>
@@ -120,23 +149,114 @@ public partial class ExpressionSimplifier
     {
         Expression? admitted = t_admittedPolynomialRoot;
         PolynomialFactorization? result = t_admittedPolynomialResult;
+        List<SeparableGroup>? separable = t_admittedSeparableResult;
         t_admittedPolynomialRoot = null;
         t_admittedPolynomialResult = null;
-        if (!ReferenceEquals(admitted, root) || result is null) return null;
-        return BuildFactoredPolynomial(result.Variable, result.Content, result.Lowest, result.Factors);
+        t_admittedSeparableResult = null;
+        if (!ReferenceEquals(admitted, root)) return null;
+        if (result is not null) return BuildFactoredPolynomial(result.Variable, result.Content, result.Lowest, result.Factors);
+        if (separable is null) return null;
+
+        // The groups in the order of their first occurrence; the sum is simplified once (its terms are no polynomial monomials any more,
+        // so the admission does not see it again).
+        Expression? sum = null;
+        foreach (SeparableGroup group in separable)
+        {
+            Expression term = group.Square is { } square
+                ? BuildFactoredPolynomial(square.Variable, square.Content, square.Lowest, square.Factors)
+                : BuildPolynomialSum(group.Variable is ParameterExpression ? group.Variable : TransformCore(group.Variable), group.Polynomial);
+            sum = sum is null ? term : Expression.Add(sum, term);
+        }
+
+        return TransformCore(sum!);
+    }
+
+    // ------------------------------------------------------------------------------------------------ M4-S: separable sums
+
+    /// <summary>The largest number of distinct variables of a separable sum (M4-S).</summary>
+    private const int PolynomialMaxVariables = 4;
+
+    /// <summary>The separable sum computed by the admission for <see cref="t_admittedPolynomialRoot"/> (M4-S).</summary>
+    [ThreadStatic]
+    private static List<SeparableGroup>? t_admittedSeparableResult;
+
+    /// <summary>Backing field of <see cref="PolynomialSeparationDisabled"/>.</summary>
+    [ThreadStatic]
+    private static bool t_polynomialSeparationDisabled;
+
+    /// <summary>
+    /// Gets or sets, for this thread, whether a chain over several variables is left alone (M4-S off): only a polynomial in one variable
+    /// is factored. Audits and tests only.
+    /// </summary>
+    internal static bool PolynomialSeparationDisabled
+    {
+        get => t_polynomialSeparationDisabled;
+        set => t_polynomialSeparationDisabled = value;
+    }
+
+    /// <summary>One group of a separable sum: its variable, its terms without constant, and its completed square, if any.</summary>
+    /// <param name="Variable">The variable.</param>
+    /// <param name="Polynomial">Its terms (no constant term: the constants are pooled).</param>
+    /// <param name="Square">The factorization of the group completed by its share of the constants, or <see langword="null"/>.</param>
+    private sealed record SeparableGroup(Expression Variable, SortedDictionary<int, BigInteger> Polynomial, PolynomialFactorization? Square);
+
+    /// <summary>
+    /// M4-S: completes the squares of a separable sum <c>Σ Pᵢ(uᵢ) + C</c> (no term mixes two variables). A group <c>a u² + b u</c> with
+    /// <c>b ≠ 0</c> takes the share <c>b² / (4a)</c> of the constants when it is an integer, and becomes <c>a (u + b / 2a)²</c> through the
+    /// factoring of degree 2 (D4, a double root); the other groups (degree 1, or <c>a u²</c>) keep their terms. The sum is admitted only
+    /// when every group of degree 2 completes, at least one does, and the shares absorb the constants exactly
+    /// (<c>x ** 2 + 2 * x + cos(x) ** 2 - 2 * cos(x) + 2 = (x + 1) ** 2 + (cos(x) - 1) ** 2</c>); a group of higher degree refuses.
+    /// </summary>
+    /// <param name="variables">The distinct variables, at least two.</param>
+    /// <param name="groups">Their polynomials, without constant terms.</param>
+    /// <param name="constant">The pooled constants.</param>
+    /// <returns>The groups, or <see langword="null"/>.</returns>
+    private static List<SeparableGroup>? TryCompleteSeparableSquares(List<Expression> variables, List<SortedDictionary<int, BigInteger>> groups, BigInteger constant)
+    {
+        BigInteger remainder = constant;
+        bool completed = false;
+        var result = new List<SeparableGroup>(variables.Count);
+        for (int index = 0; index < variables.Count; index++)
+        {
+            SortedDictionary<int, BigInteger> polynomial = groups[index];
+            int degree = Degree(polynomial);
+            if (degree > 2) return null;
+            if (degree < 2 || !polynomial.TryGetValue(1, out BigInteger linear))
+            {
+                result.Add(new SeparableGroup(variables[index], polynomial, null));
+                continue;
+            }
+
+            BigInteger quadratic = polynomial[2];
+            BigInteger share = BigInteger.DivRem(linear * linear, 4 * quadratic, out BigInteger rest);
+            if (!rest.IsZero) return null;
+            var square = new SortedDictionary<int, BigInteger>(polynomial) { [0] = share };
+            if (TryFactorPolynomial(variables[index], square) is not { } factored) return null;
+            remainder -= share;
+            completed = true;
+            result.Add(new SeparableGroup(variables[index], polynomial, factored));
+        }
+
+        return completed && remainder.IsZero ? result : null;
     }
 
     // ------------------------------------------------------------------------------------------------ D1: projection
 
-    /// <summary>Projects an additive chain on a sparse polynomial in one parameter (see the remarks of the class).</summary>
+    /// <summary>
+    /// Projects an additive chain on sparse polynomials in at most four distinct variables (see the remarks of the class), each term
+    /// holding one variable or none: one map <c>exponent → coefficient</c> per variable, in the order of first occurrence, and the pooled
+    /// constants. A single variable is the polynomial of M4; several are the separable sums of M4-S.
+    /// </summary>
     /// <param name="root">The raw root.</param>
-    /// <param name="variable">Receives the parameter.</param>
-    /// <param name="polynomial">Receives the map <c>exponent → coefficient</c>, zero entries removed.</param>
-    /// <returns><see langword="true"/> when the chain is such a polynomial of degree at least 2.</returns>
-    private static bool TryProjectPolynomial(Expression root, out ParameterExpression? variable, out SortedDictionary<int, BigInteger> polynomial)
+    /// <param name="variables">Receives the variables: parameters, or atomic calls (M4-A).</param>
+    /// <param name="groups">Receives their maps, without constant terms, zero entries and emptied variables removed.</param>
+    /// <param name="constant">Receives the pooled constants.</param>
+    /// <returns><see langword="true"/> when every term is such a monomial and one variable at least remains.</returns>
+    private static bool TryProjectPolynomials(Expression root, out List<Expression> variables, out List<SortedDictionary<int, BigInteger>> groups, out BigInteger constant)
     {
-        variable = null;
-        polynomial = [];
+        variables = [];
+        groups = [];
+        constant = BigInteger.Zero;
         var pending = new Stack<(Expression Node, bool Negative)>();
         pending.Push((root, false));
         int terms = 0;
@@ -155,45 +275,73 @@ public partial class ExpressionSimplifier
                     continue;
             }
 
-            if (++terms > PolynomialMaxTerms || !TryReadPolynomialTerm(node, ref variable, out int exponent, out BigInteger coefficient)) return false;
+            if (++terms > PolynomialMaxTerms || !TryReadPolynomialTerm(node, variables, out int index, out int exponent, out BigInteger coefficient)) return false;
             if (negative) coefficient = -coefficient;
+            if (index < 0)
+            {
+                constant += coefficient;
+                continue;
+            }
+
+            while (groups.Count < variables.Count) groups.Add([]);
+            SortedDictionary<int, BigInteger> polynomial = groups[index];
             polynomial[exponent] = polynomial.TryGetValue(exponent, out BigInteger existing) ? existing + coefficient : coefficient;
         }
 
-        var zeros = new List<int>();
-        foreach (KeyValuePair<int, BigInteger> entry in polynomial) if (entry.Value.IsZero) zeros.Add(entry.Key);
-        foreach (int zero in zeros) polynomial.Remove(zero);
-        return variable is not null && polynomial.Count >= 2 && Degree(polynomial) >= 2;
+        for (int index = groups.Count - 1; index >= 0; index--)
+        {
+            var zeros = new List<int>();
+            foreach (KeyValuePair<int, BigInteger> entry in groups[index]) if (entry.Value.IsZero) zeros.Add(entry.Key);
+            foreach (int zero in zeros) groups[index].Remove(zero);
+            if (groups[index].Count > 0) continue;
+            groups.RemoveAt(index);
+            variables.RemoveAt(index);
+        }
+
+        return variables.Count > 0;
     }
 
-    /// <summary>Reads one term of the projection: <c>c</c>, <c>x</c>, <c>x ** k</c>, <c>c * x</c>, <c>c * (x ** k)</c>.</summary>
+    /// <summary>Reads one term of the projection: <c>c</c>, <c>u</c>, <c>u ** k</c>, <c>c * u</c>, <c>c * (u ** k)</c>.</summary>
     /// <param name="term">The term.</param>
-    /// <param name="variable">The parameter of the chain so far; set by the first term that holds one.</param>
+    /// <param name="variables">The variables of the chain so far; a new one is appended.</param>
+    /// <param name="index">Receives the index of the term's variable, <c>-1</c> for a constant.</param>
     /// <param name="exponent">Receives the exponent.</param>
     /// <param name="coefficient">Receives the coefficient.</param>
     /// <returns><see langword="true"/> when the term is a monomial of the projection.</returns>
-    private static bool TryReadPolynomialTerm(Expression term, ref ParameterExpression? variable, out int exponent, out BigInteger coefficient)
+    private static bool TryReadPolynomialTerm(Expression term, List<Expression> variables, out int index, out int exponent, out BigInteger coefficient)
     {
+        index = -1;
         exponent = 0;
         coefficient = BigInteger.One;
         if (term is ConstantExpression constant) return TryReadPolynomialCoefficient(constant, out coefficient);
         if (term is BinaryExpression { NodeType: ExpressionType.Multiply } product && IsOrdinaryBinaryArithmetic(product) && product.Type == typeof(double))
         {
-            if (product.Left is ConstantExpression left) return TryReadPolynomialCoefficient(left, out coefficient) && TryReadPolynomialPower(product.Right, ref variable, out exponent);
-            if (product.Right is ConstantExpression right) return TryReadPolynomialCoefficient(right, out coefficient) && TryReadPolynomialPower(product.Left, ref variable, out exponent);
+            if (product.Left is ConstantExpression left) return TryReadPolynomialCoefficient(left, out coefficient) && TryReadPolynomialPower(product.Right, variables, out index, out exponent);
+            if (product.Right is ConstantExpression right) return TryReadPolynomialCoefficient(right, out coefficient) && TryReadPolynomialPower(product.Left, variables, out index, out exponent);
             return false;
         }
 
-        return TryReadPolynomialPower(term, ref variable, out exponent);
+        return TryReadPolynomialPower(term, variables, out index, out exponent);
     }
 
-    /// <summary>Reads <c>x</c> or <c>x ** k</c> (an ordinary power of the parameter by an integral constant <c>1..256</c>).</summary>
+    /// <summary>
+    /// Reads <c>u</c> or <c>u ** k</c> (an ordinary power by an integral constant <c>1..256</c>) of a variable: a parameter, or, since
+    /// M4-A, an atomic call (<c>Math.Cos(x)</c>: <see cref="IsAtomicBase"/>, a runtime method of inert arguments, never while user code
+    /// is reachable). An occurrence structurally equal to a known atomic variable (<see cref="FactorEqualityComparer"/>) is that variable;
+    /// a new one is appended, at most four.
+    /// </summary>
     /// <param name="factor">The factor.</param>
-    /// <param name="variable">The parameter of the chain so far.</param>
+    /// <param name="variables">The variables of the chain so far.</param>
+    /// <param name="index">Receives the index of the variable.</param>
     /// <param name="exponent">Receives the exponent.</param>
-    /// <returns><see langword="true"/> for such a factor of the chain's parameter.</returns>
-    private static bool TryReadPolynomialPower(Expression factor, ref ParameterExpression? variable, out int exponent)
+    /// <returns><see langword="true"/> for such a factor.</returns>
+    /// <remarks>
+    /// An atomic variable is inert, so evaluating it once per factor of the product instead of once per term moves no observable effect
+    /// (the argument of the multiplicities of <see cref="IsFactoringBase"/>).
+    /// </remarks>
+    private static bool TryReadPolynomialPower(Expression factor, List<Expression> variables, out int index, out int exponent)
     {
+        index = -1;
         exponent = 0;
         Expression @base = factor;
         int power = 1;
@@ -204,13 +352,35 @@ public partial class ExpressionSimplifier
             power = (int)value;
         }
 
-        if (@base is not ParameterExpression parameter || parameter.Type != typeof(double) || parameter.IsByRef) return false;
-        if (variable is null) variable = parameter;
-        else if (!ReferenceEquals(variable, parameter)) return false;
+        if (@base is ParameterExpression parameter)
+        {
+            if (parameter.Type != typeof(double) || parameter.IsByRef) return false;
+            index = variables.FindIndex(variable => ReferenceEquals(variable, parameter));
+        }
+        else
+        {
+            // M4-A: an atomic call; an occurrence equal to a known one needs no second analysis.
+            if (t_polynomialAtomsDisabled || @base is not MethodCallExpression) return false;
+            for (int known = 0; known < variables.Count && index < 0; known++)
+            {
+                if (variables[known] is ParameterExpression) continue;
+                ExpressionResourceBudget.ConsumeIterativeStructuralVisits(1);
+                if (ReferenceEquals(variables[known], @base) || FactorEqualityComparer.Instance.Equals(variables[known], @base)) index = known;
+            }
+
+            if (index < 0 && (ExpressionResourceBudget.UserCodeReachable || !IsAtomicBase(@base))) return false;
+        }
+
+        if (index < 0)
+        {
+            if (variables.Count >= PolynomialMaxVariables) return false;
+            variables.Add(@base);
+            index = variables.Count - 1;
+        }
+
         exponent = power;
         return true;
     }
-
     /// <summary>Reads a coefficient of the projection: a finite integral <see cref="double"/> of magnitude at most 2^53.</summary>
     /// <param name="constant">The constant.</param>
     /// <param name="coefficient">Receives the exact value.</param>
@@ -245,10 +415,10 @@ public partial class ExpressionSimplifier
     /// Factors a projected polynomial and builds the product, or returns <see langword="null"/> when no root, substitution or identity
     /// splits it (the content and the lowest power alone are the global factoring's, D2, and keep the historical result).
     /// </summary>
-    /// <param name="variable">The parameter.</param>
+    /// <param name="variable">The variable.</param>
     /// <param name="polynomial">The polynomial.</param>
     /// <returns>The factorization, or <see langword="null"/>.</returns>
-    private static PolynomialFactorization? TryFactorPolynomial(ParameterExpression variable, SortedDictionary<int, BigInteger> polynomial)
+    private static PolynomialFactorization? TryFactorPolynomial(Expression variable, SortedDictionary<int, BigInteger> polynomial)
     {
         // D2: the content (sign of the leading coefficient included) and the lowest power.
         BigInteger content = BigInteger.Zero;
@@ -785,8 +955,11 @@ public partial class ExpressionSimplifier
     /// <param name="lowest">The lowest exponent.</param>
     /// <param name="factors">The primitive factors with their multiplicities.</param>
     /// <returns>The product.</returns>
-    private Expression BuildFactoredPolynomial(ParameterExpression variable, BigInteger content, int lowest, List<PolynomialFactor> factors)
+    private Expression BuildFactoredPolynomial(Expression variable, BigInteger content, int lowest, List<PolynomialFactor> factors)
     {
+        // An atomic variable (M4-A) is simplified once, as the engine would leave it, and shared by every factor (inert, so a DAG).
+        if (variable is not ParameterExpression) variable = TransformCore(variable);
+
         // A deterministic order, the one the products canonicalize to: simple factors first, by degree, then by constant coefficient.
         factors.Sort((left, right) =>
         {
@@ -829,7 +1002,7 @@ public partial class ExpressionSimplifier
     /// <param name="variable">The parameter.</param>
     /// <param name="polynomial">The factor.</param>
     /// <returns>The sum.</returns>
-    private static Expression BuildPolynomialSum(ParameterExpression variable, SortedDictionary<int, BigInteger> polynomial)
+    private static Expression BuildPolynomialSum(Expression variable, SortedDictionary<int, BigInteger> polynomial)
     {
         var terms = new List<Expression>(polynomial.Count);
         foreach (KeyValuePair<int, BigInteger> entry in polynomial)
@@ -853,6 +1026,6 @@ public partial class ExpressionSimplifier
     /// <param name="variable">The parameter.</param>
     /// <param name="exponent">The exponent, at least 1.</param>
     /// <returns>The power.</returns>
-    private static Expression Power(ParameterExpression variable, int exponent)
+    private static Expression Power(Expression variable, int exponent)
         => exponent == 1 ? variable : Expression.Power(variable, Expression.Constant((double)exponent));
 }

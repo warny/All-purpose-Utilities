@@ -10315,6 +10315,33 @@ beyond degree 4 a factor of degree 2 or more is not searched (`x ** 6 + 4` keeps
 (`x ** 12 - 1` reaches its fixed point at call 2: the residue `-1 + x ** 2` of `1 - x ** 2 + x ** 4` is admitted on the second call).
 Tests: `ExpressionSimplifierPolynomialFactoringTests`.
 
+### 47.7 Sub-functions as variables (M4-A) and separable sums (M4-S)
+
+Owner's requests, under the same switch (`PolynomialFactoringEnabled`), each with its own internal switch.
+
+- **M4-A, identical sub-functions** (`PolynomialAtomsDisabled` restores the parameters alone). A variable may be an atomic call: the
+  criterion of the global factoring's multiplicities (`IsAtomicBase`: a `double` call of a runtime method, its provenance checked before
+  anything reads it, of inert arguments, no extension node), never while user code is reachable. A later occurrence is the same
+  variable when it is structurally equal (`FactorEqualityComparer`, the additive grouping's equality). The variable is simplified once
+  and shared by the factors: being inert, evaluating it once per factor instead of once per term moves no observable effect (the
+  argument of `IsFactoringBase`). `cos(x) ** 2 - 2 * cos(x) + 1` gives `(-1 + Math.Cos(x)) ** 2`; every factoring of M4 (D4, D5, D9,
+  M4-Q) applies (`sin(x) ** 4 + 4` gives two quadratics in `Math.Sin(x)`).
+- **M4-S, separable sums** (`PolynomialSeparationDisabled`). The projection reads at most four distinct variables, each term holding
+  one or none; the constants are pooled. A chain over several variables is a sum `Σ Pᵢ(uᵢ) + C` with no mixed term. A group
+  `a u² + b u` (`b ≠ 0`) takes the share `b² / (4a)` of the constants when it is an integer, and is completed into `a (u + b / 2a)²` by
+  the factoring of degree 2 (D4, a double root); a group of degree 1 or `a u²` keeps its terms. The sum is admitted only when every
+  group of degree 2 completes, at least one does, no group exceeds degree 2, and the shares absorb the constants **exactly**; the
+  result is simplified once as an ordinary sum (its terms are no monomials any more, so it is not admitted again).
+  `x ** 2 + cos(x) ** 2 + 2 * x - 2 * cos(x) + 2` gives `((-1 + Math.Cos(x)) ** 2) + ((1 + x) ** 2)`;
+  `2 x ** 2 + 4 x - y ** 2 + 6 y - 7` gives the squares `2 (1 + x) ** 2` and `-(-3 + y) ** 2`.
+- **Kept.** `double.Sin(x) ** 2 + double.Cos(x) ** 2` still gives `1` (two variables, no linear term: nothing to complete, the identity
+  rule applies); a user method of the same shape is never a variable.
+- **Limitations.** A remainder that the shares do not absorb (`x ** 2 + 2 x + cos(x) ** 2 - 2 cos(x) + 3`) keeps the default form rather
+  than `(...)² + (...)² + 1` (a choice, open to the owner); a non-integral share (`x ** 2 + x`) refuses; a term mixing two variables
+  (`x * cos(x)`) refuses; no square completion for a single variable (M4 factors it, or keeps the default).
+  Tests: `IdenticalSubFunctions_AreAVariable`, `DistinctOrUserSubFunctions_AreNotAVariable`, `SeparableSums_CompleteTheirSquares`,
+  `SeparableSums_RefuseInexactCompletions`; Security `PolynomialAtoms_AreRuntimeAndInert`, `QuarticSearch_StaysBounded`.
+
 ## 48. Consolidation (phase E) and validation
 
 **Consolidation.** No mechanism was removed: the inventory of §45 found no responsibility fully taken over by another (each removal
