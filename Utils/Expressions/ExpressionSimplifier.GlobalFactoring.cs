@@ -1342,6 +1342,9 @@ public partial class ExpressionSimplifier
         int callerSquares = t_trigonometricSquares;
         int callerQuotients = t_quotientChainAdmission;
         int callerSums = t_sumChainAdmission;
+        MixedChainTerms? callerTerms = t_mixedChainTerms;
+        int callerDepth = t_chainWalkDepth;
+        t_mixedChainTerms = null;
         t_trigonometricSquares = 0;
         t_quotientChainAdmission = t_inverseBaseMultiplicityDisabled ? 0 : QuotientAdmissionActive;
         t_sumChainAdmission = t_sumPowerFactoringDisabled ? 0 : SumAdmissionActive;
@@ -1349,27 +1352,21 @@ public partial class ExpressionSimplifier
         {
             if (!IsFactorableChainWalk(root, statistics, out refusalDepth)) return false;
 
-            // Mission M2b (A4): a sum factor is admitted beside a power of a sum only (the directed case); without one the chain keeps the
-            // historical refusal (D-2: no sum is a first-class factor), recording no depth.
-            if ((t_sumChainAdmission & (SumAdmissionFactor | SumAdmissionPower)) == SumAdmissionFactor)
+            // Mission M2b (A3, A4): a sum factor is admitted beside a power of the same sum only (D-2: no sum is a first-class factor), a
+            // linear quotient beside a composite quotient of the same divisor only; any other chain keeps the historical refusal, so its own
+            // families (§15, §16) and its levels treat it. The refusal is proven for the sub-chains down to the deepest unmatched term.
+            if (t_mixedChainTerms is { } mixed && !mixed.AllMatched(out refusalDepth))
             {
-                if (statistics is not null) statistics.SumFactorRefusals++;
-                refusalDepth = 0;
+                if (statistics is not null)
+                {
+                    if ((t_sumChainAdmission & SumAdmissionFactor) != 0) statistics.SumFactorRefusals++;
+                    if ((t_quotientChainAdmission & QuotientAdmissionLinear) != 0) statistics.LinearQuotientRefusals++;
+                }
+
                 return false;
             }
 
             if ((t_sumChainAdmission & SumAdmissionPower) != 0 && statistics is not null) statistics.SumPowerAdmissions++;
-
-            // Mission M2b (A3): linear quotients are admitted beside a composite quotient only; a chain of linear quotients without one
-            // stays with the linear and grouped quotient families (§15, §16), as before. The refusal records no depth (the
-            // conservative 0): the sub-chains are walked again, each refused the same way, since their terms are terms of the root.
-            if ((t_quotientChainAdmission & (QuotientAdmissionLinear | QuotientAdmissionComposite)) == QuotientAdmissionLinear)
-            {
-                if (statistics is not null) statistics.LinearQuotientRefusals++;
-                refusalDepth = 0;
-                return false;
-            }
-
             if ((t_quotientChainAdmission & QuotientAdmissionLinear) != 0 && statistics is not null) statistics.LinearQuotientAdmissions++;
             if (t_trigonometricSquares != BothTrigonometricSquares) return true;
             refusalDepth = 0;
@@ -1380,6 +1377,8 @@ public partial class ExpressionSimplifier
             t_trigonometricSquares = callerSquares;
             t_quotientChainAdmission = callerQuotients;
             t_sumChainAdmission = callerSums;
+            t_mixedChainTerms = callerTerms;
+            t_chainWalkDepth = callerDepth;
         }
     }
 
@@ -1420,6 +1419,7 @@ public partial class ExpressionSimplifier
 
             BinaryExpression? left = AsCrossedAdditiveNode(node.Left);
             BinaryExpression? right = AsCrossedAdditiveNode(node.Right);
+            t_chainWalkDepth = depth;
 
             // Two constant operands are folded exactly by the levels (AdditionOfConstants keeps -0.0 + -0.0 = -0.0, where the
             // canonicalization drops zeros symbolically), as the linear family refuses them.
@@ -1662,7 +1662,14 @@ public partial class ExpressionSimplifier
         if (quotient.Right is ConstantExpression) return false;
         if (!IsOrdinaryBinaryArithmetic(quotient) || !ReferenceEquals(quotient.Type, type)) return false;
         if (!IsFactorableProduct(quotient.Left, type) || !IsFactorableProduct(quotient.Right, type)) return false;
-        if ((t_quotientChainAdmission & QuotientAdmissionActive) != 0) t_quotientChainAdmission |= linear ? QuotientAdmissionLinear : QuotientAdmissionComposite;
+        if ((t_quotientChainAdmission & QuotientAdmissionActive) != 0)
+        {
+            t_quotientChainAdmission |= linear ? QuotientAdmissionLinear : QuotientAdmissionComposite;
+            MixedChainTerms mixed = t_mixedChainTerms ??= new MixedChainTerms();
+            if (linear) mixed.LinearDivisors.Add((quotient.Right, t_chainWalkDepth));
+            else mixed.AddCompositeDivisor(quotient.Right);
+        }
+
         return true;
     }
 
@@ -1683,7 +1690,17 @@ public partial class ExpressionSimplifier
         if (t_inverseBaseMultiplicityDisabled || (t_quotientChainAdmission & QuotientAdmissionActive) == 0) return false;
         if (!ReferenceEquals(power.Type, type) || !IsOrdinaryBinaryArithmetic(power) || !TryGetIntegerExponent(exponent, out long value) || value < 2) return false;
         int state = t_quotientChainAdmission;
+
+        // A power of a linear quotient is a composite quotient: the divisor recorded as a linear one becomes a composite one.
+        MixedChainTerms mixed = t_mixedChainTerms ??= new MixedChainTerms();
+        int linearDivisors = mixed.LinearDivisors.Count;
         if (!IsFactorableQuotient(quotient, type, ref calls)) return false;
+        if (mixed.LinearDivisors.Count > linearDivisors)
+        {
+            mixed.LinearDivisors.RemoveRange(linearDivisors, mixed.LinearDivisors.Count - linearDivisors);
+            mixed.AddCompositeDivisor(quotient.Right);
+        }
+
         t_quotientChainAdmission = state | QuotientAdmissionComposite;
         return true;
     }
@@ -1769,8 +1786,35 @@ public partial class ExpressionSimplifier
         // Mission M2 (D): a factorable chain admitted inside a refused chain of its own group is only a part of that chain (a crossed
         // operand of its levels), whose terms the enclosing canonicalization collects again: it gives up no common divisor.
         bool callerPartial = t_partialChainFactoring;
-        bool callerSumPowers = t_sumPowerChain;
         t_partialChainFactoring = RefusedChainState is { } refused && ReferenceEquals(refused, RefusedChainStateOf(source));
+        try
+        {
+            Expression result = FactorChainTerms(signedTerms, source.Type, statistics);
+
+            // Mission M2 (G, G6): the factoring may leave a sum factor whose terms are terms of the chain (a*x + a*y + x + y gives
+            // x + y + a*(x + y)); on a whole chain they are recognized as on a refused boundary result (FinishDispersedSumFactor).
+            if (!t_partialChainFactoring && IsTransparentAdditiveNode(result) && FinishDispersedSumFactor((BinaryExpression)result, statistics) is { } dispersed) result = dispersed;
+            result = NegateSubtractedSum(result, source.Type);
+            return t_partialChainFactoring ? result : FinishPolynomialChain(source, result);
+        }
+        finally
+        {
+            t_partialChainFactoring = callerPartial;
+        }
+    }
+
+    /// <summary>
+    /// The canonical factored form of the prepared terms of a chain <see cref="IsFactorableChain"/> admits: the global factoring with the
+    /// treatments of M2b (powers of sums, linear quotients). Shared by <see cref="FlattenFactorableChain"/> and by the boundary finishings,
+    /// which give a result the form the next call would give it.
+    /// </summary>
+    /// <param name="signedTerms">The signed terms; the list is consumed.</param>
+    /// <param name="type">The type of the chain.</param>
+    /// <param name="statistics">The opt-in counters of the thread, or <see langword="null"/>.</param>
+    /// <returns>The canonical form.</returns>
+    private Expression FactorChainTerms(List<(Expression Term, bool IsNegative)> signedTerms, Type type, FlattenAdmissionStatistics? statistics)
+    {
+        bool callerSumPowers = t_sumPowerChain;
         try
         {
             // Mission M2b (A4): a chain holding a power of a sum reads its terms c * S as monomials of the base S (IsSumPowerMonomial), after
@@ -1779,23 +1823,21 @@ public partial class ExpressionSimplifier
             {
                 t_sumPowerChain = true;
                 if (statistics is not null) statistics.SumPowerChains++;
-                if (!t_partialChainFactoring && RegroupDispersedSumFactors(signedTerms, source.Type, statistics) is { } regrouped)
+                if (!t_partialChainFactoring && RegroupDispersedSumFactors(signedTerms, type, statistics) is { } regrouped)
                 {
                     signedTerms.Clear();
                     CollectAdditiveTerms(signedTerms, regrouped, false);
                 }
             }
 
-            Expression result = CanonicalizeAdditiveTerms(signedTerms, source.Type, recordMetadata: false, AdditiveFactoring.CommonFactors);
-
-            // Mission M2 (G, G6): the factoring may leave a sum factor whose terms are terms of the chain (a*x + a*y + x + y gives
-            // x + y + a*(x + y)); on a whole chain they are recognized as on a refused boundary result (FinishDispersedSumFactor).
-            if (!t_partialChainFactoring && IsTransparentAdditiveNode(result) && FinishDispersedSumFactor((BinaryExpression)result, statistics) is { } dispersed) result = dispersed;
-            return NegateSubtractedSum(result, source.Type);
+            // Mission M2b (A3): the terms are kept apart when that is the smaller form of a chain holding a linear quotient.
+            Expression? separate = HoldsLinearQuotient(signedTerms) ? CanonicalizeAdditiveTerms([.. signedTerms], type, recordMetadata: false, AdditiveFactoring.None) : null;
+            Expression result = CanonicalizeAdditiveTerms(signedTerms, type, recordMetadata: false, AdditiveFactoring.CommonFactors);
+            if (separate is not null) result = KeepSmallerQuotientForm(separate, result);
+            return t_sumPowerChain ? CollectNegatedTerms(result, type) : result;
         }
         finally
         {
-            t_partialChainFactoring = callerPartial;
             t_sumPowerChain = callerSumPowers;
         }
     }
@@ -1862,6 +1904,8 @@ public partial class ExpressionSimplifier
         // Review R9 of #745: the root product of the chain gets back the completion H withdrew from its coefficient for the enclosing levels.
         if (FinishWithdrawnCompletion(result) is { } restored) return restored;
 
+        if (t_polynomialFactoringEnabled && FinishPolynomialChain(root, result) is var polynomial && !ReferenceEquals(polynomial, result)) return polynomial;
+
         FlattenAdmissionStatistics? statistics = t_admissionStatistics;
         for (int round = 0; ; round++)
         {
@@ -1871,13 +1915,13 @@ public partial class ExpressionSimplifier
             if (AsCrossedAdditiveNode(candidate) is not BinaryExpression chain) return result;
 
             if (statistics is not null) statistics.BoundaryTests++;
-            if (IsLinearChain(chain, null, out _, out _)) return result;
+            if (IsLinearChain(chain, null, out _, out _)) return FinishLinearChainDivisor(result, chain, negated);
             if (IsFactorableChain(chain, null, out _))
             {
                 if (statistics is not null) statistics.BoundaryFactorings++;
                 var terms = new List<(Expression Term, bool IsNegative)>();
                 CollectAdditiveTermsIteratively(terms, chain, new Stack<(Expression Node, bool IsNegative)>());
-                Expression factored = NegateSubtractedSum(CanonicalizeAdditiveTerms(terms, chain.Type, recordMetadata: false, AdditiveFactoring.CommonFactors), chain.Type);
+                Expression factored = NegateSubtractedSum(FactorChainTerms(terms, chain.Type, null), chain.Type);
                 return negated ? BuildOrientedNegation(factored) : factored;
             }
 
@@ -1959,17 +2003,9 @@ public partial class ExpressionSimplifier
         }
 
         // Bottom-up: the first node of the longest suffix whose own operands are all factorable (a proper suffix only).
-        int start = -1;
-        for (int index = spine.Count - 1; index >= 1; index--)
-        {
-            if (!IsFactorableSuffixNode(spine[index], index == spine.Count - 1, type)) break;
-            start = index;
-        }
-
+        int start = FindFactorableSuffix(spine, type, statistics);
         if (start < 1) return null;
         BinaryExpression suffix = spine[start];
-        if (statistics is not null) statistics.SuffixTests++;
-        if (IsLinearChain(suffix, null, out _, out _) || !IsFactorableChain(suffix, null, out _)) return null;
 
         var terms = new List<(Expression Term, bool IsNegative)>();
         var pending = new Stack<(Expression Node, bool IsNegative)>();
@@ -1982,16 +2018,19 @@ public partial class ExpressionSimplifier
         // whole canonicalization runs, so a suffix without any common factor costs one indexing pass.
         // Mission M2 (D): the suffix is a part of the chain, as on the next call (t_partialChainFactoring): no common divisor.
         bool callerPartial = t_partialChainFactoring;
+        bool callerSumPowers = t_sumPowerChain;
         t_partialChainFactoring = true;
+        t_sumPowerChain = HoldsSumPower(terms);
         Expression factored;
         try
         {
             if (!HasFactoringCandidate(terms, type, statistics)) return null;
-            factored = NegateSubtractedSum(CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, AdditiveFactoring.CommonFactors), type);
+            factored = NegateSubtractedSum(FactorChainTerms(terms, type, null), type);
         }
         finally
         {
             t_partialChainFactoring = callerPartial;
+            t_sumPowerChain = callerSumPowers;
         }
 
         // Only a factoring or a merge removes terms. A suffix that keeps all its terms (no common factor, or only a new sign
@@ -2020,6 +2059,58 @@ public partial class ExpressionSimplifier
         {
             RefusedChainState = callerRefusedChain;
         }
+    }
+
+    /// <summary>The largest number of suffixes <see cref="FindFactorableSuffix"/> offers to the admission.</summary>
+    private const int MaximumSuffixAttempts = 4;
+
+    /// <summary>
+    /// The first node of the longest factorable suffix of a refused result (<see cref="FinishRefusedSuffix"/>). The terms M2b admits
+    /// provisionally (a sum factor, a linear quotient) count as factorable while the suffix is delimited; when the admission then refuses the
+    /// suffix for one of them without its match, the search goes on below the node it names, and ends with the suffix of the terms that are
+    /// factorable on their own (<c>a / b</c> beside <c>y ** 2 / x ** 2 + 2 * (z / x)</c> does not hide that pair).
+    /// </summary>
+    /// <param name="spine">The right spine of the result, root first.</param>
+    /// <param name="type">The type of the chain.</param>
+    /// <param name="statistics">The opt-in counters of the thread, or <see langword="null"/>.</param>
+    /// <returns>The index of the node, at least <c>1</c>, or <c>-1</c> when there is no such suffix or it is linear.</returns>
+    private int FindFactorableSuffix(List<BinaryExpression> spine, Type type, FlattenAdmissionStatistics? statistics)
+    {
+        int callerQuotients = t_quotientChainAdmission, callerSums = t_sumChainAdmission;
+        MixedChainTerms? callerTerms = t_mixedChainTerms;
+        t_quotientChainAdmission = t_inverseBaseMultiplicityDisabled ? 0 : QuotientAdmissionActive;
+        t_sumChainAdmission = t_sumPowerFactoringDisabled ? 0 : SumAdmissionActive;
+        t_mixedChainTerms = null;
+        int start = -1, plainStart = -1;
+        try
+        {
+            for (int index = spine.Count - 1; index >= 1; index--)
+            {
+                if (!IsFactorableSuffixNode(spine[index], index == spine.Count - 1, type)) break;
+                start = index;
+                if (((t_quotientChainAdmission & QuotientAdmissionLinear) | (t_sumChainAdmission & SumAdmissionFactor)) == 0) plainStart = index;
+            }
+        }
+        finally
+        {
+            t_quotientChainAdmission = callerQuotients;
+            t_sumChainAdmission = callerSums;
+            t_mixedChainTerms = callerTerms;
+        }
+
+        for (int attempt = 1; start >= 1; attempt++)
+        {
+            if (statistics is not null) statistics.SuffixTests++;
+            BinaryExpression suffix = spine[start];
+            if (IsLinearChain(suffix, null, out _, out _)) return -1;
+            if (IsFactorableChain(suffix, null, out int refusalDepth)) return start;
+            if (plainStart >= 0 && start >= plainStart) return -1;
+            int next = start + refusalDepth + 1;
+            start = attempt < MaximumSuffixAttempts && (plainStart < 0 || next < plainStart) ? next : plainStart;
+            if (start >= spine.Count) return -1;
+        }
+
+        return -1;
     }
 
     /// <summary>
@@ -2107,7 +2198,10 @@ public partial class ExpressionSimplifier
     /// <returns><see langword="true"/> for a factorable operand.</returns>
     private bool IsFactorableSuffixOperand(Expression operand, Type type)
         => AsCrossedAdditiveNode(operand) is BinaryExpression group
-            ? IsFactorableChain(group, null, out _)
+            // 0 - t is the subtracted term t: a term M2b admits provisionally is matched by the whole suffix, not by its own group.
+            ? group.NodeType == ExpressionType.Subtract && IsOrdinaryZeroConstant(group.Left) && AsCrossedAdditiveNode(group.Right) is null
+                && IsOrdinaryBinaryArithmetic(group) && IsFactorableTerm(group.Right, type)
+                || IsFactorableChain(group, null, out _)
             : IsFactorableTerm(operand, type);
 
     /// <summary>

@@ -450,4 +450,83 @@ public class ExpressionSimplifierPolynomialFactoringTests
     /// <summary>The switch is off by default (D7: the numeric contract waits for the owner's arbitration).</summary>
     [TestMethod]
     public void Switch_IsOffByDefault() => Assert.IsFalse(ExpressionSimplifier.PolynomialFactoringEnabled);
+
+    /// <summary>
+    /// Review of #746: no completed square introduces a constant that hides the other terms; the share is bounded unless the source holds
+    /// such a constant or the result is a product without it, and every constant written is exact.
+    /// </summary>
+    [TestMethod]
+    public void SeparableSums_KeepSmallTermsVisible()
+    {
+        Expression Group(Expression u, double linear) => Expression.Add(Expression.Power(u, Expression.Constant(2.0)), Expression.Multiply(Expression.Constant(linear), u));
+        Expression[] refused =
+        [
+            Expression.Add(Group(X, 2e9), Expression.Add(Y, Expression.Constant(1.0))),
+            Expression.Add(Group(X, 2e8), Group(Y, 2)),
+            Expression.Add(Group(X, 9007199254740990), Group(Y, 2)),
+        ];
+        foreach (Expression source in refused)
+        {
+            Expression result = On(source);
+            Assert.AreEqual(Text(S(source)), Text(result), Text(source));
+            var left = Expression.Lambda<Func<double, double, double>>(source, X, Y).Compile();
+            var right = Expression.Lambda<Func<double, double, double>>(result, X, Y).Compile();
+            foreach ((double x, double y) in new[] { (0.0, 0.0), (0.0, 5.0), (1e-3, 0.5) }) Assert.AreEqual(left(x, y), right(x, y), 1e-9, Text(source));
+        }
+
+        // The large shares cancel in the product: nothing but the coefficients of the source is written.
+        Expression difference = On(Expression.Subtract(Group(X, 2e9), Group(Y, 2e9)));
+        Assert.AreEqual("(2000000000 + (x + y)) * ((0 - y) + x)", Text(difference));
+    }
+
+    /// <summary>
+    /// Review of #746: one completed square with a constant beside it is no simplification; two are, and one that absorbs the constants is.
+    /// </summary>
+    [TestMethod]
+    public void SeparableSums_NeedTwoSquaresOrNoRemainder()
+    {
+        Expression square = Expression.Add(Expression.Power(X, Expression.Constant(2.0)), Expression.Multiply(Expression.Constant(2.0), X));
+        Assert.AreEqual("y + (x * (2 + x))", Text(On(Expression.Add(square, Y))));
+        Assert.AreEqual("y + ((1 + x) ** 2)", Text(On(Expression.Add(Expression.Add(square, Y), Expression.Constant(1.0)))));
+    }
+
+    /// <summary>Review of #746: <c>sin² + cos² = 1</c> is applied before a square is completed, whatever the other terms.</summary>
+    [TestMethod]
+    public void TrigonometricIdentity_ComesBeforeTheSquares()
+    {
+        Expression Call(string name) => Expression.Call(typeof(double).GetMethod(name, [typeof(double)])!, X);
+        Expression Square(Expression u) => Expression.Power(u, Expression.Constant(2.0));
+        Expression identity = Expression.Add(Square(Call(nameof(double.Sin))), Square(Call(nameof(double.Cos))));
+        string cos = Text(Call(nameof(double.Cos)));
+        Expression linear = Expression.Subtract(identity, Expression.Multiply(Expression.Constant(2.0), Call(nameof(double.Cos))));
+        Assert.AreEqual($"1 + (-2 * {cos})", Text(On(linear)));
+        Assert.AreEqual(Text(S(linear)), Text(On(linear)));
+        Expression beside = Expression.Add(Expression.Add(identity, Square(Y)), Expression.Multiply(Expression.Constant(2.0), Y));
+        Assert.AreEqual("(1 + y) ** 2", Text(On(beside)));
+    }
+
+    /// <summary>
+    /// Review of #746: a polynomial is recognized in the first call from its raw monomials (<c>x * x</c>, <c>(x * -1) * x</c>) and from
+    /// the constants the levels fold, and its factors are in the canonical order of the products.
+    /// </summary>
+    [TestMethod]
+    public void FactoredForms_AreFixedPoints()
+    {
+        Expression One() => Expression.Constant(1.0);
+        Expression MinusOne() => Expression.Constant(-1.0);
+        Assert.AreEqual("(-1 + x) * (1 + x)", Text(On(Expression.Subtract(Expression.Multiply(X, X), One()))));
+        Assert.AreEqual("-((-1 + x) * (1 + x))", Text(On(Expression.Add(Expression.Multiply(Expression.Multiply(X, MinusOne()), X), One()))));
+        Assert.AreEqual("(-1 + x) * (1 + x)", Text(On(Expression.Add(Expression.Power(X, Expression.Constant(2.0)), Expression.Power(MinusOne(), One())))));
+        AssertFactored(Poly(8, -8, -7, 7), "(-8 + (7 * (x ** 2))) * (-1 + x)", Text(S(Poly(8, -8, -7, 7))));
+
+        var random = new Random(746);
+        int factored = 0;
+        for (int round = 0; round < 400; round++)
+        {
+            Expression source = Poly([.. Enumerable.Range(0, 5).Select(_ => (double)random.Next(-9, 10)), 1]);
+            if (Text(On(source, calls: 2)) != Text(S(source))) factored++;
+        }
+
+        Assert.IsTrue(factored > 0);
+    }
 }

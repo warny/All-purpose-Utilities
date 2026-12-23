@@ -105,10 +105,11 @@ public class ExpressionSimplifierMultiplicativeCompletenessTests
     private static Expression Sin(Expression argument) => Expression.Call(SinMethod, argument);
 
     /// <summary>Runs <paramref name="action"/> with the named M2b switch set on this thread.</summary>
+    /// <typeparam name="T">The type of the result.</typeparam>
     /// <param name="property">The name of the switch property.</param>
     /// <param name="action">The action.</param>
     /// <returns>Its result.</returns>
-    private static Expression Off(string property, Func<Expression> action)
+    private static T Off<T>(string property, Func<T> action)
     {
         PropertyInfo info = typeof(ExpressionSimplifier).GetProperty(property, BindingFlags.NonPublic | BindingFlags.Static)!;
         object? previous = info.GetValue(null);
@@ -420,4 +421,78 @@ public class ExpressionSimplifierMultiplicativeCompletenessTests
 
         Assert.IsFalse(ExpressionSimplifier.MultiplicativeCompletenessDisabled);
     }
+
+    /// <summary>
+    /// Review of #746: the mixed chains M2b must leave to the levels keep the result of <c>master</c>: a sum factor beside a power of
+    /// another sum, a linear quotient beside a composite quotient of another divisor or whose factoring is larger, and the factors of a
+    /// composite base an enclosing quotient cancels.
+    /// </summary>
+    [TestMethod]
+    public void UnmatchedTerms_KeepTheHistoricalResult()
+    {
+        (Expression Source, string Expected)[] cases =
+        [
+            (D(M(P(D(A, B), 2), P(D(A, B), X)), P(D(A, B), 2)), "(a / b) ** x"),
+            (Add(Add(A, B), M(Add(A, B), P(Add(X, Y), 2))), "(1 + ((x + y) ** 2)) * (a + b)"),
+            (Add(D(A, P(X, 3)), D(A, B)), "(a / b) + (a / (x ** 3))"),
+            (Add(D(Cp, M(A, B)), Add(D(Z, X), Z)), "z + ((c / (a * b)) + (z / x))"),
+            (Add(Add(Z, D(Z, X)), D(Cp, M(X, B))), "z + ((c / (b * x)) + (z / x))"),
+            (Add(P(Add(X, B), 2), Sub(A, M(A, Add(Y, K(1))))), "(0 - (a * y)) + ((b + x) ** 2)"),
+        ];
+        foreach ((Expression source, string expected) in cases)
+        {
+            Expression result = Bound(source);
+            Assert.AreEqual(expected, Text(result), Text(source));
+            Assert.AreEqual(Text(Off(nameof(ExpressionSimplifier.MultiplicativeCompletenessDisabled), () => Bound(source))), Text(result), "historical: " + Text(source));
+            OneCall(source);
+        }
+    }
+
+    /// <summary>
+    /// Review of #746: a power of the same sum still admits the sum factor whatever the order of its terms, the negated product a group
+    /// leaves is collected in the same call, and the factorable suffix below an unmatched term is still factored in one call.
+    /// </summary>
+    [TestMethod]
+    public void MatchedTerms_AreFactoredInOneCall()
+    {
+        (Expression Source, string Expected)[] cases =
+        [
+            (Add(P(Add(A, B), 2), M(Cp, Add(B, A))), "(a + b) * (a + (b + c))"),
+            (Add(P(Add(Y, K(1)), 2), Sub(A, M(A, Add(Y, K(1))))), "(0 - (a * y)) + ((1 + y) ** 2)"),
+            (Add(D(X, P(Y, 2)), D(Z, Y)), "(z + (x / y)) / y"),
+            (Add(Add(D(A, B), D(M(K(2), Z), X)), P(D(Y, X), 2)), "(a / b) + ((((y ** 2) / x) + (2 * z)) / x)"),
+            (Sub(Sub(M(X, Add(A, B)), P(Add(X, Y), 3)), M(Z, Add(X, Y))), "(x * (a + b)) + (0 - ((x + y) * (z + ((x + y) ** 2))))"),
+        ];
+        foreach ((Expression source, string expected) in cases)
+        {
+            Assert.AreEqual(expected, Text(Bound(source)), Text(source));
+            OneCall(source);
+        }
+    }
+
+    /// <summary>
+    /// Review of #746: a chain of sum factors without a power is refused once for its whole spine: the admission walks stay linear in the
+    /// number of terms (they were quadratic when the refusal recorded no depth).
+    /// </summary>
+    [TestMethod]
+    public void SumFactorRefusals_AreRecordedForTheSpine()
+    {
+        long Visits(int terms)
+        {
+            Expression chain = Enumerable.Range(0, terms).Select(n => M(Expression.Parameter(typeof(double), "p" + n), Add(A, B))).Aggregate(Add);
+            long before = ExpressionResourceBudget.StructuralVisits;
+            S(chain);
+            return ExpressionResourceBudget.StructuralVisits - before;
+        }
+
+        // What the mixed families add to the visits of the levels: linear in the number of terms.
+        long Added(int terms) => Visits(terms) - Off(nameof(ExpressionSimplifier.MultiplicativeCompletenessDisabled), () => Visits(terms));
+        long small = Added(40), large = Added(160);
+        Assert.IsTrue(large <= 5 * Math.Max(small, 160), $"{small} then {large} added visits; total {Visits(40)} then {Visits(160)}");
+    }
+
+    /// <summary>Simplifies <paramref name="source"/> under a lambda binding every parameter in the order a, b, c, x, y, z, so the canonical order is fixed.</summary>
+    /// <param name="source">The source.</param>
+    /// <returns>The body of the result.</returns>
+    private static Expression Bound(Expression source) => ((LambdaExpression)S(Expression.Lambda(source, Parameters))).Body;
 }

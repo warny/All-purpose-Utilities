@@ -84,6 +84,8 @@ public class ExpressionSimplifierLinearChainDivisorTests
             (Expression.Add(Expression.Add(T(6, X), T(9, Y)), T(12, Z)), "3 * ((2 * x) + ((3 * y) + (4 * z)))", null!),
             (Expression.Subtract(T(6, X), T(9, Y)), "3 * ((2 * x) + (-3 * y))", "(6 * x) + (-9 * y)"),
             (Expression.Add(Expression.Add(T(6, X), T(9, Y)), K(12)), "3 * (4 + ((2 * x) + (3 * y)))", null!),
+            // Review of #746: a chain whose constants the levels fold, and a quotient -1 written as a subtraction, in one call.
+            (Expression.Subtract(Expression.Subtract(Expression.Subtract(K(-2), K(2)), X), X), "2 * (-2 + (0 - x))", "-4 + (-2 * x)"),
         ];
         foreach ((Expression source, string expected, string historical) in cases)
         {

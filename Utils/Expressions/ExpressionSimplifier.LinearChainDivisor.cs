@@ -75,13 +75,19 @@ public partial class ExpressionSimplifier
         if (!distinct) return null;
 
         var reduced = new List<(Expression Term, bool IsNegative)>(terms.Count);
-        foreach ((Expression term, bool isNegative) in terms)
+        foreach ((Expression term, bool termIsNegative) in terms)
         {
+            bool isNegative = termIsNegative;
             TryReadLinearCoefficient(term, out double coefficient, out Expression? rest, out bool coefficientLeft);
             double quotient = coefficient / divisor;
             Expression rebuilt;
             if (rest is null) rebuilt = Expression.Constant(quotient, typeof(double));
-            else if (quotient == 1) rebuilt = rest;
+            else if (quotient is 1 or -1)
+            {
+                // -1 * x is the subtracted term x, as the canonical sums write it.
+                rebuilt = rest;
+                isNegative ^= quotient < 0;
+            }
             else
             {
                 var product = (BinaryExpression)term;
@@ -96,6 +102,24 @@ public partial class ExpressionSimplifier
         if (t_admissionStatistics is { } statistics) statistics.LinearChainDivisors++;
         Expression sum = CanonicalizeAdditiveTerms(reduced, type, recordMetadata: false, AdditiveFactoring.None);
         return Expression.Multiply(Expression.Constant((double)divisor, typeof(double)), sum);
+    }
+
+    /// <summary>
+    /// Applies C1 to the linear result of a refused chain (<see cref="FinishRefusedChain"/>), as the next call does when it admits that result:
+    /// <c>((-2 - 2) - x) - x</c>, whose constants the levels fold, gives <c>-4 + (-2 * x)</c>, then <c>2 * (-2 + (0 - x))</c> in the same call.
+    /// </summary>
+    /// <param name="result">The result of the levels: <paramref name="chain"/> or its negation.</param>
+    /// <param name="chain">The linear chain.</param>
+    /// <param name="negated">Whether <paramref name="result"/> is the negation of <paramref name="chain"/>.</param>
+    /// <returns>The factored form, or <paramref name="result"/> when C1 is off or the chain has no common divisor.</returns>
+    private Expression FinishLinearChainDivisor(Expression result, BinaryExpression chain, bool negated)
+    {
+        if (!t_linearChainDivisorEnabled) return result;
+        var terms = new List<(Expression Term, bool IsNegative)>();
+        CollectAdditiveTermsIteratively(terms, chain, new Stack<(Expression Node, bool IsNegative)>());
+        terms.RemoveAll(static term => IsOrdinaryZeroConstant(term.Term));
+        if (TryFactorLinearChainDivisor(terms, chain.Type) is not { } factored) return result;
+        return negated ? BuildOrientedNegation(factored) : factored;
     }
 
     /// <summary>

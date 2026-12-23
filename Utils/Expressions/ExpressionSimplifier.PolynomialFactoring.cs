@@ -117,8 +117,12 @@ public partial class ExpressionSimplifier
         t_admittedPolynomialRoot = null;
         t_admittedPolynomialResult = null;
         t_admittedSeparableResult = null;
+        t_projectedPolynomialRoot = null;
         if (!t_polynomialFactoringEnabled || root.Type != typeof(double)) return false;
         if (!TryProjectPolynomials(root, out List<Expression> variables, out List<SortedDictionary<int, BigInteger>> groups, out BigInteger constant)) return false;
+        t_projectedPolynomialRoot = root;
+        FoldTrigonometricSquares(variables, groups, ref constant);
+        if (variables.Count == 0) return false;
         if (variables.Count == 1)
         {
             SortedDictionary<int, BigInteger> polynomial = groups[0];
@@ -135,6 +139,74 @@ public partial class ExpressionSimplifier
         if (t_admissionStatistics is { } statistics) statistics.PolynomialFactorings++;
         t_admittedPolynomialRoot = root;
         return true;
+    }
+
+    /// <summary>
+    /// The last root the admission read as polynomials on this thread, factored or not: <see cref="FinishPolynomialChain"/> does not search the
+    /// result of the same chain again.
+    /// </summary>
+    [ThreadStatic]
+    private static Expression? t_projectedPolynomialRoot;
+
+    /// <summary>
+    /// Offers the result of an additive chain to M4 when its source was no polynomial (a constant the levels had to fold,
+    /// <c>x ** 2 + (-1) ** 1</c>; <c>x / x - z ** 2</c>), as the next call offers it.
+    /// </summary>
+    /// <param name="source">The source of the chain.</param>
+    /// <param name="result">Its result.</param>
+    /// <returns>The factored form, or <paramref name="result"/>.</returns>
+    private Expression FinishPolynomialChain(Expression source, Expression result)
+    {
+        if (!t_polynomialFactoringEnabled) return result;
+        bool searched = ReferenceEquals(t_projectedPolynomialRoot, source);
+        t_projectedPolynomialRoot = null;
+        if (searched) return result;
+        bool negated = result is UnaryExpression negation && IsOrdinaryUnaryNegate(negation);
+        if (AsCrossedAdditiveNode(negated ? ((UnaryExpression)result).Operand : result) is not BinaryExpression chain) return result;
+        if (!TryAdmitPolynomialChain(chain) || TryTakeAdmittedPolynomial(chain) is not { } factored) return result;
+        return negated ? BuildOrientedNegation(factored) : factored;
+    }
+
+    /// <summary>
+    /// Applies <c>sin²(u) + cos²(u) = 1</c> to the projection, before any square is completed: <c>c sin² + c cos²</c> becomes the constant
+    /// <c>c</c>, for the calls and the arguments <see cref="AdditionOfCos2andSin2Number"/> accepts. Completing the square of the cosine first
+    /// would hide the identity (<c>sin² + cos² - 2 cos</c> gave <c>-1 + (cos - 1)² + sin²</c> instead of <c>1 - 2 cos</c>, review of #746).
+    /// </summary>
+    /// <param name="variables">The variables of the projection; an emptied one is removed.</param>
+    /// <param name="groups">Their polynomials.</param>
+    /// <param name="constant">The pooled constants.</param>
+    private void FoldTrigonometricSquares(List<Expression> variables, List<SortedDictionary<int, BigInteger>> groups, ref BigInteger constant)
+    {
+        for (int sine = 0; sine < variables.Count; sine++)
+        {
+            if (variables[sine] is not MethodCallExpression sineCall || !groups[sine].TryGetValue(2, out BigInteger coefficient)
+                || !TryGetTrigonometricArgument(sineCall, static methods => methods.Sin, out Expression sineArgument)) continue;
+            for (int cosine = 0; cosine < variables.Count; cosine++)
+            {
+                if (variables[cosine] is not MethodCallExpression cosineCall || !groups[cosine].TryGetValue(2, out BigInteger other) || other != coefficient
+                    || !TryGetTrigonometricArgument(cosineCall, static methods => methods.Cos, out Expression cosineArgument)
+                    || !ExpressionComparer.RuleCandidatesEqual(sineArgument, cosineArgument)) continue;
+                groups[sine].Remove(2);
+                groups[cosine].Remove(2);
+                constant += coefficient;
+                break;
+            }
+        }
+
+        RemoveEmptyGroups(variables, groups);
+    }
+
+    /// <summary>Removes the variables whose terms cancelled.</summary>
+    /// <param name="variables">The variables.</param>
+    /// <param name="groups">Their polynomials.</param>
+    private static void RemoveEmptyGroups(List<Expression> variables, List<SortedDictionary<int, BigInteger>> groups)
+    {
+        for (int index = groups.Count - 1; index >= 0; index--)
+        {
+            if (groups[index].Count > 0) continue;
+            groups.RemoveAt(index);
+            variables.RemoveAt(index);
+        }
     }
 
     /// <summary>
@@ -211,19 +283,25 @@ public partial class ExpressionSimplifier
     /// <summary>
     /// M4-S: completes the squares of a separable sum <c>Σ Pᵢ(uᵢ) + C</c> (no term mixes two variables). A group <c>a u² + b u</c> with
     /// <c>b ≠ 0</c> takes the share <c>b² / (4a)</c> of the constants when it is an integer, and becomes <c>a (u + b / 2a)²</c> through the
-    /// factoring of degree 2 (D4, a double root); the other groups (degree 1, or <c>a u²</c>) keep their terms. The sum is admitted only
-    /// when every group of degree 2 completes and at least one does; the constants the shares leave are a constant term
-    /// (<c>x ** 2 + 2 * x + cos(x) ** 2 - 2 * cos(x) + 2 = (x + 1) ** 2 + (cos(x) - 1) ** 2</c>, and <c>+ 3</c> adds <c>+ 1</c>); a group
-    /// of higher degree refuses.
+    /// factoring of degree 2 (D4, a double root); the other groups (degree 1, or <c>a u²</c>) keep their terms. Every group of degree 2 must
+    /// complete, and either the shares absorb the constants exactly or two groups at least complete: the constants the shares leave are then a
+    /// constant term (<c>x ** 2 + 2 * x + cos(x) ** 2 - 2 * cos(x) + 2 = (x + 1) ** 2 + (cos(x) - 1) ** 2</c>, and <c>+ 3</c> adds
+    /// <c>+ 1</c>). One square with a constant beside it is no simplification (<c>x ** 2 + 2 * x + y</c> keeps <c>y + x * (2 + x)</c>, as
+    /// <c>x ** 2 + 2 * x</c> alone does). A group of higher degree refuses.
     /// </summary>
+    /// <remarks>
+    /// <b>Magnitude (review of #746).</b> A share is a constant the source does not compute: <c>x² + 2e9 x + y</c> would evaluate
+    /// <c>-1e18 + (x + 1e9)² + y</c>, which loses <c>y</c>. The shares are therefore at most <see cref="PolynomialShareBound"/> in total, or at most
+    /// the magnitude of the constant the source already adds. A difference of two squares computes no share (M4-D) and is not bounded.
+    /// </remarks>
     /// <param name="variables">The distinct variables, at least two.</param>
     /// <param name="groups">Their polynomials, without constant terms.</param>
     /// <param name="constant">The pooled constants.</param>
     /// <returns>The completed sum, or <see langword="null"/>.</returns>
     private static SeparableSum? TryCompleteSeparableSquares(List<Expression> variables, List<SortedDictionary<int, BigInteger>> groups, BigInteger constant)
     {
-        BigInteger remainder = constant;
-        bool completed = false;
+        BigInteger remainder = constant, shares = BigInteger.Zero;
+        int completed = 0;
         var result = new List<SeparableGroup>(variables.Count);
         for (int index = 0; index < variables.Count; index++)
         {
@@ -242,12 +320,27 @@ public partial class ExpressionSimplifier
             var square = new SortedDictionary<int, BigInteger>(polynomial) { [0] = share };
             if (TryFactorPolynomial(variables[index], square) is not { } factored) return null;
             remainder -= share;
-            completed = true;
+            shares += BigInteger.Abs(share);
+            completed++;
             result.Add(new SeparableGroup(variables[index], polynomial, factored));
         }
 
-        return completed ? new SeparableSum(result, remainder) : null;
+        if (completed == 0 || completed == 1 && !remainder.IsZero || !IsExactCoefficient(remainder)) return null;
+        var separable = new SeparableSum(result, remainder);
+        if (shares <= BigInteger.Max(PolynomialShareBound, BigInteger.Abs(constant))) return separable;
+        return !t_polynomialSquareDifferenceDisabled && TryReadSquareDifference(separable, out _) ? separable : null;
     }
+
+    /// <summary>
+    /// The largest total of the constants the completed squares may introduce (M4-S): the cancellation against them then costs at most about
+    /// <c>2e-10</c> in absolute value.
+    /// </summary>
+    private const long PolynomialShareBound = 1_000_000;
+
+    /// <summary>Whether <paramref name="value"/> is written exactly by a <see cref="double"/> constant: a magnitude of at most 2^53.</summary>
+    /// <param name="value">The integer.</param>
+    /// <returns><see langword="true"/> within the bound.</returns>
+    private static bool IsExactCoefficient(BigInteger value) => BigInteger.Abs(value) <= MultiplicativeMaxExponent;
 
     /// <summary>Backing field of <see cref="PolynomialSquareDifferenceDisabled"/>.</summary>
     [ThreadStatic]
@@ -274,26 +367,46 @@ public partial class ExpressionSimplifier
     /// <returns>The product, simplified once, or <see langword="null"/>.</returns>
     private Expression? TryBuildSquareDifference(SeparableSum separable)
     {
-        if (t_polynomialSquareDifferenceDisabled || separable.Groups.Count != 2 || !separable.Remainder.IsZero) return null;
+        if (t_polynomialSquareDifferenceDisabled || !TryReadSquareDifference(separable, out SquareDifference parts)) return null;
+        Expression first = separable.Groups[0].Variable is ParameterExpression ? separable.Groups[0].Variable : TransformCore(separable.Groups[0].Variable);
+        Expression second = separable.Groups[1].Variable is ParameterExpression ? separable.Groups[1].Variable : TransformCore(separable.Groups[1].Variable);
+        Expression difference = BuildTwoVariableLinear(first, parts.FirstLinear, second, -parts.SecondLinear, parts.FirstConstant - parts.SecondConstant);
+        Expression sum = BuildTwoVariableLinear(first, parts.FirstLinear, second, parts.SecondLinear, parts.FirstConstant + parts.SecondConstant);
+        Expression product = Expression.Multiply(difference, sum);
+        if (parts.Common == BigInteger.MinusOne) product = Expression.Negate(product);
+        else if (!parts.Common.IsOne) product = Expression.Multiply(Expression.Constant((double)parts.Common), product);
+        return TransformCore(product);
+    }
+
+    /// <summary>The integers of <c>g ((a u + k)² - (b v + l)²)</c> (M4-D).</summary>
+    /// <param name="Common">The signed content <c>g</c>.</param>
+    /// <param name="FirstLinear">The coefficient <c>a</c>.</param>
+    /// <param name="FirstConstant">The constant <c>k</c>.</param>
+    /// <param name="SecondLinear">The coefficient <c>b</c>.</param>
+    /// <param name="SecondConstant">The constant <c>l</c>.</param>
+    private readonly record struct SquareDifference(BigInteger Common, BigInteger FirstLinear, BigInteger FirstConstant, BigInteger SecondLinear, BigInteger SecondConstant);
+
+    /// <summary>Reads a separable sum as a difference of two squares without remainder, every constant of its product exact.</summary>
+    /// <param name="separable">The completed separable sum.</param>
+    /// <param name="parts">Receives the integers of the difference.</param>
+    /// <returns><see langword="true"/> for such a difference.</returns>
+    private static bool TryReadSquareDifference(SeparableSum separable, out SquareDifference parts)
+    {
+        parts = default;
+        if (separable.Groups.Count != 2 || !separable.Remainder.IsZero) return false;
         if (!TryReadSquare(separable.Groups[0], out BigInteger firstContent, out BigInteger firstLinear, out BigInteger firstConstant)
             || !TryReadSquare(separable.Groups[1], out BigInteger secondContent, out BigInteger secondLinear, out BigInteger secondConstant)
             || firstContent.Sign == secondContent.Sign)
         {
-            return null;
+            return false;
         }
 
         // g m² and -g n²: g the signed gcd (sign of the first content), m and n exact square roots.
         BigInteger common = BigInteger.GreatestCommonDivisor(firstContent, secondContent) * firstContent.Sign;
-        if (!TryExactSquareRoot(firstContent / common, out BigInteger m) || !TryExactSquareRoot(-secondContent / common, out BigInteger n)) return null;
-
-        Expression first = separable.Groups[0].Variable is ParameterExpression ? separable.Groups[0].Variable : TransformCore(separable.Groups[0].Variable);
-        Expression second = separable.Groups[1].Variable is ParameterExpression ? separable.Groups[1].Variable : TransformCore(separable.Groups[1].Variable);
-        Expression difference = BuildTwoVariableLinear(first, m * firstLinear, second, -n * secondLinear, m * firstConstant - n * secondConstant);
-        Expression sum = BuildTwoVariableLinear(first, m * firstLinear, second, n * secondLinear, m * firstConstant + n * secondConstant);
-        Expression product = Expression.Multiply(difference, sum);
-        if (common == BigInteger.MinusOne) product = Expression.Negate(product);
-        else if (!common.IsOne) product = Expression.Multiply(Expression.Constant((double)common), product);
-        return TransformCore(product);
+        if (!TryExactSquareRoot(firstContent / common, out BigInteger m) || !TryExactSquareRoot(-secondContent / common, out BigInteger n)) return false;
+        parts = new SquareDifference(common, m * firstLinear, m * firstConstant, n * secondLinear, n * secondConstant);
+        return IsExactCoefficient(parts.Common) && IsExactCoefficient(parts.FirstLinear) && IsExactCoefficient(parts.SecondLinear)
+            && IsExactCoefficient(BigInteger.Abs(parts.FirstConstant) + BigInteger.Abs(parts.SecondConstant));
     }
 
     /// <summary>Reads a group as <c>content * (q u + k) ** 2</c>: a completed square of degree 2, or a pure square <c>a u²</c>.</summary>
@@ -390,20 +503,25 @@ public partial class ExpressionSimplifier
             polynomial[exponent] = polynomial.TryGetValue(exponent, out BigInteger existing) ? existing + coefficient : coefficient;
         }
 
-        for (int index = groups.Count - 1; index >= 0; index--)
+        foreach (SortedDictionary<int, BigInteger> group in groups)
         {
             var zeros = new List<int>();
-            foreach (KeyValuePair<int, BigInteger> entry in groups[index]) if (entry.Value.IsZero) zeros.Add(entry.Key);
-            foreach (int zero in zeros) groups[index].Remove(zero);
-            if (groups[index].Count > 0) continue;
-            groups.RemoveAt(index);
-            variables.RemoveAt(index);
+            foreach (KeyValuePair<int, BigInteger> entry in group) if (entry.Value.IsZero) zeros.Add(entry.Key);
+            foreach (int zero in zeros) group.Remove(zero);
         }
 
+        RemoveEmptyGroups(variables, groups);
         return variables.Count > 0;
     }
 
-    /// <summary>Reads one term of the projection: <c>c</c>, <c>u</c>, <c>u ** k</c>, <c>c * u</c>, <c>c * (u ** k)</c>.</summary>
+    /// <summary>The largest number of factors read in one term of the projection.</summary>
+    private const int PolynomialMaxFactors = 8;
+
+    /// <summary>
+    /// Reads one term of the projection: an ordinary product of constants, of powers of one variable and of their negations, <c>c * (u ** k)</c>
+    /// once collected. The raw term is read as the engine will write it (<c>x * x</c> is <c>x ** 2</c>, <c>(y * -1) * y</c> is
+    /// <c>-(y ** 2)</c>), so a chain is recognized at the first call.
+    /// </summary>
     /// <param name="term">The term.</param>
     /// <param name="variables">The variables of the chain so far; a new one is appended.</param>
     /// <param name="index">Receives the index of the term's variable, <c>-1</c> for a constant.</param>
@@ -415,15 +533,39 @@ public partial class ExpressionSimplifier
         index = -1;
         exponent = 0;
         coefficient = BigInteger.One;
-        if (term is ConstantExpression constant) return TryReadPolynomialCoefficient(constant, out coefficient);
-        if (term is BinaryExpression { NodeType: ExpressionType.Multiply } product && IsOrdinaryBinaryArithmetic(product) && product.Type == typeof(double))
+        var pending = new Stack<Expression>();
+        pending.Push(term);
+        int factors = 0;
+        while (pending.Count > 0)
         {
-            if (product.Left is ConstantExpression left) return TryReadPolynomialCoefficient(left, out coefficient) && TryReadPolynomialPower(product.Right, variables, out index, out exponent);
-            if (product.Right is ConstantExpression right) return TryReadPolynomialCoefficient(right, out coefficient) && TryReadPolynomialPower(product.Left, variables, out index, out exponent);
-            return false;
+            Expression factor = pending.Pop();
+            switch (factor)
+            {
+                case BinaryExpression { NodeType: ExpressionType.Multiply } product when IsOrdinaryBinaryArithmetic(product) && product.Type == typeof(double):
+                    ExpressionResourceBudget.ConsumeIterativeStructuralVisits(1);
+                    if (++factors >= PolynomialMaxFactors) return false;
+                    pending.Push(product.Right);
+                    pending.Push(product.Left);
+                    continue;
+                case UnaryExpression { NodeType: ExpressionType.Negate } negation when IsOrdinaryUnaryNegate(negation):
+                    ExpressionResourceBudget.ConsumeIterativeStructuralVisits(1);
+                    coefficient = -coefficient;
+                    pending.Push(negation.Operand);
+                    continue;
+                case ConstantExpression constant:
+                    if (!TryReadPolynomialCoefficient(constant, out BigInteger value)) return false;
+                    coefficient *= value;
+                    if (!IsExactCoefficient(coefficient)) return false;
+                    continue;
+            }
+
+            if (!TryReadPolynomialPower(factor, variables, out int found, out int power) || index >= 0 && found != index) return false;
+            index = found;
+            exponent += power;
+            if (exponent > PolynomialMaxDegree) return false;
         }
 
-        return TryReadPolynomialPower(term, variables, out index, out exponent);
+        return true;
     }
 
     /// <summary>
@@ -566,7 +708,12 @@ public partial class ExpressionSimplifier
             foreach (PolynomialFactor piece in pieces) work.Push((piece.Polynomial, piece.Multiplicity * multiplicity));
         }
 
-        if (!split) return null;
+        if (!split || !IsExactCoefficient(content)) return null;
+        foreach (PolynomialFactor factor in factors)
+        {
+            foreach (BigInteger value in factor.Polynomial.Values) if (!IsExactCoefficient(value)) return null;
+        }
+
         return new PolynomialFactorization(variable, content, lowest, MergeEqualFactors(factors));
     }
 
@@ -1062,7 +1209,7 @@ public partial class ExpressionSimplifier
         // An atomic variable (M4-A) is simplified once, as the engine would leave it, and shared by every factor (inert, so a DAG).
         if (variable is not ParameterExpression) variable = TransformCore(variable);
 
-        // A deterministic order, the one the products canonicalize to: simple factors first, by degree, then by constant coefficient.
+        // A deterministic order, which the canonical product keeps between factors of equal keys: simple factors first, by degree, then by constant coefficient.
         factors.Sort((left, right) =>
         {
             int byMultiplicity = (left.Multiplicity > 1).CompareTo(right.Multiplicity > 1);
@@ -1092,9 +1239,8 @@ public partial class ExpressionSimplifier
             parts.Add(factor.Multiplicity == 1 ? sum : Expression.Power(sum, Expression.Constant((double)factor.Multiplicity)));
         }
 
-        // Right-associated, the canonical association of the products (a * (b * c)); the sign of a unit content is a negation (M3).
-        Expression result = parts[^1];
-        for (int index = parts.Count - 2; index >= 0; index--) result = Expression.Multiply(parts[index], result);
+        // The canonical product of the engine, so the next call keeps the order; the sign of a unit content is a negation (M3).
+        Expression result = parts.Count == 1 ? parts[0] : BuildCanonicalProduct(parts, record: false);
         if (content.IsOne) return result;
         if (content == BigInteger.MinusOne) return Expression.Negate(result);
         return Expression.Multiply(Expression.Constant((double)content), result);

@@ -152,6 +152,303 @@ public partial class ExpressionSimplifier
         return chain is BinaryExpression binary ? FinishDispersedSumFactor(binary, statistics) : null;
     }
 
+    /// <summary>
+    /// Factors again the form of a chain holding a power of a sum (A4) when one of its terms is the negation of a product: a group whose
+    /// coefficient loses its constant (<c>a - a * (1 + y)</c>) leaves <c>-(a * y)</c>, which the canonical sums write <c>0 - (a * y)</c> and which
+    /// may share a factor with the other terms (review of #746: the next call did both). A negated sum <c>-(a + b)</c> is a canonical term.
+    /// </summary>
+    /// <param name="result">The factored form.</param>
+    /// <param name="type">Its type.</param>
+    /// <returns>The canonical form of the same terms, or <paramref name="result"/>.</returns>
+    private Expression CollectNegatedTerms(Expression result, Type type)
+    {
+        if (!IsTransparentAdditiveNode(result)) return result;
+        bool found = false;
+        var terms = new List<(Expression Term, bool IsNegative)>();
+        Expression node = result;
+        while (true)
+        {
+            ExpressionResourceBudget.ConsumeStructuralVisit();
+            bool isSum = node is BinaryExpression { NodeType: ExpressionType.Add } && IsTransparentAdditiveNode(node);
+            Expression term = isSum ? ((BinaryExpression)node).Left : node;
+            if (term is UnaryExpression { NodeType: ExpressionType.Negate, Operand: BinaryExpression { NodeType: ExpressionType.Multiply or ExpressionType.Divide or ExpressionType.Power } operand } negation && IsOrdinaryUnaryNegate(negation))
+            {
+                found = true;
+                terms.Add((operand, true));
+            }
+            else if (term is BinaryExpression { NodeType: ExpressionType.Subtract } difference && IsTransparentAdditiveNode(difference))
+            {
+                if (!IsOrdinaryZeroConstant(difference.Left)) terms.Add((difference.Left, false));
+                terms.Add((difference.Right, true));
+            }
+            else
+            {
+                terms.Add((term, false));
+            }
+
+            if (!isSum) break;
+            node = ((BinaryExpression)node).Right;
+        }
+
+        return found ? CanonicalizeAdditiveTerms(terms, type, recordMetadata: false, AdditiveFactoring.CommonFactors) : result;
+    }
+
+    /// <summary>Whether one of the prepared <paramref name="terms"/> is a linear quotient <c>n / d</c>, alone, negated or with a coefficient.</summary>
+    /// <param name="terms">The terms of a factorable chain.</param>
+    /// <returns><see langword="true"/> when one is; <see langword="false"/> when A3 is off.</returns>
+    private static bool HoldsLinearQuotient(List<(Expression Term, bool IsNegative)> terms)
+    {
+        if (t_inverseBaseMultiplicityDisabled) return false;
+        foreach ((Expression term, _) in terms)
+        {
+            Expression quotient = term is UnaryExpression { NodeType: ExpressionType.Negate } negation && IsOrdinaryUnaryNegate(negation) ? negation.Operand : term;
+            if (quotient is BinaryExpression { NodeType: ExpressionType.Multiply, Left: ConstantExpression, Right: var scaled }) quotient = scaled;
+            if (quotient is BinaryExpression { NodeType: ExpressionType.Divide, Left: ParameterExpression or MethodCallExpression, Right: not BinaryExpression }) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>The largest tree whose nodes <see cref="KeepSmallerQuotientForm"/> counts.</summary>
+    private const int QuotientFormMaxNodes = 512;
+
+    /// <summary>
+    /// The smaller of two forms of a chain holding a linear quotient (A3, review of #746): the factoring of <c>a / b ** 2 + c / b</c> removes a
+    /// division, but the one of <c>d + d / x</c> beside <c>c / (x * b)</c> only splits a quotient into <c>d * (1 + (1 / x))</c>; the terms
+    /// are then kept as they are, the form of <c>master</c>.
+    /// </summary>
+    /// <param name="separate">The canonical sum of the terms.</param>
+    /// <param name="factored">The factored form.</param>
+    /// <returns><paramref name="separate"/> when <paramref name="factored"/> has more nodes; <paramref name="factored"/> otherwise, and when one
+    /// of them holds more than <see cref="QuotientFormMaxNodes"/> nodes.</returns>
+    private static Expression KeepSmallerQuotientForm(Expression separate, Expression factored)
+    {
+        int separateNodes = CountNodes(separate), factoredNodes = CountNodes(factored);
+        return separateNodes <= QuotientFormMaxNodes && factoredNodes > separateNodes && factoredNodes <= QuotientFormMaxNodes ? separate : factored;
+
+        // The occurrences of the nodes of a tree of factorable terms, up to one more than the bound.
+        static int CountNodes(Expression tree)
+        {
+            var pending = new Stack<Expression>();
+            pending.Push(tree);
+            int nodes = 0;
+            while (pending.Count > 0 && nodes <= QuotientFormMaxNodes)
+            {
+                ExpressionResourceBudget.ConsumeStructuralVisit();
+                nodes++;
+                switch (pending.Pop())
+                {
+                    case BinaryExpression binary:
+                        pending.Push(binary.Right);
+                        pending.Push(binary.Left);
+                        break;
+                    case UnaryExpression { Operand: { } operand }:
+                        pending.Push(operand);
+                        break;
+                    case MethodCallExpression call:
+                        foreach (Expression argument in call.Arguments) pending.Push(argument);
+                        break;
+                }
+            }
+
+            return nodes;
+        }
+    }
+
+    /// <summary>
+    /// A product of the multiplicative group, read by <see cref="RecognizeCompositePowerBases"/> to know whether the refused chain being
+    /// transformed is a multiplicative one.
+    /// </summary>
+    private static readonly Expression MultiplicativeGroupProbe = Expression.Multiply(Expression.Constant(1.0), Expression.Constant(1.0));
+
+    /// <summary>
+    /// The provisionally admitted terms of the chain <see cref="IsFactorableChain"/> walks on this thread, or <see langword="null"/> until the
+    /// first one: saved, cleared and restored by that method.
+    /// </summary>
+    [ThreadStatic]
+    private static MixedChainTerms? t_mixedChainTerms;
+
+    /// <summary>The spine depth of the node the walk of <see cref="IsFactorableChain"/> is reading on this thread.</summary>
+    [ThreadStatic]
+    private static int t_chainWalkDepth;
+
+    /// <summary>
+    /// The terms a factorable chain admits provisionally (M2b, A3 and A4), matched once the walk is complete (review of #746): a sum factor
+    /// needs a power of the same sum, a linear quotient a composite quotient that holds its divisor. A term without a match gains nothing from
+    /// the global factoring and would lose what its own family gives it, so the chain is then refused.
+    /// </summary>
+    private sealed class MixedChainTerms
+    {
+        /// <summary>The largest number of distinct power bases, and of distinct divisors that are no parameter, kept for the matches.</summary>
+        private const int MaxDistinct = 8;
+
+        /// <summary>The largest number of factors read in the divisor of one composite quotient.</summary>
+        private const int MaxDivisorFactors = 64;
+
+        /// <summary>The distinct sums raised to an integer power.</summary>
+        private readonly List<BinaryExpression> _powerBases = [];
+
+        /// <summary>The parameters dividing a composite quotient.</summary>
+        private readonly HashSet<ParameterExpression> _divisorParameters = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>The other bases (inert calls) dividing a composite quotient.</summary>
+        private readonly List<Expression> _otherDivisors = [];
+
+        /// <summary>Whether a bound was reached: an unmatched term then proves nothing about the sub-chains.</summary>
+        private bool _truncated;
+
+        /// <summary>The sum factors, each with the spine depth of its node.</summary>
+        public List<(BinaryExpression Sum, int Depth)> SumFactors { get; } = [];
+
+        /// <summary>The divisors of the linear quotients, each with the spine depth of its node.</summary>
+        public List<(Expression Divisor, int Depth)> LinearDivisors { get; } = [];
+
+        /// <summary>Records the base of a power of a sum.</summary>
+        /// <param name="sum">The sum.</param>
+        public void AddPowerBase(BinaryExpression sum)
+        {
+            if (MatchesPowerBase(sum)) return;
+            if (_powerBases.Count == MaxDistinct) _truncated = true;
+            else _powerBases.Add(sum);
+        }
+
+        /// <summary>Records the bases of the divisor of a composite quotient: the factors of its products, powers read by their base.</summary>
+        /// <param name="divisor">The divisor, a factorable product.</param>
+        public void AddCompositeDivisor(Expression divisor)
+        {
+            var pending = new Stack<Expression>();
+            pending.Push(divisor);
+            for (int read = 0; pending.Count > 0; read++)
+            {
+                if (read == MaxDivisorFactors)
+                {
+                    _truncated = true;
+                    return;
+                }
+
+                ExpressionResourceBudget.ConsumeStructuralVisit();
+                switch (pending.Pop())
+                {
+                    case BinaryExpression { NodeType: ExpressionType.Multiply } product:
+                        pending.Push(product.Right);
+                        pending.Push(product.Left);
+                        break;
+                    case BinaryExpression { NodeType: ExpressionType.Power } power:
+                        pending.Push(power.Left);
+                        break;
+                    case ParameterExpression parameter:
+                        _divisorParameters.Add(parameter);
+                        break;
+                    case MethodCallExpression call when !MatchesDivisor(call):
+                        if (_otherDivisors.Count == MaxDistinct) _truncated = true;
+                        else _otherDivisors.Add(call);
+                        break;
+                }
+            }
+        }
+
+        /// <summary>Whether every provisional term has its match; otherwise receives the depth down to which the refusal is proven.</summary>
+        /// <param name="refusalDepth">
+        /// The depth of the deepest unmatched term: every sub-chain of the spine down to it holds that term and no more matches than this
+        /// chain, so it is refused the same way (<c>0</c>, nothing proven, when a bound was reached).
+        /// </param>
+        /// <returns><see langword="true"/> when every term is matched.</returns>
+        public bool AllMatched(out int refusalDepth)
+        {
+            refusalDepth = -1;
+            foreach ((BinaryExpression sum, int depth) in SumFactors)
+            {
+                if (depth > refusalDepth && !MatchesPowerBase(sum)) refusalDepth = depth;
+            }
+
+            foreach ((Expression divisor, int depth) in LinearDivisors)
+            {
+                if (depth > refusalDepth && !MatchesDivisor(divisor)) refusalDepth = depth;
+            }
+
+            if (refusalDepth < 0) return true;
+            if (_truncated) refusalDepth = 0;
+            return false;
+        }
+
+        /// <summary>Whether <paramref name="sum"/> has the terms of a recorded power base.</summary>
+        /// <param name="sum">A small factorable sum.</param>
+        /// <returns><see langword="true"/> for the same terms, in any order.</returns>
+        private bool MatchesPowerBase(BinaryExpression sum)
+        {
+            foreach (BinaryExpression known in _powerBases)
+            {
+                if (HaveSameTerms(known, sum)) return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>Whether <paramref name="divisor"/> divides a recorded composite quotient.</summary>
+        /// <param name="divisor">The divisor of a linear quotient: a parameter or an inert call.</param>
+        /// <returns><see langword="true"/> when a composite quotient holds it.</returns>
+        private bool MatchesDivisor(Expression divisor)
+        {
+            if (divisor is ParameterExpression parameter) return _divisorParameters.Contains(parameter);
+            foreach (Expression known in _otherDivisors)
+            {
+                ExpressionResourceBudget.ConsumeStructuralVisit();
+                if (ExpressionComparer.StructuralEqualsRaw(known, divisor)) return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>Whether two small sums hold the same signed terms, in any order (<c>a + b</c> and <c>b + a</c>).</summary>
+        /// <param name="left">A sum of at most <see cref="FactorableSumMaxTerms"/> factorable terms.</param>
+        /// <param name="right">Another one.</param>
+        /// <returns><see langword="true"/> when their terms match one to one.</returns>
+        private static bool HaveSameTerms(BinaryExpression left, BinaryExpression right)
+        {
+            if (ReferenceEquals(left, right)) return true;
+            List<(Expression Term, bool IsNegative)> remaining = SignedTerms(right);
+            List<(Expression Term, bool IsNegative)> terms = SignedTerms(left);
+            if (terms.Count != remaining.Count) return false;
+            foreach ((Expression term, bool isNegative) in terms)
+            {
+                int index = remaining.FindIndex(candidate =>
+                {
+                    ExpressionResourceBudget.ConsumeStructuralVisit();
+                    return candidate.IsNegative == isNegative && ExpressionComparer.StructuralEqualsRaw(candidate.Term, term);
+                });
+                if (index < 0) return false;
+                remaining.RemoveAt(index);
+            }
+
+            return true;
+        }
+
+        /// <summary>The signed terms of a small sum, crossed through its sums and differences.</summary>
+        /// <param name="sum">The sum.</param>
+        /// <returns>Its terms, at most <see cref="FactorableSumMaxTerms"/>.</returns>
+        private static List<(Expression Term, bool IsNegative)> SignedTerms(BinaryExpression sum)
+        {
+            var terms = new List<(Expression Term, bool IsNegative)>(FactorableSumMaxTerms);
+            var pending = new Stack<(Expression Node, bool IsNegative)>();
+            pending.Push((sum, false));
+            while (pending.Count > 0)
+            {
+                (Expression node, bool isNegative) = pending.Pop();
+                if (node is BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.Subtract } inner)
+                {
+                    pending.Push((inner.Right, isNegative ^ inner.NodeType == ExpressionType.Subtract));
+                    pending.Push((inner.Left, isNegative));
+                }
+                else
+                {
+                    terms.Add((node, isNegative));
+                }
+            }
+
+            return terms;
+        }
+    }
+
     /// <summary>The largest number of terms of a sum <see cref="IsFactorableSumPower"/> and <see cref="IsFactorableSumFactor"/> admit.</summary>
     internal const int FactorableSumMaxTerms = 8;
 
@@ -189,14 +486,16 @@ public partial class ExpressionSimplifier
         if (!ReferenceEquals(power.Type, type) || !IsOrdinaryBinaryArithmetic(power) || !TryGetIntegerExponent(exponent, out long value) || value < 2) return false;
         if (!IsSmallFactorableSum(sum, type)) return false;
         t_sumChainAdmission |= SumAdmissionPower;
+        (t_mixedChainTerms ??= new MixedChainTerms()).AddPowerBase(sum);
         return true;
     }
 
     /// <summary>
     /// Mission M2b (A4): whether <paramref name="sum"/>, a factor of a product of the chain, is a factorable sum factor: a small sum of
     /// factorable terms (<see cref="IsSmallFactorableSum"/>). Admitted provisionally: <see cref="IsFactorableChain"/> keeps a chain holding a
-    /// sum factor only when it also holds a power of a sum, the directed case (<c>(a + b) ** 2 + c * (a + b)</c>); any other chain with a
-    /// sum factor stays refused, the decision D-2 of the audit (a sum is never a first-class factor: prototype S).
+    /// sum factor only when it also holds a power of that same sum, the directed case (<c>(a + b) ** 2 + c * (a + b)</c>); any other chain with
+    /// a sum factor stays refused, the decision D-2 of the audit (a sum is never a first-class factor: prototype S), and keeps the factoring
+    /// of its levels (<c>(a + b) + (a + b) * (x + y) ** 2</c>, review of #746).
     /// </summary>
     /// <param name="sum">The sum factor.</param>
     /// <param name="type">The type of the chain.</param>
@@ -205,6 +504,7 @@ public partial class ExpressionSimplifier
     {
         if ((t_sumChainAdmission & SumAdmissionActive) == 0 || !IsSmallFactorableSum(sum, type)) return false;
         t_sumChainAdmission |= SumAdmissionFactor;
+        (t_mixedChainTerms ??= new MixedChainTerms()).SumFactors.Add((sum, t_chainWalkDepth));
         return true;
     }
 
@@ -377,6 +677,10 @@ public partial class ExpressionSimplifier
             if (power.Left is not BinaryExpression { NodeType: ExpressionType.Multiply or ExpressionType.Divide } basis || !IsCrossedMultiplicativeNode(basis)) continue;
             (long powerUp, long powerDown) = Net(atomics[i].Up, atomics[i].Down, cancels);
             if (powerUp == 0 && powerDown == 0) continue;
+
+            // A product inside a refused multiplicative chain is a part of it: the enclosing levels may still cancel its factors
+            // (((a / b) ** 2 * (a / b) ** x) / (a / b) ** 2 is (a / b) ** x), so the recognition waits for the boundary (review of #746).
+            if (examined == 0 && RefusedChainState is { } refused && ReferenceEquals(refused, RefusedChainStateOf(MultiplicativeGroupProbe))) return null;
             examined++;
             bool direct = powerUp > 0;
 
