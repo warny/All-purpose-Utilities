@@ -10333,9 +10333,18 @@ counts (the rules that run on those sources), with no anomaly on either side.
 The first head (`36eba298`) had fixed@2 22 (free and bound): the 12 extra cases are the quotient folds of M3 corrected in `5607ea0f`
 (§45, measured exclusions).
 
-**Not run in this PR.** The size and call-count campaigns (`complexity`, `dagprobe`) and the performance measures on an idle machine (two
-campaigns and the test suites shared the machine); the mutation campaigns (no new worktree per mutant was prepared). They are listed in the
-PR as owner follow-ups.
+**Sizes and calls** (`complexity`, `dagprobe`; the two worktrees in parallel).
+
+- `complexity`: 315 measures, all `ok` on both sides; visits and comparer calls identical on every measure. The summed time differs by
+  under 1 % (6.3 s against 6.4 s), within the noise of two concurrent runs.
+- `dagprobe`: 45 measures; outcomes (default, nodes off, unlimited), output sizes (distinct and logical) and transform visits identical on
+  every measure; the same two probes (`mdagmix 16`, `mdaglong 12`) exceed the 60 s watchdog on both sides. Structural visits grow on 16
+  measures, by a bounded amount that does not scale with the DAG: +4 to +129 visits (+0.01 % at 16 levels, +3.9 % on `mdagmix 8`, +13 % on
+  the smallest `mdagnone 4`). They are the M2b product reads (`ProductOccurrences`, `SumFactorRefusals`) and the M3 quotient pre-tests
+  (`LinearQuotientRefusals`), counted against the existing structural budget.
+
+**Not run in this PR.** The performance measures on an idle machine (campaigns and the test suites shared the machine) and the mutation
+campaigns (no worktree per mutant was prepared). They are listed in the PR as owner follow-ups.
 
 **Suites.** Release: Unit 15,698 passed (1 skipped), Security 602 passed (3 skipped), Functional 383 passed. Debug: Unit (Expressions)
 2,633 passed (1 skipped), Security (Expressions) 335 passed.
