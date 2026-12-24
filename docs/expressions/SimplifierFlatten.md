@@ -10396,38 +10396,35 @@ the M2 divisor (C1), the resource budget and the admission statistics everywhere
 
 ### 48.1 Campaign results
 
-Head `5607ea0f` against `master` `79c946b9`, same corpus, each on its own detached worktree (`E:\wt\cons-head2`, `E:\wt\cons-master`), steps
-`stability`, `stabilitybind`, `s5`, `signs`, the default policy and the four `NaN`/permissive policies (`nanmath`, `nantrust`, `nanaggr`,
-`permissive`); the C1 and M4 switches off (their defaults).
+Engine `0ef82bbe` (after the review corrections) against `master` `79c946b9`, same corpus, each on its own detached worktree
+(`E:\wt\cons-head2`, `E:\wt\cons-master`), steps `stability`, `stabilitybind`, `s5`, `signs`; the default policy and the four
+`NaN`/permissive policies (`nanmath`, `nantrust`, `nanaggr`, `permissive`; no `signs` step). The two options are measured under the default policy.
 
-| Campaign | `master` | head |
-|---|---|---|
-| stability (free) | fixed@0 2,577, fixed@1 68,610, fixed@2 10, fixed@3 1 | fixed@0 2,551, fixed@1 68,636, fixed@2 10, fixed@3 1 |
-| stability (bound) | fixed@0 2,642, fixed@1 68,545, fixed@2 10, fixed@3 1 | fixed@0 2,616, fixed@1 68,571, fixed@2 10, fixed@3 1 |
-| multi-pass families | 10 + 1 (`AdditionOfEqualsElements`, §43) | the same 10 + 1, same reduced examples |
-| S5 anomalies (canon, comparer, converge, diff, effects, inventory, s3, terminate) | 17, 0, 2, 1, 1, 0, 1, 0 | identical files |
-| signs | — | identical summary |
-| four other policies | — | every anomaly file identical to `master`'s of the same policy |
+| Campaign | `master` | head | M4 on | C1 on |
+|---|---|---|---|---|
+| stability (free): fixed@0 / @1 / @2 / @3 | 2,577 / 68,610 / 10 / 1 | 2,573 / 68,614 / 10 / 1 | 2,573 / 68,610 / 14 / 1 | 2,573 / 68,613 / 11 / 1 |
+| stability (bound): fixed@0 / @1 / @2 / @3 | 2,642 / 68,545 / 10 / 1 | 2,638 / 68,549 / 10 / 1 | 2,638 / 68,545 / 14 / 1 | 2,638 / 68,548 / 11 / 1 |
+| S5 and signs anomaly files | reference | identical | identical | identical |
+| four other policies | reference | identical, stability included | not run | not run |
 
-The 26 sources that move from fixed@0 to fixed@1 are the sources the new mechanisms rewrite in their first call (`-(-2 * x)`-like
-negations, composite bases, sum powers), each a fixed point after it. The `terminate` and `inventory` summaries differ only in rule
-counts (the rules that run on those sources), with no anomaly on either side.
+The remaining extra multi-pass cases of the options: under M4, a sum the levels rebuild inside a larger expression and that only the next
+call projects (`x * (-1 + (x ** 4))` in gen#99); under C1, a linear factor of a product (`y * (6 + (-2 * y))`, gen#2737).
 
-The first head (`36eba298`) had fixed@2 22 (free and bound): the 12 extra cases are the quotient folds of M3 corrected in `5607ea0f`
-(§45, measured exclusions).
+**Random comparison.** 6,000 random templates aimed at the mixed chains, signs and polynomials of the review, with free and bound
+parameters. By default, 593 bound results differ from `master`'s: 401 smaller, 13 larger (a common factor taken out, or a subtracted
+quotient `0 - (x / 2)`), the others of the same size. One template needs a second call where `master` did not,
+`2*x/z + 2*x/y + (a/a) ** 2 + (b/b) ** 2` (the constant `2` appears during the levels); 39 results in all (free and bound) need two calls,
+47 on `master`. Under M4 two templates are newly multi-pass, under C1 none.
 
-**Sizes and calls** (`complexity`, `dagprobe`; the two worktrees in parallel).
+**Sizes and calls** (`complexity`, `dagprobe`).
 
-- `complexity`: 315 measures, all `ok` on both sides; visits and comparer calls identical on every measure. The summed time differs by
-  under 1 % (6.3 s against 6.4 s), within the noise of two concurrent runs.
-- `dagprobe`: 45 measures; outcomes (default, nodes off, unlimited), output sizes (distinct and logical) and transform visits identical on
-  every measure; the same two probes (`mdagmix 16`, `mdaglong 12`) exceed the 60 s watchdog on both sides. Structural visits grow on 16
-  measures, by a bounded amount that does not scale with the DAG: +4 to +129 visits (+0.01 % at 16 levels, +3.9 % on `mdagmix 8`, +13 % on
-  the smallest `mdagnone 4`). They are the M2b product reads (`ProductOccurrences`, `SumFactorRefusals`) and the M3 quotient pre-tests
-  (`LinearQuotientRefusals`), counted against the existing structural budget.
+- `complexity`: 315 measures, all `ok` on both sides; visits, comparer calls and output sizes identical on every measure. The summed median
+  times are 6.6 s against 6.3 s for `master`, measured at different hours on a machine in use: no conclusion is drawn from them.
+- `dagprobe`: 45 measures; outcomes and output sizes identical on every measure; the same probes exceed the 60 s watchdog on both sides.
+  Structural visits grow on 18 measures: at most +0.01 % at 16 levels, +3.9 % on `mdagmix 8`, +11 % on the smallest `mdagq 4`.
 
-**Not run in this PR.** The performance measures on an idle machine (campaigns and the test suites shared the machine) and the mutation
-campaigns (no worktree per mutant was prepared). They are listed in the PR as owner follow-ups.
+**Not run in this PR.** The performance measures on an idle machine and the mutation campaigns. They are listed in the PR as owner
+follow-ups.
 
-**Suites.** Release: Unit 15,698 passed (1 skipped), Security 602 passed (3 skipped), Functional 383 passed. Debug: Unit (Expressions)
-2,633 passed (1 skipped), Security (Expressions) 335 passed.
+**Suites** (after the corrections). Release: Unit 15,711 passed (1 skipped), Security 604 passed (3 skipped), Functional 383 passed.
+Debug: Unit (Expressions) 2,646 passed (1 skipped).
