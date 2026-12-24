@@ -10402,7 +10402,7 @@ the M2 divisor (C1), the resource budget and the admission statistics everywhere
 
 ### 48.1 Campaign results
 
-Engine `0ef82bbe` (after the review corrections) against `master` `79c946b9`, same corpus, each on its own detached worktree
+Engine `77376242` (after both rounds of review corrections) against `master` `79c946b9`, same corpus, each on its own detached worktree
 (`E:\wt\cons-head2`, `E:\wt\cons-master`), steps `stability`, `stabilitybind`, `s5`, `signs`; the default policy and the four
 `NaN`/permissive policies (`nanmath`, `nantrust`, `nanaggr`, `permissive`; no `signs` step). The two options are measured under the default policy.
 
@@ -10417,7 +10417,7 @@ The remaining extra multi-pass cases of the options: under M4, a sum the levels 
 call projects (`x * (-1 + (x ** 4))` in gen#99); under C1, a linear factor of a product (`y * (6 + (-2 * y))`, gen#2737).
 
 **Random comparison.** 6,000 random templates aimed at the mixed chains, signs and polynomials of the review, with free and bound
-parameters. By default, 593 bound results differ from `master`'s: 401 smaller, 13 larger (a common factor taken out, or a subtracted
+parameters. By default, 594 bound results differ from `master`'s: 402 smaller, 13 larger (a common factor taken out, or a subtracted
 quotient `0 - (x / 2)`), the others of the same size. One template needs a second call where `master` did not,
 `2*x/z + 2*x/y + (a/a) ** 2 + (b/b) ** 2` (the constant `2` appears during the levels); 39 results in all (free and bound) need two calls,
 47 on `master`. Under M4 two templates are newly multi-pass, under C1 none.
@@ -10425,12 +10425,16 @@ quotient `0 - (x / 2)`), the others of the same size. One template needs a secon
 **Sizes and calls** (`complexity`, `dagprobe`).
 
 - `complexity`: 315 measures, all `ok` on both sides; visits, comparer calls and output sizes identical on every measure. The summed median
-  times are 6.6 s against 6.3 s for `master`, measured at different hours on a machine in use: no conclusion is drawn from them.
+  times are 6.7 s against 6.3 s for `master`, measured at different hours on a machine in use: no conclusion is drawn from them.
 - `dagprobe`: 45 measures; outcomes and output sizes identical on every measure; the same probes exceed the 60 s watchdog on both sides.
   Structural visits grow on 18 measures: at most +0.01 % at 16 levels, +3.9 % on `mdagmix 8`, +11 % on the smallest `mdagq 4`.
+
+- **Long refused chains** (outside those corpora, structural visits, `master` then head): `p_i*(x+q)`, 400 terms, 824,250 then 826,250;
+  `p_i/(x+q_i)`, 50 terms, 7,306,000 then 7,606,000 (+4 %, the suffix search; this family is already superquadratic on `master`);
+  `p_i*(x+q_i) ** 2`, 25 terms, 573,750 then 3,918.
 
 **Not run in this PR.** The performance measures on an idle machine and the mutation campaigns. They are listed in the PR as owner
 follow-ups.
 
-**Suites** (after the corrections). Release: Unit 15,711 passed (1 skipped), Security 604 passed (3 skipped), Functional 383 passed.
-Debug: Unit (Expressions) 2,646 passed (1 skipped).
+**Suites** (after the corrections). Release: Unit 15,712 passed (1 skipped), Security 604 passed (3 skipped), Functional 383 passed.
+Debug: Unit (Expressions) 2,647 passed (1 skipped).

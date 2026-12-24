@@ -13,7 +13,8 @@ All notable changes to this project will be documented in this file.
 - M2b: integer powers of small sums are factored with their sum factors: `(a+b)**3 + (a+b)**2` gives `(1 + (a + b)) * ((a + b) ** 2)`,
   `(a+b)**2 + c*(a+b)` gives `(a + b) * (a + (b + c))`; sum factors alone keep the historical refusal.
 - M3 (L-11, P2): a negative leading coefficient absorbs the negation of its product or quotient (`(-2) * (-x)` gives `2 * x`, was
-  `-(-2 * x)`), and two signs cancel across a constant denominator (`-(x / -2)` gives `x / 2`, `(-3 * x) / -2` gives `(3 * x) / 2`); a lone
+  `-(-2 * x)`), and two signs cancel across a constant denominator (`-(x / -2)` gives `x / 2`, `-(sin(x) / -2)` gives `sin(x) / 2`,
+  `(-3 * x) / -2` gives `(3 * x) / 2`); a lone
   sign keeps its place (`x / -2` is unchanged). `-(4 * x)` and `-(-3 / x)`
   keep their negation (the first is the owner's decision, the second would only be folded at the next call).
 - Flatten C1 (opt-in, internal `LinearChainDivisorEnabled`, off): the common coefficient divisor of a linear chain (`6*x + 9*y` →
