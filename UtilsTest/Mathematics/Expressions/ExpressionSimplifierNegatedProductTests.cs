@@ -192,15 +192,23 @@ public class ExpressionSimplifierNegatedProductTests
     [TestMethod]
     public void LoneNegatedProducts_KeepTheirNegation()
     {
-        AssertOneCall(Neg(Mul(K(-2), X)), "-(-2 * x)");
+        // Mission M3 (L-11): a negative leading coefficient absorbs the negation; the historical form under the switch.
+        CanonicalSignHistory.Run(() => AssertOneCall(Neg(Mul(K(-2), X)), "-(-2 * x)"));
+        AssertOneCall(Neg(Mul(K(-2), X)), "2 * x");
         AssertOneCall(Neg(Mul(K(2), X)), "-(2 * x)");
         AssertOneCall(Neg(Mul(X, K(2))), "-(2 * x)");
-        AssertOneCall(Neg(Mul(X, K(-2))), "-(-2 * x)");
+        // Mission M3 (L-11): a negative leading coefficient absorbs the negation; the historical form under the switch.
+        CanonicalSignHistory.Run(() => AssertOneCall(Neg(Mul(X, K(-2))), "-(-2 * x)"));
+        AssertOneCall(Neg(Mul(X, K(-2))), "2 * x");
         AssertOneCall(Neg(Mul(K(2.5), X)), "-(2.5 * x)");
-        AssertOneCall(Mul(K(-2), Neg(X)), "-(-2 * x)");
+        // Mission M3 (L-11): a negative leading coefficient absorbs the negation; the historical form under the switch.
+        CanonicalSignHistory.Run(() => AssertOneCall(Mul(K(-2), Neg(X)), "-(-2 * x)"));
+        AssertOneCall(Mul(K(-2), Neg(X)), "2 * x");
         AssertOneCall(Neg(Mul(X, Mul(K(2), Y))), "-(2 * (x * y))");
         AssertOneCall(Neg(Mul(K(2), Mul(X, Y))), "-(2 * (x * y))");
-        AssertOneCall(Neg(Sub(Mul(K(-2), X), Mul(K(2), Y))), "-(-2 * (x + y))");
+        // Mission M3 (L-11): a negative leading coefficient absorbs the negation; the historical form under the switch.
+        CanonicalSignHistory.Run(() => AssertOneCall(Neg(Sub(Mul(K(-2), X), Mul(K(2), Y))), "-(-2 * (x + y))"));
+        AssertOneCall(Neg(Sub(Mul(K(-2), X), Mul(K(2), Y))), "2 * (x + y)");
         AssertOneCall(Add(Mul(K(-2), Add(X, Y)), Mul(K(-2), Z)), "-(2 * (x + (y + z)))");
     }
 
@@ -214,7 +222,9 @@ public class ExpressionSimplifierNegatedProductTests
         AssertOneCall(Sub(K(0), Mul(K(2), X)), "-2 * x");
         AssertOneCall(Sub(K(0), Mul(K(-2), X)), "2 * x");
         AssertOneCall(Sub(Sub(K(1), Mul(K(2), X)), K(1)), "-2 * x");
-        AssertOneCall(Neg(Neg(Mul(K(-2), X))), "-2 * x");
+        // Mission M3 (L-11): a negative leading coefficient absorbs the negation; the historical form under the switch.
+        CanonicalSignHistory.Run(() => AssertOneCall(Neg(Neg(Mul(K(-2), X))), "-2 * x"));
+        AssertOneCall(Neg(Neg(Mul(K(-2), X))), "-(2 * x)");
     }
 
     /// <summary>

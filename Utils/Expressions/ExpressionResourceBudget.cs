@@ -674,6 +674,19 @@ internal static class ExpressionResourceBudget
         public ExpressionNodeSet? FlattenSpineRefusals;
 
         /// <summary>
+        /// The crossed nodes whose chain the factorable test of the built-in simplifier's admission proved refused (review of #746): the
+        /// spine nodes from a refused root down to its cause. Consulted only to skip that test, never the linear one, whose own cause may
+        /// lie at the root. Same lifetime as <see cref="FlattenRefusals"/>.
+        /// </summary>
+        public ExpressionNodeSet? FlattenFactorableRefusals;
+
+        /// <summary>
+        /// The structural visits the root and factor searches of the polynomial factoring (M4) reserved since the outermost operation started,
+        /// bounded so that the opt-in searches never exhaust the budget of the operation (review of #746).
+        /// </summary>
+        public long PolynomialSearchVisits;
+
+        /// <summary>
         /// The crossed nodes whose chain the grouped-quotient test of the built-in simplifier's admission proved refused
         /// (<c>ExpressionSimplifier.IsGroupedLinearQuotientChain</c>, docs/expressions/SimplifierFlatten.md §16): the spine nodes from
         /// a refused root down to its cause. Consulted only to skip that test, never the linear or factorable ones (a node below a
@@ -925,6 +938,8 @@ internal static class ExpressionResourceBudget
                 FlattenRefusals = null;
                 FlattenAnchoredRefusals = null;
                 FlattenSpineRefusals = null;
+                FlattenFactorableRefusals = null;
+                PolynomialSearchVisits = 0;
                 FlattenGroupedRefusals = null;
                 FlattenMultiplicativeRefusals = null;
                 FlattenMultiplicativeAdmissible = null;

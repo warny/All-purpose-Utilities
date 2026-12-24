@@ -103,7 +103,10 @@ public partial class ExpressionSimplifier
         for (int index = 0; index < terms.Count; index++)
         {
             if (!terms[index].IsNegative) continue;
-            if (TryNegateDirectCoefficient(terms[index].Term, out BinaryExpression? negated))
+            Expression? negated = null;
+            if (TryNegateDirectCoefficient(terms[index].Term, out BinaryExpression? product)) negated = product;
+            else if (TryCancelDivisorSign(terms[index].Term, out Expression? quotient)) negated = quotient;
+            if (negated is not null)
             {
                 // Review P1.2: an operation that can run user code keeps the historical canonicalization, decided at the first
                 // candidate (so an operation without candidate never walks its input).

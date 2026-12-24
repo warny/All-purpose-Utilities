@@ -76,6 +76,9 @@ public partial class ExpressionSimplifier
         // Mission C3b: the admission, which ran just before the extraction in the same operation, recognized a spine chain (its
         // terms are linear terms, so the test below would take it for a linear chain). The root lives in the operation's
         // session, which a nested operation detaches and whose exit releases it (ExpressionResourceBudget.Session).
+        // Mission M4: the factored form of a polynomial chain the admission recognized just before.
+        if (t_admittedPolynomialRoot is not null && TryTakeAdmittedPolynomial(source) is { } polynomial) return polynomial;
+
         if (ExpressionResourceBudget.ActiveSession is { } session)
         {
             if (session.AdmittedSpineRoot is { } spineRoot)
@@ -113,6 +116,8 @@ public partial class ExpressionSimplifier
             CollectAdditiveTerms(signedTerms, prepared, term.Operation == ExpressionType.Subtract);
         }
 
+        // Flatten C1: the common divisor of the coefficients of the chain (§46).
+        if (TryFactorLinearChainDivisor(signedTerms, source.Type) is { } factored) return factored;
         return CanonicalizeAdditiveTerms(signedTerms, source.Type, recordMetadata: false, AdditiveFactoring.None);
     }
 
@@ -369,6 +374,9 @@ public partial class ExpressionSimplifier
             return ExpressionRuleRejection.ChainNotAdmitted;
         }
 
+        // Mission M4 (opt-in, §47): a polynomial in one parameter that splits is admitted first; nothing is read when it is off.
+        if (t_polynomialFactoringEnabled && session is not null && TryAdmitPolynomialChain(binary)) return ExpressionRuleRejection.None;
+
         bool admissible = IsLinearChain(binary, statistics, out ChainRefusal refusal, out int anchorDepth);
 
         // Mission C3c: a chain whose terms are all factorable is simplified at once by the global factoring. Its terms include
@@ -376,11 +384,24 @@ public partial class ExpressionSimplifier
         // the spine family, it is admitted only inside an operation, whose session carries the decision to the rule.
         if (!admissible && session is not null && !t_factorableChainsDisabled)
         {
-            if (IsFactorableChain(binary, statistics, out int factorableRefusalDepth))
+            // Review of #746: a node below a refused root, down to its cause, is refused by one lookup. The common table is not enough: the
+            // linear family refuses p1*(a + b) + p2*(a + b) + ... at the root itself, so nothing is proven for every family at once.
+            int factorableRefusalDepth;
+            if (session.FlattenFactorableRefusals is { } factorableRefusals && factorableRefusals.Contains(binary))
+            {
+                ExpressionResourceBudget.ConsumeStructuralVisit();
+                if (statistics is not null) statistics.KnownFactorableRefusals++;
+                factorableRefusalDepth = 0;
+            }
+            else if (IsFactorableChain(binary, statistics, out factorableRefusalDepth))
             {
                 if (statistics is not null) statistics.Factorable++;
                 session.AdmittedFactorableRoot = binary;
                 return ExpressionRuleRejection.None;
+            }
+            else if (factorableRefusalDepth > refusal.Depth)
+            {
+                RecordSpineRefusals(binary, factorableRefusalDepth, session.FlattenFactorableRefusals ??= new ExpressionNodeSet(), statistics);
             }
 
             // A node is a known refusal only if every family refuses it: down to the shallower of the two proven depths.
@@ -407,7 +428,7 @@ public partial class ExpressionSimplifier
             }
             else if (spineRefusalDepth > 0)
             {
-                RecordSpineRefusals(binary, spineRefusalDepth, session, statistics);
+                RecordSpineRefusals(binary, spineRefusalDepth, session.FlattenSpineRefusals ??= new ExpressionNodeSet(), statistics);
             }
 
             // A node is a known refusal only if every family refuses it: down to the shallower of the two proven depths.

@@ -136,6 +136,9 @@ public partial class ExpressionSimplifier
 
         @base = null;
         exponent = 0;
+
+        // Mission M2b (A3, L-14): an inverse factor 1 / d ** k of the quotient expansion (R7) is the multiplicity k of the inverse base 1 / d.
+        if (IsInverseMultiplicity(factor, out @base, out exponent)) return true;
         if (t_atomicBaseMultiplicityDisabled || t_powerFactoringDisabled || ExpressionOpacity.IsOpaque(factor) || !ReferenceEquals(factor.Type, typeof(double)) || ExpressionResourceBudget.UserCodeReachable) return false;
         if (factor is BinaryExpression { NodeType: ExpressionType.Power, Left: var powered, Right: ConstantExpression constant } power
             && IsTransparentOrdinaryBinary(power)
@@ -790,6 +793,9 @@ public partial class ExpressionSimplifier
     private static Expression PowerOfBase(Expression @base, long exponent)
     {
         if (@base is ParameterExpression parameter) return PowerOfParameter(parameter, exponent);
+
+        // Mission M2b (A3): the power of an inverse base 1 / d is the inverse of the power, 1 / d ** k, the factor the expansion reads.
+        if (exponent > 1 && IsInverseBaseNode(@base, out BinaryExpression? inverse)) return Expression.Divide(inverse.Left, PowerOfBase(inverse.Right, exponent));
         if (exponent < 1 || exponent > MultiplicativeMaxExponent) throw new InvalidOperationException($"The exponent {exponent} of a rebuilt power is outside [1, 2^53].");
         return exponent == 1 ? @base : Expression.Power(@base, Expression.Constant((double)exponent));
     }

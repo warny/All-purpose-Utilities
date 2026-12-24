@@ -3244,6 +3244,13 @@ namespace Utils.Mathematics.Expressions
             {
                 return orientedProduct;
             }
+            // Mission M3 (L-11): after N and F, a negative leading coefficient absorbs the negation (-(-2 * x) is 2 * x).
+            if (e is UnaryExpression negatedCoefficient
+                && IsOrdinaryUnaryNegate(negatedCoefficient)
+                && TryCarrySignByCoefficient(parameters[0], out Expression? carried))
+            {
+                return carried;
+            }
 
             if (e is BinaryExpression binaryExpression)
             {
@@ -4535,7 +4542,7 @@ namespace Utils.Mathematics.Expressions
         /// </para>
         /// </remarks>
         private static Expression BuildNegation(Expression operand)
-            => TryFoldNegation(operand, out Expression? folded) ? folded : Expression.Negate(operand);
+            => TryFoldNegation(operand, out Expression? folded) || TryCarrySignByCoefficient(operand, out folded) ? folded : Expression.Negate(operand);
 
         /// <summary>
         /// The sign model shared by the finalization of an ordinary <c>Negate</c> node and <see cref="BuildNegation"/>: the
@@ -4571,6 +4578,8 @@ namespace Utils.Mathematics.Expressions
                 case ConstantExpression constant when TryNegateConstant(constant, out ConstantExpression? negated):
                     folded = negated;
                     return true;
+
+
                 default:
                     folded = null;
                     return false;

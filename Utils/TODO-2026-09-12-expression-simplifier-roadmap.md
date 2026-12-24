@@ -5817,3 +5817,9 @@ two calls), constant-call guard of H on the unshaped coefficients (R10), cost of
 M2b, multiplicative completeness), powers of composite bases, the three larger results of `p3grow` n = 3, 4, 8 (a factored group not
 redistributed, M3), the divisor on linear chains (a contract change). Switches `CoefficientCommonFactorsDisabled`, `CoefficientGcdDisabled`, `AtomicBaseMultiplicityDisabled`,
 `CompositeGroupRecognitionDisabled`, `FactoringCompletenessDisabled` restore `master`.
+
+Consolidation (branch `feature/expression-simplifier-consolidation`, base `79c946b9`, `docs/expressions/SimplifierFlatten.md` §44–§48):
+M2b fixes L-14 (residual, inverse bases) and L-16c (composite power bases) and factors powers of small sums; M3 makes a negative leading
+coefficient absorb a negation and cancels two signs across a constant denominator (L-11 partly, P2); Flatten C1 (divisor of linear chains) and
+M4 (polynomial factoring D1–D9) are delivered opt-in, each with an arbitration for the owner (§46.2, §47); C2 (additive pair rules)
+stays open with a design (§46.3). Switches `MultiplicativeCompletenessDisabled` and `CanonicalSignConventionDisabled` restore `master`.

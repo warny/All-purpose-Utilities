@@ -103,6 +103,9 @@ internal sealed class FlattenAdmissionStatistics
     /// <summary>The number of walks of the factorable test, each after a linear refusal (mission C3c).</summary>
     public long FactorableWalks;
 
+    /// <summary>The number of factorable tests answered by the table of known factorable refusals, without any walk (review of #746).</summary>
+    public long KnownFactorableRefusals;
+
     /// <summary>The number of factorable chains simplified by the global factoring.</summary>
     public long FactorableChains;
 
@@ -358,6 +361,39 @@ internal sealed class FlattenAdmissionStatistics
 
     /// <summary>Mission FLATTEN-MULT-GROUPS: the normal forms whose pairs reached <c>MultiplicativePairMaxAttempts</c>.</summary>
     public long PairBoundReached;
+
+    /// <summary>Mission M2b (A2): the composite power bases analyzed for occurrences dispersed in their chain.</summary>
+    public long CompositeBaseCandidates;
+
+    /// <summary>Mission M2b (A2): the atomic parts of a composite base compared with the atomic factors of the chain, each charged one structural visit.</summary>
+    public long CompositeBaseComparisons;
+
+    /// <summary>Mission M2b (A2): the occurrences of a composite base rebuilt from the factors of the chain.</summary>
+    public long CompositeBaseRecognitions;
+
+    /// <summary>Mission M2b (A2): the rebuilt occurrences no power group took, given back to their factors.</summary>
+    public long CompositeBaseRestorations;
+
+    /// <summary>Mission M2b (A3): the factorable chains admitted with a linear quotient beside a composite quotient.</summary>
+    public long LinearQuotientAdmissions;
+
+    /// <summary>Mission M2b (A3): the chains whose every quotient is linear, refused by the factorable family (left to the quotient families).</summary>
+    public long LinearQuotientRefusals;
+
+    /// <summary>Mission M2b (A4): the factorable chains admitted with an integer power of a sum.</summary>
+    public long SumPowerAdmissions;
+
+    /// <summary>Mission M2b (A4): the chains holding a sum factor but no power of a sum, refused by the factorable family as before.</summary>
+    public long SumFactorRefusals;
+
+    /// <summary>Mission M2b (A4): the factorable chains canonicalized while holding an integer power of a sum.</summary>
+    public long SumPowerChains;
+
+    /// <summary>Flatten C1: the linear chains whose common coefficient divisor was factored out.</summary>
+    public long LinearChainDivisors;
+
+    /// <summary>Mission M4: the polynomial chains admitted because they split.</summary>
+    public long PolynomialFactorings;
     /// <summary>The number of refusals per cause, indexed by <see cref="FlattenRefusalCause"/>.</summary>
     public long[] Causes = new long[(int)FlattenRefusalCause.KnownRefusal + 1];
 

@@ -184,3 +184,11 @@ options and, for the first occurrence of each signature, the reduced counterexam
   of the contract (`0^x -> 0` for `x = 0`): check the reduced counterexample before calling it a defect.
 - A refusal by the default limits is a controlled outcome, not a loop: `terminate` traces it and only a confirmed recurrence
   (`cycle`, `expansion`) is a rewrite loop.
+
+Mission CONSOLIDATION (`SimplifierFlatten.md` §44–§48) adds, for `S5_SWITCHES`, the historical switches `CompositeBaseRecognitionDisabled`,
+`InverseBaseMultiplicityDisabled`, `SumPowerFactoringDisabled`, `MultiplicativeCompletenessDisabled` (M2b) and
+`CanonicalSignConventionDisabled` (M3), and two opt-in switches that turn a capability **on** when listed: `LinearChainDivisorEnabled`
+(Flatten C1) and `PolynomialFactoringEnabled` (M4). New `admission` counters: `CompositeBaseCandidates`, `CompositeBaseComparisons`,
+`CompositeBaseRecognitions`, `CompositeBaseRestorations`, `LinearQuotientAdmissions`, `LinearQuotientRefusals`, `SumPowerAdmissions`,
+`SumFactorRefusals`, `SumPowerChains`, `LinearChainDivisors`, `PolynomialFactorings`. The `trace` command needs `^` for powers and
+lowercase function names (`sin(x)^2`), as every template of the corpus.

@@ -131,7 +131,9 @@ public class ExpressionSimplifierStabilityTests
         AssertStable(Expression.Multiply(Expression.Multiply(X, K(-2)), K(-2)), "(4 * x)");
         AssertStable(Expression.Multiply(Expression.Multiply(X, K(2)), K(0.5)), "x");
         AssertStable(Expression.Multiply(K(-2), Expression.Multiply(X, K(0.5))), "-x");
-        AssertStable(Expression.Multiply(Expression.Multiply(X, K(-1)), K(-2)), "-(-2 * x)");
+        // Mission M3 (L-11): a negative leading coefficient absorbs the negation; the historical form under the switch.
+        CanonicalSignHistory.Run(() => AssertStable(Expression.Multiply(Expression.Multiply(X, K(-1)), K(-2)), "-(-2 * x)"));
+        AssertStable(Expression.Multiply(Expression.Multiply(X, K(-1)), K(-2)), "(2 * x)");
         AssertStable(Expression.Multiply(K(0.5), Expression.Add(X, X)), "x");
     }
 

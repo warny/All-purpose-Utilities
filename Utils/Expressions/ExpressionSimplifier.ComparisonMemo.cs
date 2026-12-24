@@ -120,6 +120,7 @@ namespace Utils.Mathematics.Expressions
             _observedComparisonMemo = null;
             t_commonDivisorOffers = 0;
             t_withdrawnCompletion = null;
+            t_sumPowerChain = false;
             return scope;
         }
 
@@ -146,6 +147,7 @@ namespace Utils.Mathematics.Expressions
             _observedComparisonMemo = null;
             t_commonDivisorOffers = 0;
             t_withdrawnCompletion = null;
+            t_sumPowerChain = false;
             return scope;
         }
 
@@ -176,6 +178,9 @@ namespace Utils.Mathematics.Expressions
             /// <summary>The saved withdrawn completion of H (review R9 of #745).</summary>
             private readonly (Expression Historical, Expression Completed)? _withdrawnCompletion;
 
+            /// <summary>The saved sum-power chain flag (mission M2b, A4).</summary>
+            private readonly bool _sumPowerChain;
+
             /// <summary>Captures the current thread's session state.</summary>
             /// <param name="capture">Ignored; distinguishes this constructor from the default one.</param>
             private ComparisonMemoScope(bool capture)
@@ -187,6 +192,7 @@ namespace Utils.Mathematics.Expressions
                 _observedMemo = _observedComparisonMemo;
                 _divisorOffers = t_commonDivisorOffers;
                 _withdrawnCompletion = t_withdrawnCompletion;
+                _sumPowerChain = t_sumPowerChain;
             }
 
             /// <summary>Captures the current thread's session state for later restoration.</summary>
@@ -207,6 +213,7 @@ namespace Utils.Mathematics.Expressions
                 _observedComparisonMemo = _observedMemo;
                 t_commonDivisorOffers += _divisorOffers;
                 t_withdrawnCompletion = _withdrawnCompletion;
+                t_sumPowerChain = _sumPowerChain;
             }
         }
 
