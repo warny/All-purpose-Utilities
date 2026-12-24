@@ -10269,12 +10269,14 @@ A quotient `-1` is written as a subtracted term, and the divisor is also taken f
 
 ### 46.2 Why C1 is off by default (arbitration)
 
+**Decided:** a public option, `ExpressionSimplifierOptions.CommonDivisorFactoring`, off by default.
+
 With C1 on, the Unit suite shows 10 failures, all of the same nature: the Flatten result of a chain is no longer the level by level
 result (`EveryGrouping_GivesTheLevelByLevelResult`, `RandomChains_KeepTheLevelByLevelResult`, `AnchoredChains_GiveTheLevelByLevelResult`,
 `SeededCorpus_GivesTheHistoricalStructure`, `Fallback_GivesTheHistoricalStructure`), and parts of a refused chain give up a divisor
 (`PartsOfARefusedChain_GiveUpNoDivisor`). The divisor of a chain is not the composition of the divisors of its levels, so the invariant
 "Flatten ≡ level by level" (§3, §10) cannot hold for C1 unless the levels factor too, which M2 refused on purpose (whole chains only).
-The owner decides between: (a) keep C1 opt-in (current); (b) redefine the invariant for linear chains (Flatten result = level result
+The owner had to decide between: (a) keep C1 opt-in (chosen); (b) redefine the invariant for linear chains (Flatten result = level result
 followed by the whole-chain divisor) and turn C1 on; (c) drop C1.
 
 ### 46.3 C2 — declarative additive pair rules (not done, design)
@@ -10294,7 +10296,8 @@ admission were re-examined against M2b: A2–A4 lifted the composite-base and su
 
 ## 47. Polynomial factoring (mission M4, opt-in)
 
-`ExpressionSimplifier.PolynomialFactoring.cs`, switch `PolynomialFactoringEnabled` (off by default, D7). The admission of an additive
+`ExpressionSimplifier.PolynomialFactoring.cs`, public option `ExpressionSimplifierOptions.PolynomialFactoring` (off by
+default, D7; the audits use the thread switch `PolynomialFactoringEnabled`). The admission of an additive
 chain first tries a polynomial projection (nothing is read when the switch is off); a chain that splits is admitted and the next flatten
 rule on its root returns the factored form.
 

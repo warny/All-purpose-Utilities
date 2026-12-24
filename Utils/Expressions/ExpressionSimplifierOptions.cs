@@ -82,11 +82,18 @@ public enum ExpressionNaNFoldingMode
 }
 
 /// <summary>
-/// The rewrite policy of an <c>ExpressionSimplifier</c> (S5 P18 Architecture B): three independent behavior axes that the audited
-/// rules consult through the behavior permissions (Architecture C), and the <c>NaN</c> fold mode (mission NAN), a fourth axis read
-/// by the <c>NaN</c> fold only.
+/// All the options of an <c>ExpressionSimplifier</c>: its rewrite policy (S5 P18 Architecture B), made of three independent behavior
+/// axes that the audited rules consult through the behavior permissions (Architecture C) and of the <c>NaN</c> fold mode (mission NAN),
+/// a fourth axis read by the <c>NaN</c> fold only; the opt-in factorings (<see cref="PolynomialFactoring"/>,
+/// <see cref="CommonDivisorFactoring"/>); the treatment of quotes (<see cref="SimplifyQuotedExpressions"/>) and the
+/// <see cref="ResourceLimits"/>.
 /// </summary>
 /// <remarks>
+/// <para>
+/// <b>Writing options.</b> With an object initializer, <c>new ExpressionSimplifierOptions { PolynomialFactoring = true }</c>, or with the
+/// chained methods of <see cref="ExpressionSimplifierOptionsExtensions"/>, which bear the names of the properties:
+/// <c>new ExpressionSimplifierOptions().PolynomialFactoring().CommonDivisorFactoring()</c>. Both give equal values.
+/// </para>
 /// <para>
 /// <b>Axes.</b> <see cref="TrustPolicy"/> decides whether <see cref="DeterministicAttribute"/> declarations count as facts;
 /// <see cref="AggressiveSimplification"/> lifts a closed list of evaluation guarantees on analyzed code;
@@ -97,7 +104,8 @@ public enum ExpressionNaNFoldingMode
 /// </para>
 /// <para>
 /// <b>Immutability.</b> The type is an immutable record, validated by its <c>init</c> accessors (so a <c>with</c> expression is
-/// validated too). A simplifier receives it at construction (<c>new ExpressionSimplifier { Options = … }</c>) and cannot change it
+/// validated too). A simplifier receives it at construction (<c>new ExpressionSimplifier(options)</c> or
+/// <c>new ExpressionSimplifier { Options = … }</c>) and cannot change it
 /// afterwards, so nested, re-entrant and concurrent calls on an instance apply the same policy; use two instances for two
 /// policies. There is no ambient or static policy.
 /// </para>
@@ -115,7 +123,8 @@ public sealed record ExpressionSimplifierOptions
 
     /// <summary>
     /// Gets the conservative defaults: <see cref="ExpressionTrustPolicy.Verified"/>, no aggressive simplification, every exception
-    /// category preserved, <see cref="ExpressionNaNFoldingMode.Conservative"/> <c>NaN</c> fold.
+    /// category preserved, <see cref="ExpressionNaNFoldingMode.Conservative"/> <c>NaN</c> fold, no opt-in factoring, quotes kept, the
+    /// resource limits of the simplifier's constructor.
     /// </summary>
     public static ExpressionSimplifierOptions Default { get; } = new();
 
@@ -205,4 +214,59 @@ public sealed record ExpressionSimplifierOptions
             ? value
             : throw new ArgumentOutOfRangeException(nameof(NaNFoldingMode), value, "Undefined NaN folding mode.");
     }
+
+    /// <summary>
+    /// Gets whether the sums that are polynomials are factored (mission M4): <c>x ** 2 - 5 * x + 6</c> gives <c>(x - 3) * (x - 2)</c>,
+    /// <c>cos(x) ** 2 - 2 * cos(x) + 1</c> gives <c>(cos(x) - 1) ** 2</c>. Defaults to <see langword="false"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The factored form is mathematically equal to the sum, but it rounds and overflows differently, and a factor may then cancel
+    /// against a divisor (<c>(x ** 2 - 5 * x + 6) / (x - 2)</c> gives <c>x - 3</c>, defined for <c>x = 2</c>). Only <see cref="double"/>
+    /// sums with integral coefficients are read; the searches are bounded per operation, and a polynomial they cannot split keeps its form.
+    /// See <c>docs/expressions/SimplifierFlatten.md</c> §47.
+    /// </para>
+    /// <para>
+    /// Applied by the built-in simplifier only: a derived simplifier keeps its sums. It is independent of the policy axes and changes no
+    /// evaluation guarantee.
+    /// </para>
+    /// </remarks>
+    public bool PolynomialFactoring { get; init; }
+
+    /// <summary>
+    /// Gets whether the common divisor of the coefficients of a linear sum is factored (Flatten C1): <c>6 * x + 9 * y</c> gives
+    /// <c>3 * (2 * x + 3 * y)</c>. Defaults to <see langword="false"/>.
+    /// </summary>
+    /// <remarks>
+    /// Only <see cref="double"/> sums whose coefficients are all integral, up to 2^53, are factored, and only as a whole. The result may
+    /// then differ from the one a level by level simplification gives (<c>docs/expressions/SimplifierFlatten.md</c> §46). Applied by the
+    /// built-in simplifier only, as <see cref="PolynomialFactoring"/>.
+    /// </remarks>
+    public bool CommonDivisorFactoring { get; init; }
+
+    /// <summary>
+    /// Gets whether quoted expressions (the expression-tree arguments of query providers) are simplified. Defaults to
+    /// <see langword="false"/>: a quote is kept as it is.
+    /// </summary>
+    /// <remarks>
+    /// The property of the same name of the simplifier, when it is set, takes precedence over this one.
+    /// </remarks>
+    public bool SimplifyQuotedExpressions { get; init; }
+
+    /// <summary>
+    /// Gets the resource limits of the simplifier, or <see langword="null"/> (the default) for those of its constructor
+    /// (<see cref="ExpressionResourceLimits.Default"/> unless given).
+    /// </summary>
+    /// <remarks>
+    /// Limits given here take precedence over those of the constructor. As always, a call made inside a running operation can only
+    /// tighten the active limits.
+    /// </remarks>
+    public ExpressionResourceLimits? ResourceLimits { get; init; }
+
+    /// <summary>
+    /// Whether the policy axes read by the admission of the rules are the default ones: every option but these axes
+    /// (<see cref="NaNFoldingMode"/>, the factorings, the quotes, the limits) leaves the historical admission of the rules unchanged.
+    /// </summary>
+    internal bool KeepsHistoricalAdmission
+        => _trustPolicy == ExpressionTrustPolicy.Verified && !AggressiveSimplification && _exceptionPreservation == ExpressionExceptionPreservation.All;
 }

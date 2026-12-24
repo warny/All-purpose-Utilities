@@ -375,7 +375,7 @@ public partial class ExpressionSimplifier
         }
 
         // Mission M4 (opt-in, §47): a polynomial in one parameter that splits is admitted first; nothing is read when it is off.
-        if (t_polynomialFactoringEnabled && session is not null && TryAdmitPolynomialChain(binary)) return ExpressionRuleRejection.None;
+        if (FactorsPolynomials && session is not null && TryAdmitPolynomialChain(binary)) return ExpressionRuleRejection.None;
 
         bool admissible = IsLinearChain(binary, statistics, out ChainRefusal refusal, out int anchorDepth);
 

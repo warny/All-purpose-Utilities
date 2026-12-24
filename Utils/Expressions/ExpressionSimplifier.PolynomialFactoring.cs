@@ -89,6 +89,13 @@ public partial class ExpressionSimplifier
         return true;
     }
 
+    /// <summary>The <see cref="ExpressionSimplifierOptions.PolynomialFactoring"/> of the operation running on this thread.</summary>
+    [ThreadStatic]
+    private static bool t_operationPolynomialFactoring;
+
+    /// <summary>Gets whether the running operation applies it: by its options, or by the switch of the audits.</summary>
+    private static bool FactorsPolynomials => t_operationPolynomialFactoring || t_polynomialFactoringEnabled;
+
     /// <summary>Backing field of <see cref="PolynomialFactoringEnabled"/>.</summary>
     [ThreadStatic]
     private static bool t_polynomialFactoringEnabled;
@@ -109,8 +116,8 @@ public partial class ExpressionSimplifier
     private sealed record PolynomialFactorization(Expression Variable, BigInteger Content, int Lowest, List<PolynomialFactor> Factors);
 
     /// <summary>
-    /// Gets or sets, for this thread, whether the additive chains that are polynomials in one parameter are factored (M4 on). Off by
-    /// default, pending the owner's arbitration of the numeric contract (D7, §47.6). Audits and tests only.
+    /// Gets or sets, for this thread, whether the additive chains that are polynomials in one parameter are factored (M4 on), whatever the
+    /// options (<see cref="ExpressionSimplifierOptions.PolynomialFactoring"/> is the public choice, off by default: D7, §47). Audits and tests only.
     /// </summary>
     internal static bool PolynomialFactoringEnabled
     {
@@ -145,7 +152,7 @@ public partial class ExpressionSimplifier
         t_admittedPolynomialResult = null;
         t_admittedSeparableResult = null;
         t_projectedPolynomialRoot = null;
-        if (!t_polynomialFactoringEnabled || root.Type != typeof(double)) return false;
+        if (!FactorsPolynomials || root.Type != typeof(double)) return false;
         if (!TryProjectPolynomials(root, out List<Expression> variables, out List<SortedDictionary<int, BigInteger>> groups, out BigInteger constant)) return false;
         t_projectedPolynomialRoot = root;
         FoldTrigonometricSquares(variables, groups, ref constant);
@@ -184,7 +191,7 @@ public partial class ExpressionSimplifier
     /// <returns>The factored form, or <paramref name="result"/>.</returns>
     private Expression FinishPolynomialChain(Expression source, Expression result)
     {
-        if (!t_polynomialFactoringEnabled) return result;
+        if (!FactorsPolynomials) return result;
         bool searched = ReferenceEquals(t_projectedPolynomialRoot, source);
         t_projectedPolynomialRoot = null;
         if (searched) return result;

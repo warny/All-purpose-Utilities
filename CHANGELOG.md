@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added — `omy.Utils` (`ExpressionSimplifierOptions`: every option of the simplifier in one object)
+- `PolynomialFactoring` (`x**2 - 5*x + 6` gives `(-3 + x) * (-2 + x)`) and `CommonDivisorFactoring` (`6*x + 9*y` gives
+  `3 * (2*x + 3*y)`): the M4 and C1 factorings below become public options, off by default.
+- `SimplifyQuotedExpressions` and `ResourceLimits` can be given in the options too.
+- Chained writing: `new ExpressionSimplifierOptions().PolynomialFactoring().NaNFoldingMode(…)`, one method per property.
+- Constructor `new ExpressionSimplifier(options)`; `new ExpressionSimplifier(new() { … })` means the options. **Source-breaking**: a call that
+  passed limits as `new() { MaxDepth = … }`, without their type name, must now write `new ExpressionResourceLimits { … }`.
+
 ### Changed — `omy.Utils` (`ExpressionSimplifier`, consolidation: M2b, M3, Flatten C1, M4)
 - M2b (L-16c): the dispersed occurrences of a composite power base join their power whatever the association of the source:
   `(a*b)**x * Sin(z) * (a*b)` and `(a*b)**x * Sin(z) * a * b` give `((a * b) ** (1 + x)) * Sin(z)`, `a*a*b*b*(a*b)**x` gives
@@ -17,9 +25,9 @@ All notable changes to this project will be documented in this file.
   `(-3 * x) / -2` gives `(3 * x) / 2`); a lone
   sign keeps its place (`x / -2` is unchanged). `-(4 * x)` and `-(-3 / x)`
   keep their negation (the first is the owner's decision, the second would only be folded at the next call).
-- Flatten C1 (opt-in, internal `LinearChainDivisorEnabled`, off): the common coefficient divisor of a linear chain (`6*x + 9*y` →
-  `3 * ((2 * x) + (3 * y))`); off by default because the Flatten result would no longer be the level by level result (arbitration, §46.2).
-- M4 (opt-in, internal `PolynomialFactoringEnabled`, off): factoring of one-parameter polynomials over the rationals (degree 2
+- Flatten C1 (opt-in `CommonDivisorFactoring`, off): the common coefficient divisor of a linear chain (`6*x + 9*y` →
+  `3 * ((2 * x) + (3 * y))`); off by default because the Flatten result would no longer be the level by level result (§46.2).
+- M4 (opt-in `PolynomialFactoring`, off): factoring of one-parameter polynomials over the rationals (degree 2
   discriminant, degree 3 rational roots, integer roots in -10..10 for any degree, degree 4 factors of degree 1 and 2 from the values at
   -10..10 (Kronecker: `x ** 4 + 4` gives `(x ** 2 - 2 x + 2) * (x ** 2 + 2 x + 2)`), `u = x ** d`, multiplicities, sparse projection;
   identical runtime sub-functions as the variable: `cos(x) ** 2 - 2 cos(x) + 1` gives `(cos(x) - 1) ** 2`; separable sums complete their

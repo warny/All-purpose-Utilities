@@ -413,9 +413,30 @@ Only an explicit list of built-in numeric functions is trusted (`Math`, `MathF`,
 integer types and `BigInteger`, each function by declaring type and signature); user implementations of the static numeric
 interfaces are not. See `docs/expressions/BehaviorAnalysis.md` for the contract and the guarantees.
 
+## Simplifier options
+
+`ExpressionSimplifierOptions` holds every option of a simplifier. It is immutable, and can be written with an initializer or with
+chained methods (each returns a copy):
+
+```csharp
+var a = new ExpressionSimplifier(new() { PolynomialFactoring = true, CommonDivisorFactoring = true });
+var b = new ExpressionSimplifier(new ExpressionSimplifierOptions().PolynomialFactoring().CommonDivisorFactoring()); // same options
+
+// x ** 2 - 5 * x + 6 -> (x - 3) * (x - 2)      6 * x + 9 * y -> 3 * (2 * x + 3 * y)
+```
+
+| Option | Default | Effect |
+|---|---|---|
+| `PolynomialFactoring` | `false` | Factors the sums that are polynomials; the result rounds differently. |
+| `CommonDivisorFactoring` | `false` | Factors the common divisor of the coefficients of a linear sum. |
+| `SimplifyQuotedExpressions` | `false` | Simplifies the quoted lambdas of query providers. |
+| `ResourceLimits` | `null` | The limits of the simplifier (`null`: those of its constructor). |
+| `NaNFoldingMode` | `Conservative` | What the `NaN` fold may drop. |
+| `TrustPolicy`, `AggressiveSimplification`, `ExceptionPreservation` | conservative | The policy axes below. |
+
 ## Simplification policies
 
-`ExpressionSimplifierOptions` configures three independent policy axes of a simplifier: trusting `[Deterministic]`
+Three independent policy axes: trusting `[Deterministic]`
 declarations, aggressive simplification (allocation identity and side-effect-free nondeterminism on analyzed code), and the
 exception categories to preserve. The defaults are conservative, the options are immutable and set at construction. The
 default policy gives exactly the historical results. Under any other policy, the zero and one identities also apply to

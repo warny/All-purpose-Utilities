@@ -148,7 +148,27 @@ namespace Utils.Mathematics.Expressions
             // memo entries with, nor activates or releases, a session that is in progress on this thread. The comparison
             // sessions of this operation share one memo, released when it returns (S5 P19d).
             using ComparisonMemoScope callerMemoState = DetachComparisonMemo(retain: true);
-            return TransformWithinBoundary(expression);
+
+            // The opt-in factorings belong to this operation: DetachComparisonMemo turned the caller's off and the scope restores them.
+            t_operationPolynomialFactoring = _options.PolynomialFactoring;
+            t_operationCommonDivisorFactoring = _options.CommonDivisorFactoring;
+            ExpressionResourceBudget.Session? session = ExpressionResourceBudget.ActiveSession;
+            if (!_options.PolynomialFactoring || session is null || (session.FlattenRefusals ?? session.FlattenAnchoredRefusals) is null)
+            {
+                return TransformWithinBoundary(expression);
+            }
+
+            // Nested in an operation (user code called by it): its refusals may come from an instance that does not factor polynomials.
+            (ExpressionNodeSet? refusals, ExpressionNodeSet? anchored) = (session.FlattenRefusals, session.FlattenAnchoredRefusals);
+            session.FlattenRefusals = session.FlattenAnchoredRefusals = null;
+            try
+            {
+                return TransformWithinBoundary(expression);
+            }
+            finally
+            {
+                (session.FlattenRefusals, session.FlattenAnchoredRefusals) = (refusals, anchored);
+            }
         }
 
         /// <summary>
@@ -420,6 +440,21 @@ namespace Utils.Mathematics.Expressions
         }
 
         /// <summary>
+        /// Initializes a simplifier with <paramref name="options"/>: <c>new ExpressionSimplifier(new() { PolynomialFactoring = true })</c>, or
+        /// <c>new ExpressionSimplifier(new ExpressionSimplifierOptions().PolynomialFactoring())</c>.
+        /// </summary>
+        /// <param name="options">The options, their <see cref="ExpressionSimplifierOptions.ResourceLimits"/> included.</param>
+        /// <remarks>
+        /// Preferred to the constructor taking the limits when the argument fits both (<c>new(…)</c>, a literal <see langword="null"/>).
+        /// </remarks>
+        /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
+        [System.Runtime.CompilerServices.OverloadResolutionPriority(1)]
+        public ExpressionSimplifier(ExpressionSimplifierOptions options)
+        {
+            Options = options;
+        }
+
+        /// <summary>
         /// Gets whether quoted expressions (<see cref="ExpressionType.Quote"/>, the expression-tree arguments of query providers)
         /// are simplified (ETC R4, compatibility entry C-05). Defaults to <see langword="false"/>.
         /// </summary>
@@ -442,10 +477,18 @@ namespace Utils.Mathematics.Expressions
         /// It is set at construction (<c>new ExpressionSimplifier { SimplifyQuotedExpressions = true }</c>) and cannot change
         /// afterwards, so every call on an instance, including nested, re-entrant and concurrent calls, applies the same policy;
         /// use two instances for two policies. The comparer (<see cref="ExpressionComparer"/>) simplifies with the default.
-        /// Before ETC R4 every simplifier rewrote quoted lambdas.
+        /// Before ETC R4 every simplifier rewrote quoted lambdas. Set here, it takes precedence over
+        /// <see cref="ExpressionSimplifierOptions.SimplifyQuotedExpressions"/> of <see cref="Options"/>, whatever the order.
         /// </para>
         /// </remarks>
-        public bool SimplifyQuotedExpressions { get; init; }
+        public bool SimplifyQuotedExpressions
+        {
+            get => _simplifyQuotedExpressions ?? _options.SimplifyQuotedExpressions;
+            init => _simplifyQuotedExpressions = value;
+        }
+
+        /// <summary>The value set through <see cref="SimplifyQuotedExpressions"/>, or <see langword="null"/> to follow <see cref="Options"/>.</summary>
+        private readonly bool? _simplifyQuotedExpressions;
 
         /// <summary>Quotes are boundaries unless <see cref="SimplifyQuotedExpressions"/> is set (ETC R4, C-05), for every runtime type, derived simplifiers included.</summary>
         internal override bool TreatsQuotesAsBoundaries => !SimplifyQuotedExpressions;
@@ -454,19 +497,19 @@ namespace Utils.Mathematics.Expressions
         private readonly ExpressionSimplifierOptions _options = ExpressionSimplifierOptions.Default;
 
         /// <summary>
-        /// Backing field of <see cref="UsesHistoricalAdmission"/>, set with <see cref="Options"/>: whether the options equal
-        /// <see cref="ExpressionSimplifierOptions.Default"/> on every axis but <see cref="ExpressionSimplifierOptions.NaNFoldingMode"/>.
+        /// Backing field of <see cref="UsesHistoricalAdmission"/>, set with <see cref="Options"/>
+        /// (<see cref="ExpressionSimplifierOptions.KeepsHistoricalAdmission"/>).
         /// </summary>
         private readonly bool _usesHistoricalAdmission = true;
 
         /// <summary>
-        /// Gets the rewrite policy of this instance (S5 P18 Architecture B): declaration trust, aggressive simplification and
-        /// exception preservation. Defaults to <see cref="ExpressionSimplifierOptions.Default"/>.
+        /// Gets the options of this instance: its rewrite policy (S5 P18 Architecture B), its opt-in factorings, its treatment of quotes
+        /// and its limits. Defaults to <see cref="ExpressionSimplifierOptions.Default"/>.
         /// </summary>
         /// <remarks>
         /// <para>
-        /// <b>Default: historical admission.</b> Under <see cref="ExpressionSimplifierOptions.Default"/> (or any value equal to it
-        /// but for <see cref="ExpressionSimplifierOptions.NaNFoldingMode"/>) a node's rules run only when its operands are inert
+        /// <b>Default: historical admission.</b> Under <see cref="ExpressionSimplifierOptions.Default"/> (or any value with the same
+        /// trust, aggressiveness and exception preservation) a node's rules run only when its operands are inert
         /// (ETC R1b, C-06), as before the policies existed. The <c>NaN</c> fold is the one exception (mission NAN): its default
         /// (<see cref="ExpressionNaNFoldingMode.Conservative"/>) also drops an operand whose evaluation may be discarded, such as
         /// <c>x ^ y</c> or <c>Math.Sin(x)</c>, which the historical whitelist kept.
@@ -485,8 +528,7 @@ namespace Utils.Mathematics.Expressions
         /// <para>
         /// It is set at construction (<c>new ExpressionSimplifier { Options = … }</c>, also with explicit resource limits and on a
         /// derived simplifier) and cannot change afterwards, so every call on an instance, including nested, re-entrant and
-        /// concurrent calls, applies the same policy; use two instances for two policies. It is independent of
-        /// <see cref="SimplifyQuotedExpressions"/> and of <see cref="ExpressionTransformer.ResourceLimits"/>. The comparer
+        /// concurrent calls, applies the same options; use two instances for two sets of options. The comparer
         /// (<see cref="ExpressionComparer"/>) simplifies with the default.
         /// </para>
         /// </remarks>
@@ -497,15 +539,17 @@ namespace Utils.Mathematics.Expressions
             init
             {
                 _options = value ?? throw new ArgumentNullException(nameof(Options));
-                // Mission NAN: the NaN fold mode is read by the NaN fold alone, so it never moves another rule outside the gate.
-                _usesHistoricalAdmission = (value with { NaNFoldingMode = ExpressionNaNFoldingMode.Conservative }).Equals(ExpressionSimplifierOptions.Default);
+                // Mission NAN: the NaN fold mode is read by the NaN fold alone, so it never moves another rule outside the gate; the
+                // factorings, the quotes and the limits do not either.
+                _usesHistoricalAdmission = value.KeepsHistoricalAdmission;
+                if (value.ResourceLimits is { } limits) ResourceLimits = limits;
             }
         }
 
         /// <summary>
         /// Whether this instance keeps the historical rule admission alone (S5 P18 Architecture C): <see langword="true"/> when
-        /// <see cref="Options"/> equals <see cref="ExpressionSimplifierOptions.Default"/> on every axis but
-        /// <see cref="ExpressionSimplifierOptions.NaNFoldingMode"/> (mission NAN: that axis is read by the <c>NaN</c> fold alone), so
+        /// <see cref="Options"/> keeps the default trust, aggressiveness and exception preservation (mission NAN: the mode of the
+        /// <c>NaN</c> fold is read by that fold alone; the other options change no admission), so
         /// the admission of the rules is strictly preserved; otherwise the audited rules may also run outside the effect gate
         /// (<see cref="AllowsAuditedRulesOutsideGate"/>). The <c>NaN</c> fold does not read it.
         /// </summary>

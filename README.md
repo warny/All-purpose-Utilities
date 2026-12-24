@@ -127,6 +127,12 @@ Still intentionally out of scope: adaptive prediction, recursive FIRST-set analy
 
 ## Recent expression updates
 
+- `ExpressionSimplifierOptions` gathers every option of `ExpressionSimplifier`, with two writings:
+
+  ```csharp
+  new ExpressionSimplifier(new() { PolynomialFactoring = true }).Simplify(expression);
+  new ExpressionSimplifier(new ExpressionSimplifierOptions().PolynomialFactoring()).Simplify(expression);
+  ```
 - `ExpressionCompilerContext` is now the shared runtime context for expression compilers.
 - `Utils.Expressions.CSyntax` supports forward-referenced function declarations with shared context usage.
 - Generic symbolic math APIs are available through `ExpressionDerivation<T>`, `ExpressionIntegration<T>`, and `MathExpressionExtensions` (`Derivate<T>` / `Integrate<T>`).

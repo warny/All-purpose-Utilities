@@ -32,6 +32,18 @@ public sealed record ExpressionSimplifierOptions
     public bool AggressiveSimplification { get; init; }                            // false
     public ExpressionExceptionPreservation ExceptionPreservation { get; init; }    // All
     public ExpressionNaNFoldingMode NaNFoldingMode { get; init; }                  // Conservative (mission NAN, §18)
+    public bool PolynomialFactoring { get; init; }                                 // false (SimplifierFlatten.md §47)
+    public bool CommonDivisorFactoring { get; init; }                              // false (SimplifierFlatten.md §46)
+    public bool SimplifyQuotedExpressions { get; init; }                           // false
+    public ExpressionResourceLimits? ResourceLimits { get; init; }                 // null: those of the constructor
+}
+
+// One method per property, with its name; each returns a copy. The bool ones default to true.
+public static class ExpressionSimplifierOptionsExtensions
+{
+    public static ExpressionSimplifierOptions PolynomialFactoring(this ExpressionSimplifierOptions options, bool value = true);
+    // … TrustPolicy, AggressiveSimplification, ExceptionPreservation, NaNFoldingMode, CommonDivisorFactoring,
+    //   SimplifyQuotedExpressions, ResourceLimits
 }
 
 public enum ExpressionNaNFoldingMode { Conservative = 0, Mathematical = 1, Aggressive = 2 }   // mission NAN
@@ -39,11 +51,21 @@ public enum ExpressionNaNFoldingMode { Conservative = 0, Mathematical = 1, Aggre
 // Utils.Mathematics.Expressions
 public partial class ExpressionSimplifier
 {
+    public ExpressionSimplifier(ExpressionSimplifierOptions options);
     public ExpressionSimplifierOptions Options { get; init; }                      // ExpressionSimplifierOptions.Default
 }
 ```
 
-Example:
+The writings below are equivalent:
+
+```csharp
+new ExpressionSimplifier(new() { PolynomialFactoring = true, CommonDivisorFactoring = true });
+new ExpressionSimplifier(new ExpressionSimplifierOptions().PolynomialFactoring().CommonDivisorFactoring(true));
+new ExpressionSimplifier { Options = new() { PolynomialFactoring = true, CommonDivisorFactoring = true } };
+new ExpressionSimplifier(ExpressionSimplifierOptions.Default with { PolynomialFactoring = true, CommonDivisorFactoring = true });
+```
+
+Example with a policy:
 
 ```csharp
 var simplifier = new ExpressionSimplifier(ExpressionResourceLimits.Default)
@@ -55,22 +77,26 @@ var simplifier = new ExpressionSimplifier(ExpressionResourceLimits.Default)
     },
 };
 
-// Today: same result as new ExpressionSimplifier().Simplify(e).
 Expression simplified = simplifier.Simplify(e);
 ```
 
 Choices:
 
-- **An `init` property, not a constructor.** `new ExpressionSimplifier(null)` compiles today (to the limits overload); a
-  one-argument options constructor would make it ambiguous, a source-breaking change. The property follows the existing
-  `SimplifyQuotedExpressions` pattern, works with the limits constructor and on derived simplifiers, and needs no new
-  constructor in subclasses. `null` is refused (`ArgumentNullException`).
-- **The options hold the three policy axes only.** Resource limits stay a constructor argument and `SimplifyQuotedExpressions`
-  stays a property: both already have their own contract and are not rewrite permissions.
+- **A constructor and an `init` property.** The constructor taking the options has a higher overload priority
+  (`OverloadResolutionPriority`) than the one taking the limits, so `new(…)` without a type name means the options, and a literal
+  `null` stays unambiguous. A caller that wrote `new ExpressionSimplifier(new() { MaxDepth = … })` must now name
+  `ExpressionResourceLimits`. The property works with the limits constructor and on derived simplifiers. `null` is refused.
+- **One object for every option** (owner's decision; it held the policy axes only before). `SimplifyQuotedExpressions` of the
+  simplifier and its limits constructor remain; a value set on the simplifier's own quote property wins over the options, and limits
+  in the options win over the constructor's. The factorings, the quotes and the limits are not rewrite permissions: they never move
+  a rule outside the effect gate.
+- **Chained methods are extension methods**, because a type cannot declare a property and a method of the same name; the compiler
+  chooses the method when the name is called, as with `Count` and `Count()`. The options are immutable: keep the returned value.
 - **Immutable, validated record.** The `init` accessors validate (`ArgumentOutOfRangeException` for an undefined trust policy
   or a flag outside `All`), so a `with` copy is validated too. Value equality makes policies comparable (a future memo key).
 - **Frozen at construction.** The simplifier keeps the reference it was given in a read-only field; there is no static,
-  ambient or thread-local policy. Nested, re-entrant and concurrent calls on an instance apply the same policy; two instances
+  ambient policy (the factorings are published to the static rules for the duration of a call, restored when it ends, and never
+  reach a nested simplifier nor the public comparer). Nested, re-entrant and concurrent calls on an instance apply the same policy; two instances
   never share one implicitly.
 - **`ExpressionTrustPolicy` made public** instead of a new enum: its two values and their meaning are those of P18-A and will
   not change in C.
