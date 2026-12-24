@@ -127,7 +127,8 @@ namespace Utils.Mathematics.Expressions
         /// <summary>
         /// Opens an independent expression operation's comparison-memo state: saves the caller's state (an operation in
         /// progress on this thread may have called user code that started this one) and starts with no session and no memo,
-        /// so the new operation can never observe or populate the caller's entries. Disposing the returned scope restores
+        /// so the new operation can never observe or populate the caller's entries. The opt-in factorings of the caller's options are
+        /// turned off likewise: the comparer simplifies with the default, a simplifier sets its own. Disposing the returned scope restores
         /// the caller's state. Used by <see cref="TransformDetached"/> and by the public
         /// <see cref="ExpressionComparer.Equals(Expression?, Expression?)"/>.
         /// </summary>
@@ -148,6 +149,8 @@ namespace Utils.Mathematics.Expressions
             t_commonDivisorOffers = 0;
             t_withdrawnCompletion = null;
             t_sumPowerChain = false;
+            t_operationPolynomialFactoring = false;
+            t_operationCommonDivisorFactoring = false;
             return scope;
         }
 
@@ -181,6 +184,9 @@ namespace Utils.Mathematics.Expressions
             /// <summary>The saved sum-power chain flag (mission M2b, A4).</summary>
             private readonly bool _sumPowerChain;
 
+            /// <summary>The saved factorings of the caller's options (polynomials, common divisors).</summary>
+            private readonly bool _polynomials, _divisors;
+
             /// <summary>Captures the current thread's session state.</summary>
             /// <param name="capture">Ignored; distinguishes this constructor from the default one.</param>
             private ComparisonMemoScope(bool capture)
@@ -193,6 +199,8 @@ namespace Utils.Mathematics.Expressions
                 _divisorOffers = t_commonDivisorOffers;
                 _withdrawnCompletion = t_withdrawnCompletion;
                 _sumPowerChain = t_sumPowerChain;
+                _polynomials = t_operationPolynomialFactoring;
+                _divisors = t_operationCommonDivisorFactoring;
             }
 
             /// <summary>Captures the current thread's session state for later restoration.</summary>
@@ -214,6 +222,8 @@ namespace Utils.Mathematics.Expressions
                 t_commonDivisorOffers += _divisorOffers;
                 t_withdrawnCompletion = _withdrawnCompletion;
                 t_sumPowerChain = _sumPowerChain;
+                t_operationPolynomialFactoring = _polynomials;
+                t_operationCommonDivisorFactoring = _divisors;
             }
         }
 

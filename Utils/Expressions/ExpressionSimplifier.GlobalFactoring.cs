@@ -529,7 +529,7 @@ public partial class ExpressionSimplifier
             FactoringMonomial monomial = monomials[index];
             if (!monomial.IsMergeable)
             {
-                constantMagnitude |= (t_residueFactoringDepth > 0 || t_linearChainDivisorEnabled) && monomial.IsConstant && monomial.NumericValue is double;
+                constantMagnitude |= (t_residueFactoringDepth > 0 || FactorsCommonDivisors) && monomial.IsConstant && monomial.NumericValue is double;
                 continue;
             }
 
@@ -629,7 +629,7 @@ public partial class ExpressionSimplifier
         // Equal magnitudes are the historical equal-coefficient candidate's, except when a constant term of a residue sum holds one: a
         // constant holds no candidate, so the residue 6*x + 6 of 6*a*x + 6*a gives the divisor 6 (review R7 of #745).
         // Flatten C1 (§46, opt-in): a whole chain c*x + c gives its divisor too, as the linear chains do under C1 (6*x + 6 is 6 * (1 + x)).
-        bool residue = t_residueFactoringDepth > 0 || t_linearChainDivisorEnabled;
+        bool residue = t_residueFactoringDepth > 0 || FactorsCommonDivisors;
         bool distinct = false;
         ConstantExpression? first = null;
         for (int index = 0; index < monomials.Count; index++)
@@ -1904,7 +1904,7 @@ public partial class ExpressionSimplifier
         // Review R9 of #745: the root product of the chain gets back the completion H withdrew from its coefficient for the enclosing levels.
         if (FinishWithdrawnCompletion(result) is { } restored) return restored;
 
-        if (t_polynomialFactoringEnabled && FinishPolynomialChain(root, result) is var polynomial && !ReferenceEquals(polynomial, result)) return polynomial;
+        if (FactorsPolynomials && FinishPolynomialChain(root, result) is var polynomial && !ReferenceEquals(polynomial, result)) return polynomial;
 
         FlattenAdmissionStatistics? statistics = t_admissionStatistics;
         for (int round = 0; ; round++)

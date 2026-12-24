@@ -15,7 +15,7 @@ namespace Utils.Mathematics.Expressions;
 /// <para>
 /// <b>Historical contract.</b> Until this change a linear chain was canonicalized without merging or factoring anything
 /// (<see cref="AdditiveFactoring.None"/>, §3): the global factoring of M2 never saw it, so <c>6*x + 9*y</c> stayed as it was while
-/// <c>6*a*x + 9*a*y</c> gave <c>a * (3 * ((2 * x) + (3 * y)))</c>. It stays the default: <see cref="LinearChainDivisorEnabled"/> turns C1 on (D7: a contract change delivered isolated, §46.2).
+/// <c>6*a*x + 9*a*y</c> gave <c>a * (3 * ((2 * x) + (3 * y)))</c>. It stays the default: <see cref="ExpressionSimplifierOptions.CommonDivisorFactoring"/> turns C1 on (D7: a contract change delivered isolated, §46.2).
 /// </para>
 /// <para>
 /// <b>Domain (the numeric contract of M2, D4, unchanged).</b> <see cref="double"/> chains only; every term holds a finite integral
@@ -33,13 +33,20 @@ namespace Utils.Mathematics.Expressions;
 /// </remarks>
 public partial class ExpressionSimplifier
 {
+    /// <summary>The <see cref="ExpressionSimplifierOptions.CommonDivisorFactoring"/> of the operation running on this thread.</summary>
+    [ThreadStatic]
+    private static bool t_operationCommonDivisorFactoring;
+
+    /// <summary>Gets whether the running operation applies it: by its options, or by the switch of the audits.</summary>
+    private static bool FactorsCommonDivisors => t_operationCommonDivisorFactoring || t_linearChainDivisorEnabled;
+
     /// <summary>Backing field of <see cref="LinearChainDivisorEnabled"/>.</summary>
     [ThreadStatic]
     private static bool t_linearChainDivisorEnabled;
 
     /// <summary>
-    /// Gets or sets, for this thread, whether the linear chains factor the common divisor of their coefficients (C1 on). Off by
-    /// default, pending the owner's arbitration (§46.2): the divisor of a chain is not the composition of the divisors of its levels,
+    /// Gets or sets, for this thread, whether the linear chains factor the common divisor of their coefficients (C1 on), whatever the
+    /// options (<see cref="ExpressionSimplifierOptions.CommonDivisorFactoring"/> is the public choice, off by default, §46.2): the divisor of a chain is not the composition of the divisors of its levels,
     /// so with C1 on the Flatten result of a chain holding a linear sub-chain is no longer the level by level result (the invariant
     /// of <c>EveryGrouping_GivesTheLevelByLevelResult</c>). Audits and tests only.
     /// </summary>
@@ -58,7 +65,7 @@ public partial class ExpressionSimplifier
     /// <returns><c>g * (reduced canonical sum)</c>, or <see langword="null"/>.</returns>
     private Expression? TryFactorLinearChainDivisor(List<(Expression Term, bool IsNegative)> terms, Type type)
     {
-        if (!t_linearChainDivisorEnabled || t_coefficientGcdDisabled || t_partialChainFactoring || type != typeof(double) || terms.Count < 2) return null;
+        if (!FactorsCommonDivisors || t_coefficientGcdDisabled || t_partialChainFactoring || type != typeof(double) || terms.Count < 2) return null;
 
         long divisor = 0, firstMagnitude = 0;
         bool distinct = false;
@@ -114,7 +121,7 @@ public partial class ExpressionSimplifier
     /// <returns>The factored form, or <paramref name="result"/> when C1 is off or the chain has no common divisor.</returns>
     private Expression FinishLinearChainDivisor(Expression result, BinaryExpression chain, bool negated)
     {
-        if (!t_linearChainDivisorEnabled) return result;
+        if (!FactorsCommonDivisors) return result;
         var terms = new List<(Expression Term, bool IsNegative)>();
         CollectAdditiveTermsIteratively(terms, chain, new Stack<(Expression Node, bool IsNegative)>());
         terms.RemoveAll(static term => IsOrdinaryZeroConstant(term.Term));

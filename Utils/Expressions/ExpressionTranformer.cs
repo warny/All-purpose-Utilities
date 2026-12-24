@@ -453,7 +453,7 @@ public abstract partial class ExpressionTransformer
     /// <see cref="TransformCore(Expression)"/> (or <see cref="ReplaceArguments"/>) runs its own code outside these
     /// limits.
     /// </remarks>
-    protected ExpressionResourceLimits ResourceLimits { get; }
+    protected ExpressionResourceLimits ResourceLimits { get; private protected init; }
 
     /// <summary>
     /// Gets or sets whether this instance is an engine-internal helper that always joins the running operation instead
