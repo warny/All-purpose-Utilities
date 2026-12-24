@@ -20634,6 +20634,550 @@ n = 2, 4, 8, <code>p3grow</code> n = 3, 4, 8, gen#402 and nested#3627 identical 
 campaign only, for the risk the targeted tests leave (a case of the corpus completed through a composite constant call, which the fix
 could make multi-pass): stability free and bound, default policy (<code>m2-r12</code>, isolated worktree): the anomaly files are byte for byte those
 of <code>m2-final6</code> (the same 11 cases, free and bound). The s5, signs, performance and mutation campaigns were not rerun.</p>
+<h2 id="44-multiplicative-completeness-mission-m2b--composite-bases-and-multiplicities">44. Multiplicative completeness (mission M2b — composite bases and multiplicities)</h2>
+<p>Branch <code>feature/expression-simplifier-consolidation</code>, base <code>master</code> <code>79c946b9</code> (#745). M2 left open L-14 (residual) and L-16c (§43.8,
+R5): the multiplicative counterpart of the composite-group recognition E did not exist, and the inverse factors that the quotient
+expansion prepares (R7: <code>a / b ** 2</code> is <code>a * (1 / b) ** 2</code>) were no multiplicity of any base. M2b completes the existing structures
+(no second factoring engine): the <code>MultiplicativeNormalForm</code> grouping of equal bases, the <code>FactoringAnalysis</code> table and the factorable
+admission. <code>MultiplicativeCompletenessDisabled</code> sets the three switches and gives the engine of <code>master</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>Change</th>
+<th>Switch</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A2</td>
+<td>dispersed occurrences of a composite power base joined to their power (L-16c)</td>
+<td><code>CompositeBaseRecognitionDisabled</code></td>
+</tr>
+<tr>
+<td>A3</td>
+<td>inverse bases <code>1 / d</code> as multiplicities; linear quotients and quotient powers admitted beside them (L-14)</td>
+<td><code>InverseBaseMultiplicityDisabled</code></td>
+</tr>
+<tr>
+<td>A4</td>
+<td>integer powers of small sums admitted with their sum factors; dispersed sum terms regrouped first</td>
+<td><code>SumPowerFactoringDisabled</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="441-a2--composite-power-bases-l-16c">44.1 A2 — composite power bases (L-16c)</h3>
+<p><strong>Cause.</strong> <code>MergeEqualBasePowers</code> groups the atomic factors of a normal form by base. <code>(a * b) ** x</code> is one atomic power whose base is a
+product; the bare <code>a</code> and <code>b</code> of the same chain are two other atoms, so no group held them together: <code>(a * b) ** x * Sin(z) * (a * b)</code>
+gave <code>a * (b * (((a * b) ** x) * Sin(z)))</code>, and the result depended on the association of the source.</p>
+<p><strong>Change.</strong> <code>RecognizeCompositePowerBases</code> (<code>ExpressionSimplifier.CompositeBases.cs</code>) runs before the grouping: for each mergeable atomic
+power whose base is an ordinary product or quotient, the base is analysed with the accumulation of the normal form (prepared, so no
+second preparation), at most 8 parts, no coefficient, no sign, no special constant, no raised power. Its multiplicity in the form is the
+smallest count of its parts among the atoms (parameters by identity; other atomic parts by <code>MultiplicationBasesEqual</code>, charged, refused
+when user code is reachable). The occurrences are consumed and the base added as an atom with that multiplicity, so the existing
+grouping merges <code>B ** x * B ** k</code> into <code>B ** (x + k)</code> exactly as it merges a parameter. Occurrences no group takes are given back
+(<code>RestoreCompositeBaseOccurrences</code>), so a form the grouping does not change is the historical one.</p>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th><code>master</code></th>
+<th>M2b</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>(a * b) ** x * Sin(z) * (a * b)</code> (every association)</td>
+<td><code>a * (b * (((a * b) ** x) * Sin(z)))</code></td>
+<td><code>((a * b) ** (1 + x)) * Sin(z)</code></td>
+</tr>
+<tr>
+<td><code>a * a * b * b * (a * b) ** x</code></td>
+<td>unchanged</td>
+<td><code>(a * b) ** (2 + x)</code></td>
+</tr>
+<tr>
+<td><code>(a / b) ** x * a / b</code></td>
+<td>unchanged</td>
+<td><code>(a / b) ** (1 + x)</code></td>
+</tr>
+<tr>
+<td><code>z / ((a * b) ** x * a * b)</code></td>
+<td>unchanged</td>
+<td><code>z / ((a * b) ** (1 + x))</code></td>
+</tr>
+<tr>
+<td><code>(a * b) ** 0.5 * a * b</code></td>
+<td><code>a * (b * ((a * b) ** 0.5))</code></td>
+<td><code>(a * b) ** 1.5</code></td>
+</tr>
+<tr>
+<td><code>(a * b) ** x * a</code></td>
+<td>unchanged</td>
+<td>unchanged (no complete occurrence)</td>
+</tr>
+</tbody>
+</table>
+<p>Shared factors are served greedily in the order of the form (<code>(a*b)**x * (a*c)**y * a*b*c</code>: <code>a</code> goes to the first power), a
+deterministic choice; no subset search. With free parameters, the canonical tie order of <code>a</code> and <code>b</code> may give <code>(b * a)</code> in some
+associations (L-3, unchanged); bound parameters give one form.</p>
+<h3 id="442-a3--inverse-bases-l-14">44.2 A3 — inverse bases (L-14)</h3>
+<p><strong>Cause.</strong> The levels distribute <code>(a / b) ** 2</code> into <code>a ** 2 / b ** 2</code> before any factoring (§43.3); the quotient expansion of R7
+prepares <code>a / b ** 2</code> as <code>a * (1 / b) ** 2</code>, and the residue <code>1 / b</code> of <code>a / b</code> was a reciprocal term (family <code>Reciprocal</code>), no monomial.
+Moreover a chain of a linear quotient beside a quotient power was refused (linear quotients go to §15 and §16).</p>
+<p><strong>Change.</strong> <code>IsInverseMultiplicity</code> makes <code>1 / d</code> (base itself, <code>k = 1</code>) and <code>1 / d ** k</code> (base <code>1 / d</code>, exponent <code>k</code>) multiplicities of
+the inverse base, <code>d</code> a parameter or an atomic base; <code>IsFactoringBase</code> and <code>PowerOfBase</code> read them. Inside a residue sum only
+(<code>t_residueFactoringDepth</code>), a reciprocal (or opaque) single-factor monomial of an inverse base is mergeable (<code>FactoringAnalysis.Build</code>):
+a reciprocal term of a whole chain keeps its historical treatment, which M1's R3 pins (<code>x ** -1 * y + x ** -1</code>). The factorable admission
+accepts a linear quotient provisionally (<code>t_quotientChainAdmission</code>) and refuses, after the walk, a chain whose quotients are all linear
+(<code>LinearQuotientRefusals</code>): <code>x / y + z / y</code> and <code>1 - x / y - z / y</code> keep §15/§16. Integer powers of a factorable quotient are admitted
+(<code>IsFactorableQuotientPower</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th><code>master</code></th>
+<th>M2b</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>(a / b) ** 2 + a / b</code></td>
+<td><code>(a / b) + ((a ** 2) / (b ** 2))</code></td>
+<td><code>(a * (1 + (a / b))) / b</code></td>
+</tr>
+<tr>
+<td><code>(a / b) ** 2 - a / b</code></td>
+<td>two terms</td>
+<td><code>(a * (-1 + (a / b))) / b</code></td>
+</tr>
+<tr>
+<td><code>(a / b) ** 3 + (a / b) ** 2</code></td>
+<td>two terms</td>
+<td><code>((1 + (a / b)) * (a ** 2)) / (b ** 2)</code></td>
+</tr>
+<tr>
+<td><code>x / y ** 2 + z / y</code></td>
+<td>two terms</td>
+<td><code>(z + (x / y)) / y</code></td>
+</tr>
+<tr>
+<td><code>x / y + z / y</code>, <code>a / b + c / d</code></td>
+<td>§15/§16</td>
+<td>unchanged</td>
+</tr>
+</tbody>
+</table>
+<h3 id="443-a4--powers-of-sums">44.3 A4 — powers of sums</h3>
+<p><strong>Cause.</strong> D-2 of #743: no sum is a first-class factor of the global factoring, so <code>(a + b) ** 3 + (a + b) ** 2</code> and
+<code>(a + b) ** 2 + c * (a + b)</code> were refused chains.</p>
+<p><strong>Change.</strong> An integer power (at least 2) of a small sum (at most 8 factorable terms, <code>IsAtomicBase</code>, both provisional admissions
+suspended inside) is admitted (<code>IsFactorableSumPower</code>); a sum factor (<code>c * (a + b)</code>) only beside such a power (<code>SumFactorRefusals</code>
+otherwise: D-2 stands for chains of sum factors alone). In a chain holding a sum power (<code>t_sumPowerChain</code>) a single-factor opaque term
+<code>c * (sum)</code> is a monomial of the sum (<code>IsSumPowerMonomial</code>), and the dispersed terms of a sum are regrouped by E before the factoring
+(<code>RegroupDispersedSumFactors</code>), which keeps the result of <code>master</code> on <code>(x + y) + a * (x + y) + (x + y) ** 2</code> and improves it.</p>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th><code>master</code></th>
+<th>M2b</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>(a + b) ** 3 + (a + b) ** 2</code></td>
+<td>two terms</td>
+<td><code>(1 + (a + b)) * ((a + b) ** 2)</code></td>
+</tr>
+<tr>
+<td><code>(a + b) ** 2 + c * (a + b)</code></td>
+<td>two terms</td>
+<td><code>(a + b) * (a + (b + c))</code></td>
+</tr>
+<tr>
+<td><code>(a + b) ** 2 - 3 * (a + b) + 2</code></td>
+<td>three terms</td>
+<td><code>2 + ((-3 + (a + b)) * (a + b))</code></td>
+</tr>
+<tr>
+<td><code>2 * (a + b) ** 2 + 4 * (a + b)</code></td>
+<td>two terms</td>
+<td><code>2 * ((2 + (a + b)) * (a + b))</code></td>
+</tr>
+<tr>
+<td><code>(x + y) + a * (x + y) + (x + y) ** 2</code></td>
+<td><code>((1 + a) * (x + y)) + ((x + y) ** 2)</code></td>
+<td><code>(1 + (a + (x + y))) * (x + y)</code></td>
+</tr>
+<tr>
+<td><code>(a + b) ** 0.5 + (a + b)</code>, <code>c * (a + b) + x * (a + b)</code></td>
+<td>unchanged</td>
+<td>unchanged</td>
+</tr>
+<tr>
+<td><code>(a * b) ** 3 + (a * b) ** 2</code></td>
+<td>already factored</td>
+<td>unchanged</td>
+</tr>
+</tbody>
+</table>
+<h3 id="444-review-of-746-mixed-chains-need-a-match">44.4 Review of #746: mixed chains need a match</h3>
+<p>The first version admitted a mixed chain on the <em>presence</em> of a composite term; several results were larger than <code>master</code>'s or needed two
+calls. Corrections (<code>MixedChainTerms</code>, <code>ExpressionSimplifier.CompositeBases.cs</code>):</p>
+<ul>
+<li>a sum factor <code>c * S</code> is admitted only beside a power of <strong>the same</strong> sum (<code>(a+b) + (a+b) * (x+y) ** 2</code> and
+<code>(x+b) ** 2 + (a - a*(y+1))</code> keep <code>master</code>'s result), a linear quotient only beside a composite quotient of <strong>the same</strong> divisor
+(<code>d + d/x + c/(x*b)</code>, <code>a/x ** 3 + a/b</code>), and a form a linear quotient makes larger is not taken (<code>KeepSmallerQuotientForm</code>:
+<code>a/x ** 3 + a/x</code>);</li>
+<li>the refusal gives the depth of the deepest unmatched term, recorded in a table of the factorable family
+(<code>Session.FlattenFactorableRefusals</code>), so the sub-chains are not walked again. The common table of refusals is not enough: it keeps the
+shallower depth of all the families, and the linear one refuses <code>p1*(a+b) + p2*(a+b) + ...</code> at its root, so M2b added a quadratic number of
+visits (1,224,000 against 824,250 on 400 terms; 826,250 now). A suffix is offered to the admission only when it holds both members of a pair;</li>
+<li>a composite base is recognized only once its chain is complete, never in a refused level: <code>((a/b) ** 2 * (a/b) ** x) / (a/b) ** 2</code>
+gives <code>(a / b) ** x</code> again;</li>
+<li>a refused chain factors its longest <em>matched</em> suffix in the same call (<code>FindFactorableSuffix</code>, at most four admission walks):
+<code>a/b + 2*z/x + (y/x) ** 2</code>; the negated product a group leaves is collected with the other terms (<code>CollectNegatedTerms</code>).</li>
+</ul>
+<p>Some results stay slightly larger than <code>master</code>'s because a common factor is taken out: <code>(a+b) ** 2 - (a+b) ** 3</code> gives
+<code>(1 + ((0 - a) + (0 - b))) * ((a + b) ** 2)</code>, as <code>x ** 2 - x ** 3</code> gives <code>(1 + (0 - x)) * (x ** 2)</code>.</p>
+<h3 id="445-safety-state-and-cost">44.5 Safety, state and cost</h3>
+<p>Every recognition reads type tests and runtime reflection objects only; atomic parts are compared with the charged comparer, never when
+user code is reachable (<code>OpaqueNode</code> tests). <code>t_sumPowerChain</code> is saved and reset by the comparison-memo scope like the other
+thread-static flags of the factoring. New counters: <code>CompositeBaseCandidates</code>, <code>CompositeBaseComparisons</code>, <code>CompositeBaseRecognitions</code>,
+<code>CompositeBaseRestorations</code>, <code>LinearQuotientAdmissions</code>, <code>LinearQuotientRefusals</code>, <code>SumPowerAdmissions</code>, <code>SumFactorRefusals</code>,
+<code>SumPowerChains</code>. Tests: <code>ExpressionSimplifierMultiplicativeCompletenessTests</code> (associations, multiplicities, shared factors, exponent
+contract, DAG copies, user code, historical results under each switch); <code>CompositeBases_KeepTheHistoricalDomain</code> (#742) now pins the
+recognized forms and keeps the historical ones under <code>CompositeBaseRecognitionDisabled</code>.</p>
+<h2 id="45-canonical-signs-mission-m3--l-11-p2">45. Canonical signs (mission M3 — L-11, P2)</h2>
+<p><strong>Inventory.</strong> The sign of a term is carried, during normalization, by one analytical sign: <code>MultiplicativeNormalForm.Negated</code>, the
+sign of the coefficients and the magnitude index of the additive analysis. The places that write it back are <code>BuildNegation</code> (S5A-10),
+<code>BuildOrientedNegation</code> (N, F), <code>NegateSubtractedSum</code>, <code>NegateSubtractedConstant</code>, <code>NormalizeSubtractedCoefficients</code> (DUAL),
+<code>OrientNegativeFactoredProducts</code>, <code>MergeOppositeFactorProducts</code> (F3), <code>CanonicalizeFactoredCoefficient</code> (K), <code>BuildFactoredProduct</code>,
+<code>TryExtractCoefficientFactor</code>, <code>FinishDivision</code> and <code>BuildCanonicalProduct</code>. None is redundant with another on the corpus: each writes
+the sign at a different construction site, and the P1, P3, K, N, F, F3 and M2 guards still decide their own cases (every test that pins
+them passes unchanged); none was removed.</p>
+<p><strong>Defects.</strong> L-11: <code>(-2) * (-x)</code> gave <code>-(-2 * x)</code>, a negation of a negative coefficient (two signs for a positive value); P2: <code>x / -2</code> and
+<code>-(x / -2)</code> kept a sign in a constant denominator.</p>
+<p><strong>Convention (implemented).</strong> One analytical sign; at the reconstruction of a lone product, a <strong>negative</strong> leading coefficient
+absorbs the negation (<code>-(-2 * x)</code> → <code>2 * x</code>), and <strong>two signs cancel</strong> in a plain monomial with a constant denominator
+(<code>-(x / -2)</code> → <code>x / 2</code>, <code>(-3 * x) / -2</code> → <code>(3 * x) / 2</code>, <code>-3 / (-2 * x)</code> → <code>3 / (2 * x)</code>, <code>y - x / -2</code> → <code>y + (x / 2)</code>;
+<code>CancelDenominatorSign</code> in the normal form, <code>TryCarrySignByCoefficient</code> and <code>TryCancelDivisorSign</code> for the negation of a quotient).
+The dividend may also be a call or a sum
+(<code>-(sin(x) / -2)</code> → <code>sin(x) / 2</code>, as <code>(-sin(x)) / -2</code>). <strong>A lone sign keeps its place</strong> (review of #746): <code>x / -2</code> stays as on <code>master</code>. The first version moved it out (<code>-(x / 2)</code>), which added
+a node, made <code>z + x / -2</code> larger and wrote <code>(-3 * x) / -2</code> as <code>-((-3 * x) / 2)</code>.
+<strong>Measured exclusions.</strong> The first version also folded <code>-(-3 / x)</code> into <code>3 / x</code> and <code>-((x / 0) / -2)</code> into <code>(x / 0) / 2</code>: the stability
+campaign went from 10 to 22 cases fixed at call 2 (free and bound), all of the form <code>0 - (c / u)</code> that the canonical sums keep and that
+only the next call folded. A quotient with a constant numerator and a quotient whose dividend holds a division (<code>IsPlainDividend</code> accepts
+parameters, finite constants, calls, sums, and products and powers of them) keep their negation; the campaign is back to <code>master</code>'s 10. It runs after N and F (their priority kept: <code>-(-2 * (x - y))</code> keeps F2's orientation), at the three construction sites
+(<code>BuildNegation</code>, <code>BuildOrientedNegation</code>, the finalization of a <code>Negate</code> node), only with the DUAL convention on, finite non-zero
+<code>double</code>/<code>float</code> and <code>int</code>/<code>long</code> coefficients (<code>int.MinValue</code>, NaN, infinities and <code>decimal</code> keep their negation). Exact: negation is
+exact and the IEEE-754 product and quotient are symmetric in the sign of each operand; in wrapping integral arithmetic the identities hold
+modulo 2^n. Switch: <code>CanonicalSignConventionDisabled</code>.</p>
+<p><strong>Decision left to the owner (§45.1).</strong> The proposed full convention (&quot;the sign is carried by the numeric coefficient when there is one&quot;)
+also rewrites <code>-(4 * x)</code> as <code>-4 * x</code>. Measured: it changes 65 pinned tests, among them the DUAL forms of the canonical sums
+(<code>0 - (3 * z)</code> → <code>-3 * z</code>) and the comparer call counts of the opaque chains (fewer calls, other digests). It is not taken: a positive
+coefficient keeps its negation, so the result holds one sign fewer, never one more, and the sums keep their DUAL forms. The residue of
+that choice: <code>-(-(-2 * x))</code> gives <code>-(2 * x)</code> where <code>0 - (-(-2 * x))</code> gives <code>-2 * x</code> (two forms of one value class, as on <code>master</code> for
+<code>-(2 * x)</code> against <code>0 - (2 * x)</code>).</p>
+<p><strong>Results.</strong> <code>nested#3002</code> under the global multiplicative flatten switched off now factors its coefficient <code>2</code> in one call (the binary
+finishing sees <code>2 * t</code> instead of <code>-(-2 * t)</code>). The historical assertions of the sign pins run under the switch (<code>CanonicalSignHistory</code>)
+next to the new ones. Tests: <code>ExpressionSimplifierCanonicalSignTests</code> (matrix, exclusions, DUAL dependency, associations, bit-exact
+values on signed zeros and non-finite samples).</p>
+<p><strong>Not done.</strong> The three <code>p3grow</code> results larger than <code>master</code> (§43.6) and the 11 multi-pass cases of the M2 campaign were not
+reworked (no raised 32-node bound, no systematic redistribution of factored groups, as the brief requires); their state on this branch is
+the one the campaign comparison of §48.1 reports.</p>
+<h2 id="46-flatten-contract-c1-linear-divisors-c2-additive-pairs-c3-admissions">46. Flatten contract (C1 linear divisors, C2 additive pairs, C3 admissions)</h2>
+<h3 id="461-c1--the-common-divisor-of-a-linear-chain-opt-in">46.1 C1 — the common divisor of a linear chain (opt-in)</h3>
+<p><code>TryFactorLinearChainDivisor</code> (<code>ExpressionSimplifier.LinearChainDivisor.cs</code>) factors the greatest common divisor of the coefficients of a
+linear chain with the divisor of M2 phase D (<code>TryGetExactMagnitude</code>, <code>GreatestCommonDivisor</code>): one pass over the collected terms, stopped
+at the first term that brings the divisor to 1 (a long chain without a useful divisor is not analysed further), <code>double</code> only, finite
+integral coefficients up to 2^53, the whole chain only (never a part, <code>t_partialChainFactoring</code>). A whole chain <code>c * x + c</code> gives its
+divisor through the global factoring too (the constant term holds the divisor, as in a residue sum).</p>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>default (historical)</th>
+<th><code>LinearChainDivisorEnabled</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>6*x + 9*y</code></td>
+<td><code>(6 * x) + (9 * y)</code></td>
+<td><code>3 * ((2 * x) + (3 * y))</code></td>
+</tr>
+<tr>
+<td><code>6*x + 9</code></td>
+<td><code>9 + (6 * x)</code></td>
+<td><code>3 * (3 + (2 * x))</code></td>
+</tr>
+<tr>
+<td><code>6*x + 6</code></td>
+<td><code>6 + (6 * x)</code></td>
+<td><code>6 * (1 + x)</code></td>
+</tr>
+<tr>
+<td><code>6*x + 9*y + 12*z</code></td>
+<td>three terms</td>
+<td><code>3 * ((2 * x) + ((3 * y) + (4 * z)))</code></td>
+</tr>
+<tr>
+<td><code>6*x - 9*y</code></td>
+<td><code>(6 * x) + (-9 * y)</code></td>
+<td><code>3 * ((2 * x) + (-3 * y))</code></td>
+</tr>
+<tr>
+<td><code>-4 - 2*x</code></td>
+<td><code>-4 + (-2 * x)</code></td>
+<td><code>2 * (-2 + (0 - x))</code></td>
+</tr>
+</tbody>
+</table>
+<p>A quotient <code>-1</code> is written as a subtracted term, and the divisor is also taken from the linear result of a refused chain
+(<code>FinishLinearChainDivisor</code>), so both forms are fixed points of the first call (review of #746).</p>
+<h3 id="462-why-c1-is-off-by-default-arbitration">46.2 Why C1 is off by default (arbitration)</h3>
+<p>With C1 on, the Unit suite shows 10 failures, all of the same nature: the Flatten result of a chain is no longer the level by level
+result (<code>EveryGrouping_GivesTheLevelByLevelResult</code>, <code>RandomChains_KeepTheLevelByLevelResult</code>, <code>AnchoredChains_GiveTheLevelByLevelResult</code>,
+<code>SeededCorpus_GivesTheHistoricalStructure</code>, <code>Fallback_GivesTheHistoricalStructure</code>), and parts of a refused chain give up a divisor
+(<code>PartsOfARefusedChain_GiveUpNoDivisor</code>). The divisor of a chain is not the composition of the divisors of its levels, so the invariant
+&quot;Flatten ≡ level by level&quot; (§3, §10) cannot hold for C1 unless the levels factor too, which M2 refused on purpose (whole chains only).
+The owner decides between: (a) keep C1 opt-in (current); (b) redefine the invariant for linear chains (Flatten result = level result
+followed by the whole-chain divisor) and turn C1 on; (c) drop C1.</p>
+<h3 id="463-c2--declarative-additive-pair-rules-not-done-design">46.3 C2 — declarative additive pair rules (not done, design)</h3>
+<p>The multiplicative group dispatches its preselected pairs through <code>FlattenPairRules</code>/<code>ApplyPairRules</code> (§40). The additive counterpart
+needs an additive pair index over the terms of a factorable chain and a consumer in <code>FlattenFactorableChain</code>; <code>Sin(x) ** 2 + Cos(x) ** 2</code>
+is today recognized by the factorable walk (<code>t_trigonometricSquares</code>) and keeps giving <code>1</code> (tested). The declaration side exists
+(<code>[Flatten(...)]</code> group bindings, <code>EnsurePairRules</code>); the consumer was not built in this PR: it would be a third pair path whose
+interaction with the global factoring (a pair rule that rewrites two terms changes the candidates of every other term) needs its own
+campaign. Kept as the next Flatten mission.</p>
+<h3 id="464-c3--admission-restrictions-reviewed-unchanged">46.4 C3 — admission restrictions (reviewed, unchanged)</h3>
+<p>One call per product, call arguments limited to parameters and constants, and the power/composite-factor restrictions of the factorable
+admission were re-examined against M2b: A2–A4 lifted the composite-base and sum-power ones in a directed way; the call restrictions stay
+(they bound the comparer work on user-reachable trees, R10, and no corpus case of the missions needs them lifted).</p>
+<h2 id="47-polynomial-factoring-mission-m4-opt-in">47. Polynomial factoring (mission M4, opt-in)</h2>
+<p><code>ExpressionSimplifier.PolynomialFactoring.cs</code>, switch <code>PolynomialFactoringEnabled</code> (off by default, D7). The admission of an additive
+chain first tries a polynomial projection (nothing is read when the switch is off); a chain that splits is admitted and the next flatten
+rule on its root returns the factored form.</p>
+<ul>
+<li><strong>D1 projection.</strong> One walk of the raw chain: <code>c</code>, <code>x</code>, <code>c * x</code>, <code>x ** k</code>, <code>c * (x ** k)</code>, negations and subtractions, one <code>double</code>
+parameter, integral exponents 1..256, finite integral coefficients up to 2^53, at most 32 terms; a sparse map exponent → <code>BigInteger</code>.</li>
+<li><strong>D2</strong> content (with the sign of the leading coefficient) and lowest power; alone they are the global factoring's and do not admit.</li>
+<li><strong>D6</strong> substitution <code>u = x ** d</code> for the divisors <code>d</code> of the exponent gcd (largest first, reduced degree at least 2).</li>
+<li><strong>D4</strong> degree 2: exact discriminant, primitive linear factors (Gauss's lemma), double roots as a square.</li>
+<li><strong>D5</strong> degree 3: integer candidates, then <code>p / q</code> over the divisors of the extreme coefficients when both are at most 10^6, the
+integers beyond 10 included (<code>x ** 3 - 8000</code> keeps its root 20 since the D9 bound is 10).</li>
+<li><strong>D9</strong> any degree: integer roots in -10..10 dividing the constant term (the owner reduced the bound from -100..100: the powers of the
+larger candidates grow the exact values needlessly), exact evaluation <code>Σ aᵢ pⁱ q^(n−i)</code>, synthetic division by <code>q x − p</code>,
+multiplicities by repeated division; a quotient of more than 64 terms is refused (no densification).</li>
+<li><strong>M4-Q degree 4</strong> (Kronecker on bounded values, no Ferrari). A quartic without an integer root is reducible over the rationals exactly
+when it has a factor of degree 1 or 2. Its exact values at the integers of -10..10 are computed; the <code>k + 1</code> smallest non-zero ones of
+magnitude at most 10^6 are factored (trial division), every choice of divisors (signs included, the first fixed: <code>g</code> and <code>-g</code> divide
+alike) is interpolated (Lagrange, scaled by the lcm of the denominators to stay integral), and a primitive integral candidate of exact
+degree <code>k</code> whose extreme coefficients divide those of the quartic, whose values divide the other values and that divides the quartic
+exactly is a factor; <code>k = 1</code> then <code>k = 2</code>, at most 65,536 candidates for each, every candidate charged to the structural budget. Equal
+factors are merged into a power (<code>x ** 4 + 2 x ** 3 + 3 x ** 2 + 2 x + 1 = (x ** 2 + x + 1) ** 2</code>).</li>
+<li><strong>Search allowance</strong> (review of #746). One irreducible quartic may cost 200,000 structural visits, so fifty of them exhausted the default
+budget of an expression the engine simplifies without M4. The searches of D5 and M4-Q share <code>PolynomialSearchAllowance</code> (1,000,000 visits)
+per operation; a search it cannot pay is not started and its polynomial keeps its form.</li>
+<li><strong>Growth guard.</strong> A split that grows the term count by more than three is not taken (<code>x ** 7 - 1</code> keeps two terms; <code>x ** 3 - 8</code>, which
+grows by exactly three, splits); a quartic may grow to six terms (two quadratics, or a linear and a cubic factor).</li>
+<li><strong>D8</strong> a chain that does not split keeps the historical result (Horner, global factoring). Irreducible factors of degree ≥ 2 are
+simplified as ordinary sums (<code>TransformCore</code>), so <code>x ** 3 - 8</code> gives <code>(-2 + x) * (4 + (x * (2 + x)))</code> in one call.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>default</th>
+<th>M4</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>x ** 2 - 5 * x + 6</code></td>
+<td><code>6 + (x * (-5 + x))</code></td>
+<td><code>(-3 + x) * (-2 + x)</code></td>
+</tr>
+<tr>
+<td><code>2 * x ** 2 - 6 * x + 4</code></td>
+<td><code>2 * (2 + (x * (-3 + x)))</code></td>
+<td><code>2 * ((-2 + x) * (-1 + x))</code></td>
+</tr>
+<tr>
+<td><code>4 * x ** 2 - 1</code></td>
+<td><code>-1 + (4 * (x ** 2))</code></td>
+<td><code>(-1 + (2 * x)) * (1 + (2 * x))</code></td>
+</tr>
+<tr>
+<td><code>x ** 3 + 3 * x ** 2 + 3 * x + 1</code></td>
+<td>Horner</td>
+<td><code>(1 + x) ** 3</code></td>
+</tr>
+<tr>
+<td><code>x ** 4 - 5 * x ** 2 + 4</code></td>
+<td>Horner in <code>x ** 2</code></td>
+<td><code>(-2 + x) * ((-1 + x) * ((1 + x) * (2 + x)))</code></td>
+</tr>
+<tr>
+<td><code>x ** 4 - 1</code></td>
+<td><code>-1 + (x ** 4)</code></td>
+<td><code>(-1 + x) * ((1 + x) * (1 + (x ** 2)))</code></td>
+</tr>
+<tr>
+<td><code>x ** 200 - 1</code></td>
+<td>unchanged</td>
+<td><code>(-1 + (x ** 25)) * ((1 + (x ** 25)) * ((1 + (x ** 50)) * (1 + (x ** 100))))</code></td>
+</tr>
+<tr>
+<td><code>x ** 4 + 4</code></td>
+<td><code>4 + (x ** 4)</code></td>
+<td><code>(2 + (x * (-2 + x))) * (2 + (x * (2 + x)))</code></td>
+</tr>
+<tr>
+<td><code>x ** 4 + x ** 2 + 1</code></td>
+<td>Horner in <code>x ** 2</code></td>
+<td><code>(1 + (x * (-1 + x))) * (1 + (x * (1 + x)))</code></td>
+</tr>
+<tr>
+<td><code>x ** 4 - 101 x ** 3 + x ** 2 - 100 x - 101</code></td>
+<td>Horner</td>
+<td><code>(-101 + x) * (1 + (x * (1 + (x ** 2))))</code> (root beyond 10, from the values)</td>
+</tr>
+<tr>
+<td><code>x ** 2 + 1</code>, <code>x ** 3 - 2</code>, <code>x ** 4 + 2</code>, <code>x ** 4 + x ** 3 + x ** 2 + x + 1</code></td>
+<td>unchanged</td>
+<td>unchanged</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Why opt-in (§47.6, arbitration).</strong> A factor may cancel with a denominator: <code>(x ** 2 - 5 * x + 6) / (x - 2)</code> gives <code>-3 + x</code>, defined at
+<code>x = 2</code> where the source is <code>NaN</code>. The factored and expanded forms are the same polynomial, not the same IEEE-754 computation: rounding,
+overflow thresholds and the values at infinities differ (<code>x = ∞</code>: <code>NaN</code> for <code>x ** 2 - 5 * x + 6</code>, <code>∞</code> for the product). That is beyond
+the reassociation latitude S3. The owner decides whether a policy axis (opt-in per simplifier, like <code>NaNFoldingMode</code>) should expose it.</p>
+<p><strong>Limitations.</strong> Multivariate identities (<code>x ** 2 - y ** 2</code>, <code>(u + v) ** 3</code> with two parameters) are not projected (one parameter only);
+beyond degree 4 a factor of degree 2 or more is not searched (<code>x ** 6 + 4</code> keeps its form), and beyond degree 3 an integer root outside
+-10..10 is not searched; a quartic whose values at -10..10 all exceed 10^6 in magnitude is not searched either; the Horner residue of a factor kept irreducible may be factored at the next call
+(<code>x ** 12 - 1</code> reaches its fixed point at call 2: the residue <code>-1 + x ** 2</code> of <code>1 - x ** 2 + x ** 4</code> is admitted on the second call).
+Tests: <code>ExpressionSimplifierPolynomialFactoringTests</code>.</p>
+<h3 id="477-sub-functions-as-variables-m4-a-and-separable-sums-m4-s">47.7 Sub-functions as variables (M4-A) and separable sums (M4-S)</h3>
+<p>Owner's requests, under the same switch (<code>PolynomialFactoringEnabled</code>), each with its own internal switch.</p>
+<ul>
+<li><strong>M4-A, identical sub-functions</strong> (<code>PolynomialAtomsDisabled</code> restores the parameters alone). A variable may be an atomic call: the
+criterion of the global factoring's multiplicities (<code>IsAtomicBase</code>: a <code>double</code> call of a runtime method, its provenance checked before
+anything reads it, of inert arguments, no extension node), never while user code is reachable. A later occurrence is the same
+variable when it is structurally equal (<code>FactorEqualityComparer</code>, the additive grouping's equality). The variable is simplified once
+and shared by the factors: being inert, evaluating it once per factor instead of once per term moves no observable effect (the
+argument of <code>IsFactoringBase</code>). <code>cos(x) ** 2 - 2 * cos(x) + 1</code> gives <code>(-1 + Math.Cos(x)) ** 2</code>; every factoring of M4 (D4, D5, D9,
+M4-Q) applies (<code>sin(x) ** 4 + 4</code> gives two quadratics in <code>Math.Sin(x)</code>).</li>
+<li><strong>M4-S, separable sums</strong> (<code>PolynomialSeparationDisabled</code>). The projection reads at most four distinct variables, each term holding
+one or none; the constants are pooled. A chain over several variables is a sum <code>Σ Pᵢ(uᵢ) + C</code> with no mixed term. A group
+<code>a u² + b u</code> (<code>b ≠ 0</code>) takes the share <code>b² / (4a)</code> of the constants when it is an integer, and is completed into <code>a (u + b / 2a)²</code> by
+the factoring of degree 2 (D4, a double root); a group of degree 1 or <code>a u²</code> keeps its terms. The sum is admitted only when every
+group of degree 2 completes, no group exceeds degree 2, and <strong>at least two groups complete or no constant remains</strong> (owner's choice,
+review of #746: <code>x ** 2 + 2 x + y</code> keeps <code>y + (x * (2 + x))</code>, <code>x ** 2 + 2 x + y + 1</code> gives <code>y + ((1 + x) ** 2)</code>); the constants the shares leave are a constant term
+(owner's choice: <code>x ** 2 + 2 x + cos(x) ** 2 - 2 cos(x) + 3</code> gives <code>1 + (((-1 + Math.Cos(x)) ** 2) + ((1 + x) ** 2))</code>, where the
+default keeps <code>3 + ((x * (2 + x)) + ((-2 + Math.Cos(x)) * Math.Cos(x)))</code>); the result is simplified once as an ordinary sum (its terms are no monomials any more, so it is not admitted again).
+<code>x ** 2 + cos(x) ** 2 + 2 * x - 2 * cos(x) + 2</code> gives <code>((-1 + Math.Cos(x)) ** 2) + ((1 + x) ** 2)</code>;
+<code>2 x ** 2 + 4 x - y ** 2 + 6 y - 7</code> gives the squares <code>2 (1 + x) ** 2</code> and <code>-(-3 + y) ** 2</code>.</li>
+<li><strong>M4-D, differences of two squares</strong> (owner's request; <code>PolynomialSquareDifferenceDisabled</code> keeps the sum of squares). A separable
+sum of exactly two squares of opposite signs and no remainder, <code>g m² L₁² - g n² L₂²</code> (<code>Lᵢ</code> the linear forms of the groups, <code>g</code> the
+signed gcd of the contents, <code>m</code>, <code>n</code> exact square roots; a pure square <code>a u²</code> is the square of <code>u</code>), is the product
+<code>g (m L₁ - n L₂) (m L₁ + n L₂)</code>, simplified once: <code>x ** 2 + 2 x - cos(x) ** 2 + 2 cos(x)</code> gives
+<code>(2 + (x + (0 - Math.Cos(x)))) * (x + Math.Cos(x))</code>; <code>4 x ** 2 + 8 x + 4 - y ** 2</code> gives <code>(2 + (y + (2 * x))) * (2 + ((0 - y) + (2 * x)))</code>;
+<code>-x ** 2 - 2 x + y ** 2 + 2 y</code> gives <code>-((2 + (x + y)) * ((0 - y) + x))</code>. A remainder (<code>x ** 2 + 2 x - 2 y ** 2 + 4 y</code>, remainder 1), a ratio
+of contents that is no square, or a third group keep the sum of squares. The factors mix the two variables; they are linear, so the
+admission does not see them again (no group of degree 2).</li>
+<li><strong>Bounded shares</strong> (review of #746). The shares total at most 1,000,000, or the magnitude of the constant of the source when it is
+larger, and every coefficient written is an exact <code>double</code>: completing <code>x ** 2 + 2e9 x + y + 1</code> introduced <code>1e18</code>, beside which <code>y</code> and
+<code>1</code> vanish (<code>0</code> instead of <code>6</code> at <code>x = 0, y = 5</code>). A difference of two squares is not bounded: its product holds no share.</li>
+<li><strong>Kept.</strong> <code>Sin(x) ** 2 + Cos(x) ** 2</code> still gives <code>1</code>, now before any square is completed and whatever the other terms:
+<code>sin(x) ** 2 + cos(x) ** 2 - 2 cos(x)</code> gives <code>1 + (-2 * Math.Cos(x))</code> (the first version completed <code>cos(x)</code> and lost the identity)
+(<code>FoldTrigonometricSquares</code>); a user method of the same shape is never a variable.</li>
+<li><strong>Limitations.</strong> A non-integral share (<code>x ** 2 + x</code>) refuses; a term mixing two variables
+(<code>x * cos(x)</code>) refuses; no square completion for a single variable (M4 factors it, or keeps the default).</li>
+<li><strong>One call</strong> (review of #746). The projection reads raw monomials (<code>x * x</code>, <code>(x * -1) * x</code>, at most 8 factors), a chain whose constants
+the levels fold is projected at its boundary (<code>FinishPolynomialChain</code>), and the factors are in the canonical order of the products.
+Tests: <code>IdenticalSubFunctions_AreAVariable</code>, <code>DistinctOrUserSubFunctions_AreNotAVariable</code>, <code>SeparableSums_CompleteTheirSquares</code>, <code>SeparableSquareDifferences_AreProducts</code>,
+<code>SeparableSums_RefuseInexactCompletions</code>, <code>SeparableSums_KeepSmallTermsVisible</code>, <code>SeparableSums_NeedTwoSquaresOrNoRemainder</code>,
+<code>TrigonometricIdentity_ComesBeforeTheSquares</code>, <code>FactoredForms_AreFixedPoints</code>; Security <code>PolynomialAtoms_AreRuntimeAndInert</code>, <code>QuarticSearch_StaysBounded</code>.</li>
+</ul>
+<h2 id="48-consolidation-phase-e-and-validation">48. Consolidation (phase E) and validation</h2>
+<p><strong>Consolidation.</strong> No mechanism was removed: the inventory of §45 found no responsibility fully taken over by another (each removal
+attempt would need its own campaign, and the brief forbids removals without a proving test). The new code reuses the existing
+structures: the normal-form grouping (A2), <code>FactoringAnalysis</code>/<code>IsFactoringBase</code>/<code>PowerOfBase</code> (A3), the factorable admission and E (A4),
+the M2 divisor (C1), the resource budget and the admission statistics everywhere.</p>
+<p><strong>Validation.</strong> See the campaign results below (§48.1) and the PR description.</p>
+<h3 id="481-campaign-results">48.1 Campaign results</h3>
+<p>Engine <code>77376242</code> (after both rounds of review corrections) against <code>master</code> <code>79c946b9</code>, same corpus, each on its own detached worktree
+(<code>E:\wt\cons-head2</code>, <code>E:\wt\cons-master</code>), steps <code>stability</code>, <code>stabilitybind</code>, <code>s5</code>, <code>signs</code>; the default policy and the four
+<code>NaN</code>/permissive policies (<code>nanmath</code>, <code>nantrust</code>, <code>nanaggr</code>, <code>permissive</code>; no <code>signs</code> step). The two options are measured under the default policy.</p>
+<table>
+<thead>
+<tr>
+<th>Campaign</th>
+<th><code>master</code></th>
+<th>head</th>
+<th>M4 on</th>
+<th>C1 on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>stability (free): fixed@0 / @1 / @2 / @3</td>
+<td>2,577 / 68,610 / 10 / 1</td>
+<td>2,573 / 68,614 / 10 / 1</td>
+<td>2,573 / 68,610 / 14 / 1</td>
+<td>2,573 / 68,613 / 11 / 1</td>
+</tr>
+<tr>
+<td>stability (bound): fixed@0 / @1 / @2 / @3</td>
+<td>2,642 / 68,545 / 10 / 1</td>
+<td>2,638 / 68,549 / 10 / 1</td>
+<td>2,638 / 68,545 / 14 / 1</td>
+<td>2,638 / 68,548 / 11 / 1</td>
+</tr>
+<tr>
+<td>S5 and signs anomaly files</td>
+<td>reference</td>
+<td>identical</td>
+<td>identical</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>four other policies</td>
+<td>reference</td>
+<td>identical, stability included</td>
+<td>not run</td>
+<td>not run</td>
+</tr>
+</tbody>
+</table>
+<p>The remaining extra multi-pass cases of the options: under M4, a sum the levels rebuild inside a larger expression and that only the next
+call projects (<code>x * (-1 + (x ** 4))</code> in gen#99); under C1, a linear factor of a product (<code>y * (6 + (-2 * y))</code>, gen#2737).</p>
+<p><strong>Random comparison.</strong> 6,000 random templates aimed at the mixed chains, signs and polynomials of the review, with free and bound
+parameters. By default, 594 bound results differ from <code>master</code>'s: 402 smaller, 13 larger (a common factor taken out, or a subtracted
+quotient <code>0 - (x / 2)</code>), the others of the same size. One template needs a second call where <code>master</code> did not,
+<code>2*x/z + 2*x/y + (a/a) ** 2 + (b/b) ** 2</code> (the constant <code>2</code> appears during the levels); 39 results in all (free and bound) need two calls,
+47 on <code>master</code>. Under M4 two templates are newly multi-pass, under C1 none.</p>
+<p><strong>Sizes and calls</strong> (<code>complexity</code>, <code>dagprobe</code>).</p>
+<ul>
+<li><p><code>complexity</code>: 315 measures, all <code>ok</code> on both sides; visits, comparer calls and output sizes identical on every measure. The summed median
+times are 6.7 s against 6.3 s for <code>master</code>, measured at different hours on a machine in use: no conclusion is drawn from them.</p>
+</li>
+<li><p><code>dagprobe</code>: 45 measures; outcomes and output sizes identical on every measure; the same probes exceed the 60 s watchdog on both sides.
+Structural visits grow on 18 measures: at most +0.01 % at 16 levels, +3.9 % on <code>mdagmix 8</code>, +11 % on the smallest <code>mdagq 4</code>.</p>
+</li>
+<li><p><strong>Long refused chains</strong> (outside those corpora, structural visits, <code>master</code> then head): <code>p_i*(x+q)</code>, 400 terms, 824,250 then 826,250;
+<code>p_i/(x+q_i)</code>, 50 terms, 7,306,000 then 7,606,000 (+4 %, the suffix search; this family is already superquadratic on <code>master</code>);
+<code>p_i*(x+q_i) ** 2</code>, 25 terms, 573,750 then 3,918.</p>
+</li>
+</ul>
+<p><strong>Not run in this PR.</strong> The performance measures on an idle machine and the mutation campaigns. They are listed in the PR as owner
+follow-ups.</p>
+<p><strong>Suites</strong> (after the corrections). Release: Unit 15,712 passed (1 skipped), Security 604 passed (3 skipped), Functional 383 passed.
+Debug: Unit (Expressions) 2,647 passed (1 skipped).</p>
 
 </article>
 

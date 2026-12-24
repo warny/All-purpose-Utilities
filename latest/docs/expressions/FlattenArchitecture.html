@@ -1481,6 +1481,17 @@ inert sums) with their integer multiplicities, and the admission accepts an inte
 (<code>CommonFactors</code>) and the product to <code>BuildCanonicalProduct</code>. It runs at the boundary of a refused chain, at the end of a whole factorable
 chain and at the end of K, never in a comparer simplification, bounded per invocation (16 chain terms, sums of 8 terms). It reduces the
 KM sub-sum guard of M1 (<code>HasSpineSumFactor</code>) to the sums it cannot take over.</li>
+<li><strong>Composite power bases and inverse bases (M2b).</strong> <code>MergeEqualBasePowers</code> first recognizes, in the atoms of the form, the dispersed
+occurrences of the product or quotient base of an atomic power (<code>RecognizeCompositePowerBases</code>) and gives back what no group takes; the
+factorable family reads the inverse factors <code>1 / d ** k</code> of the quotient expansion as multiplicities of <code>1 / d</code>
+(<code>IsInverseMultiplicity</code>), admits linear quotients only beside a composite quotient of the same divisor, and admits integer powers of small sums with their
+sum factors (<code>IsFactorableSumPower</code>), regrouped by E before the factoring.</li>
+<li><strong>Canonical signs (M3).</strong> The construction sites of a negation (<code>BuildNegation</code>, <code>BuildOrientedNegation</code>, the finalization of <code>Negate</code>)
+let a negative leading coefficient absorb it after N and F; the normal form cancels a negative inverted coefficient with another sign.</li>
+<li><strong>Opt-in families.</strong> Under <code>LinearChainDivisorEnabled</code> the linear family factors the divisor of its coefficients
+(<code>TryFactorLinearChainDivisor</code>, whole chains only); under <code>PolynomialFactoringEnabled</code> the admission first tries a polynomial projection
+of the chain (<code>TryAdmitPolynomialChain</code>) and the flatten rule returns its factored form. Both are off by default (<code>SimplifierFlatten.md</code>
+§46.2, §47).</li>
 </ul>
 
 </article>

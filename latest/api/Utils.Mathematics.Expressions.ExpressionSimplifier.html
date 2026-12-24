@@ -265,57 +265,20 @@ the last canonicalization of a refused chain built, applied once, at the boundar
 
   <h2 id="Utils_Mathematics_Expressions_ExpressionSimplifier_remarks">Remarks</h2>
   <div class="markdown level0 remarks"><p>
-<b>What is memoized.</b> Only the result of <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.linq.expressions.expression">SimplifyForComparison(Expression)</a>,
-i.e. one complete, successful simplification of a candidate operand by the shared exact built-in
-comparer simplifier. The structural comparison that follows
-(<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.linq.expressions.expression">RuleCandidatesEqualAfterSimplification(Expression, Expression)</a>, <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.linq.expressions.expression">PublicStructuralEqualsAfterSimplification(Expression, Expression)</a>)
-is never memoized or replaced. Every memo belongs to one public operation, hence to one comparison policy (mission OCE-I):
-a public operation of another policy detaches it.
+<b>The convention.</b> <code>(-2) * (-x)</code> and <code>-(-2 * x)</code> give <code>2 * x</code> (was <code>-(-2 * x)</code>); <code>(-x) / -2</code> and
+<code>-(x / -2)</code> give <code>x / 2</code>; <code>(-3 * x) / -2</code> gives <code>(3 * x) / 2</code> and <code>-3 / (-2 * x)</code> gives <code>3 / (2 * x)</code>.
+Unchanged: <code>-(4 * x)</code>, <code>-4 * x</code>, <code>x / -2</code>, <code>(-x) / y</code> and <code>x / (-y)</code> (<code>-(x / y)</code>), and <code>-(-3 / x)</code>,
+the negation of a quotient of constant dividend (§45).
 </p>
 <p>
-<b>Session boundary.</b> A comparison session is one outermost comparer simplification on the current
-thread (comparison depth 0 to 1) together with every comparer simplification synchronously nested in it,
-including those reached through nested <a class="xref" href="Utils.Mathematics.Expressions.ExpressionSimplifier.html">ExpressionSimplifier.FactorEqualityProbe</a> instances and through the
-comparer's own nested simplifier pass. The memo can only become active inside a session and only when the
-activation signal fires (<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.linq.expressions.expression">IsComparisonMemoActivationCandidate(Expression, int)</a>). Every
-<a class="xref" href="Utils.Mathematics.Expressions.ExpressionSimplifier.html#Utils_Mathematics_Expressions_ExpressionSimplifier_Transform_System_Linq_Expressions_Expression_">Transform(Expression)</a> call (a public <a class="xref" href="Utils.Mathematics.Expressions.ExpressionSimplifier.html#Utils_Mathematics_Expressions_ExpressionSimplifier_Simplify_System_Linq_Expressions_Expression_">Simplify(Expression)</a>,
-<a class="xref" href="Utils.Mathematics.Expressions.ExpressionComparer.html#Utils_Mathematics_Expressions_ExpressionComparer_GetHashCode_System_Linq_Expressions_Expression_">GetHashCode(Expression)</a>, or a call made from user code), and every public
-<a class="xref" href="Utils.Mathematics.Expressions.ExpressionComparer.html#Utils_Mathematics_Expressions_ExpressionComparer_Equals_System_Linq_Expressions_Expression_System_Linq_Expressions_Expression_">Equals(Expression?, Expression?)</a>, detaches the caller's session state and restores
-it afterwards (<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">DetachComparisonMemo(bool)</a>), so it starts with an inactive memo and can never observe or
-populate the caller's entries.
+<b>Exactness.</b> The negation is exact and the IEEE-754 multiplication and division are symmetric in the sign of each operand, so
+<code>-(c * t)</code>, <code>(-c) * t</code>, <code>-(t / c)</code> and <code>t / (-c)</code> are bit for bit the same value for every <code>t</code> (signed zeros
+and infinities included; only the sign bit of a <code>NaN</code> may differ, which no comparison observes); in the wrapping integral
+arithmetic the same identities hold modulo 2^n. Nothing is evaluated, moved or merged: the reconstruction only chooses where the sign
+is written.
 </p>
 <p>
-<b>Operation boundary (S5 P19d).</b> Inside such a <a class="xref" href="Utils.Mathematics.Expressions.ExpressionSimplifier.html#Utils_Mathematics_Expressions_ExpressionSimplifier_Transform_System_Linq_Expressions_Expression_">Transform(Expression)</a> frame, the memo outlives
-each session: once active, it serves every later session of the same operation and is released when the frame
-returns or throws. Without it, every comparison of the main pass started an empty memo, and a probe that
-re-simplifies the operand below it (<code>2 + Abs(2 + Abs(…))</code>, S5A-14; a Horner chain, S5A-15) redid the work
-of every lower level once per enclosing level. The replay argument that justifies an entry (a successful,
-user-code-free simplification by the shared comparer simplifier is a function of its strict key alone, and runs
-inside its own lexical-scope boundary) does not depend on the session it was computed in, so reusing it in a
-later session of the same operation is as unobservable as reusing it within its own. A public
-<a class="xref" href="Utils.Mathematics.Expressions.ExpressionComparer.html#Utils_Mathematics_Expressions_ExpressionComparer_Equals_System_Linq_Expressions_Expression_System_Linq_Expressions_Expression_">Equals(Expression?, Expression?)</a> keeps the P9 lifetime: its memo is released with
-its session. Made from user code inside a frame, it is an independent operation with its own limits, so it detaches
-the frame's retained memo instead of joining it.
-</p>
-<p>
-<b>Key identity.</b> Keys are strict and oriented: node type, static result type, operator
-<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.linq.expressions.binaryexpression.method">Method</a>/<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.linq.expressions.unaryexpression.method">Method</a>, lifting flags, conversion,
-ordered operands, parameter reference identity, and the exact bit representation of constants
-(<code>+0.0</code> and <code>-0.0</code>, and distinct NaN payloads, are distinct keys). No commutative or symbolic
-equality is used.
-</p>
-<p>
-<b>Eligibility.</b> Numeric parameters, constants of the exact primitive numeric types listed in
-<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.type">IsMemoizableNumericType(Type)</a>, ordinary predefined negation, and ordinary non-lifted
-Add/Subtract/Multiply/Divide/Power without conversion. Every other node kind makes the whole operand
-ineligible. Simplifying an eligible operand cannot reach user code, so skipping a repeated simplification
-is not observable beyond its cost. Exceptions are never cached.
-</p>
-<p>
-<b>Observed tier (S5 P15).</b> An operand of an active session that is not eligible here is handed to the
-observed comparison memo (<code>ExpressionSimplifier.ObservedComparisonMemo.cs</code>), which accepts calls, members
-and opaque constants but stores a result only when its simplification called no user code. Eligibility,
-keys and entries of this memo are unchanged.
+<b>Switch.</b> <span class="xref">Utils.Mathematics.Expressions.ExpressionSimplifier.CanonicalSignConventionDisabled</span> restores the reconstruction of <code>master</code> <code>79c946b9</code>.
 </p>
 </div>
 
