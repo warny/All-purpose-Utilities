@@ -141,20 +141,20 @@ public partial class ExpressionSimplifier
 
     /// <summary>
     /// Records the spine nodes of a refused spine root from index <c>1</c> down to the node where the cause lies
-    /// (<paramref name="depth"/>): each of them roots a chain holding that cause, which the spine test refuses too.
+    /// (<paramref name="depth"/>): each of them roots a chain holding that cause, which the same test refuses too. Used by the spine and by the
+    /// factorable families, each with its own table.
     /// </summary>
     /// <param name="root">The refused root.</param>
     /// <param name="depth">The spine index of the cause (at least one).</param>
-    /// <param name="session">The session of the running operation, which owns the table.</param>
+    /// <param name="refusals">The table of the family, owned by the session of the running operation.</param>
     /// <param name="statistics">The opt-in counters of the thread, or <see langword="null"/>.</param>
     /// <remarks>
     /// The nodes from the root down to the cause have a single crossed operand (the walk stopped at the first node with two),
     /// so the pass follows it, with one structural visit per node; a refusal in the middle of it leaves a correct table, since
-    /// every recorded node is a proven spine refusal.
+    /// every recorded node is a proven refusal of the family.
     /// </remarks>
-    private void RecordSpineRefusals(BinaryExpression root, int depth, ExpressionResourceBudget.Session session, FlattenAdmissionStatistics? statistics)
+    private void RecordSpineRefusals(BinaryExpression root, int depth, ExpressionNodeSet refusals, FlattenAdmissionStatistics? statistics)
     {
-        ExpressionNodeSet refusals = session.FlattenSpineRefusals ??= new ExpressionNodeSet();
         BinaryExpression node = root;
         for (int index = 1; index <= depth; index++)
         {

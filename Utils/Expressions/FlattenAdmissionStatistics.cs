@@ -103,6 +103,9 @@ internal sealed class FlattenAdmissionStatistics
     /// <summary>The number of walks of the factorable test, each after a linear refusal (mission C3c).</summary>
     public long FactorableWalks;
 
+    /// <summary>The number of factorable tests answered by the table of known factorable refusals, without any walk (review of #746).</summary>
+    public long KnownFactorableRefusals;
+
     /// <summary>The number of factorable chains simplified by the global factoring.</summary>
     public long FactorableChains;
 

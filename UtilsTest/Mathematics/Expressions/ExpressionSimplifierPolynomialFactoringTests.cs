@@ -529,4 +529,34 @@ public class ExpressionSimplifierPolynomialFactoringTests
 
         Assert.IsTrue(factored > 0);
     }
+
+    /// <summary>
+    /// Review of #746: the searches of M4 have an allowance per operation, so many irreducible quartics never exhaust the budget of an
+    /// expression the engine simplifies without M4; each operation has its own.
+    /// </summary>
+    [TestMethod]
+    public void Searches_AreBoundedPerOperation()
+    {
+        static Expression Sum(int count) => Enumerable.Range(0, count).Select(static n =>
+        {
+            ParameterExpression p = Expression.Parameter(typeof(double), "p" + n);
+            Expression Term(double c, double k) => Expression.Multiply(Expression.Constant(c), Expression.Power(p, Expression.Constant(k)));
+            Expression quartic = Expression.Add(Expression.Add(Expression.Add(Term(1, 4), Term(1, 3)), Term(3, 1)), Expression.Constant(720720.0));
+            return (Expression)Expression.Call(typeof(Math).GetMethod(nameof(Math.Exp))!, quartic);
+        }).Aggregate(Expression.Add);
+
+        static long Visits(int count, bool enabled) => ExpressionResourceBudget.Run(ExpressionResourceLimits.Unlimited, null, null, null, (Source: Sum(count), Enabled: enabled), static state =>
+        {
+            long before = ExpressionResourceBudget.StructuralVisits;
+            if (state.Enabled) On(state.Source); else S(state.Source);
+            return ExpressionResourceBudget.StructuralVisits - before;
+        });
+
+        long one = Visits(1, true) - Visits(1, false);
+        Assert.IsTrue(20 * one > 2 * ExpressionSimplifier.PolynomialSearchAllowance, $"{one} visits for one quartic: the bound would not be reached");
+        // Beyond the allowance, M4 only reads the chains: a part of what the engine already spends on them.
+        long without = Visits(20, false), added = Visits(20, true) - without;
+        Assert.IsTrue(added <= ExpressionSimplifier.PolynomialSearchAllowance + without / 2, $"{added} added visits to {without}");
+        Assert.AreEqual("(-1 + x) * (1 + x)", Text(On(Poly(-1, 0, 1))));
+    }
 }

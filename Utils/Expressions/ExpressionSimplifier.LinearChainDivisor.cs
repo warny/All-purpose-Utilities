@@ -15,7 +15,7 @@ namespace Utils.Mathematics.Expressions;
 /// <para>
 /// <b>Historical contract.</b> Until this change a linear chain was canonicalized without merging or factoring anything
 /// (<see cref="AdditiveFactoring.None"/>, §3): the global factoring of M2 never saw it, so <c>6*x + 9*y</c> stayed as it was while
-/// <c>6*a*x + 9*a*y</c> gave <c>a * (3 * ((2 * x) + (3 * y)))</c>. It stays the default: <see cref="LinearChainDivisorEnabled"/> turns C1 on (D7: a contract change delivered isolated, §46.4).
+/// <c>6*a*x + 9*a*y</c> gave <c>a * (3 * ((2 * x) + (3 * y)))</c>. It stays the default: <see cref="LinearChainDivisorEnabled"/> turns C1 on (D7: a contract change delivered isolated, §46.2).
 /// </para>
 /// <para>
 /// <b>Domain (the numeric contract of M2, D4, unchanged).</b> <see cref="double"/> chains only; every term holds a finite integral
@@ -39,7 +39,7 @@ public partial class ExpressionSimplifier
 
     /// <summary>
     /// Gets or sets, for this thread, whether the linear chains factor the common divisor of their coefficients (C1 on). Off by
-    /// default, pending the owner's arbitration (§46.4): the divisor of a chain is not the composition of the divisors of its levels,
+    /// default, pending the owner's arbitration (§46.2): the divisor of a chain is not the composition of the divisors of its levels,
     /// so with C1 on the Flatten result of a chain holding a linear sub-chain is no longer the level by level result (the invariant
     /// of <c>EveryGrouping_GivesTheLevelByLevelResult</c>). Audits and tests only.
     /// </summary>

@@ -471,24 +471,42 @@ public class ExpressionSimplifierMultiplicativeCompletenessTests
     }
 
     /// <summary>
-    /// Review of #746: a chain of sum factors without a power is refused once for its whole spine: the admission walks stay linear in the
-    /// number of terms (they were quadratic when the refusal recorded no depth).
+    /// Review of #746: a chain of sum factors without a power is refused once for its whole spine, the nodes below by one lookup: M2b adds
+    /// a linear number of visits (it walked the chain again at every level: 400,000 more visits than <c>master</c> on 400 terms). The visits
+    /// are counted inside an operation; outside one the counter is always zero.
     /// </summary>
     [TestMethod]
     public void SumFactorRefusals_AreRecordedForTheSpine()
     {
-        long Visits(int terms)
+        static Expression Chain(int terms)
+            => Enumerable.Range(0, terms).Select(n => M(Expression.Parameter(typeof(double), "p" + n), Add(A, B))).Aggregate(Add);
+        static long Visits(int terms) => ExpressionResourceBudget.Run(ExpressionResourceLimits.Unlimited, null, null, null, Chain(terms), static chain =>
         {
-            Expression chain = Enumerable.Range(0, terms).Select(n => M(Expression.Parameter(typeof(double), "p" + n), Add(A, B))).Aggregate(Add);
             long before = ExpressionResourceBudget.StructuralVisits;
             S(chain);
             return ExpressionResourceBudget.StructuralVisits - before;
+        });
+
+        Assert.IsTrue(Visits(20) > 20, "the visits are counted");
+        foreach (int terms in new[] { 40, 160 })
+        {
+            long added = Visits(terms) - Off(nameof(ExpressionSimplifier.MultiplicativeCompletenessDisabled), () => Visits(terms));
+            Assert.IsTrue(added <= 8 * terms, $"{added} added visits for {terms} terms");
         }
 
-        // What the mixed families add to the visits of the levels: linear in the number of terms.
-        long Added(int terms) => Visits(terms) - Off(nameof(ExpressionSimplifier.MultiplicativeCompletenessDisabled), () => Visits(terms));
-        long small = Added(40), large = Added(160);
-        Assert.IsTrue(large <= 5 * Math.Max(small, 160), $"{small} then {large} added visits; total {Visits(40)} then {Visits(160)}");
+        var statistics = new FlattenAdmissionStatistics();
+        ExpressionSimplifier.AdmissionStatistics = statistics;
+        try
+        {
+            S(Chain(80));
+        }
+        finally
+        {
+            ExpressionSimplifier.AdmissionStatistics = null;
+        }
+
+        Assert.AreEqual(1, statistics.SumFactorRefusals);
+        Assert.AreEqual(78, statistics.KnownFactorableRefusals);
     }
 
     /// <summary>Simplifies <paramref name="source"/> under a lambda binding every parameter in the order a, b, c, x, y, z, so the canonical order is fixed.</summary>

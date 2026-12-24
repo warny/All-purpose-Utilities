@@ -2082,6 +2082,7 @@ public partial class ExpressionSimplifier
         t_sumChainAdmission = t_sumPowerFactoringDisabled ? 0 : SumAdmissionActive;
         t_mixedChainTerms = null;
         int start = -1, plainStart = -1;
+        bool mayMatch;
         try
         {
             for (int index = spine.Count - 1; index >= 1; index--)
@@ -2090,6 +2091,11 @@ public partial class ExpressionSimplifier
                 start = index;
                 if (((t_quotientChainAdmission & QuotientAdmissionLinear) | (t_sumChainAdmission & SumAdmissionFactor)) == 0) plainStart = index;
             }
+
+            // A provisional term needs its counterpart in the suffix (a linear and a composite quotient, a sum factor and a power of a sum):
+            // without such a pair only the plain suffix is tested.
+            const int quotientPair = QuotientAdmissionLinear | QuotientAdmissionComposite, sumPair = SumAdmissionFactor | SumAdmissionPower;
+            mayMatch = (t_quotientChainAdmission & quotientPair) == quotientPair || (t_sumChainAdmission & sumPair) == sumPair;
         }
         finally
         {
@@ -2098,6 +2104,7 @@ public partial class ExpressionSimplifier
             t_mixedChainTerms = callerTerms;
         }
 
+        if (!mayMatch) start = plainStart;
         for (int attempt = 1; start >= 1; attempt++)
         {
             if (statistics is not null) statistics.SuffixTests++;

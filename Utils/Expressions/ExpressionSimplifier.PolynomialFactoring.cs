@@ -62,6 +62,33 @@ public partial class ExpressionSimplifier
     /// <summary>The largest extreme coefficient whose divisors are enumerated for the rational roots of degree 3 (D5).</summary>
     private const long PolynomialDivisorBound = 1_000_000;
 
+    /// <summary>
+    /// The structural visits the searches of rational roots (D5) and of quartic factors (M4-Q) may spend in one operation: a tenth of the
+    /// default budget (<see cref="ExpressionResourceLimits.DefaultMaxStructuralVisits"/>). One irreducible quartic may cost 200,000 visits,
+    /// so without this bound some fifty of them would refuse an expression the engine simplifies without M4 (review of #746).
+    /// </summary>
+    internal const long PolynomialSearchAllowance = ExpressionResourceLimits.DefaultMaxStructuralVisits / 10;
+
+    /// <summary>
+    /// The visits reserved for the preparation of one search: the values of a quartic at 21 points and at most five enumerations of divisors
+    /// of a value of at most <see cref="PolynomialDivisorBound"/> (1,000 trial divisions each).
+    /// </summary>
+    private const long PolynomialSearchPreparation = 5_200;
+
+    /// <summary>
+    /// Reserves the visits of a search before it starts. A search the allowance of the operation cannot pay is not started, and its polynomial
+    /// is kept as one without a factor: the result depends on the expression only, never on the time or on the configured limits.
+    /// </summary>
+    /// <param name="visits">The largest number of visits of the search.</param>
+    /// <returns><see langword="true"/> when the search may run.</returns>
+    private static bool TryReservePolynomialSearch(long visits)
+    {
+        if (ExpressionResourceBudget.ActiveSession is not { } session) return false;
+        if (visits > PolynomialSearchAllowance - session.PolynomialSearchVisits) return false;
+        session.PolynomialSearchVisits += visits;
+        return true;
+    }
+
     /// <summary>Backing field of <see cref="PolynomialFactoringEnabled"/>.</summary>
     [ThreadStatic]
     private static bool t_polynomialFactoringEnabled;
@@ -720,7 +747,7 @@ public partial class ExpressionSimplifier
     /// <summary>
     /// Splits a primitive polynomial of degree at least 2 with <c>P(0) ≠ 0</c>: by the substitution <c>u = x ** g</c> (D6), by its rational
     /// roots (D4 discriminant at degree 2, D5 bounded divisors at degree 3, D9 integer roots in <c>-10..10</c>), at degree 4 by a factor
-/// of degree 1 or 2 interpolated from its values (M4-Q), or not at all.
+    /// of degree 1 or 2 interpolated from its values (M4-Q), or not at all.
     /// </summary>
     /// <param name="polynomial">The polynomial.</param>
     /// <returns>The pieces (each with its multiplicity), or <see langword="null"/>.</returns>
@@ -854,8 +881,9 @@ public partial class ExpressionSimplifier
 
         if (degree != 3) yield break;
         BigInteger leading = polynomial[degree];
-        if (constant > PolynomialDivisorBound || leading > PolynomialDivisorBound) yield break;
+        if (constant > PolynomialDivisorBound || leading > PolynomialDivisorBound || !TryReservePolynomialSearch(PolynomialSearchPreparation)) yield break;
         List<long> numerators = Divisors((long)constant), denominators = Divisors((long)leading);
+        if (!TryReservePolynomialSearch(2L * numerators.Count * denominators.Count * polynomial.Count)) yield break;
         foreach (long q in denominators)
         {
             foreach (long p in numerators)
@@ -950,6 +978,8 @@ public partial class ExpressionSimplifier
     /// <returns>The two pieces (one with multiplicity 2 for a square), or <see langword="null"/>.</returns>
     private static List<PolynomialFactor>? TrySplitQuartic(SortedDictionary<int, BigInteger> polynomial)
     {
+        if (!TryReservePolynomialSearch(PolynomialSearchPreparation)) return null;
+
         // The values at -10..10, the smallest magnitudes first (the fewest divisors), of magnitude at most 10^6 (divisors enumerable).
         var points = new List<(long T, BigInteger Value)>();
         for (long t = -PolynomialRootBound; t <= PolynomialRootBound; t++)
@@ -998,6 +1028,10 @@ public partial class ExpressionSimplifier
             candidates *= divisors[i].Count;
             if (candidates > PolynomialKroneckerCandidates) return null;
         }
+
+        // Reserved as a whole, then completed with the cost of the checks of the candidates that survive the interpolation.
+        if (!TryReservePolynomialSearch(candidates * count)) return null;
+        ExpressionResourceBudget.Session session = ExpressionResourceBudget.ActiveSession!;
 
         // Lagrange: g = Σ vᵢ Nᵢ / Dᵢ with Nᵢ = Π (x - tⱼ), Dᵢ = Π (tᵢ - tⱼ); scaled by L = lcm |Dᵢ| to stay integral.
         var scaled = new BigInteger[count][];
@@ -1056,8 +1090,11 @@ public partial class ExpressionSimplifier
             }
 
             SortedDictionary<int, BigInteger>? factor = TryReadKroneckerCandidate(coefficients, lcm, factorDegree, leading, constant);
-            if (factor is null || !DividesAtEveryPoint(factor, polynomial, points, count)) continue;
-            if (TryDividePolynomial(polynomial, factor) is not null) return factor;
+            if (factor is null) continue;
+            long checks = session.StructuralVisits;
+            bool divides = DividesAtEveryPoint(factor, polynomial, points, count) && TryDividePolynomial(polynomial, factor) is not null;
+            session.PolynomialSearchVisits += session.StructuralVisits - checks;
+            if (divides) return factor;
         }
 
         return null;

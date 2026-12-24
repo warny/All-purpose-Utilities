@@ -10178,8 +10178,10 @@ calls. Corrections (`MixedChainTerms`, `ExpressionSimplifier.CompositeBases.cs`)
   `(x+b) ** 2 + (a - a*(y+1))` keep `master`'s result), a linear quotient only beside a composite quotient of **the same** divisor
   (`d + d/x + c/(x*b)`, `a/x ** 3 + a/b`), and a form a linear quotient makes larger is not taken (`KeepSmallerQuotientForm`:
   `a/x ** 3 + a/x`);
-- the refusal records the depth of the deepest unmatched term, so the sub-chains are not walked again (`p1*(a+b) + p2*(a+b) + ...` cost
-  a quadratic number of visits);
+- the refusal gives the depth of the deepest unmatched term, recorded in a table of the factorable family
+  (`Session.FlattenFactorableRefusals`), so the sub-chains are not walked again. The common table of refusals is not enough: it keeps the
+  shallower depth of all the families, and the linear one refuses `p1*(a+b) + p2*(a+b) + ...` at its root, so M2b added a quadratic number of
+  visits (1,224,000 against 824,250 on 400 terms; 826,250 now). A suffix is offered to the admission only when it holds both members of a pair;
 - a composite base is recognized only once its chain is complete, never in a refused level: `((a/b) ** 2 * (a/b) ** x) / (a/b) ** 2`
   gives `(a / b) ** x` again;
 - a refused chain factors its longest *matched* suffix in the same call (`FindFactorableSuffix`, at most four admission walks):
@@ -10215,12 +10217,13 @@ them passes unchanged); none was removed.
 absorbs the negation (`-(-2 * x)` → `2 * x`), and **two signs cancel** in a plain monomial with a constant denominator
 (`-(x / -2)` → `x / 2`, `(-3 * x) / -2` → `(3 * x) / 2`, `-3 / (-2 * x)` → `3 / (2 * x)`, `y - x / -2` → `y + (x / 2)`;
 `CancelDenominatorSign` in the normal form, `TryCarrySignByCoefficient` and `TryCancelDivisorSign` for the negation of a quotient).
-**A lone sign keeps its place** (review of #746): `x / -2` stays as on `master`. The first version moved it out (`-(x / 2)`), which added
+The dividend may also be a call or a sum
+(`-(sin(x) / -2)` → `sin(x) / 2`, as `(-sin(x)) / -2`). **A lone sign keeps its place** (review of #746): `x / -2` stays as on `master`. The first version moved it out (`-(x / 2)`), which added
 a node, made `z + x / -2` larger and wrote `(-3 * x) / -2` as `-((-3 * x) / 2)`.
 **Measured exclusions.** The first version also folded `-(-3 / x)` into `3 / x` and `-((x / 0) / -2)` into `(x / 0) / 2`: the stability
 campaign went from 10 to 22 cases fixed at call 2 (free and bound), all of the form `0 - (c / u)` that the canonical sums keep and that
-only the next call folded. A quotient with a constant numerator and a quotient whose dividend is not a plain monomial (`IsPlainDividend`:
-parameters, finite constants, products and powers of them) keep their negation; the campaign is back to `master`'s 10. It runs after N and F (their priority kept: `-(-2 * (x - y))` keeps F2's orientation), at the three construction sites
+only the next call folded. A quotient with a constant numerator and a quotient whose dividend holds a division (`IsPlainDividend` accepts
+parameters, finite constants, calls, sums, and products and powers of them) keep their negation; the campaign is back to `master`'s 10. It runs after N and F (their priority kept: `-(-2 * (x - y))` keeps F2's orientation), at the three construction sites
 (`BuildNegation`, `BuildOrientedNegation`, the finalization of a `Negate` node), only with the DUAL convention on, finite non-zero
 `double`/`float` and `int`/`long` coefficients (`int.MinValue`, NaN, infinities and `decimal` keep their negation). Exact: negation is
 exact and the IEEE-754 product and quotient are symmetric in the sign of each operand; in wrapping integral arithmetic the identities hold
@@ -10312,6 +10315,9 @@ rule on its root returns the factored form.
   degree `k` whose extreme coefficients divide those of the quartic, whose values divide the other values and that divides the quartic
   exactly is a factor; `k = 1` then `k = 2`, at most 65,536 candidates for each, every candidate charged to the structural budget. Equal
   factors are merged into a power (`x ** 4 + 2 x ** 3 + 3 x ** 2 + 2 x + 1 = (x ** 2 + x + 1) ** 2`).
+- **Search allowance** (review of #746). One irreducible quartic may cost 200,000 structural visits, so fifty of them exhausted the default
+  budget of an expression the engine simplifies without M4. The searches of D5 and M4-Q share `PolynomialSearchAllowance` (1,000,000 visits)
+  per operation; a search it cannot pay is not started and its polynomial keeps its form.
 - **Growth guard.** A split that grows the term count by more than three is not taken (`x ** 7 - 1` keeps two terms; `x ** 3 - 8`, which
   grows by exactly three, splits); a quartic may grow to six terms (two quadratics, or a linear and a cubic factor).
 - **D8** a chain that does not split keeps the historical result (Horner, global factoring). Irreducible factors of degree ≥ 2 are

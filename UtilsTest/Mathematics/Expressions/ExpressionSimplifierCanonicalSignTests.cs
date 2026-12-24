@@ -91,6 +91,9 @@ public class ExpressionSimplifierCanonicalSignTests
             (Expression.Divide(Expression.Multiply(K(-3), X), K(-2)), "(3 * x) / 2", "(-3 * x) / -2"),
             (Expression.Divide(K(-3), Expression.Multiply(K(-2), X)), "3 / (2 * x)", "-3 / (-2 * x)"),
             (Expression.Divide(X, K(-2)), "x / -2", "x / -2"),
+            (Expression.Negate(Expression.Divide(Expression.Add(X, Y), K(-2))), "(x + y) / 2", "-((x + y) / -2)"),
+            (Expression.Subtract(Y, Expression.Divide(Expression.Add(X, K(1)), K(-2))), "y + ((1 + x) / 2)", "y + (0 - ((1 + x) / -2))"),
+            (Expression.Negate(Expression.Divide(Expression.Call(typeof(Math).GetMethod(nameof(Math.Sin))!, X), K(-2))), "Math.Sin(x) / 2", "-(Math.Sin(x) / -2)"),
             (Expression.Add(Y, Expression.Divide(X, K(-2))), "y + (x / -2)", "y + (x / -2)"),
             (Expression.Subtract(Y, Expression.Divide(X, K(-2))), "y + (x / 2)", "y + (0 - (x / -2))"),
         ];

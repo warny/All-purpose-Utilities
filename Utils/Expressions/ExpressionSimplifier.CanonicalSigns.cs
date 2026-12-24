@@ -134,7 +134,8 @@ public partial class ExpressionSimplifier
 
     /// <summary>
     /// Whether a dividend is a plain monomial for the P2 fold: a parameter, a finite non-zero constant, or an ordinary product or power of
-    /// such (at most <paramref name="depth"/> levels). A dividend holding a division (<c>(x / 0) / -2</c>) is a special-constant form the
+    /// such (at most <paramref name="depth"/> levels), a call or a sum (review of #746: <c>-(sin(x) / -2)</c> is <c>sin(x) / 2</c>, as
+    /// <c>(-sin(x)) / -2</c>; neither is read further). A dividend holding a division (<c>(x / 0) / -2</c>) is a special-constant form the
     /// canonical sums keep as <c>0 - q</c>; folding its negation here would only be reached at the next call (§45).
     /// </summary>
     /// <param name="dividend">The dividend.</param>
@@ -142,7 +143,8 @@ public partial class ExpressionSimplifier
     /// <returns><see langword="true"/> for a plain monomial.</returns>
     private static bool IsPlainDividend(Expression dividend, int depth) => dividend switch
     {
-        ParameterExpression => true,
+        ParameterExpression or MethodCallExpression => true,
+        BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.Subtract } sum => IsOrdinaryBinaryArithmetic(sum),
         ConstantExpression { Value: double value } => double.IsFinite(value) && value != 0,
         BinaryExpression { NodeType: ExpressionType.Multiply or ExpressionType.Power } binary when depth > 0 && IsOrdinaryBinaryArithmetic(binary)
             => IsPlainDividend(binary.Left, depth - 1) && IsPlainDividend(binary.Right, depth - 1),
