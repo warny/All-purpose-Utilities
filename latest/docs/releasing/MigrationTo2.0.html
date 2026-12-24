@@ -646,6 +646,12 @@ to throw now compile, and <code>2 = 2.5</code> with constant operands is <code>F
 <code>Decimal</code> with another numeric type now throws <code>NotSupportedException</code>: convert one operand explicitly to the type
 you want (operations between two operands of the same such type are unchanged). A nullable operand on either side
 now keeps the result nullable. Arithmetic between two <code>Byte</code> operands (which used to throw) returns an <code>Int32</code>.</p>
+<p><a id="omy-utils-simplifier-options"></a></p>
+<h2 id="expression-engine-one-options-object-for-the-simplifier">Expression engine: one options object for the simplifier</h2>
+<p><code>ExpressionSimplifierOptions</code> now also holds <code>PolynomialFactoring</code>, <code>CommonDivisorFactoring</code> (both off by default),
+<code>SimplifyQuotedExpressions</code> and <code>ResourceLimits</code>, and <code>new ExpressionSimplifier(options)</code> accepts it. Results are unchanged unless an
+option is set. One source-breaking case: <code>new ExpressionSimplifier(new() { MaxDepth = 100 })</code>, where the limits were written without
+their type name, now means the options; write <code>new ExpressionSimplifier(new ExpressionResourceLimits { MaxDepth = 100 })</code>.</p>
 
 </article>
 

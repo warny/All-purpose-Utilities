@@ -12778,6 +12778,19 @@ references:
   isSpec: "True"
   fullName: Utils.Expressions.ExpressionSimplifierOptions.AggressiveSimplification
   nameWithType: ExpressionSimplifierOptions.AggressiveSimplification
+- uid: Utils.Expressions.ExpressionSimplifierOptions.CommonDivisorFactoring
+  name: CommonDivisorFactoring
+  href: api/Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_CommonDivisorFactoring
+  commentId: P:Utils.Expressions.ExpressionSimplifierOptions.CommonDivisorFactoring
+  fullName: Utils.Expressions.ExpressionSimplifierOptions.CommonDivisorFactoring
+  nameWithType: ExpressionSimplifierOptions.CommonDivisorFactoring
+- uid: Utils.Expressions.ExpressionSimplifierOptions.CommonDivisorFactoring*
+  name: CommonDivisorFactoring
+  href: api/Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_CommonDivisorFactoring_
+  commentId: Overload:Utils.Expressions.ExpressionSimplifierOptions.CommonDivisorFactoring
+  isSpec: "True"
+  fullName: Utils.Expressions.ExpressionSimplifierOptions.CommonDivisorFactoring
+  nameWithType: ExpressionSimplifierOptions.CommonDivisorFactoring
 - uid: Utils.Expressions.ExpressionSimplifierOptions.Default
   name: Default
   href: api/Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_Default
@@ -12817,6 +12830,45 @@ references:
   isSpec: "True"
   fullName: Utils.Expressions.ExpressionSimplifierOptions.NaNFoldingMode
   nameWithType: ExpressionSimplifierOptions.NaNFoldingMode
+- uid: Utils.Expressions.ExpressionSimplifierOptions.PolynomialFactoring
+  name: PolynomialFactoring
+  href: api/Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_PolynomialFactoring
+  commentId: P:Utils.Expressions.ExpressionSimplifierOptions.PolynomialFactoring
+  fullName: Utils.Expressions.ExpressionSimplifierOptions.PolynomialFactoring
+  nameWithType: ExpressionSimplifierOptions.PolynomialFactoring
+- uid: Utils.Expressions.ExpressionSimplifierOptions.PolynomialFactoring*
+  name: PolynomialFactoring
+  href: api/Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_PolynomialFactoring_
+  commentId: Overload:Utils.Expressions.ExpressionSimplifierOptions.PolynomialFactoring
+  isSpec: "True"
+  fullName: Utils.Expressions.ExpressionSimplifierOptions.PolynomialFactoring
+  nameWithType: ExpressionSimplifierOptions.PolynomialFactoring
+- uid: Utils.Expressions.ExpressionSimplifierOptions.ResourceLimits
+  name: ResourceLimits
+  href: api/Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_ResourceLimits
+  commentId: P:Utils.Expressions.ExpressionSimplifierOptions.ResourceLimits
+  fullName: Utils.Expressions.ExpressionSimplifierOptions.ResourceLimits
+  nameWithType: ExpressionSimplifierOptions.ResourceLimits
+- uid: Utils.Expressions.ExpressionSimplifierOptions.ResourceLimits*
+  name: ResourceLimits
+  href: api/Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_ResourceLimits_
+  commentId: Overload:Utils.Expressions.ExpressionSimplifierOptions.ResourceLimits
+  isSpec: "True"
+  fullName: Utils.Expressions.ExpressionSimplifierOptions.ResourceLimits
+  nameWithType: ExpressionSimplifierOptions.ResourceLimits
+- uid: Utils.Expressions.ExpressionSimplifierOptions.SimplifyQuotedExpressions
+  name: SimplifyQuotedExpressions
+  href: api/Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_SimplifyQuotedExpressions
+  commentId: P:Utils.Expressions.ExpressionSimplifierOptions.SimplifyQuotedExpressions
+  fullName: Utils.Expressions.ExpressionSimplifierOptions.SimplifyQuotedExpressions
+  nameWithType: ExpressionSimplifierOptions.SimplifyQuotedExpressions
+- uid: Utils.Expressions.ExpressionSimplifierOptions.SimplifyQuotedExpressions*
+  name: SimplifyQuotedExpressions
+  href: api/Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_SimplifyQuotedExpressions_
+  commentId: Overload:Utils.Expressions.ExpressionSimplifierOptions.SimplifyQuotedExpressions
+  isSpec: "True"
+  fullName: Utils.Expressions.ExpressionSimplifierOptions.SimplifyQuotedExpressions
+  nameWithType: ExpressionSimplifierOptions.SimplifyQuotedExpressions
 - uid: Utils.Expressions.ExpressionSimplifierOptions.TrustPolicy
   name: TrustPolicy
   href: api/Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_TrustPolicy
@@ -12830,6 +12882,131 @@ references:
   isSpec: "True"
   fullName: Utils.Expressions.ExpressionSimplifierOptions.TrustPolicy
   nameWithType: ExpressionSimplifierOptions.TrustPolicy
+- uid: Utils.Expressions.ExpressionSimplifierOptionsExtensions
+  name: ExpressionSimplifierOptionsExtensions
+  href: api/Utils.Expressions.ExpressionSimplifierOptionsExtensions.html
+  commentId: T:Utils.Expressions.ExpressionSimplifierOptionsExtensions
+  fullName: Utils.Expressions.ExpressionSimplifierOptionsExtensions
+  nameWithType: ExpressionSimplifierOptionsExtensions
+- uid: Utils.Expressions.ExpressionSimplifierOptionsExtensions.AggressiveSimplification(Utils.Expressions.ExpressionSimplifierOptions,System.Boolean)
+  name: AggressiveSimplification(ExpressionSimplifierOptions, bool)
+  href: api/Utils.Expressions.ExpressionSimplifierOptionsExtensions.html#Utils_Expressions_ExpressionSimplifierOptionsExtensions_AggressiveSimplification_Utils_Expressions_ExpressionSimplifierOptions_System_Boolean_
+  commentId: M:Utils.Expressions.ExpressionSimplifierOptionsExtensions.AggressiveSimplification(Utils.Expressions.ExpressionSimplifierOptions,System.Boolean)
+  name.vb: AggressiveSimplification(ExpressionSimplifierOptions, Boolean)
+  fullName: Utils.Expressions.ExpressionSimplifierOptionsExtensions.AggressiveSimplification(Utils.Expressions.ExpressionSimplifierOptions, bool)
+  fullName.vb: Utils.Expressions.ExpressionSimplifierOptionsExtensions.AggressiveSimplification(Utils.Expressions.ExpressionSimplifierOptions, Boolean)
+  nameWithType: ExpressionSimplifierOptionsExtensions.AggressiveSimplification(ExpressionSimplifierOptions, bool)
+  nameWithType.vb: ExpressionSimplifierOptionsExtensions.AggressiveSimplification(ExpressionSimplifierOptions, Boolean)
+- uid: Utils.Expressions.ExpressionSimplifierOptionsExtensions.AggressiveSimplification*
+  name: AggressiveSimplification
+  href: api/Utils.Expressions.ExpressionSimplifierOptionsExtensions.html#Utils_Expressions_ExpressionSimplifierOptionsExtensions_AggressiveSimplification_
+  commentId: Overload:Utils.Expressions.ExpressionSimplifierOptionsExtensions.AggressiveSimplification
+  isSpec: "True"
+  fullName: Utils.Expressions.ExpressionSimplifierOptionsExtensions.AggressiveSimplification
+  nameWithType: ExpressionSimplifierOptionsExtensions.AggressiveSimplification
+- uid: Utils.Expressions.ExpressionSimplifierOptionsExtensions.CommonDivisorFactoring(Utils.Expressions.ExpressionSimplifierOptions,System.Boolean)
+  name: CommonDivisorFactoring(ExpressionSimplifierOptions, bool)
+  href: api/Utils.Expressions.ExpressionSimplifierOptionsExtensions.html#Utils_Expressions_ExpressionSimplifierOptionsExtensions_CommonDivisorFactoring_Utils_Expressions_ExpressionSimplifierOptions_System_Boolean_
+  commentId: M:Utils.Expressions.ExpressionSimplifierOptionsExtensions.CommonDivisorFactoring(Utils.Expressions.ExpressionSimplifierOptions,System.Boolean)
+  name.vb: CommonDivisorFactoring(ExpressionSimplifierOptions, Boolean)
+  fullName: Utils.Expressions.ExpressionSimplifierOptionsExtensions.CommonDivisorFactoring(Utils.Expressions.ExpressionSimplifierOptions, bool)
+  fullName.vb: Utils.Expressions.ExpressionSimplifierOptionsExtensions.CommonDivisorFactoring(Utils.Expressions.ExpressionSimplifierOptions, Boolean)
+  nameWithType: ExpressionSimplifierOptionsExtensions.CommonDivisorFactoring(ExpressionSimplifierOptions, bool)
+  nameWithType.vb: ExpressionSimplifierOptionsExtensions.CommonDivisorFactoring(ExpressionSimplifierOptions, Boolean)
+- uid: Utils.Expressions.ExpressionSimplifierOptionsExtensions.CommonDivisorFactoring*
+  name: CommonDivisorFactoring
+  href: api/Utils.Expressions.ExpressionSimplifierOptionsExtensions.html#Utils_Expressions_ExpressionSimplifierOptionsExtensions_CommonDivisorFactoring_
+  commentId: Overload:Utils.Expressions.ExpressionSimplifierOptionsExtensions.CommonDivisorFactoring
+  isSpec: "True"
+  fullName: Utils.Expressions.ExpressionSimplifierOptionsExtensions.CommonDivisorFactoring
+  nameWithType: ExpressionSimplifierOptionsExtensions.CommonDivisorFactoring
+- uid: Utils.Expressions.ExpressionSimplifierOptionsExtensions.ExceptionPreservation(Utils.Expressions.ExpressionSimplifierOptions,Utils.Expressions.ExpressionExceptionPreservation)
+  name: ExceptionPreservation(ExpressionSimplifierOptions, ExpressionExceptionPreservation)
+  href: api/Utils.Expressions.ExpressionSimplifierOptionsExtensions.html#Utils_Expressions_ExpressionSimplifierOptionsExtensions_ExceptionPreservation_Utils_Expressions_ExpressionSimplifierOptions_Utils_Expressions_ExpressionExceptionPreservation_
+  commentId: M:Utils.Expressions.ExpressionSimplifierOptionsExtensions.ExceptionPreservation(Utils.Expressions.ExpressionSimplifierOptions,Utils.Expressions.ExpressionExceptionPreservation)
+  fullName: Utils.Expressions.ExpressionSimplifierOptionsExtensions.ExceptionPreservation(Utils.Expressions.ExpressionSimplifierOptions, Utils.Expressions.ExpressionExceptionPreservation)
+  nameWithType: ExpressionSimplifierOptionsExtensions.ExceptionPreservation(ExpressionSimplifierOptions, ExpressionExceptionPreservation)
+- uid: Utils.Expressions.ExpressionSimplifierOptionsExtensions.ExceptionPreservation*
+  name: ExceptionPreservation
+  href: api/Utils.Expressions.ExpressionSimplifierOptionsExtensions.html#Utils_Expressions_ExpressionSimplifierOptionsExtensions_ExceptionPreservation_
+  commentId: Overload:Utils.Expressions.ExpressionSimplifierOptionsExtensions.ExceptionPreservation
+  isSpec: "True"
+  fullName: Utils.Expressions.ExpressionSimplifierOptionsExtensions.ExceptionPreservation
+  nameWithType: ExpressionSimplifierOptionsExtensions.ExceptionPreservation
+- uid: Utils.Expressions.ExpressionSimplifierOptionsExtensions.NaNFoldingMode(Utils.Expressions.ExpressionSimplifierOptions,Utils.Expressions.ExpressionNaNFoldingMode)
+  name: NaNFoldingMode(ExpressionSimplifierOptions, ExpressionNaNFoldingMode)
+  href: api/Utils.Expressions.ExpressionSimplifierOptionsExtensions.html#Utils_Expressions_ExpressionSimplifierOptionsExtensions_NaNFoldingMode_Utils_Expressions_ExpressionSimplifierOptions_Utils_Expressions_ExpressionNaNFoldingMode_
+  commentId: M:Utils.Expressions.ExpressionSimplifierOptionsExtensions.NaNFoldingMode(Utils.Expressions.ExpressionSimplifierOptions,Utils.Expressions.ExpressionNaNFoldingMode)
+  fullName: Utils.Expressions.ExpressionSimplifierOptionsExtensions.NaNFoldingMode(Utils.Expressions.ExpressionSimplifierOptions, Utils.Expressions.ExpressionNaNFoldingMode)
+  nameWithType: ExpressionSimplifierOptionsExtensions.NaNFoldingMode(ExpressionSimplifierOptions, ExpressionNaNFoldingMode)
+- uid: Utils.Expressions.ExpressionSimplifierOptionsExtensions.NaNFoldingMode*
+  name: NaNFoldingMode
+  href: api/Utils.Expressions.ExpressionSimplifierOptionsExtensions.html#Utils_Expressions_ExpressionSimplifierOptionsExtensions_NaNFoldingMode_
+  commentId: Overload:Utils.Expressions.ExpressionSimplifierOptionsExtensions.NaNFoldingMode
+  isSpec: "True"
+  fullName: Utils.Expressions.ExpressionSimplifierOptionsExtensions.NaNFoldingMode
+  nameWithType: ExpressionSimplifierOptionsExtensions.NaNFoldingMode
+- uid: Utils.Expressions.ExpressionSimplifierOptionsExtensions.PolynomialFactoring(Utils.Expressions.ExpressionSimplifierOptions,System.Boolean)
+  name: PolynomialFactoring(ExpressionSimplifierOptions, bool)
+  href: api/Utils.Expressions.ExpressionSimplifierOptionsExtensions.html#Utils_Expressions_ExpressionSimplifierOptionsExtensions_PolynomialFactoring_Utils_Expressions_ExpressionSimplifierOptions_System_Boolean_
+  commentId: M:Utils.Expressions.ExpressionSimplifierOptionsExtensions.PolynomialFactoring(Utils.Expressions.ExpressionSimplifierOptions,System.Boolean)
+  name.vb: PolynomialFactoring(ExpressionSimplifierOptions, Boolean)
+  fullName: Utils.Expressions.ExpressionSimplifierOptionsExtensions.PolynomialFactoring(Utils.Expressions.ExpressionSimplifierOptions, bool)
+  fullName.vb: Utils.Expressions.ExpressionSimplifierOptionsExtensions.PolynomialFactoring(Utils.Expressions.ExpressionSimplifierOptions, Boolean)
+  nameWithType: ExpressionSimplifierOptionsExtensions.PolynomialFactoring(ExpressionSimplifierOptions, bool)
+  nameWithType.vb: ExpressionSimplifierOptionsExtensions.PolynomialFactoring(ExpressionSimplifierOptions, Boolean)
+- uid: Utils.Expressions.ExpressionSimplifierOptionsExtensions.PolynomialFactoring*
+  name: PolynomialFactoring
+  href: api/Utils.Expressions.ExpressionSimplifierOptionsExtensions.html#Utils_Expressions_ExpressionSimplifierOptionsExtensions_PolynomialFactoring_
+  commentId: Overload:Utils.Expressions.ExpressionSimplifierOptionsExtensions.PolynomialFactoring
+  isSpec: "True"
+  fullName: Utils.Expressions.ExpressionSimplifierOptionsExtensions.PolynomialFactoring
+  nameWithType: ExpressionSimplifierOptionsExtensions.PolynomialFactoring
+- uid: Utils.Expressions.ExpressionSimplifierOptionsExtensions.ResourceLimits(Utils.Expressions.ExpressionSimplifierOptions,Utils.Expressions.ExpressionResourceLimits)
+  name: ResourceLimits(ExpressionSimplifierOptions, ExpressionResourceLimits?)
+  href: api/Utils.Expressions.ExpressionSimplifierOptionsExtensions.html#Utils_Expressions_ExpressionSimplifierOptionsExtensions_ResourceLimits_Utils_Expressions_ExpressionSimplifierOptions_Utils_Expressions_ExpressionResourceLimits_
+  commentId: M:Utils.Expressions.ExpressionSimplifierOptionsExtensions.ResourceLimits(Utils.Expressions.ExpressionSimplifierOptions,Utils.Expressions.ExpressionResourceLimits)
+  name.vb: ResourceLimits(ExpressionSimplifierOptions, ExpressionResourceLimits)
+  fullName: Utils.Expressions.ExpressionSimplifierOptionsExtensions.ResourceLimits(Utils.Expressions.ExpressionSimplifierOptions, Utils.Expressions.ExpressionResourceLimits?)
+  fullName.vb: Utils.Expressions.ExpressionSimplifierOptionsExtensions.ResourceLimits(Utils.Expressions.ExpressionSimplifierOptions, Utils.Expressions.ExpressionResourceLimits)
+  nameWithType: ExpressionSimplifierOptionsExtensions.ResourceLimits(ExpressionSimplifierOptions, ExpressionResourceLimits?)
+  nameWithType.vb: ExpressionSimplifierOptionsExtensions.ResourceLimits(ExpressionSimplifierOptions, ExpressionResourceLimits)
+- uid: Utils.Expressions.ExpressionSimplifierOptionsExtensions.ResourceLimits*
+  name: ResourceLimits
+  href: api/Utils.Expressions.ExpressionSimplifierOptionsExtensions.html#Utils_Expressions_ExpressionSimplifierOptionsExtensions_ResourceLimits_
+  commentId: Overload:Utils.Expressions.ExpressionSimplifierOptionsExtensions.ResourceLimits
+  isSpec: "True"
+  fullName: Utils.Expressions.ExpressionSimplifierOptionsExtensions.ResourceLimits
+  nameWithType: ExpressionSimplifierOptionsExtensions.ResourceLimits
+- uid: Utils.Expressions.ExpressionSimplifierOptionsExtensions.SimplifyQuotedExpressions(Utils.Expressions.ExpressionSimplifierOptions,System.Boolean)
+  name: SimplifyQuotedExpressions(ExpressionSimplifierOptions, bool)
+  href: api/Utils.Expressions.ExpressionSimplifierOptionsExtensions.html#Utils_Expressions_ExpressionSimplifierOptionsExtensions_SimplifyQuotedExpressions_Utils_Expressions_ExpressionSimplifierOptions_System_Boolean_
+  commentId: M:Utils.Expressions.ExpressionSimplifierOptionsExtensions.SimplifyQuotedExpressions(Utils.Expressions.ExpressionSimplifierOptions,System.Boolean)
+  name.vb: SimplifyQuotedExpressions(ExpressionSimplifierOptions, Boolean)
+  fullName: Utils.Expressions.ExpressionSimplifierOptionsExtensions.SimplifyQuotedExpressions(Utils.Expressions.ExpressionSimplifierOptions, bool)
+  fullName.vb: Utils.Expressions.ExpressionSimplifierOptionsExtensions.SimplifyQuotedExpressions(Utils.Expressions.ExpressionSimplifierOptions, Boolean)
+  nameWithType: ExpressionSimplifierOptionsExtensions.SimplifyQuotedExpressions(ExpressionSimplifierOptions, bool)
+  nameWithType.vb: ExpressionSimplifierOptionsExtensions.SimplifyQuotedExpressions(ExpressionSimplifierOptions, Boolean)
+- uid: Utils.Expressions.ExpressionSimplifierOptionsExtensions.SimplifyQuotedExpressions*
+  name: SimplifyQuotedExpressions
+  href: api/Utils.Expressions.ExpressionSimplifierOptionsExtensions.html#Utils_Expressions_ExpressionSimplifierOptionsExtensions_SimplifyQuotedExpressions_
+  commentId: Overload:Utils.Expressions.ExpressionSimplifierOptionsExtensions.SimplifyQuotedExpressions
+  isSpec: "True"
+  fullName: Utils.Expressions.ExpressionSimplifierOptionsExtensions.SimplifyQuotedExpressions
+  nameWithType: ExpressionSimplifierOptionsExtensions.SimplifyQuotedExpressions
+- uid: Utils.Expressions.ExpressionSimplifierOptionsExtensions.TrustPolicy(Utils.Expressions.ExpressionSimplifierOptions,Utils.Expressions.ExpressionTrustPolicy)
+  name: TrustPolicy(ExpressionSimplifierOptions, ExpressionTrustPolicy)
+  href: api/Utils.Expressions.ExpressionSimplifierOptionsExtensions.html#Utils_Expressions_ExpressionSimplifierOptionsExtensions_TrustPolicy_Utils_Expressions_ExpressionSimplifierOptions_Utils_Expressions_ExpressionTrustPolicy_
+  commentId: M:Utils.Expressions.ExpressionSimplifierOptionsExtensions.TrustPolicy(Utils.Expressions.ExpressionSimplifierOptions,Utils.Expressions.ExpressionTrustPolicy)
+  fullName: Utils.Expressions.ExpressionSimplifierOptionsExtensions.TrustPolicy(Utils.Expressions.ExpressionSimplifierOptions, Utils.Expressions.ExpressionTrustPolicy)
+  nameWithType: ExpressionSimplifierOptionsExtensions.TrustPolicy(ExpressionSimplifierOptions, ExpressionTrustPolicy)
+- uid: Utils.Expressions.ExpressionSimplifierOptionsExtensions.TrustPolicy*
+  name: TrustPolicy
+  href: api/Utils.Expressions.ExpressionSimplifierOptionsExtensions.html#Utils_Expressions_ExpressionSimplifierOptionsExtensions_TrustPolicy_
+  commentId: Overload:Utils.Expressions.ExpressionSimplifierOptionsExtensions.TrustPolicy
+  isSpec: "True"
+  fullName: Utils.Expressions.ExpressionSimplifierOptionsExtensions.TrustPolicy
+  nameWithType: ExpressionSimplifierOptionsExtensions.TrustPolicy
 - uid: Utils.Expressions.ExpressionTraceCollector
   name: ExpressionTraceCollector
   href: api/Utils.Expressions.ExpressionTraceCollector.html
@@ -45248,6 +45425,15 @@ references:
   fullName.vb: Utils.Mathematics.Expressions.ExpressionSimplifier.New(Utils.Expressions.ExpressionResourceLimits)
   nameWithType: ExpressionSimplifier.ExpressionSimplifier(ExpressionResourceLimits)
   nameWithType.vb: ExpressionSimplifier.New(ExpressionResourceLimits)
+- uid: Utils.Mathematics.Expressions.ExpressionSimplifier.#ctor(Utils.Expressions.ExpressionSimplifierOptions)
+  name: ExpressionSimplifier(ExpressionSimplifierOptions)
+  href: api/Utils.Mathematics.Expressions.ExpressionSimplifier.html#Utils_Mathematics_Expressions_ExpressionSimplifier__ctor_Utils_Expressions_ExpressionSimplifierOptions_
+  commentId: M:Utils.Mathematics.Expressions.ExpressionSimplifier.#ctor(Utils.Expressions.ExpressionSimplifierOptions)
+  name.vb: New(ExpressionSimplifierOptions)
+  fullName: Utils.Mathematics.Expressions.ExpressionSimplifier.ExpressionSimplifier(Utils.Expressions.ExpressionSimplifierOptions)
+  fullName.vb: Utils.Mathematics.Expressions.ExpressionSimplifier.New(Utils.Expressions.ExpressionSimplifierOptions)
+  nameWithType: ExpressionSimplifier.ExpressionSimplifier(ExpressionSimplifierOptions)
+  nameWithType.vb: ExpressionSimplifier.New(ExpressionSimplifierOptions)
 - uid: Utils.Mathematics.Expressions.ExpressionSimplifier.#ctor*
   name: ExpressionSimplifier
   href: api/Utils.Mathematics.Expressions.ExpressionSimplifier.html#Utils_Mathematics_Expressions_ExpressionSimplifier__ctor_

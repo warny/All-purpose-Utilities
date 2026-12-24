@@ -2039,7 +2039,21 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Utils.Expressions.ExpressionSimplifierOptions",
-      "Summary": "<p sourcefile=\"api/Utils.Expressions.ExpressionSimplifierOptions.yml\" sourcestartlinenumber=\"1\">The rewrite policy of an <code>ExpressionSimplifier</code> (S5 P18 Architecture B): three independent behavior axes that the audited\nrules consult through the behavior permissions (Architecture C), and the <code>NaN</code> fold mode (mission NAN), a fourth axis read\nby the <code>NaN</code> fold only.</p>\n"
+      "Summary": "<p sourcefile=\"api/Utils.Expressions.ExpressionSimplifierOptions.yml\" sourcestartlinenumber=\"1\">All the options of an <code>ExpressionSimplifier</code>: its rewrite policy (S5 P18 Architecture B), made of three independent behavior\naxes that the audited rules consult through the behavior permissions (Architecture C) and of the <code>NaN</code> fold mode (mission NAN),\na fourth axis read by the <code>NaN</code> fold only; the opt-in factorings (<xref href=\"Utils.Expressions.ExpressionSimplifierOptions.PolynomialFactoring\" data-throw-if-not-resolved=\"false\"></xref>,\n<xref href=\"Utils.Expressions.ExpressionSimplifierOptions.CommonDivisorFactoring\" data-throw-if-not-resolved=\"false\"></xref>); the treatment of quotes (<xref href=\"Utils.Expressions.ExpressionSimplifierOptions.SimplifyQuotedExpressions\" data-throw-if-not-resolved=\"false\"></xref>) and the\n<xref href=\"Utils.Expressions.ExpressionSimplifierOptions.ResourceLimits\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Utils.Expressions.ExpressionSimplifierOptionsExtensions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Utils.Expressions.ExpressionSimplifierOptionsExtensions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Utils.Expressions.ExpressionSimplifierOptionsExtensions",
+      "Summary": "<p sourcefile=\"api/Utils.Expressions.ExpressionSimplifierOptionsExtensions.yml\" sourcestartlinenumber=\"1\">The chained writing of <xref href=\"Utils.Expressions.ExpressionSimplifierOptions\" data-throw-if-not-resolved=\"false\"></xref>: one method per property, with its name, so that\n<code>new ExpressionSimplifierOptions().PolynomialFactoring().NaNFoldingMode(ExpressionNaNFoldingMode.Mathematical)</code> gives the value of\n<code>new ExpressionSimplifierOptions { PolynomialFactoring = true, NaNFoldingMode = ExpressionNaNFoldingMode.Mathematical }</code>.</p>\n"
     },
     {
       "type": "ManagedReference",

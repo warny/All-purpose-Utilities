@@ -20938,12 +20938,13 @@ divisor through the global factoring too (the constant term holds the divisor, a
 <p>A quotient <code>-1</code> is written as a subtracted term, and the divisor is also taken from the linear result of a refused chain
 (<code>FinishLinearChainDivisor</code>), so both forms are fixed points of the first call (review of #746).</p>
 <h3 id="462-why-c1-is-off-by-default-arbitration">46.2 Why C1 is off by default (arbitration)</h3>
+<p><strong>Decided:</strong> a public option, <code>ExpressionSimplifierOptions.CommonDivisorFactoring</code>, off by default.</p>
 <p>With C1 on, the Unit suite shows 10 failures, all of the same nature: the Flatten result of a chain is no longer the level by level
 result (<code>EveryGrouping_GivesTheLevelByLevelResult</code>, <code>RandomChains_KeepTheLevelByLevelResult</code>, <code>AnchoredChains_GiveTheLevelByLevelResult</code>,
 <code>SeededCorpus_GivesTheHistoricalStructure</code>, <code>Fallback_GivesTheHistoricalStructure</code>), and parts of a refused chain give up a divisor
 (<code>PartsOfARefusedChain_GiveUpNoDivisor</code>). The divisor of a chain is not the composition of the divisors of its levels, so the invariant
 &quot;Flatten ≡ level by level&quot; (§3, §10) cannot hold for C1 unless the levels factor too, which M2 refused on purpose (whole chains only).
-The owner decides between: (a) keep C1 opt-in (current); (b) redefine the invariant for linear chains (Flatten result = level result
+The owner had to decide between: (a) keep C1 opt-in (chosen); (b) redefine the invariant for linear chains (Flatten result = level result
 followed by the whole-chain divisor) and turn C1 on; (c) drop C1.</p>
 <h3 id="463-c2--declarative-additive-pair-rules-not-done-design">46.3 C2 — declarative additive pair rules (not done, design)</h3>
 <p>The multiplicative group dispatches its preselected pairs through <code>FlattenPairRules</code>/<code>ApplyPairRules</code> (§40). The additive counterpart
@@ -20957,7 +20958,8 @@ campaign. Kept as the next Flatten mission.</p>
 admission were re-examined against M2b: A2–A4 lifted the composite-base and sum-power ones in a directed way; the call restrictions stay
 (they bound the comparer work on user-reachable trees, R10, and no corpus case of the missions needs them lifted).</p>
 <h2 id="47-polynomial-factoring-mission-m4-opt-in">47. Polynomial factoring (mission M4, opt-in)</h2>
-<p><code>ExpressionSimplifier.PolynomialFactoring.cs</code>, switch <code>PolynomialFactoringEnabled</code> (off by default, D7). The admission of an additive
+<p><code>ExpressionSimplifier.PolynomialFactoring.cs</code>, public option <code>ExpressionSimplifierOptions.PolynomialFactoring</code> (off by
+default, D7; the audits use the thread switch <code>PolynomialFactoringEnabled</code>). The admission of an additive
 chain first tries a polynomial projection (nothing is read when the switch is off); a chain that splits is admitted and the next flatten
 rule on its root returns the factored form.</p>
 <ul>

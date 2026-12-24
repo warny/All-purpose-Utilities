@@ -182,9 +182,18 @@ When used on a parameter, it further restricts which sub-expressions are permiss
     </dl>
     <dl class="jumplist">
       <dt><a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html">ExpressionSimplifierOptions</a></dt>
-      <dd><p>The rewrite policy of an <code>ExpressionSimplifier</code> (S5 P18 Architecture B): three independent behavior axes that the audited
-rules consult through the behavior permissions (Architecture C), and the <code>NaN</code> fold mode (mission NAN), a fourth axis read
-by the <code>NaN</code> fold only.</p>
+      <dd><p>All the options of an <code>ExpressionSimplifier</code>: its rewrite policy (S5 P18 Architecture B), made of three independent behavior
+axes that the audited rules consult through the behavior permissions (Architecture C) and of the <code>NaN</code> fold mode (mission NAN),
+a fourth axis read by the <code>NaN</code> fold only; the opt-in factorings (<a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_PolynomialFactoring">PolynomialFactoring</a>,
+<a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_CommonDivisorFactoring">CommonDivisorFactoring</a>); the treatment of quotes (<a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_SimplifyQuotedExpressions">SimplifyQuotedExpressions</a>) and the
+<a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_ResourceLimits">ResourceLimits</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionSimplifierOptionsExtensions.html">ExpressionSimplifierOptionsExtensions</a></dt>
+      <dd><p>The chained writing of <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html">ExpressionSimplifierOptions</a>: one method per property, with its name, so that
+<code>new ExpressionSimplifierOptions().PolynomialFactoring().NaNFoldingMode(ExpressionNaNFoldingMode.Mathematical)</code> gives the value of
+<code>new ExpressionSimplifierOptions { PolynomialFactoring = true, NaNFoldingMode = ExpressionNaNFoldingMode.Mathematical }</code>.</p>
 </dd>
     </dl>
     <dl class="jumplist">
