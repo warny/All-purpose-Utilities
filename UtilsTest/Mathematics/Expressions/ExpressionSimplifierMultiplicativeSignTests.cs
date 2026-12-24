@@ -152,11 +152,13 @@ public class ExpressionSimplifierMultiplicativeSignTests
     [TestMethod]
     public void NegatedProducts_KeepTheirNegationOnMaster()
     {
-        AssertOneCall(Neg(Mul(K(2), X)), "-(2 * x)");
+        LoneSignHistory.Run(() => AssertOneCall(Neg(Mul(K(2), X)), "-(2 * x)"));
+        AssertOneCall(Neg(Mul(K(2), X)), "-2 * x");
         // Mission M3 (L-11): a negative leading coefficient absorbs the negation; the historical form under the switch.
         CanonicalSignHistory.Run(() => AssertOneCall(Neg(Mul(K(-2), X)), "-(-2 * x)"));
         AssertOneCall(Neg(Mul(K(-2), X)), "2 * x");
-        AssertOneCall(Mul(Neg(X), K(2)), "-(2 * x)");
+        LoneSignHistory.Run(() => AssertOneCall(Mul(Neg(X), K(2)), "-(2 * x)"));
+        AssertOneCall(Mul(Neg(X), K(2)), "-2 * x");
         // Mission M3 (L-11): a negative leading coefficient absorbs the negation; the historical form under the switch.
         CanonicalSignHistory.Run(() => AssertOneCall(Mul(K(-2), Neg(X)), "-(-2 * x)"));
         AssertOneCall(Mul(K(-2), Neg(X)), "2 * x");

@@ -390,7 +390,8 @@ public class ExpressionSimplifierFactoringSignConsistencyTests
         CanonicalSignHistory.Run(() => AssertOneCall(Neg(Sub(Mul(K(-2), X), Mul(K(2), Y))), "-(-2 * (x + y))"));
         AssertOneCall(Neg(Sub(Mul(K(-2), X), Mul(K(2), Y))), "2 * (x + y)");
         // Mission DUAL: factored by the binary rule (F), whose negated coefficient sum gives -(2 * S), not by a canonicalization.
-        AssertOneCall(Add(Mul(K(-2), Add(X, Y)), Mul(K(-2), Z)), "-(2 * (x + (y + z)))");
+        LoneSignHistory.Run(() => AssertOneCall(Add(Mul(K(-2), Add(X, Y)), Mul(K(-2), Z)), "-(2 * (x + (y + z)))"));
+        AssertOneCall(Add(Mul(K(-2), Add(X, Y)), Mul(K(-2), Z)), "-2 * (x + (y + z))");
     }
 
     /// <summary>F: three terms and more, every association: one structure.</summary>

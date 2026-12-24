@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using Utils.Expressions;
@@ -45,6 +46,21 @@ public partial class ExpressionSimplifier
         set => t_canonicalSignConventionDisabled = value;
     }
 
+    /// <summary>Backing field of <see cref="ConstantSignCarryDisabled"/>.</summary>
+    [ThreadStatic]
+    private static bool t_constantSignCarryDisabled;
+
+    /// <summary>
+    /// Gets or sets, for this thread, whether a constant takes only a sign that cancels its own, a lone negation staying a node
+    /// (<c>-(4 * x)</c>, <c>-(x / 2)</c>, <c>-(3 / x)</c>): the convention before the owner's decision of §45.1. Audits and tests only;
+    /// <see langword="false"/> by default. No effect while <see cref="CanonicalSignConventionDisabled"/> is set.
+    /// </summary>
+    internal static bool ConstantSignCarryDisabled
+    {
+        get => t_constantSignCarryDisabled;
+        set => t_constantSignCarryDisabled = value;
+    }
+
     /// <summary>
     /// The negation of a product <c>c * t</c> of negative coefficient, or of a quotient <c>t / c</c> of negative constant divisor and plain
     /// dividend, cancelled with that sign (M3): <c>(-c) * t</c>, <c>t / (-c)</c>.
@@ -71,17 +87,9 @@ public partial class ExpressionSimplifier
         // next call (12 cases fixed at call 2 in the stability campaign, §45).
         if (operand is not BinaryExpression { NodeType: ExpressionType.Multiply, Left: ConstantExpression coefficient } binary) return false;
         if (!IsOrdinaryBinaryArithmetic(binary) || !ReferenceEquals(binary.Type, coefficient.Type)) return false;
-        // Only a negative coefficient absorbs the negation (-(-2 * x) is 2 * x): the result holds one sign fewer, never one more, so the
-        // sums keep their DUAL forms (0 - (3 * z) stays, -(4 * x) stays, the decision recorded in §45 for the owner).
-        bool admitted = coefficient.Value switch
-        {
-            double value => double.IsFinite(value) && value < 0,
-            float value => float.IsFinite(value) && value < 0,
-            int value => value < 0 && value != int.MinValue,
-            long value => value < 0 && value != long.MinValue,
-            _ => false,
-        };
-        if (!admitted || !TryNegateConstant(coefficient, out ConstantExpression? negated)) return false;
+        // A coefficient of either sign takes the negation: one node fewer (§45.1). Before that decision only a negative one did.
+        if (!TryReadSignCarrier(coefficient, out bool negative, out _) || !(negative || CarriesLoneSigns)) return false;
+        if (!TryNegateConstant(coefficient, out ConstantExpression? negated)) return false;
         folded = binary.Update(negated, binary.Conversion, binary.Right);
         return true;
     }
@@ -98,17 +106,101 @@ public partial class ExpressionSimplifier
     {
         folded = null;
         if (t_canonicalSignConventionDisabled || DualSignConventionDisabled) return false;
-        if (operand is not BinaryExpression { NodeType: ExpressionType.Divide, Left: not ConstantExpression, Right: ConstantExpression { Value: double divisor } divisorNode } quotient
-            || !(divisor < 0) || !double.IsFinite(divisor)
-            || !IsOrdinaryBinaryArithmetic(quotient) || quotient.Type != typeof(double)
-            || !IsPlainDividend(quotient.Left, 4)
-            || !TryNegateConstant(divisorNode, out ConstantExpression? positive))
+        if (operand is not BinaryExpression { NodeType: ExpressionType.Divide } quotient || !IsOrdinaryBinaryArithmetic(quotient)) return false;
+        if (quotient.Left is ConstantExpression dividend)
         {
-            return false;
+            // -(3 / x) is -3 / x, and -(3 / (-2 * x)) is 3 / (2 * x): a sign the divisor carries is cancelled first.
+            if (quotient.Right is ConstantExpression || !TryReadSignCarrier(dividend, out bool negativeDividend, out _) || !CarriesLoneSigns) return false;
+            if (!negativeDividend && quotient.Type == typeof(double) && TryNegateLeadingCoefficient(quotient.Right, onlyNegative: true, out Expression? divisorProduct))
+            {
+                folded = quotient.Update(quotient.Left, quotient.Conversion, divisorProduct);
+                return true;
+            }
+
+            if (!TryNegateConstant(dividend, out ConstantExpression? opposite)) return false;
+            folded = quotient.Update(opposite, quotient.Conversion, quotient.Right);
+            return true;
         }
 
+        if (quotient.Right is not ConstantExpression divisor || !TryReadSignCarrier(divisor, out bool negative, out bool unit)) return false;
+        // Only a double quotient was read before the decision of §45.1. A unit divisor is dropped by its own rule, and an integral one would
+        // turn int.MinValue / 1 into an overflow.
+        bool historical = negative && quotient.Type == typeof(double);
+        if (unit && !historical || !IsPlainDividend(quotient.Left, 4) || !historical && !CarriesLoneSigns) return false;
+
+        // The leading coefficient of the dividend takes a lone sign first: -((3 * x) / 2) is (-3 * x) / 2, the form of the normal form.
+        if (!negative && TryNegateLeadingCoefficient(quotient.Left, onlyNegative: false, out Expression? product))
+        {
+            folded = quotient.Update(product, quotient.Conversion, quotient.Right);
+            return true;
+        }
+
+        if (!TryNegateConstant(divisor, out ConstantExpression? positive)) return false;
         folded = quotient.Update(quotient.Left, quotient.Conversion, positive);
         return true;
+    }
+
+    /// <summary>
+    /// Gets whether a constant takes a lone sign: not under <see cref="ConstantSignCarryDisabled"/>, nor in an operation that can run user
+    /// code its policy reaches, which keeps the historical forms, hence the historical user calls, as the DUAL convention does
+    /// (<see cref="NormalizeSubtractedCoefficients"/>): both write the same form of a value in every operation. Nor in the operation of a
+    /// derived simplifier, whose sums keep their historical form (<see cref="MergesMonomials"/>).
+    /// </summary>
+    private static bool CarriesLoneSigns
+        => !t_constantSignCarryDisabled
+            && ExpressionResourceBudget.ActiveSession?.Owner is not ExpressionSimplifier { MergesMonomials: false }
+            && !ExpressionResourceBudget.UserCodeReachable;
+
+    /// <summary>
+    /// Writes the sign of the subtracted pinned products and quotients in their constant: <c>-(4 / i)</c> and <c>a - (4 / i)</c> hold the same
+    /// term <c>-4 / i</c> (integral division). Each term is evaluated once, at the same place, with the same exceptions.
+    /// </summary>
+    /// <param name="pinned">The pinned signed terms, updated in place.</param>
+    /// <remarks>The nodes are recognized by type tests before any property is read; an opaque term keeps its sign.</remarks>
+    private static void CarryPinnedSigns(List<(Expression Term, bool IsNegative)> pinned)
+    {
+        if (t_constantSignCarryDisabled) return;
+        for (int index = 0; index < pinned.Count; index++)
+        {
+            if (pinned[index] is (BinaryExpression term, true) && TryCarrySignByCoefficient(term, out Expression? carried)) pinned[index] = (carried, false);
+        }
+    }
+
+    /// <summary>Negates the constant on the left of an ordinary product: <c>3 * x</c> gives <c>-3 * x</c>.</summary>
+    /// <param name="operand">The candidate product.</param>
+    /// <param name="onlyNegative">Whether only a negative constant is negated.</param>
+    /// <param name="negated">Receives the product, or <see langword="null"/>.</param>
+    /// <returns><see langword="true"/> when it was built.</returns>
+    private static bool TryNegateLeadingCoefficient(Expression operand, bool onlyNegative, [NotNullWhen(true)] out Expression? negated)
+    {
+        negated = null;
+        if (operand is not BinaryExpression { NodeType: ExpressionType.Multiply, Left: ConstantExpression leading } product || !IsOrdinaryBinaryArithmetic(product)) return false;
+        if (!TryReadSignCarrier(leading, out bool negative, out _) || (onlyNegative && !negative) || !TryNegateConstant(leading, out ConstantExpression? opposite)) return false;
+        negated = product.Update(opposite, product.Conversion, product.Right);
+        return true;
+    }
+
+    /// <summary>
+    /// Whether a constant can take the sign of its product or quotient: a finite non-zero <see cref="double"/> or <see cref="float"/>, a
+    /// non-zero <see cref="decimal"/>, or a non-zero signed integer other than the least value of its type, whose negation wraps.
+    /// </summary>
+    /// <param name="constant">The constant.</param>
+    /// <param name="negative">Receives whether it is negative.</param>
+    /// <param name="unit">Receives whether its magnitude is one.</param>
+    /// <returns><see langword="true"/> when its negation is exact.</returns>
+    private static bool TryReadSignCarrier(ConstantExpression constant, out bool negative, out bool unit)
+    {
+        (bool admitted, negative, unit) = constant.Value switch
+        {
+            double value => (double.IsFinite(value) && value != 0, value < 0, value is 1 or -1),
+            float value => (float.IsFinite(value) && value != 0, value < 0, value is 1 or -1),
+            decimal value => (value != 0, value < 0, value is 1 or -1),
+            int value => (value != 0 && value != int.MinValue, value < 0, value is 1 or -1),
+            long value => (value != 0 && value != long.MinValue, value < 0, value is 1 or -1),
+            short value => (value != 0 && value != short.MinValue, value < 0, value is 1 or -1),
+            _ => (false, false, false),
+        };
+        return admitted;
     }
 
     /// <summary>
@@ -145,7 +237,7 @@ public partial class ExpressionSimplifier
     {
         ParameterExpression or MethodCallExpression => true,
         BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.Subtract } sum => IsOrdinaryBinaryArithmetic(sum),
-        ConstantExpression { Value: double value } => double.IsFinite(value) && value != 0,
+        ConstantExpression constant => TryReadSignCarrier(constant, out _, out _),
         BinaryExpression { NodeType: ExpressionType.Multiply or ExpressionType.Power } binary when depth > 0 && IsOrdinaryBinaryArithmetic(binary)
             => IsPlainDividend(binary.Left, depth - 1) && IsPlainDividend(binary.Right, depth - 1),
         _ => false,

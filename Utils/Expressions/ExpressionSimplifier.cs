@@ -3093,7 +3093,8 @@ namespace Utils.Mathematics.Expressions
             BinaryExpression division = Expression.Divide(dividend, divisor);
             if (!FinishesRebuilt(dividend, divisor))
             {
-                return StabilizesRebuiltForms && !t_unitDivisorFinishingDisabled && divisor is ConstantExpression unit && NumericValueEquals(unit.Value, 1)
+                return StabilizesRebuiltForms && !t_unitDivisorFinishingDisabled && divisor is ConstantExpression unit
+                    && (NumericValueEquals(unit.Value, 1) || (NumericValueEquals(unit.Value, -1) && !t_constantSignCarryDisabled))
                     ? DivideWithZeroOrOne(division, dividend, unit) ?? division
                     : division;
             }
@@ -3437,6 +3438,7 @@ namespace Utils.Mathematics.Expressions
 
             // ETC R1b (C-06): a term whose evaluation is observable is never grouped, cancelled or moved past another one.
             List<(Expression Term, bool IsNegative)>? pinned = SplitPinnedTerms(terms, static term => term.Term);
+            if (pinned is not null && MergesMonomials) CarryPinnedSigns(pinned);
             terms.RemoveAll(static term => IsOrdinaryZeroConstant(term.Term));
             AggregateAdditiveConstants(terms, type);
 
