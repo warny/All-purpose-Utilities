@@ -1,8 +1,8 @@
 # Flatten rules of `ExpressionTransformer`
 
 Status: infrastructure (PR A), used since PR B by the built-in `ExpressionSimplifier` for its linear additive chains (see
-[SimplifierFlatten.md](SimplifierFlatten.md)). `ExpressionDerivation<T>` and `ExpressionIntegration<T>` declare no flatten
-rule. The measurements of §19 are those of PR A, taken when no shipped transformer declared one. Since the dispatcher
+[SimplifierFlatten.md](SimplifierFlatten.md)). `ExpressionIntegration<T>` declares one for its
+products and quotients (§22), `ExpressionDerivation<T>` none. The measurements of §19 are those of PR A, taken when no shipped transformer declared one. Since the dispatcher
 mission, a flatten rule may also receive a `FlattenRuleDispatcher` that runs the signature rules its group covers (§21).
 
 ## 1. Motivation
@@ -417,7 +417,7 @@ event (a dispatch does not finalize). When no rule applies, its exit reports the
 - A transformer type without flatten rules is unchanged: same rules, order, exceptions, preparations, counters and traces.
 - A plan belongs to a concrete type. A subclass inherits the flatten rules of its base; a subclass that adds one opts in for
   itself only.
-- `ExpressionDerivation<T>` and `ExpressionIntegration<T>` declare none. Since PR B the built-in `ExpressionSimplifier`
+- `ExpressionDerivation<T>` declares none, `ExpressionIntegration<T>` one private rule (§22). Since PR B the built-in `ExpressionSimplifier`
   declares one **private** rule, which a derived simplifier does not inherit (a plan is built from the methods the concrete
   type sees: the private methods of a base type are not among them).
 - New public API: `FlattenAttribute`, `FlattenedTerm`, `ExpressionTransformer.RebuildFlattenedChain`,
@@ -517,8 +517,8 @@ attribute test per method) was not measured.
   chains that are not linear (repeated terms, calls, powers, negations, subtracted groups), the multiplicative chains.
 - **Derivation.** Term-wise derivation of a sum with `RebuildFlattenedChain`; n-ary product rule with prefix and suffix
   products (sharing `Expression` objects does not share evaluations).
-- **Integration.** Term-wise integration of sums; extraction of the factors that are constant with respect to the
-  integration parameter. No general product rule.
+- **Integration (products done, §22).** Extraction of the factors that are constant with respect to the integration parameter.
+  Term-wise integration of flat sums is still open. No general product rule.
 - C3 on the flattened representation, advanced regrouping and automatic factoring are out of scope until the architecture
   is validated.
 
@@ -676,6 +676,36 @@ Two findings, fixed on the branch:
 dispatcher adds one delegate call, a scan of the group's declared operators (at most a handful) and, under tracing, a treatment
 frame; its cost over the traversal of an already prepared node is the extraction and invocation of the flatten rule, about
 40 ns on `a + b`.
+
+## 22. Integration of products
+
+`ExpressionIntegration<T>` declares `[Flatten(Multiply, Divide)]` (`ExpressionIntegration.Products.cs`). The rules of one operator saw two
+operands, so only a numeric constant next to the integrand was extracted: `a * x`, `x * x`, `(a * x) / b` and `1 / (2 * x)` were
+refused, and the answer depended on the parentheses. The rule reads the whole chain:
+
+1. **Constants.** A factor that does not read the integration variable leaves the integral, multiplied or divided, in source order.
+2. **Powers.** `x`, `-x`, `x ** c`, `Pow(x, c)` and `Sqrt(x)` add their exponents; the result is `x ** (n + 1) / (n + 1)`, or `Log(Abs(x))`.
+3. **One function.** One other factor `f(x)`, or `1 / f(x)`, is given to the other rules.
+
+| Source | Before | Now (simplified) |
+|---|---|---|
+| `a * x`, `2 * (a * x)` | refused | `(a * (x ** 2)) / 2`, `(2 * (a * (x ** 2))) / 2` |
+| `x * x`, `x * (3 * x)` | refused | `(x ** 3) / 3`, `(3 * (x ** 3)) / 3` |
+| `sin(x) * a * 2` | refused | `-2 * (a * cos(x))` |
+| `(a * x) / b`, `a / x`, `1 / (2 * x)` | refused | `(a * (x ** 2)) / (2 * b)`, `a * log(abs(x))`, `log(abs(x)) / 2` |
+
+An expression that does not read the variable at all (`a * b`, `sin(a)`) is integrated as a constant too.
+
+**Conditions.** A constant is extracted only when `ExpressionBehaviorAnalysis` reports it deterministic and without side effect: a random
+number or an unknown user method is refused, a method declared `[Deterministic]` is accepted. At most one fractional exponent is
+gathered (`sqrt(x) * sqrt(x)` is `NaN` for a negative `x`). `x / x` counts as `1`, as in the simplifier. A user extension node is never visited.
+
+**Compatibility.** The pairs the rules of one operator treated (`2 * x`, `x / 2`, `3 / x`) are declined and keep their tree. The source is not
+simplified first: the simplifier factors `x ** 2 + x` into `x * (1 + x)`, which has no rule.
+
+**Limits.** Still refused: the product of two functions (`x * sin(x)`, by parts), a power of the variable times a sum that reads it
+(`x * (x + 1)`), a function of `a * x` with a symbolic `a` (it needs `a != 0`), a function of `x * 2` in this order. `decimal` operators are
+methods, which a chain does not cross.
 
 ## S5A-05 note
 

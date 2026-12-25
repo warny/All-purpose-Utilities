@@ -41,6 +41,9 @@ Examples:
     | x - 1.0      | x**2.0/2.0-x                    | -2,-1,0,1,2                               | 1e-9      |
     | 2.0*x        | x**2.0                           | -2,-1,0,1,2                               | 1e-9      |
     | x*2.0        | x**2.0                           | -2,-1,0,1,2                               | 1e-9      |
+    | x*x          | x**3.0/3.0                       | -2,-1,0,1,2                               | 1e-9      |
+    | 2.0*(x*3.0)*x | 2.0*x**3.0                      | -2,-1,0,1,2                               | 1e-9      |
+    | 1.0/(2.0*x)  | Log(Abs(x))/2.0                  | -5,-0.5,0.5,1,5                           | 1e-9      |
     | x/2.0        | x**2.0/4.0                       | -2,-1,0,1,2                               | 1e-9      |
     | 3.0/x        | 3.0*Log(Abs(x))                  | -5,-2,-0.5,0.5,2,5                        | 1e-9      |
     | 1.0/Sqrt(x)  | 2.0*Sqrt(x)                     | 0.5,1,2,5                                 | 1e-9      |
@@ -55,6 +58,19 @@ Examples:
     | Sinh(2.0*x)  | Cosh(2.0*x)/2.0                 | -2,-1,0,1,2                               | 1e-9      |
     | Cosh(2.0*x)  | Sinh(2.0*x)/2.0                 | -2,-1,0,1,2                               | 1e-9      |
     | Tanh(2.0*x)  | Log(Cosh(2.0*x))/2.0            | -2,-1,0,1,2                               | 1e-9      |
+
+Scenario Outline: Integrate products with constant factors
+    Given the double parameters "x,y"
+    And the source C-syntax expression "<source>"
+    When I integrate and simplify the expression with respect to "x"
+    Then the normalized transformed expression is structurally equivalent to "<expected>"
+
+Examples:
+    | source        | expected           |
+    | y*x           | y*x**2.0/2.0       |
+    | y/x           | y*Log(Abs(x))      |
+    | y*Exp(x)      | y*Exp(x)           |
+    | Sin(y)        | Sin(y)*x           |
 
 Scenario: Integrate a non-target parameter
     Given the double parameters "x,y"
