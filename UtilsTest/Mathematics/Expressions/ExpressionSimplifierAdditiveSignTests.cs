@@ -110,7 +110,8 @@ public class ExpressionSimplifierAdditiveSignTests
     [TestMethod]
     public void SignMatrix_DualConvention_IsPinned()
     {
-        AssertForm(Expression.Negate(Product(2, X)), "-(2 * x)");
+        LoneSignHistory.Run(() => AssertForm(Expression.Negate(Product(2, X)), "-(2 * x)"));
+        AssertForm(Expression.Negate(Product(2, X)), "-2 * x");
         // Mission M3 (L-11): a negative leading coefficient absorbs the negation; the historical form under the switch.
         CanonicalSignHistory.Run(() => AssertForm(Expression.Negate(Product(-2, X)), "-(-2 * x)"));
         AssertForm(Expression.Negate(Product(-2, X)), "2 * x");
@@ -176,7 +177,8 @@ public class ExpressionSimplifierAdditiveSignTests
         // The public comparer compares the simplified forms (its contract is unchanged), so it now identifies the two sums.
         Assert.IsTrue(ExpressionComparer.Default.Equals(negativeCoefficient, negatedProduct));
 
-        Assert.AreEqual("-(2 * y)", Text(S(Expression.Negate(Product(2, Y)))));
+        LoneSignHistory.Run(() => Assert.AreEqual("-(2 * y)", Text(S(Expression.Negate(Product(2, Y))))));
+        Assert.AreEqual("-2 * y", Text(S(Expression.Negate(Product(2, Y)))));
         Assert.AreEqual("-2 * y", Text(S(Product(-2, Y))));
     }
 

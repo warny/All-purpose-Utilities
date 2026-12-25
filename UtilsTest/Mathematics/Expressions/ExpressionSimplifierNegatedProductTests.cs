@@ -195,21 +195,27 @@ public class ExpressionSimplifierNegatedProductTests
         // Mission M3 (L-11): a negative leading coefficient absorbs the negation; the historical form under the switch.
         CanonicalSignHistory.Run(() => AssertOneCall(Neg(Mul(K(-2), X)), "-(-2 * x)"));
         AssertOneCall(Neg(Mul(K(-2), X)), "2 * x");
-        AssertOneCall(Neg(Mul(K(2), X)), "-(2 * x)");
-        AssertOneCall(Neg(Mul(X, K(2))), "-(2 * x)");
+        LoneSignHistory.Run(() => AssertOneCall(Neg(Mul(K(2), X)), "-(2 * x)"));
+        AssertOneCall(Neg(Mul(K(2), X)), "-2 * x");
+        LoneSignHistory.Run(() => AssertOneCall(Neg(Mul(X, K(2))), "-(2 * x)"));
+        AssertOneCall(Neg(Mul(X, K(2))), "-2 * x");
         // Mission M3 (L-11): a negative leading coefficient absorbs the negation; the historical form under the switch.
         CanonicalSignHistory.Run(() => AssertOneCall(Neg(Mul(X, K(-2))), "-(-2 * x)"));
         AssertOneCall(Neg(Mul(X, K(-2))), "2 * x");
-        AssertOneCall(Neg(Mul(K(2.5), X)), "-(2.5 * x)");
+        LoneSignHistory.Run(() => AssertOneCall(Neg(Mul(K(2.5), X)), "-(2.5 * x)"));
+        AssertOneCall(Neg(Mul(K(2.5), X)), "-2.5 * x");
         // Mission M3 (L-11): a negative leading coefficient absorbs the negation; the historical form under the switch.
         CanonicalSignHistory.Run(() => AssertOneCall(Mul(K(-2), Neg(X)), "-(-2 * x)"));
         AssertOneCall(Mul(K(-2), Neg(X)), "2 * x");
-        AssertOneCall(Neg(Mul(X, Mul(K(2), Y))), "-(2 * (x * y))");
-        AssertOneCall(Neg(Mul(K(2), Mul(X, Y))), "-(2 * (x * y))");
+        LoneSignHistory.Run(() => AssertOneCall(Neg(Mul(X, Mul(K(2), Y))), "-(2 * (x * y))"));
+        AssertOneCall(Neg(Mul(X, Mul(K(2), Y))), "-2 * (x * y)");
+        LoneSignHistory.Run(() => AssertOneCall(Neg(Mul(K(2), Mul(X, Y))), "-(2 * (x * y))"));
+        AssertOneCall(Neg(Mul(K(2), Mul(X, Y))), "-2 * (x * y)");
         // Mission M3 (L-11): a negative leading coefficient absorbs the negation; the historical form under the switch.
         CanonicalSignHistory.Run(() => AssertOneCall(Neg(Sub(Mul(K(-2), X), Mul(K(2), Y))), "-(-2 * (x + y))"));
         AssertOneCall(Neg(Sub(Mul(K(-2), X), Mul(K(2), Y))), "2 * (x + y)");
-        AssertOneCall(Add(Mul(K(-2), Add(X, Y)), Mul(K(-2), Z)), "-(2 * (x + (y + z)))");
+        LoneSignHistory.Run(() => AssertOneCall(Add(Mul(K(-2), Add(X, Y)), Mul(K(-2), Z)), "-(2 * (x + (y + z)))"));
+        AssertOneCall(Add(Mul(K(-2), Add(X, Y)), Mul(K(-2), Z)), "-2 * (x + (y + z))");
     }
 
     /// <summary>
@@ -224,7 +230,8 @@ public class ExpressionSimplifierNegatedProductTests
         AssertOneCall(Sub(Sub(K(1), Mul(K(2), X)), K(1)), "-2 * x");
         // Mission M3 (L-11): a negative leading coefficient absorbs the negation; the historical form under the switch.
         CanonicalSignHistory.Run(() => AssertOneCall(Neg(Neg(Mul(K(-2), X))), "-2 * x"));
-        AssertOneCall(Neg(Neg(Mul(K(-2), X))), "-(2 * x)");
+        LoneSignHistory.Run(() => AssertOneCall(Neg(Neg(Mul(K(-2), X))), "-(2 * x)"));
+        AssertOneCall(Neg(Neg(Mul(K(-2), X))), "-2 * x");
     }
 
     /// <summary>
@@ -274,11 +281,14 @@ public class ExpressionSimplifierNegatedProductTests
     {
         // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
         using var historicalMultiplicative = new HistoricalMultiplicativeScope();
-        AssertOneCall(Div(W, Neg(Mul(K(2), X))), "-(w / (2 * x))");
+        LoneSignHistory.Run(() => AssertOneCall(Div(W, Neg(Mul(K(2), X))), "-(w / (2 * x))"));
+        AssertOneCall(Div(W, Neg(Mul(K(2), X))), "w / (-2 * x)");
         AssertOneCall(Div(W, Mul(K(-2), X)), "w / (-2 * x)");
         AssertOneCall(Neg(Div(W, Neg(Mul(K(2), X)))), "w / (2 * x)");
-        AssertOneCall(Neg(Div(W, Mul(K(-2), X))), "-(w / (-2 * x))");
-        AssertOneCall(Div(Neg(Mul(K(2), X)), W), "-((2 * x) / w)");
+        LoneSignHistory.Run(() => AssertOneCall(Neg(Div(W, Mul(K(-2), X))), "-(w / (-2 * x))"));
+        AssertOneCall(Neg(Div(W, Mul(K(-2), X))), "w / (2 * x)");
+        LoneSignHistory.Run(() => AssertOneCall(Div(Neg(Mul(K(2), X)), W), "-((2 * x) / w)"));
+        AssertOneCall(Div(Neg(Mul(K(2), X)), W), "(-2 * x) / w");
         AssertOneCall(Div(Mul(K(-2), X), W), "(-2 * x) / w");
     }
 
@@ -370,7 +380,8 @@ public class ExpressionSimplifierNegatedProductTests
         AssertSameValues(dual, bound);
 
         Expression negatedOnce = S(negated);
-        Assert.AreEqual("-(-0.03125 + (z + (y + (((x ** y) / 0) / (1000 * x)))))", Text(negatedOnce));
+        LoneSignHistory.Run(() => Assert.AreEqual("-(-0.03125 + (z + (y + (((x ** y) / 0) / (1000 * x)))))", Text(S(negated))));
+        Assert.AreEqual("0.03125 + ((0 - z) + ((0 - y) + (((x ** y) / 0) / (-1000 * x))))", Text(negatedOnce));
         Assert.IsTrue(StrictlyEqual(negatedOnce, S(negatedOnce)));
         AssertSameValues(negated, negatedOnce);
     }

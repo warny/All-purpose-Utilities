@@ -152,11 +152,13 @@ public class ExpressionSimplifierMultiplicativeSignTests
     [TestMethod]
     public void NegatedProducts_KeepTheirNegationOnMaster()
     {
-        AssertOneCall(Neg(Mul(K(2), X)), "-(2 * x)");
+        LoneSignHistory.Run(() => AssertOneCall(Neg(Mul(K(2), X)), "-(2 * x)"));
+        AssertOneCall(Neg(Mul(K(2), X)), "-2 * x");
         // Mission M3 (L-11): a negative leading coefficient absorbs the negation; the historical form under the switch.
         CanonicalSignHistory.Run(() => AssertOneCall(Neg(Mul(K(-2), X)), "-(-2 * x)"));
         AssertOneCall(Neg(Mul(K(-2), X)), "2 * x");
-        AssertOneCall(Mul(Neg(X), K(2)), "-(2 * x)");
+        LoneSignHistory.Run(() => AssertOneCall(Mul(Neg(X), K(2)), "-(2 * x)"));
+        AssertOneCall(Mul(Neg(X), K(2)), "-2 * x");
         // Mission M3 (L-11): a negative leading coefficient absorbs the negation; the historical form under the switch.
         CanonicalSignHistory.Run(() => AssertOneCall(Mul(K(-2), Neg(X)), "-(-2 * x)"));
         AssertOneCall(Mul(K(-2), Neg(X)), "2 * x");
@@ -174,11 +176,14 @@ public class ExpressionSimplifierMultiplicativeSignTests
         // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
         using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         AssertOneCall(Neg(Div(Mul(K(2), X), Y)), "-((2 * x) / y)");
-        AssertOneCall(Neg(Div(X, Mul(K(2), Y))), "-(x / (2 * y))");
-        AssertOneCall(Div(Neg(X), Mul(K(2), Y)), "-(x / (2 * y))");
+        LoneSignHistory.Run(() => AssertOneCall(Neg(Div(X, Mul(K(2), Y))), "-(x / (2 * y))"));
+        AssertOneCall(Neg(Div(X, Mul(K(2), Y))), "x / (-2 * y)");
+        LoneSignHistory.Run(() => AssertOneCall(Div(Neg(X), Mul(K(2), Y)), "-(x / (2 * y))"));
+        AssertOneCall(Div(Neg(X), Mul(K(2), Y)), "x / (-2 * y)");
         AssertOneCall(Div(Mul(K(2), X), Mul(K(-3), Y)), "(2 * x) / (-3 * y)");
         AssertOneCall(Div(Mul(K(-2), X), Mul(K(-3), Y)), "(-2 * x) / (-3 * y)");
-        AssertOneCall(Neg(Div(X, Mul(K(-2), Y))), "-(x / (-2 * y))");
+        LoneSignHistory.Run(() => AssertOneCall(Neg(Div(X, Mul(K(-2), Y))), "-(x / (-2 * y))"));
+        AssertOneCall(Neg(Div(X, Mul(K(-2), Y))), "x / (2 * y)");
         AssertOneCall(Div(Neg(X), Neg(Y)), "x / y");
         AssertOneCall(Neg(Div(X, Y)), "-(x / y)");
     }
@@ -194,7 +199,8 @@ public class ExpressionSimplifierMultiplicativeSignTests
         // Mission FLATTEN-MULT-GLOBAL: a mechanism of the level by level treatment of products, kept on the engine of #739 (§37.13).
         using var historicalMultiplicative = new HistoricalMultiplicativeScope();
         AssertOneCall(Sub(W, Div(Mul(K(2), X), Y)), "w + (0 - ((2 * x) / y))");
-        AssertOneCall(Sub(W, Div(X, Mul(K(2), Y))), "w + (0 - (x / (2 * y)))");
+        LoneSignHistory.Run(() => AssertOneCall(Sub(W, Div(X, Mul(K(2), Y))), "w + (0 - (x / (2 * y)))"));
+        AssertOneCall(Sub(W, Div(X, Mul(K(2), Y))), "w + (x / (-2 * y))");
         AssertOneCall(Sub(W, Mul(K(2), X)), "w + (-2 * x)");
     }
 

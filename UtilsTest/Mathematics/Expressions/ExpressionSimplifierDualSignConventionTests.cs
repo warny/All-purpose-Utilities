@@ -666,7 +666,8 @@ public class ExpressionSimplifierDualSignConventionTests
     [TestMethod]
     public void DualConvention_DoesNotIntroduceC2()
     {
-        Assert.AreEqual("-(2 * x)", Text(S(Neg(Mul(K(2), X)))));
+        LoneSignHistory.Run(() => Assert.AreEqual("-(2 * x)", Text(S(Neg(Mul(K(2), X))))));
+        Assert.AreEqual("-2 * x", Text(S(Neg(Mul(K(2), X)))));
         // Mission M3 (L-11): a negative leading coefficient absorbs the negation; the historical form under the switch.
         CanonicalSignHistory.Run(() => Assert.AreEqual("-(-2 * x)", Text(S(Neg(Mul(K(-2), X))))));
         Assert.AreEqual("2 * x", Text(S(Neg(Mul(K(-2), X)))));

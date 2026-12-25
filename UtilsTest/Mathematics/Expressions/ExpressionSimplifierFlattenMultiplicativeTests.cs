@@ -177,9 +177,11 @@ public class ExpressionSimplifierFlattenMultiplicativeTests
         AssertOneCall(Div(Mul(K(2), X), Mul(K(3), Y)), "(2 * x) / (3 * y)");
         AssertOneCall(Div(Mul(K(2), X), Mul(K(-3), Y)), "(2 * x) / (-3 * y)");
         AssertOneCall(Div(Mul(K(-2), X), Mul(K(-3), Y)), "(-2 * x) / (-3 * y)");
-        AssertOneCall(Neg(Mul(K(2), X)), "-(2 * x)");
+        LoneSignHistory.Run(() => AssertOneCall(Neg(Mul(K(2), X)), "-(2 * x)"));
+        AssertOneCall(Neg(Mul(K(2), X)), "-2 * x");
         AssertOneCall(Neg(Div(Mul(K(2), X), Y)), "-((2 * x) / y)");
-        AssertOneCall(Neg(Div(X, Mul(K(2), Y))), "-(x / (2 * y))");
+        LoneSignHistory.Run(() => AssertOneCall(Neg(Div(X, Mul(K(2), Y))), "-(x / (2 * y))"));
+        AssertOneCall(Neg(Div(X, Mul(K(2), Y))), "x / (-2 * y)");
         AssertOneCall(Div(Div(X, K(2)), K(3)), "x / 6");
     }
 

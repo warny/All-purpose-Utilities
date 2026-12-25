@@ -304,7 +304,7 @@ public class ExpressionSimplifierSubFlattenCacheTests
             ("nested#2106", Div(Mul(Mul(y, K(2)), K(1)), Div(K(1), Add(Raise(y, K(1E300)), Raise(y, K(1E300))))), "4 * (y ** 1E+300)"),
             ("nested#2498", Raise(Div(Div(y, K(1)), Div(z, K(0.5))), K(-2)), "(z ** 2) / (0.25 * (y ** 2))"),
             ("nested#2638", Add(Raise(Raise(Raise(x, K(-1)), K(1)), K(2)), Raise(Raise(Raise(x, K(-1)), K(1)), K(2))), "2 / (x ** 2)"),
-            ("nested#3519", Expression.Subtract(Mul(Expression.Subtract(Expression.Subtract(Expression.Subtract(K(-2), K(0.5)), K(0)), y), constant), Mul(Div(Div(y, K(1)), Div(x, y)), constant)), "-(3 * (2.5 + (y * (1 + (y / x)))))"),
+            ("nested#3519", Expression.Subtract(Mul(Expression.Subtract(Expression.Subtract(Expression.Subtract(K(-2), K(0.5)), K(0)), y), constant), Mul(Div(Div(y, K(1)), Div(x, y)), constant)), "-3 * (2.5 + (y * (1 + (y / x))))"),
             ("nested#3683", Add(Raise(Div(Div(K(-1), y), z), Add(Raise(K(-2), K(1)), Raise(K(-2), K(2)))), Raise(Div(Div(K(-1), y), z), K(2))), "2 / ((y ** 2) * (z ** 2))"),
         ];
         foreach ((string name, Expression source, string expected) in cases)
@@ -313,6 +313,9 @@ public class ExpressionSimplifierSubFlattenCacheTests
             Assert.AreEqual(expected, Text(once), name);
             Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(once, new ExpressionSimplifier().Simplify(once)), name + ": not a fixed point");
         }
+
+        // The form before the decision of §45.1 (the constant carries the sign).
+        LoneSignHistory.Run(() => Assert.AreEqual("-(3 * (2.5 + (y * (1 + (y / x)))))", Text(new ExpressionSimplifier().Simplify(cases[5].Source))));
     }
 
     /// <summary>2^53, the largest exponent a rebuilt power holds exactly.</summary>
