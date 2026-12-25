@@ -80,8 +80,8 @@
 <h1 id="flatten-rules-of-expressiontransformer">Flatten rules of <code>ExpressionTransformer</code></h1>
 
 <p>Status: infrastructure (PR A), used since PR B by the built-in <code>ExpressionSimplifier</code> for its linear additive chains (see
-<a href="SimplifierFlatten.html">SimplifierFlatten.md</a>). <code>ExpressionDerivation&lt;T&gt;</code> and <code>ExpressionIntegration&lt;T&gt;</code> declare no flatten
-rule. The measurements of §19 are those of PR A, taken when no shipped transformer declared one. Since the dispatcher
+<a href="SimplifierFlatten.html">SimplifierFlatten.md</a>). <code>ExpressionIntegration&lt;T&gt;</code> declares one for its
+products and quotients (§22), <code>ExpressionDerivation&lt;T&gt;</code> none. The measurements of §19 are those of PR A, taken when no shipped transformer declared one. Since the dispatcher
 mission, a flatten rule may also receive a <code>FlattenRuleDispatcher</code> that runs the signature rules its group covers (§21).</p>
 <h2 id="1-motivation">1. Motivation</h2>
 <p><code>System.Linq.Expressions</code> represents <code>a + (b + (c - (d + e)))</code> as nested binary nodes. <code>ExpressionTransformer</code> processes
@@ -650,7 +650,7 @@ in <code>finally</code>.</li>
 <li>A transformer type without flatten rules is unchanged: same rules, order, exceptions, preparations, counters and traces.</li>
 <li>A plan belongs to a concrete type. A subclass inherits the flatten rules of its base; a subclass that adds one opts in for
 itself only.</li>
-<li><code>ExpressionDerivation&lt;T&gt;</code> and <code>ExpressionIntegration&lt;T&gt;</code> declare none. Since PR B the built-in <code>ExpressionSimplifier</code>
+<li><code>ExpressionDerivation&lt;T&gt;</code> declares none, <code>ExpressionIntegration&lt;T&gt;</code> one private rule (§22). Since PR B the built-in <code>ExpressionSimplifier</code>
 declares one <strong>private</strong> rule, which a derived simplifier does not inherit (a plan is built from the methods the concrete
 type sees: the private methods of a base type are not among them).</li>
 <li>New public API: <code>FlattenAttribute</code>, <code>FlattenedTerm</code>, <code>ExpressionTransformer.RebuildFlattenedChain</code>,
@@ -856,8 +856,8 @@ additive rule on <code>Add</code> and <code>Subtract</code>, the default <code>C
 chains that are not linear (repeated terms, calls, powers, negations, subtracted groups), the multiplicative chains.</li>
 <li><strong>Derivation.</strong> Term-wise derivation of a sum with <code>RebuildFlattenedChain</code>; n-ary product rule with prefix and suffix
 products (sharing <code>Expression</code> objects does not share evaluations).</li>
-<li><strong>Integration.</strong> Term-wise integration of sums; extraction of the factors that are constant with respect to the
-integration parameter. No general product rule.</li>
+<li><strong>Integration (products done, §22).</strong> Extraction of the factors that are constant with respect to the integration parameter.
+Term-wise integration of flat sums is still open. No general product rule.</li>
 <li>C3 on the flattened representation, advanced regrouping and automatic factoring are out of scope until the architecture
 is validated.</li>
 </ul>
@@ -1201,6 +1201,55 @@ campaign on the final code was not possible in this session.</li>
 dispatcher adds one delegate call, a scan of the group's declared operators (at most a handful) and, under tracing, a treatment
 frame; its cost over the traversal of an already prepared node is the extraction and invocation of the flatten rule, about
 40 ns on <code>a + b</code>.</p>
+<h2 id="22-integration-of-products">22. Integration of products</h2>
+<p><code>ExpressionIntegration&lt;T&gt;</code> declares <code>[Flatten(Multiply, Divide)]</code> (<code>ExpressionIntegration.Products.cs</code>). The rules of one operator saw two
+operands, so only a numeric constant next to the integrand was extracted: <code>a * x</code>, <code>x * x</code>, <code>(a * x) / b</code> and <code>1 / (2 * x)</code> were
+refused, and the answer depended on the parentheses. The rule reads the whole chain:</p>
+<ol>
+<li><strong>Constants.</strong> A factor that does not read the integration variable leaves the integral, multiplied or divided, in source order.</li>
+<li><strong>Powers.</strong> <code>x</code>, <code>-x</code>, <code>x ** c</code>, <code>Pow(x, c)</code> and <code>Sqrt(x)</code> add their exponents; the result is <code>x ** (n + 1) / (n + 1)</code>, or <code>Log(Abs(x))</code>.</li>
+<li><strong>One function.</strong> One other factor <code>f(x)</code>, or <code>1 / f(x)</code>, is given to the other rules.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Before</th>
+<th>Now (simplified)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>a * x</code>, <code>2 * (a * x)</code></td>
+<td>refused</td>
+<td><code>(a * (x ** 2)) / 2</code>, <code>(2 * (a * (x ** 2))) / 2</code></td>
+</tr>
+<tr>
+<td><code>x * x</code>, <code>x * (3 * x)</code></td>
+<td>refused</td>
+<td><code>(x ** 3) / 3</code>, <code>(3 * (x ** 3)) / 3</code></td>
+</tr>
+<tr>
+<td><code>sin(x) * a * 2</code></td>
+<td>refused</td>
+<td><code>-2 * (a * cos(x))</code></td>
+</tr>
+<tr>
+<td><code>(a * x) / b</code>, <code>a / x</code>, <code>1 / (2 * x)</code></td>
+<td>refused</td>
+<td><code>(a * (x ** 2)) / (2 * b)</code>, <code>a * log(abs(x))</code>, <code>log(abs(x)) / 2</code></td>
+</tr>
+</tbody>
+</table>
+<p>An expression that does not read the variable at all (<code>a * b</code>, <code>sin(a)</code>) is integrated as a constant too.</p>
+<p><strong>Conditions.</strong> A constant is extracted only when <code>ExpressionBehaviorAnalysis</code> reports it deterministic and without side effect: a random
+number or an unknown user method is refused, a method declared <code>[Deterministic]</code> is accepted. At most one fractional exponent is
+gathered (<code>sqrt(x) * sqrt(x)</code> is <code>NaN</code> for a negative <code>x</code>). <code>x / x</code> counts as <code>1</code>, as in the simplifier. A user extension node is never visited.</p>
+<p><strong>Compatibility.</strong> The pairs the rules of one operator treated (<code>2 * x</code>, <code>x / 2</code>, <code>3 / x</code>) are declined and keep their tree. The source is not
+simplified first: the simplifier factors <code>x ** 2 + x</code> into <code>x * (1 + x)</code>, which has no rule.</p>
+<p><strong>Limits.</strong> Still refused: the product of two functions (<code>x * sin(x)</code>, by parts), a power of the variable times a sum that reads it
+(<code>x * (x + 1)</code>), a function of <code>a * x</code> with a symbolic <code>a</code> (it needs <code>a != 0</code>), a function of <code>x * 2</code> in this order. <code>decimal</code> operators are
+methods, which a chain does not cross.</p>
 <h2 id="s5a-05-note">S5A-05 note</h2>
 <p>The finalization of the reassociation rules (<code>SimplifierFlatten.md</code> §18) reuses <code>CollectAdditiveTerms</code> and
 <code>CanonicalizeAdditiveTerms</code> on the rebuilt difference. It does not go through the engine's extraction and adds no flatten rule:
