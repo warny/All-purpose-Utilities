@@ -68,40 +68,41 @@ public class ExpressionSimplifierCanonicalSignTests
 
     /// <summary>
     /// The convention matrix: the negation of a product or quotient with a negative leading coefficient is carried by the coefficient;
-    /// a positive coefficient keeps its negation (the sums keep their DUAL forms); a sign in a constant denominator moves out.
+    /// since the decision of §45.1 a positive one takes a lone negation too (<c>LoneSign</c> is the form of the convention before it).
     /// </summary>
     [TestMethod]
     public void ConventionMatrix_IsPinned()
     {
-        (Expression Source, string Expected, string Historical)[] cases =
+        (Expression Source, string Expected, string LoneSign, string Historical)[] cases =
         [
-            (Expression.Multiply(K(-2), Expression.Negate(X)), "2 * x", "-(-2 * x)"),
-            (Expression.Negate(Expression.Multiply(K(-2), X)), "2 * x", "-(-2 * x)"),
-            (Expression.Negate(Expression.Multiply(X, K(-2))), "2 * x", "-(-2 * x)"),
-            // A quotient c / u keeps its negation (the canonical sums keep 0 - (c / u); folding it was reached at the second call only).
-            (Expression.Negate(Expression.Divide(K(-3), X)), "-(-3 / x)", "-(-3 / x)"),
-            (Expression.Subtract(Expression.Constant(0.0), Expression.Divide(Expression.Divide(X, K(0)), K(-2))), "-((x / 0) / -2)", "-((x / 0) / -2)"),
-            (Expression.Negate(Expression.Multiply(K(4), X)), "-(4 * x)", "-(4 * x)"),
-            (Expression.Multiply(K(-4), X), "-4 * x", "-4 * x"),
-            (Expression.Divide(Expression.Negate(X), Y), "-(x / y)", "-(x / y)"),
-            (Expression.Divide(X, Expression.Negate(Y)), "-(x / y)", "-(x / y)"),
-            (Expression.Divide(Expression.Negate(X), K(-2)), "x / 2", "-(x / -2)"),
-            (Expression.Negate(Expression.Divide(X, K(-2))), "x / 2", "-(x / -2)"),
-            // Review of #746: two signs cancel, whichever side holds them; a lone sign keeps its place (no node is added to move it).
-            (Expression.Divide(Expression.Multiply(K(-3), X), K(-2)), "(3 * x) / 2", "(-3 * x) / -2"),
-            (Expression.Divide(K(-3), Expression.Multiply(K(-2), X)), "3 / (2 * x)", "-3 / (-2 * x)"),
-            (Expression.Divide(X, K(-2)), "x / -2", "x / -2"),
-            (Expression.Negate(Expression.Divide(Expression.Add(X, Y), K(-2))), "(x + y) / 2", "-((x + y) / -2)"),
-            (Expression.Subtract(Y, Expression.Divide(Expression.Add(X, K(1)), K(-2))), "y + ((1 + x) / 2)", "y + (0 - ((1 + x) / -2))"),
-            (Expression.Negate(Expression.Divide(Expression.Call(typeof(Math).GetMethod(nameof(Math.Sin))!, X), K(-2))), "Math.Sin(x) / 2", "-(Math.Sin(x) / -2)"),
-            (Expression.Add(Y, Expression.Divide(X, K(-2))), "y + (x / -2)", "y + (x / -2)"),
-            (Expression.Subtract(Y, Expression.Divide(X, K(-2))), "y + (x / 2)", "y + (0 - (x / -2))"),
+            (Expression.Multiply(K(-2), Expression.Negate(X)), "2 * x", "2 * x", "-(-2 * x)"),
+            (Expression.Negate(Expression.Multiply(K(-2), X)), "2 * x", "2 * x", "-(-2 * x)"),
+            (Expression.Negate(Expression.Multiply(X, K(-2))), "2 * x", "2 * x", "-(-2 * x)"),
+            // §45.1: the dividend of c / u carries the sign, in the sums as well.
+            (Expression.Negate(Expression.Divide(K(-3), X)), "3 / x", "-(-3 / x)", "-(-3 / x)"),
+            (Expression.Subtract(Expression.Constant(0.0), Expression.Divide(Expression.Divide(X, K(0)), K(-2))), "-((x / 0) / -2)", "-((x / 0) / -2)", "-((x / 0) / -2)"),
+            (Expression.Negate(Expression.Multiply(K(4), X)), "-4 * x", "-(4 * x)", "-(4 * x)"),
+            (Expression.Multiply(K(-4), X), "-4 * x", "-4 * x", "-4 * x"),
+            (Expression.Divide(Expression.Negate(X), Y), "-(x / y)", "-(x / y)", "-(x / y)"),
+            (Expression.Divide(X, Expression.Negate(Y)), "-(x / y)", "-(x / y)", "-(x / y)"),
+            (Expression.Divide(Expression.Negate(X), K(-2)), "x / 2", "x / 2", "-(x / -2)"),
+            (Expression.Negate(Expression.Divide(X, K(-2))), "x / 2", "x / 2", "-(x / -2)"),
+            // Review of #746: two signs cancel, whichever side holds them; a sign written in a constant stays there.
+            (Expression.Divide(Expression.Multiply(K(-3), X), K(-2)), "(3 * x) / 2", "(3 * x) / 2", "(-3 * x) / -2"),
+            (Expression.Divide(K(-3), Expression.Multiply(K(-2), X)), "3 / (2 * x)", "3 / (2 * x)", "-3 / (-2 * x)"),
+            (Expression.Divide(X, K(-2)), "x / -2", "x / -2", "x / -2"),
+            (Expression.Negate(Expression.Divide(Expression.Add(X, Y), K(-2))), "(x + y) / 2", "(x + y) / 2", "-((x + y) / -2)"),
+            (Expression.Subtract(Y, Expression.Divide(Expression.Add(X, K(1)), K(-2))), "y + ((1 + x) / 2)", "y + ((1 + x) / 2)", "y + (0 - ((1 + x) / -2))"),
+            (Expression.Negate(Expression.Divide(Expression.Call(typeof(Math).GetMethod(nameof(Math.Sin))!, X), K(-2))), "Math.Sin(x) / 2", "Math.Sin(x) / 2", "-(Math.Sin(x) / -2)"),
+            (Expression.Add(Y, Expression.Divide(X, K(-2))), "y + (x / -2)", "y + (x / -2)", "y + (x / -2)"),
+            (Expression.Subtract(Y, Expression.Divide(X, K(-2))), "y + (x / 2)", "y + (x / 2)", "y + (0 - (x / -2))"),
         ];
-        foreach ((Expression source, string expected, string historical) in cases)
+        foreach ((Expression source, string expected, string loneSign, string historical) in cases)
         {
             Expression result = S(source);
             Assert.AreEqual(expected, Text(result), Text(source));
             Assert.AreEqual(Text(result), Text(S(result)), "not a fixed point: " + Text(source));
+            Assert.AreEqual(loneSign, LoneSignHistory.Run(() => Text(S(source))), Text(source));
             Assert.AreEqual(historical, Text(Historical(source)), Text(source));
             AssertSameBits(source, result);
         }
@@ -109,7 +110,7 @@ public class ExpressionSimplifierCanonicalSignTests
 
     /// <summary>
     /// The exclusions: a NaN or infinite coefficient keeps its negation (left to the special-constant policies), and so do an integer
-    /// coefficient <see cref="int.MinValue"/> (its negation wraps) and an unsigned or decimal product.
+    /// coefficient <see cref="int.MinValue"/> (its negation wraps). A decimal product carries its sign since the decision of §45.1.
     /// </summary>
     [TestMethod]
     public void Exclusions_KeepTheirNegation()
@@ -132,7 +133,8 @@ public class ExpressionSimplifierCanonicalSignTests
 
         ParameterExpression m = Expression.Parameter(typeof(decimal), "m");
         Expression money = Expression.Negate(Expression.Multiply(Expression.Constant(-3m), m));
-        Assert.AreEqual(Text(Historical(money)), Text(S(money)));
+        LoneSignHistory.Run(() => Assert.AreEqual(Text(Historical(money)), Text(S(money))));
+        Assert.AreEqual("3m * m", Text(S(money)));
     }
 
     /// <summary>The convention needs the DUAL convention: under <see cref="ExpressionSimplifier.DualSignConventionDisabled"/> it is off.</summary>

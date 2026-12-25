@@ -194,7 +194,6 @@ public class ExpressionSimplifierOppositeCoefficientTests
         // The historical engine, kept next to the corrected one.
         Assert.AreEqual("(-2 * x) + (2 * (1 + x))", Historical(() => Text(S(Add(M(K(-2), X), M(K(2), onePlusX))))));
         LoneSignHistory.Run(() => Assert.AreEqual("2", Historical(() => Text(S(negated)))));
-        Assert.AreEqual("(-2 * x) + (2 * (1 + x))", Historical(() => Text(S(negated))));
     }
 
     /// <summary>The factor kinds of the permanent matrix: a name and the factories of the negative and the positive factor.</summary>

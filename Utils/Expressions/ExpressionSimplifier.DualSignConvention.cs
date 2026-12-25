@@ -46,7 +46,8 @@ public partial class ExpressionSimplifier
     /// and <c>ν ∘ N ∘ ν = ν ∘ N</c>: both sides give <c>(+, -σc, f)</c> for an admitted <c>c</c>, because the admission is closed under
     /// negation (<see cref="IsDualCoefficient"/>). The convention is a function of the value class of the term, so the
     /// representation of a term does not depend on how many inversions preceded its collection (§25.5), unlike the partial
-    /// normalizations V1b, C1 and C2, which are not part of the engine.
+    /// normalizations V1b, C1 and C2. Since the decision of §45.1 the sign of a quotient holding a constant is written in it too
+    /// (<see cref="TryCarrySignByCoefficient"/>).
     /// </para>
     /// <para>
     /// <b>Exactness.</b> <c>a - (c * t)</c> and <c>a + ((-c) * t)</c> compute the same value: on the signed integers both are ring
@@ -84,10 +85,9 @@ public partial class ExpressionSimplifier
     /// <b>A term left alone.</b> The convention applies whatever the number of terms left: <c>0 - (2 * x)</c> gives <c>-2 * x</c>.
     /// Exempting a single term (to keep the <c>-(2 * x)</c> of <see cref="IsNegatedSum"/>) would make the result depend on the
     /// association: <c>(1 - (2 * d)) - 1</c> collected flat leaves the subtracted <c>2 * d</c> alone, while its inner level, of two
-    /// terms, would already have normalized it to <c>-2 * d</c> (measured, §29). The negation of a source product keeps its node
-    /// (C2 is not part of the engine), and so does the negation of a sum reduced to one product with a negative coefficient:
-    /// <c>-((-2 * x) - (2 * y))</c> keeps <c>-(-2 * (x + y))</c>, the form <c>-(-2 * x)</c> already keeps (C1 is not part of the
-    /// engine either).
+    /// terms, would already have normalized it to <c>-2 * d</c> (measured, §29). The negation of a source product, and of a sum
+    /// reduced to one product, is written in the same coefficient (<see cref="TryCarrySignByCoefficient"/>, §45.1): <c>-(2 * x)</c> gives
+    /// <c>-2 * x</c> and <c>-((-2 * x) - (2 * y))</c> gives <c>2 * (x + y)</c>.
     /// </para>
     /// <para>
     /// <b>Cost.</b> A few type tests and one constant read per subtracted term: the recognition never walks a factor
@@ -259,7 +259,7 @@ public partial class ExpressionSimplifier
     /// <remarks>
     /// <para>
     /// <b>Why.</b> The canonical sums carry the sign of such a product in its coefficient, while a factoring rule writes a lone
-    /// factored product of subtracted residues as the negation <c>-(c * s)</c> (C2 is not part of the engine). A level that adds
+    /// factored product of subtracted residues as the negation <c>-(c * s)</c> (before the decision of §45.1). A level that adds
     /// that negation to a canonical product with the same coefficient, <c>(-2 * u) + (-(2 * v))</c>, was rewritten as
     /// <c>(-2 * u) - (2 * v)</c>, whose coefficients no binary rule relates (<c>-2</c> and <c>2</c>), then finalized as the canonical
     /// <c>(-2 * u) + (-2 * v)</c>, which <c>AdditionOfEqualsElements</c> factors only at the next call: a refused chain of subtracted

@@ -699,7 +699,7 @@ public class ExpressionSimplifierOpaqueConstantInvariantTests
         Assert.AreEqual("((2 * x0) + ((0 - (4 * x2)) + ((0 - (5 * x3)) + ((0 - (6 * x4)) + ((0 - (100 * Truncate(((value(System.Object) As Nullable`1) ?? 1)))) + (0 - IIF((x1 > 0), x1, 2)))))))", conditional.ToString());
 
         // The dual convention: the custom operator keeps its subtraction (it is pinned), the inert products carry their sign.
-        LoneSignHistory.Run(() => Assert.AreEqual("((-100 * Truncate(((value(System.Object) As Nullable`1) ?? 1))) + ((2 * x0) + ((0 - (3 * x1)) + ((0 - (4 * x2)) + ((0 - (5 * x3)) + (0 - (6 * x4)))))))", customDual.ToString()));
+        LoneSignHistory.Run(() => Assert.AreEqual("((-100 * Truncate(((value(System.Object) As Nullable`1) ?? 1))) + ((2 * x0) + ((0 - (3 * x1)) + ((0 - (4 * x2)) + ((0 - (5 * x3)) + (0 - (6 * x4)))))))", Simplify(customSource).ToString()));
         Assert.AreEqual("((-100 * Truncate(((value(System.Object) As Nullable`1) ?? 1))) + ((2 * x0) + ((0 - (3 * x1)) + ((-4 * x2) + ((-5 * x3) + (-6 * x4))))))", customDual.ToString());
         Assert.AreEqual("((2 * x0) + ((-4 * x2) + ((-5 * x3) + ((-6 * x4) + ((-100 * Truncate(((value(System.Object) As Nullable`1) ?? 1))) + (0 - IIF((x1 > 0), x1, 2)))))))", conditionalDual.ToString());
     }

@@ -131,9 +131,11 @@ public class ExpressionSimplifierS5A05FinalizationTests
     /// <summary><c>gen#743</c>: the control case S5A-10 already fixed (one call on the base); PR B folds its <c>-(10)</c>.</summary>
     [TestMethod]
     public void Gen743_Control_IsUnchanged()
-        => AssertFinalized(
-            Parse("y - (((-1 * (x / y)) - ((x ** x) * (x / y))) - (((--1) / ((x + 2) * (-(10)))) - ((((-1 ** 2) - (Double.Log(y) + Double.Log(1E+300))) - z) - Double.Log(y))))"),
-            "-1 + (y + (z + ((0 - (1 / (10 * (2 + x)))) + ((x / y) + (((x ** (1 + x)) / y) + Double.Log(1E+300 * (y ** 2)))))))");
+    {
+        Expression source = Parse("y - (((-1 * (x / y)) - ((x ** x) * (x / y))) - (((--1) / ((x + 2) * (-(10)))) - ((((-1 ** 2) - (Double.Log(y) + Double.Log(1E+300))) - z) - Double.Log(y))))");
+        LoneSignHistory.Run(() => AssertFinalized(source, "-1 + (y + (z + ((0 - (1 / (10 * (2 + x)))) + ((x / y) + (((x ** (1 + x)) / y) + Double.Log(1E+300 * (y ** 2)))))))"));
+        AssertFinalized(source, "-1 + (y + (z + ((-1 / (10 * (2 + x))) + ((x / y) + (((x ** (1 + x)) / y) + Double.Log(1E+300 * (y ** 2)))))))");
+    }
 
     /// <summary>
     /// The two residues PR B exposed, which took two calls until the C3c consistency fix (<c>SimplifierFlatten.md</c> §20, §21):

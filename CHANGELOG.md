@@ -12,6 +12,13 @@ All notable changes to this project will be documented in this file.
 - Constructor `new ExpressionSimplifier(options)`; `new ExpressionSimplifier(new() { … })` means the options. **Source-breaking**: a call that
   passed limits as `new() { MaxDepth = … }`, without their type name, must now write `new ExpressionResourceLimits { … }`.
 
+### Changed — `omy.Utils` (`ExpressionSimplifier`, the constant carries the sign)
+- The constant of a product or quotient carries its sign, as `-(4)` gives `-4`: `-(4 * x)` gives `-4 * x`, `-(x / 2)` gives `x / -2`,
+  `-(3 / x)` gives `-3 / x`, `-(y / (2 * x))` gives `y / (-2 * x)`, alone and in sums (`a - x / 2` gives `a + (x / -2)`), for `double`, `float`,
+  `decimal`, `int`, `long` and `short`. The values are the same; code that compares the text or the shape of a result must expect the new form.
+  Without a constant (`-(x * y)`) nothing changes, nor in a simplifier derived from `ExpressionSimplifier`
+  (`docs/expressions/SimplifierFlatten.md` §45.1).
+
 ### Changed — `omy.Utils` (`ExpressionSimplifier`, consolidation: M2b, M3, Flatten C1, M4)
 - M2b (L-16c): the dispersed occurrences of a composite power base join their power whatever the association of the source:
   `(a*b)**x * Sin(z) * (a*b)` and `(a*b)**x * Sin(z) * a * b` give `((a * b) ** (1 + x)) * Sin(z)`, `a*a*b*b*(a*b)**x` gives
@@ -23,8 +30,7 @@ All notable changes to this project will be documented in this file.
 - M3 (L-11, P2): a negative leading coefficient absorbs the negation of its product or quotient (`(-2) * (-x)` gives `2 * x`, was
   `-(-2 * x)`), and two signs cancel across a constant denominator (`-(x / -2)` gives `x / 2`, `-(sin(x) / -2)` gives `sin(x) / 2`,
   `(-3 * x) / -2` gives `(3 * x) / 2`); a lone
-  sign keeps its place (`x / -2` is unchanged). `-(4 * x)` and `-(-3 / x)`
-  keep their negation (the first is the owner's decision, the second would only be folded at the next call).
+  sign written in a constant stays there (`x / -2` is unchanged).
 - Flatten C1 (opt-in `CommonDivisorFactoring`, off): the common coefficient divisor of a linear chain (`6*x + 9*y` →
   `3 * ((2 * x) + (3 * y))`); off by default because the Flatten result would no longer be the level by level result (§46.2).
 - M4 (opt-in `PolynomialFactoring`, off): factoring of one-parameter polynomials over the rationals (degree 2

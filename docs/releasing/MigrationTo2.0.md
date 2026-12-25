@@ -367,7 +367,7 @@ types (C-06). `float`, `double` and `decimal` still give `-(t / u)`. The record 
 Behavior change of `ExpressionSimplifier` (and of `ExpressionComparer`, which simplifies first); no public signature and no option
 changed. Some simplified trees have another, equivalent shape:
 
-- A numeric factor is extracted as its magnitude: `-2*x + -2*y` gives `-(2 * (x + y))` instead of `-2 * (x + y)`, and
+- A numeric factor is extracted as its magnitude, then takes the sign left outside: `-2*x + -2*y` still gives `-2 * (x + y)`, and
   `(-2*x) - (-2*y)` gives `2 * ((0 - x) + y)` instead of `-2 * ((0 - y) + x)`.
 - A factored product of a sum holding both signs is an added term: `a - 2*(c - d)` gives `a + (2 * ((0 - c) + d))`, and
   `-(2 * (c - d))` gives `2 * ((0 - c) + d)`.
@@ -392,10 +392,11 @@ changed. Inside a simplified sum, the sign of a subtracted product with a numeri
   same tree; `0 - 2*x` gives `-2 * x` (1.x: `-(2 * x)`). A chain of subtracted products is a chain of added products with negative
   coefficients, in the order of the magnitudes: `x - 3*y - 4*z` gives `x + ((-3 * y) + (-4 * z))` (1.x:
   `x + ((0 - (3 * y)) + (0 - (4 * z)))`).
-- Terms without such a coefficient keep their form (`a - x` gives `(0 - x) + a`, `a - x/y` keeps `0 - (x / y)`); so do `decimal`,
+- Terms without such a coefficient keep their form (`a - x` gives `(0 - x) + a`, `a - x/y` keeps `0 - (x / y)`); so do
   unsigned, nullable and checked products, custom operators, and terms that call user code or may throw.
-- A lone negation keeps its node: `-(2*x)` and `-(-2*x)` are unchanged, and `-((-2*x) - 2*y)` gives `-(-2 * (x + y))` (1.x:
-  `2 * (x + y)`).
+- The constant of a lone product or quotient carries its sign too, as `-(4)` gives `-4`: `-(2*x)` gives `-2 * x`, `-(-2*x)` gives `2 * x`,
+  `-(x/2)` gives `x / -2`, `-(3/x)` gives `-3 / x`, and `a - x/2` gives `a + (x / -2)` (1.x: the negation, or `0 - (x / 2)`), for `decimal`
+  as well. Without a constant the negation keeps its place (`-(x*y)`, `-(x/y)`). See `docs/expressions/SimplifierFlatten.md` §45.1.
 - A sum whose terms all carry their sign in a coefficient is no longer rebuilt as a negated sum: `-(3*x) - 4*y` gives
   `(-3 * x) + (-4 * y)` (1.x: `-((3 * x) + (4 * y))`).
 - A class derived from `ExpressionSimplifier` keeps the 1.x additive forms (`0 - (2 * x)`).

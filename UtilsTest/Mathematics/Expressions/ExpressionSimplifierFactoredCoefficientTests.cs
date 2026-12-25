@@ -339,20 +339,37 @@ public class ExpressionSimplifierFactoredCoefficientTests
                         foreach (Expression input in new Expression[] { source, Bind(source) })
                         {
                             cases++;
-                            Expression once = S(input);
+                            // Both engines with the sign convention before the decision of §45.1: the path of the switched-off engine
+                            // reads the place of the lone signs.
+                            Expression once = LoneSignHistory.Run(() => S(input));
                             // A pair of opposite sum factors belongs to F3 (§34.7): it keeps the historical result of one call.
-                            (Expression reference, int calls) = name.StartsWith("F3", StringComparison.Ordinal) ? (Historical(() => S(input)), 1) : HistoricalFixedPoint(input);
+                            (Expression reference, int calls) = LoneSignHistory.Run(() => name.StartsWith("F3", StringComparison.Ordinal) ? (Historical(() => S(input)), 1) : HistoricalFixedPoint(input));
                             string label = $"{name}, outer {Text(outer)}: {Text(input)}";
                             if (!StrictlyEqual(reference, once))
                             {
                                 // Mission M2 (H): the only accepted difference is an improvement, a fixed point the historical engine never
                                 // reaches because it stops on an unfactored coefficient; counted and pinned below.
-                                Assert.IsTrue(IsImprovement(reference, once), $"{label}: {Text(Body(once))} against {Text(Body(reference))}");
+                                Assert.IsTrue(LoneSignHistory.Run(() => IsImprovement(reference, once)), $"{label}: {Text(Body(once))} against {Text(Body(reference))}");
                                 improved.Add(label);
                             }
 
-                            if (!name.StartsWith("F3", StringComparison.Ordinal)) Assert.IsTrue(StrictlyEqual(once, S(once)), "not a fixed point: " + label);
+                            if (!name.StartsWith("F3", StringComparison.Ordinal)) Assert.IsTrue(LoneSignHistory.Run(() => StrictlyEqual(once, S(once))), "not a fixed point: " + label);
                             AssertSameBits(reference, once, label);
+
+                            // The current convention: the same result, its sign carried by the constant.
+                            Expression current = S(input);
+                            if (Body(once) is ConstantExpression { Value: 0.0 })
+                            {
+                                // Opposite sums cancel: the sign of the zero is that of the coefficient written outside, not a convention.
+                                Assert.IsTrue(Body(current) is ConstantExpression { Value: 0.0 }, label);
+                            }
+                            else
+                            {
+                                Assert.IsTrue(StrictlyEqual(S(once), current), $"{label}: {Text(Body(current))} against {Text(Body(S(once)))}");
+                                if (!name.StartsWith("F3", StringComparison.Ordinal)) Assert.IsTrue(StrictlyEqual(current, S(current)), "not a fixed point: " + label);
+                                AssertSameBits(once, current, label);
+                            }
+
                             if (calls > 1) lifted++;
                         }
                     }
@@ -677,11 +694,15 @@ public class ExpressionSimplifierFactoredCoefficientTests
             Add(M(K(-0.5), M(Y, Sub(K(1e308), X))), M(K(-0.5), M(Y, Add(K(1e308), X)))),
         })
         {
-            Expression once = S(Bind(source));
-            (Expression reference, int calls) = HistoricalFixedPoint(Bind(source));
+            // The convention before the decision of §45.1 on both sides, then the current one: the same bits.
+            Expression once = LoneSignHistory.Run(() => S(Bind(source)));
+            (Expression reference, int calls) = LoneSignHistory.Run(() => HistoricalFixedPoint(Bind(source)));
             Assert.IsTrue(calls > 1, Text(source));
             Assert.IsTrue(StrictlyEqual(reference, once), $"{Text(source)}: {Text(Body(once))} against {Text(Body(reference))}");
             AssertSameBits(reference, once, Text(source));
+            Expression current = S(Bind(source));
+            Assert.IsTrue(StrictlyEqual(current, S(current)), Text(Body(current)));
+            AssertSameBits(reference, current, Text(source));
         }
 
         // float: the same decision and the same bits as the historical fixed point.

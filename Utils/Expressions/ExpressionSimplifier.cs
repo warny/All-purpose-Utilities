@@ -3085,7 +3085,7 @@ namespace Utils.Mathematics.Expressions
         /// guards decide (an ordinary operator, a non-constant dividend, the exact value <c>1</c>, so <c>t / 1</c> is <c>t</c> in every
         /// numeric type and for every value of <c>t</c>, <c>NaN</c>, infinities and signed zeros included), no operand is prepared or
         /// compared again, and the special constant is neither folded nor netted (its fold stays the business of the next preparation,
-        /// as the finishing leaves it).
+        /// as the finishing leaves it). A divisor <c>-1</c>, the constant that took the sign of <c>-(1 / x)</c>, is dropped the same way.
         /// </para>
         /// </remarks>
         private Expression FinishDivision(Expression dividend, Expression divisor)

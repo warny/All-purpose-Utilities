@@ -245,7 +245,7 @@ public class ExpressionSimplifierConvergenceTests
                 string text = Text(S(source));
                 Assert.IsFalse(text.Contains("/ 1", StringComparison.Ordinal), text);
                 Assert.AreEqual((numerator > 0 ? "-(Infinity * " : "-(-Infinity * ") + divisor.Name + ")", text);
-                Assert.IsTrue(Off(nameof(ExpressionSimplifier.UnitDivisorFinishingDisabled), () => Text(S(source))).Contains("/ 1", StringComparison.Ordinal), "the historical form");
+                Assert.IsTrue(LoneSignHistory.Run(() => Off(nameof(ExpressionSimplifier.UnitDivisorFinishingDisabled), () => Text(S(source)))).Contains("/ 1", StringComparison.Ordinal), "the historical form");
 
                 LambdaExpression bound = Expression.Lambda(source, Parameters);
                 Expression boundOnce = S(bound);
@@ -314,7 +314,7 @@ public class ExpressionSimplifierConvergenceTests
 
         // t - t is 0 on master too (an S3 identity of the default policy, NaN at x = 0): the same result, not a matter of the merge.
         Expression opposite = Sub(P(X, -1), P(X, -1));
-        Assert.IsTrue(StrictlyEqual(Off(name, () => S(opposite)), S(opposite)), Text(S(opposite)));
+        Assert.IsTrue(StrictlyEqual(LoneSignHistory.Run(() => Off(name, () => S(opposite))), S(opposite)), Text(S(opposite)));
 
         // Already one call on master (the binary rules merge them): identical with the merge on.
         foreach (Expression source in new[]

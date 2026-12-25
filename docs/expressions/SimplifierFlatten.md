@@ -10229,12 +10229,8 @@ parameters, finite constants, calls, sums, and products and powers of them) keep
 exact and the IEEE-754 product and quotient are symmetric in the sign of each operand; in wrapping integral arithmetic the identities hold
 modulo 2^n. Switch: `CanonicalSignConventionDisabled`.
 
-**Decision left to the owner (§45.1).** The proposed full convention ("the sign is carried by the numeric coefficient when there is one")
-also rewrites `-(4 * x)` as `-4 * x`. Measured: it changes 65 pinned tests, among them the DUAL forms of the canonical sums
-(`0 - (3 * z)` → `-3 * z`) and the comparer call counts of the opaque chains (fewer calls, other digests). It is not taken: a positive
-coefficient keeps its negation, so the result holds one sign fewer, never one more, and the sums keep their DUAL forms. The residue of
-that choice: `-(-(-2 * x))` gives `-(2 * x)` where `0 - (-(-2 * x))` gives `-2 * x` (two forms of one value class, as on `master` for
-`-(2 * x)` against `0 - (2 * x)`).
+**The convention above is the one of #746.** Its rule for a lone sign was completed by the decision of §45.1; the forms `-(4 * x)`,
+`-(-3 / x)` and `0 - (c / u)` it kept are the ones of the switch `ConstantSignCarryDisabled`.
 
 **Results.** `nested#3002` under the global multiplicative flatten switched off now factors its coefficient `2` in one call (the binary
 finishing sees `2 * t` instead of `-(-2 * t)`). The historical assertions of the sign pins run under the switch (`CanonicalSignHistory`)
@@ -10244,6 +10240,43 @@ values on signed zeros and non-finite samples).
 **Not done.** The three `p3grow` results larger than `master` (§43.6) and the 11 multi-pass cases of the M2 campaign were not
 reworked (no raised 32-node bound, no systematic redistribution of factored groups, as the brief requires); their state on this branch is
 the one the campaign comparison of §48.1 reports.
+
+### 45.1 The constant carries the sign (owner's decision)
+
+**Decision.** When a product or quotient holds a constant, the constant carries the sign: the negation of the constant `4` is the constant
+`-4`, and so `-(4 * x)` is `-4 * x`. Without a constant the place of the sign does not matter; the engine keeps the historical one.
+
+| Source | #746 | now |
+|---|---|---|
+| `-(4 * x)` | `-(4 * x)` | `-4 * x` |
+| `-(x / 2)` | `-(x / 2)` | `x / -2` |
+| `-(3 / x)`, `-(-3 / x)` | unchanged | `-3 / x`, `3 / x` |
+| `-((3 * x) / 2)` | `-((3 * x) / 2)` | `(-3 * x) / 2` |
+| `-(y / (2 * x))`, `-(y / (-2 * x))` | unchanged | `y / (-2 * x)`, `y / (2 * x)` |
+| `a - x / 2`, `a - 3 / x` | `a + (0 - (x / 2))`, `a + (0 - (3 / x))` | `a + (x / -2)`, `a + (-3 / x)` |
+| `-(x * y)`, `-(x / y)` | unchanged | unchanged |
+
+**Rules.** A sign the quotient already holds is cancelled first; then the constant of the dividend takes the sign, else the constant of the
+divisor. The sums write the same term (`NormalizeSubtractedCoefficients`), the pinned terms included (`CarryPinnedSigns`: `a - 4 / i` and
+`a + (-(4 / i))` on integers had two forms), so `a - t` and `a + (-t)` agree.
+
+**Types.** `double`, `float`, `decimal`, `int`, `long` and `short`. Kept as before: `NaN`, infinite and zero constants; the least integer
+(its negation wraps); an integral divisor of magnitude one (`int.MinValue / -1` overflows); and the coefficient inside a symbolic product of
+an integral quotient, because `3 * i` may wrap to `int.MinValue`, its own opposite: `-((3 * i) / 4)` is `(3 * i) / -4`, not `(-3 * i) / 4`,
+and `-(j / (3 * i))` keeps its negation. Residue: a decimal product or quotient is pinned in a sum, whose subtraction keeps its place
+(`a - 4m * x` against `a + (-4m * x)`), as before.
+
+**Scope.** The built-in engine only: a derived simplifier, and an operation that can run user code its policy reaches, keep the previous
+forms, hence the same user calls. Switch (audits and tests): `ConstantSignCarryDisabled`, the engine of `e2fe7659`; its result file on the
+sign corpus is byte for byte the one of `master`.
+
+**Measures.** Sign corpus (12,000 cases, free and bound): 150 bound results change, 144 smaller, 5 larger, 0 new multi-pass case, 0
+value difference. The 5 larger ones are sums whose every term was subtracted and which hold a term without a constant:
+`-((3 / z) + ((4 / y) + (y / a)))` gives `(-4 / y) + ((-3 / z) + (0 - (y / a)))`, the form `(-4 / y) - 3 / z - y / a` already had. Stability
+campaign: 10 cases fixed at call 2 and 1 at call 3, as on `master`.
+
+**Tests.** `ExpressionSimplifierConstantSignTests` (every type and placement, least values, exceptions, derived simplifier, comparer);
+the historical assertions run under the switch (`LoneSignHistory`) next to the new ones.
 
 ## 46. Flatten contract (C1 linear divisors, C2 additive pairs, C3 admissions)
 

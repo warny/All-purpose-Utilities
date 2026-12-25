@@ -9,25 +9,31 @@ namespace Utils.Mathematics.Expressions;
 /// <summary>
 /// Mission M3 — canonical forms (<c>docs/expressions/SimplifierFlatten.md</c> §45): one sign convention for the lone products and
 /// quotients (L-11, P2). The sign is analytical while a chain is normalized (<see cref="MultiplicativeNormalForm.Negated"/>, the sign of
-/// the coefficients, the magnitude index of the additive analysis); at the reconstruction two signs cancel, and a lone sign keeps the
-/// place it has on <c>master</c>: the convention removes signs, it never adds a node to move one.
+/// the coefficients, the magnitude index of the additive analysis); at the reconstruction two signs cancel, and a lone sign is carried by
+/// the constant of the product or quotient when there is one (the owner's decision, §45.1): <c>-(4)</c> is <c>-4</c>, <c>-(4 * x)</c> is
+/// <c>-4 * x</c>. The convention removes signs, it never adds a node to move one.
 /// </summary>
 /// <remarks>
 /// <para>
 /// <b>The convention.</b> <c>(-2) * (-x)</c> and <c>-(-2 * x)</c> give <c>2 * x</c> (was <c>-(-2 * x)</c>); <c>(-x) / -2</c> and
 /// <c>-(x / -2)</c> give <c>x / 2</c>; <c>(-3 * x) / -2</c> gives <c>(3 * x) / 2</c> and <c>-3 / (-2 * x)</c> gives <c>3 / (2 * x)</c>.
-/// Unchanged: <c>-(4 * x)</c>, <c>-4 * x</c>, <c>x / -2</c>, <c>(-x) / y</c> and <c>x / (-y)</c> (<c>-(x / y)</c>), and <c>-(-3 / x)</c>,
-/// the negation of a quotient of constant dividend (§45).
+/// A lone sign: <c>-(4 * x)</c> gives <c>-4 * x</c>, <c>-(x / 2)</c> gives <c>x / -2</c>, <c>-(3 / x)</c> gives <c>-3 / x</c>,
+/// <c>-((3 * x) / 2)</c> gives <c>(-3 * x) / 2</c> and <c>-(y / (2 * x))</c> gives <c>y / (-2 * x)</c>, alone and as a term of a sum. Without a
+/// constant the negation keeps its place: <c>(-x) / y</c> and <c>x / (-y)</c> give <c>-(x / y)</c>.
 /// </para>
 /// <para>
 /// <b>Exactness.</b> The negation is exact and the IEEE-754 multiplication and division are symmetric in the sign of each operand, so
 /// <c>-(c * t)</c>, <c>(-c) * t</c>, <c>-(t / c)</c> and <c>t / (-c)</c> are bit for bit the same value for every <c>t</c> (signed zeros
 /// and infinities included; only the sign bit of a <c>NaN</c> may differ, which no comparison observes); in the wrapping integral
-/// arithmetic the same identities hold modulo 2^n. Nothing is evaluated, moved or merged: the reconstruction only chooses where the sign
+/// arithmetic the product identity holds modulo 2^n. An integral division truncates toward zero, so <c>-(t / c)</c> is <c>t / (-c)</c> and
+/// <c>-(c / t)</c> is <c>(-c) / t</c> for every constant but the least value of the type, and a divisor of magnitude one is left alone
+/// (<c>t / -1</c> overflows); the sign never enters a symbolic product of an integral quotient, which may wrap to the least value, its own
+/// opposite. Nothing is evaluated, moved or merged: the reconstruction only chooses where the sign
 /// is written.
 /// </para>
 /// <para>
-/// <b>Switch.</b> <see cref="CanonicalSignConventionDisabled"/> restores the reconstruction of <c>master</c> <c>79c946b9</c>.
+/// <b>Switches.</b> <see cref="CanonicalSignConventionDisabled"/> restores the reconstruction of <c>master</c> <c>79c946b9</c>,
+/// <see cref="ConstantSignCarryDisabled"/> the one of <c>e2fe7659</c>, where a lone sign kept its place.
 /// </para>
 /// </remarks>
 public partial class ExpressionSimplifier
@@ -62,17 +68,16 @@ public partial class ExpressionSimplifier
     }
 
     /// <summary>
-    /// The negation of a product <c>c * t</c> of negative coefficient, or of a quotient <c>t / c</c> of negative constant divisor and plain
-    /// dividend, cancelled with that sign (M3): <c>(-c) * t</c>, <c>t / (-c)</c>.
+    /// The negation of a product <c>c * t</c> or of a quotient holding a constant (<see cref="TryCancelDivisorSign"/>), written in that
+    /// constant (M3, §45.1): <c>(-c) * t</c>, <c>t / (-c)</c>, <c>(-c) / t</c>.
     /// </summary>
     /// <param name="operand">The operand of the negation.</param>
     /// <param name="folded">Receives the product or quotient with the positive constant, or <see langword="null"/>.</param>
     /// <returns><see langword="true"/> when the sign was carried by the coefficient.</returns>
     /// <remarks>
     /// Only an ordinary operator (<see cref="IsOrdinaryBinaryArithmetic(BinaryExpression)"/>: no user, lifted or checked operator) of the
-    /// constant's type, a finite non-zero coefficient of a floating type or an integral one <see cref="TryNegateConstant"/> negates (a
-    /// <c>NaN</c> or infinite coefficient keeps the negation, left to the policies of the special constants), and a quotient's dividend is
-    /// never a constant (<c>-(3 / 4)</c> folds elsewhere). Type tests and runtime reflection objects only; a dividend is read down to four
+    /// constant's type and a constant <see cref="TryReadSignCarrier"/> admits (a <c>NaN</c> or infinite coefficient keeps the negation, left
+    /// to the policies of the special constants); a quotient of two constants folds elsewhere. Type tests and runtime reflection objects only; a dividend is read down to four
     /// levels (<see cref="IsPlainDividend"/>).
     /// </remarks>
     private static bool TryCarrySignByCoefficient(Expression operand, [NotNullWhen(true)] out Expression? folded)
@@ -80,27 +85,27 @@ public partial class ExpressionSimplifier
         folded = null;
         if (t_canonicalSignConventionDisabled || DualSignConventionDisabled) return false;
 
-        // P2: -(t / c) with a negative divisor is t / (-c) (-(x / -2) is x / 2).
+        // P2: -(x / -2) is x / 2; §45.1: -(x / 2) is x / -2 and -(3 / x) is -3 / x.
         if (TryCancelDivisorSign(operand, out folded)) return true;
 
-        // A quotient c / u keeps its negation: the canonical sums keep 0 - (c / u) for it, which a fold here would only reach at the
-        // next call (12 cases fixed at call 2 in the stability campaign, §45).
         if (operand is not BinaryExpression { NodeType: ExpressionType.Multiply, Left: ConstantExpression coefficient } binary) return false;
         if (!IsOrdinaryBinaryArithmetic(binary) || !ReferenceEquals(binary.Type, coefficient.Type)) return false;
-        // A coefficient of either sign takes the negation: one node fewer (§45.1). Before that decision only a negative one did.
-        if (!TryReadSignCarrier(coefficient, out bool negative, out _) || !(negative || CarriesLoneSigns)) return false;
+        // A coefficient of either sign takes the negation: one node fewer (§45.1). Before that decision only a negative one did, and no
+        // decimal nor short one.
+        if (!TryReadSignCarrier(coefficient, out bool negative, out _)) return false;
+        if (!(negative && coefficient.Value is not (decimal or short)) && !CarriesLoneSigns) return false;
         if (!TryNegateConstant(coefficient, out ConstantExpression? negated)) return false;
         folded = binary.Update(negated, binary.Conversion, binary.Right);
         return true;
     }
 
     /// <summary>
-    /// The opposite of a quotient <c>t / c</c> of negative constant divisor and plain dividend: <c>t / (-c)</c>, one sign fewer than its negation
-    /// (P2). Used for a negation and for a subtracted term of a canonical sum (<see cref="NormalizeSubtractedCoefficients"/>:
+    /// The opposite of a quotient holding a constant, written in that constant: a sign it already holds is cancelled first (P2:
+    /// <c>-(x / -2)</c> is <c>x / 2</c>), then the constant of the dividend takes the sign, else the one of the divisor. Used for a negation and for a subtracted term of a canonical sum (<see cref="NormalizeSubtractedCoefficients"/>:
     /// <c>z - (x / -2)</c> is <c>z + (x / 2)</c>), so both write the same form at the same call.
     /// </summary>
     /// <param name="operand">The quotient.</param>
-    /// <param name="folded">Receives <c>t / (-c)</c>, or <see langword="null"/>.</param>
+    /// <param name="folded">Receives the opposite quotient, or <see langword="null"/>.</param>
     /// <returns><see langword="true"/> for such a quotient, while the convention is on.</returns>
     private static bool TryCancelDivisorSign(Expression operand, [NotNullWhen(true)] out Expression? folded)
     {
@@ -111,7 +116,7 @@ public partial class ExpressionSimplifier
         {
             // -(3 / x) is -3 / x, and -(3 / (-2 * x)) is 3 / (2 * x): a sign the divisor carries is cancelled first.
             if (quotient.Right is ConstantExpression || !TryReadSignCarrier(dividend, out bool negativeDividend, out _) || !CarriesLoneSigns) return false;
-            if (!negativeDividend && quotient.Type == typeof(double) && TryNegateLeadingCoefficient(quotient.Right, onlyNegative: true, out Expression? divisorProduct))
+            if (!negativeDividend && !IsSignedIntegral(quotient.Type) && TryNegateLeadingCoefficient(quotient.Right, onlyNegative: true, out Expression? divisorProduct))
             {
                 folded = quotient.Update(quotient.Left, quotient.Conversion, divisorProduct);
                 return true;
@@ -122,6 +127,19 @@ public partial class ExpressionSimplifier
             return true;
         }
 
+        if (quotient.Right is BinaryExpression)
+        {
+            // -(w / (-2 * x)) is w / (2 * x), and a lone sign goes to the only constant: -(w / (2 * x)) is w / (-2 * x).
+            if (IsSignedIntegral(quotient.Type) || !CarriesLoneSigns || !IsPlainDividend(quotient.Left, 4)) return false;
+            Expression numerator = quotient.Left, denominator = quotient.Right;
+            if (TryNegateLeadingCoefficient(quotient.Right, onlyNegative: true, out Expression? cancelled)) denominator = cancelled;
+            else if (TryNegateLeadingCoefficient(quotient.Left, onlyNegative: false, out Expression? carried)) numerator = carried;
+            else if (TryNegateLeadingCoefficient(quotient.Right, onlyNegative: false, out carried)) denominator = carried;
+            else return false;
+            folded = quotient.Update(numerator, quotient.Conversion, denominator);
+            return true;
+        }
+
         if (quotient.Right is not ConstantExpression divisor || !TryReadSignCarrier(divisor, out bool negative, out bool unit)) return false;
         // Only a double quotient was read before the decision of §45.1. A unit divisor is dropped by its own rule, and an integral one would
         // turn int.MinValue / 1 into an overflow.
@@ -129,7 +147,8 @@ public partial class ExpressionSimplifier
         if (unit && !historical || !IsPlainDividend(quotient.Left, 4) || !historical && !CarriesLoneSigns) return false;
 
         // The leading coefficient of the dividend takes a lone sign first: -((3 * x) / 2) is (-3 * x) / 2, the form of the normal form.
-        if (!negative && TryNegateLeadingCoefficient(quotient.Left, onlyNegative: false, out Expression? product))
+        // Not for an integral type: 3 * x may wrap to the least value, its own opposite, and the two quotients would differ.
+        if (!negative && !IsSignedIntegral(quotient.Type) && TryNegateLeadingCoefficient(quotient.Left, onlyNegative: false, out Expression? product))
         {
             folded = quotient.Update(product, quotient.Conversion, quotient.Right);
             return true;
