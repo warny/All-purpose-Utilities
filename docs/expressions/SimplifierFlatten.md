@@ -10273,7 +10273,9 @@ sign corpus is byte for byte the one of `master`.
 **Measures.** Sign corpus (12,000 cases, free and bound): 150 bound results change, 144 smaller, 5 larger, 0 new multi-pass case, 0
 value difference. The 5 larger ones are sums whose every term was subtracted and which hold a term without a constant:
 `-((3 / z) + ((4 / y) + (y / a)))` gives `(-4 / y) + ((-3 / z) + (0 - (y / a)))`, the form `(-4 / y) - 3 / z - y / a` already had. Stability
-campaign: 10 cases fixed at call 2 and 1 at call 3, as on `master`.
+campaign: 10 cases fixed at call 2 and 1 at call 3, as on `master`. Complexity (315 measures) and `dagprobe` (45): the same visits, rule
+applications, output sizes and outcomes on every measure; allocations within 1 % but for `negdag` (nested double negations `-(-t)`), +20 to
++24 % at every size: the constant takes each sign in turn where the second negation used to drop the first. A constant factor, not a growth.
 
 **Tests.** `ExpressionSimplifierConstantSignTests` (every type and placement, least values, exceptions, derived simplifier, comparer);
 the historical assertions run under the switch (`LoneSignHistory`) next to the new ones.
