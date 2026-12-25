@@ -406,7 +406,7 @@ types (C-06). <code>float</code>, <code>double</code> and <code>decimal</code> s
 <p>Behavior change of <code>ExpressionSimplifier</code> (and of <code>ExpressionComparer</code>, which simplifies first); no public signature and no option
 changed. Some simplified trees have another, equivalent shape:</p>
 <ul>
-<li>A numeric factor is extracted as its magnitude: <code>-2*x + -2*y</code> gives <code>-(2 * (x + y))</code> instead of <code>-2 * (x + y)</code>, and
+<li>A numeric factor is extracted as its magnitude, then takes the sign left outside: <code>-2*x + -2*y</code> still gives <code>-2 * (x + y)</code>, and
 <code>(-2*x) - (-2*y)</code> gives <code>2 * ((0 - x) + y)</code> instead of <code>-2 * ((0 - y) + x)</code>.</li>
 <li>A factored product of a sum holding both signs is an added term: <code>a - 2*(c - d)</code> gives <code>a + (2 * ((0 - c) + d))</code>, and
 <code>-(2 * (c - d))</code> gives <code>2 * ((0 - c) + d)</code>.</li>
@@ -430,8 +430,9 @@ coefficients, in the order of the magnitudes: <code>x - 3*y - 4*z</code> gives <
 <code>x + ((0 - (3 * y)) + (0 - (4 * z)))</code>).</li>
 <li>Terms without such a coefficient keep their form (<code>a - x</code> gives <code>(0 - x) + a</code>, <code>a - x/y</code> keeps <code>0 - (x / y)</code>); so do <code>decimal</code>,
 unsigned, nullable and checked products, custom operators, and terms that call user code or may throw.</li>
-<li>A lone negation keeps its node: <code>-(2*x)</code> and <code>-(-2*x)</code> are unchanged, and <code>-((-2*x) - 2*y)</code> gives <code>-(-2 * (x + y))</code> (1.x:
-<code>2 * (x + y)</code>).</li>
+<li>The constant of a lone product or quotient carries its sign too, as <code>-(4)</code> gives <code>-4</code>: <code>-(2*x)</code> gives <code>-2 * x</code>, <code>-(-2*x)</code> gives <code>2 * x</code>,
+<code>-(x/2)</code> gives <code>x / -2</code>, <code>-(3/x)</code> gives <code>-3 / x</code>, and <code>a - x/2</code> gives <code>a + (x / -2)</code> (1.x: the negation, or <code>0 - (x / 2)</code>), for <code>decimal</code>
+as well. Without a constant the negation keeps its place (<code>-(x*y)</code>, <code>-(x/y)</code>). See <code>docs/expressions/SimplifierFlatten.md</code> §45.1.</li>
 <li>A sum whose terms all carry their sign in a coefficient is no longer rebuilt as a negated sum: <code>-(3*x) - 4*y</code> gives
 <code>(-3 * x) + (-4 * y)</code> (1.x: <code>-((3 * x) + (4 * y))</code>).</li>
 <li>A class derived from <code>ExpressionSimplifier</code> keeps the 1.x additive forms (<code>0 - (2 * x)</code>).</li>

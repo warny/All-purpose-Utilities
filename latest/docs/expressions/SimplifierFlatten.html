@@ -20874,12 +20874,8 @@ parameters, finite constants, calls, sums, and products and powers of them) keep
 <code>double</code>/<code>float</code> and <code>int</code>/<code>long</code> coefficients (<code>int.MinValue</code>, NaN, infinities and <code>decimal</code> keep their negation). Exact: negation is
 exact and the IEEE-754 product and quotient are symmetric in the sign of each operand; in wrapping integral arithmetic the identities hold
 modulo 2^n. Switch: <code>CanonicalSignConventionDisabled</code>.</p>
-<p><strong>Decision left to the owner (§45.1).</strong> The proposed full convention (&quot;the sign is carried by the numeric coefficient when there is one&quot;)
-also rewrites <code>-(4 * x)</code> as <code>-4 * x</code>. Measured: it changes 65 pinned tests, among them the DUAL forms of the canonical sums
-(<code>0 - (3 * z)</code> → <code>-3 * z</code>) and the comparer call counts of the opaque chains (fewer calls, other digests). It is not taken: a positive
-coefficient keeps its negation, so the result holds one sign fewer, never one more, and the sums keep their DUAL forms. The residue of
-that choice: <code>-(-(-2 * x))</code> gives <code>-(2 * x)</code> where <code>0 - (-(-2 * x))</code> gives <code>-2 * x</code> (two forms of one value class, as on <code>master</code> for
-<code>-(2 * x)</code> against <code>0 - (2 * x)</code>).</p>
+<p><strong>The convention above is the one of #746.</strong> Its rule for a lone sign was completed by the decision of §45.1; the forms <code>-(4 * x)</code>,
+<code>-(-3 / x)</code> and <code>0 - (c / u)</code> it kept are the ones of the switch <code>ConstantSignCarryDisabled</code>.</p>
 <p><strong>Results.</strong> <code>nested#3002</code> under the global multiplicative flatten switched off now factors its coefficient <code>2</code> in one call (the binary
 finishing sees <code>2 * t</code> instead of <code>-(-2 * t)</code>). The historical assertions of the sign pins run under the switch (<code>CanonicalSignHistory</code>)
 next to the new ones. Tests: <code>ExpressionSimplifierCanonicalSignTests</code> (matrix, exclusions, DUAL dependency, associations, bit-exact
@@ -20887,6 +20883,74 @@ values on signed zeros and non-finite samples).</p>
 <p><strong>Not done.</strong> The three <code>p3grow</code> results larger than <code>master</code> (§43.6) and the 11 multi-pass cases of the M2 campaign were not
 reworked (no raised 32-node bound, no systematic redistribution of factored groups, as the brief requires); their state on this branch is
 the one the campaign comparison of §48.1 reports.</p>
+<h3 id="451-the-constant-carries-the-sign-owners-decision">45.1 The constant carries the sign (owner's decision)</h3>
+<p><strong>Decision.</strong> When a product or quotient holds a constant, the constant carries the sign: the negation of the constant <code>4</code> is the constant
+<code>-4</code>, and so <code>-(4 * x)</code> is <code>-4 * x</code>. Without a constant the place of the sign does not matter; the engine keeps the historical one.</p>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>#746</th>
+<th>now</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-(4 * x)</code></td>
+<td><code>-(4 * x)</code></td>
+<td><code>-4 * x</code></td>
+</tr>
+<tr>
+<td><code>-(x / 2)</code></td>
+<td><code>-(x / 2)</code></td>
+<td><code>x / -2</code></td>
+</tr>
+<tr>
+<td><code>-(3 / x)</code>, <code>-(-3 / x)</code></td>
+<td>unchanged</td>
+<td><code>-3 / x</code>, <code>3 / x</code></td>
+</tr>
+<tr>
+<td><code>-((3 * x) / 2)</code></td>
+<td><code>-((3 * x) / 2)</code></td>
+<td><code>(-3 * x) / 2</code></td>
+</tr>
+<tr>
+<td><code>-(y / (2 * x))</code>, <code>-(y / (-2 * x))</code></td>
+<td>unchanged</td>
+<td><code>y / (-2 * x)</code>, <code>y / (2 * x)</code></td>
+</tr>
+<tr>
+<td><code>a - x / 2</code>, <code>a - 3 / x</code></td>
+<td><code>a + (0 - (x / 2))</code>, <code>a + (0 - (3 / x))</code></td>
+<td><code>a + (x / -2)</code>, <code>a + (-3 / x)</code></td>
+</tr>
+<tr>
+<td><code>-(x * y)</code>, <code>-(x / y)</code></td>
+<td>unchanged</td>
+<td>unchanged</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Rules.</strong> A sign the quotient already holds is cancelled first; then the constant of the dividend takes the sign, else the constant of the
+divisor. The sums write the same term (<code>NormalizeSubtractedCoefficients</code>), the pinned terms included (<code>CarryPinnedSigns</code>: <code>a - 4 / i</code> and
+<code>a + (-(4 / i))</code> on integers had two forms), so <code>a - t</code> and <code>a + (-t)</code> agree.</p>
+<p><strong>Types.</strong> <code>double</code>, <code>float</code>, <code>decimal</code>, <code>int</code>, <code>long</code> and <code>short</code>. Kept as before: <code>NaN</code>, infinite and zero constants; the least integer
+(its negation wraps); an integral divisor of magnitude one (<code>int.MinValue / -1</code> overflows); and the coefficient inside a symbolic product of
+an integral quotient, because <code>3 * i</code> may wrap to <code>int.MinValue</code>, its own opposite: <code>-((3 * i) / 4)</code> is <code>(3 * i) / -4</code>, not <code>(-3 * i) / 4</code>,
+and <code>-(j / (3 * i))</code> keeps its negation. Residue: a decimal product or quotient is pinned in a sum, whose subtraction keeps its place
+(<code>a - 4m * x</code> against <code>a + (-4m * x)</code>), as before.</p>
+<p><strong>Scope.</strong> The built-in engine only: a derived simplifier, and an operation that can run user code its policy reaches, keep the previous
+forms, hence the same user calls. Switch (audits and tests): <code>ConstantSignCarryDisabled</code>, the engine of <code>e2fe7659</code>; its result file on the
+sign corpus is byte for byte the one of <code>master</code>.</p>
+<p><strong>Measures.</strong> Sign corpus (12,000 cases, free and bound): 150 bound results change, 144 smaller, 5 larger, 0 new multi-pass case, 0
+value difference. The 5 larger ones are sums whose every term was subtracted and which hold a term without a constant:
+<code>-((3 / z) + ((4 / y) + (y / a)))</code> gives <code>(-4 / y) + ((-3 / z) + (0 - (y / a)))</code>, the form <code>(-4 / y) - 3 / z - y / a</code> already had. Stability
+campaign: 10 cases fixed at call 2 and 1 at call 3, as on <code>master</code>. Complexity (315 measures) and <code>dagprobe</code> (45): the same visits, rule
+applications, output sizes and outcomes on every measure; allocations within 1 % but for <code>negdag</code> (nested double negations <code>-(-t)</code>), +20 to
++24 % at every size: the constant takes each sign in turn where the second negation used to drop the first. A constant factor, not a growth.</p>
+<p><strong>Tests.</strong> <code>ExpressionSimplifierConstantSignTests</code> (every type and placement, least values, exceptions, derived simplifier, comparer);
+the historical assertions run under the switch (<code>LoneSignHistory</code>) next to the new ones.</p>
 <h2 id="46-flatten-contract-c1-linear-divisors-c2-additive-pairs-c3-admissions">46. Flatten contract (C1 linear divisors, C2 additive pairs, C3 admissions)</h2>
 <h3 id="461-c1--the-common-divisor-of-a-linear-chain-opt-in">46.1 C1 — the common divisor of a linear chain (opt-in)</h3>
 <p><code>TryFactorLinearChainDivisor</code> (<code>ExpressionSimplifier.LinearChainDivisor.cs</code>) factors the greatest common divisor of the coefficients of a

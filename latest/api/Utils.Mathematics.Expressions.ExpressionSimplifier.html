@@ -267,18 +267,23 @@ the last canonicalization of a refused chain built, applied once, at the boundar
   <div class="markdown level0 remarks"><p>
 <b>The convention.</b> <code>(-2) * (-x)</code> and <code>-(-2 * x)</code> give <code>2 * x</code> (was <code>-(-2 * x)</code>); <code>(-x) / -2</code> and
 <code>-(x / -2)</code> give <code>x / 2</code>; <code>(-3 * x) / -2</code> gives <code>(3 * x) / 2</code> and <code>-3 / (-2 * x)</code> gives <code>3 / (2 * x)</code>.
-Unchanged: <code>-(4 * x)</code>, <code>-4 * x</code>, <code>x / -2</code>, <code>(-x) / y</code> and <code>x / (-y)</code> (<code>-(x / y)</code>), and <code>-(-3 / x)</code>,
-the negation of a quotient of constant dividend (§45).
+A lone sign: <code>-(4 * x)</code> gives <code>-4 * x</code>, <code>-(x / 2)</code> gives <code>x / -2</code>, <code>-(3 / x)</code> gives <code>-3 / x</code>,
+<code>-((3 * x) / 2)</code> gives <code>(-3 * x) / 2</code> and <code>-(y / (2 * x))</code> gives <code>y / (-2 * x)</code>, alone and as a term of a sum. Without a
+constant the negation keeps its place: <code>(-x) / y</code> and <code>x / (-y)</code> give <code>-(x / y)</code>.
 </p>
 <p>
 <b>Exactness.</b> The negation is exact and the IEEE-754 multiplication and division are symmetric in the sign of each operand, so
 <code>-(c * t)</code>, <code>(-c) * t</code>, <code>-(t / c)</code> and <code>t / (-c)</code> are bit for bit the same value for every <code>t</code> (signed zeros
 and infinities included; only the sign bit of a <code>NaN</code> may differ, which no comparison observes); in the wrapping integral
-arithmetic the same identities hold modulo 2^n. Nothing is evaluated, moved or merged: the reconstruction only chooses where the sign
+arithmetic the product identity holds modulo 2^n. An integral division truncates toward zero, so <code>-(t / c)</code> is <code>t / (-c)</code> and
+<code>-(c / t)</code> is <code>(-c) / t</code> for every constant but the least value of the type, and a divisor of magnitude one is left alone
+(<code>t / -1</code> overflows); the sign never enters a symbolic product of an integral quotient, which may wrap to the least value, its own
+opposite. Nothing is evaluated, moved or merged: the reconstruction only chooses where the sign
 is written.
 </p>
 <p>
-<b>Switch.</b> <span class="xref">Utils.Mathematics.Expressions.ExpressionSimplifier.CanonicalSignConventionDisabled</span> restores the reconstruction of <code>master</code> <code>79c946b9</code>.
+<b>Switches.</b> <span class="xref">Utils.Mathematics.Expressions.ExpressionSimplifier.CanonicalSignConventionDisabled</span> restores the reconstruction of <code>master</code> <code>79c946b9</code>,
+<span class="xref">Utils.Mathematics.Expressions.ExpressionSimplifier.ConstantSignCarryDisabled</span> the one of <code>e2fe7659</code>, where a lone sign kept its place.
 </p>
 </div>
 
@@ -1885,7 +1890,7 @@ against <code>1073741824</code>).</p>
 
   <h3 id="Utils_Mathematics_Expressions_ExpressionSimplifier_FinalizeExpression_System_Linq_Expressions_Expression_System_Linq_Expressions_Expression___" data-uid="Utils.Mathematics.Expressions.ExpressionSimplifier.FinalizeExpression(System.Linq.Expressions.Expression,System.Linq.Expressions.Expression[])">
     <span dir="auto">FinalizeExpression(Expression, Expression[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionSimplifier.cs/#L3251"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionSimplifier.cs/#L3252"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Called when no custom transformation method matches. In this partial class, it
@@ -1968,7 +1973,7 @@ protected Expression FloorConversionMath(Expression e, Expression[] expressions)
 
   <h3 id="Utils_Mathematics_Expressions_ExpressionSimplifier_InvokeExpression_System_Linq_Expressions_InvocationExpression_" data-uid="Utils.Mathematics.Expressions.ExpressionSimplifier.InvokeExpression(System.Linq.Expressions.InvocationExpression)">
     <span dir="auto">InvokeExpression(InvocationExpression)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionSimplifier.cs/#L3221"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionSimplifier.cs/#L3222"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Inlines or transforms an <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.linq.expressions.invocationexpression">InvocationExpression</a> that calls a lambda
@@ -3212,7 +3217,7 @@ protected Expression PowerConvertionNumber2(Expression e, Expression left, Expre
 
   <h3 id="Utils_Mathematics_Expressions_ExpressionSimplifier_PowerOfConstants_System_Linq_Expressions_BinaryExpression_System_Linq_Expressions_ConstantExpression_System_Linq_Expressions_ConstantExpression_" data-uid="Utils.Mathematics.Expressions.ExpressionSimplifier.PowerOfConstants(System.Linq.Expressions.BinaryExpression,System.Linq.Expressions.ConstantExpression,System.Linq.Expressions.ConstantExpression)">
     <span dir="auto">PowerOfConstants(BinaryExpression, ConstantExpression, ConstantExpression)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionSimplifier.cs/#L3197"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/ExpressionSimplifier.cs/#L3198"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Simplifies power expressions when both base and exponent are numeric constants,
