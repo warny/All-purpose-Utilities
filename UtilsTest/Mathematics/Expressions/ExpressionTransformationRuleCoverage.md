@@ -139,6 +139,8 @@ This ledger maps every reflected method-level transformation rule to discriminat
 | Class | Method/path | Meaningful branch | Dedicated test | Test type | Status |
 |---|---|---|---|---|---|
 | ExpressionDerivation<double> | unknown method fallback | disabled, enabled, composed chain, and exactness=false | Existing `Derivate_Unknown*` and exactness tests | C# | COVERED |
+| ExpressionIntegration<double> | Products (`[Flatten(Multiply, Divide)]`) | flat products and quotients: constant factors, gathered powers, one function, refusals | ExpressionIntegrationProductTests; ExpressionIntegration.feature `Integrate products with constant factors` | C# / Gherkin | COVERED |
+| ExpressionIntegration<double> | FinalizeExpression | independent expression integrated as a constant | ExpressionIntegrationProductTests.IndependentExpressions_AreConstants | C# | COVERED |
 | ExpressionIntegration<double> | FinalizeExpression | unsupported expression throws tagged `NotSupportedException` | Existing unsupported-node/finalization tests | C# | COVERED |
 
 ## Audit note

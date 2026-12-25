@@ -10,7 +10,7 @@ namespace Utils.Mathematics.Expressions;
 /// <summary>
 /// Provides integration rules for mathematical expression trees.
 /// </summary>
-public class ExpressionIntegration<T> : ExpressionTransformer where T : IFloatingPoint<T>
+public partial class ExpressionIntegration<T> : ExpressionTransformer where T : IFloatingPoint<T>
 {
     /// <summary>
     /// Gets the name of the parameter used as the integration variable.
@@ -645,7 +645,15 @@ public class ExpressionIntegration<T> : ExpressionTransformer where T : IFloatin
 )
     {
         if (!IsTargetParameter(p)) return null;
-        double n = System.Convert.ToDouble(expo.Value);
+        return IntegratePower(p, System.Convert.ToDouble(expo.Value));
+    }
+
+    /// <summary>The antiderivative of <c>p ** n</c>: <c>Pow(p, n + 1) / (n + 1)</c>, or <c>Log(Abs(p))</c> for the exponent <c>-1</c>.</summary>
+    /// <param name="p">The integration variable.</param>
+    /// <param name="n">The exponent.</param>
+    /// <returns>The antiderivative.</returns>
+    private static Expression IntegratePower(ParameterExpression p, double n)
+    {
         if (double.Abs(n + 1.0) < 1e-10)
         {
             return LogAbs(p);
@@ -1038,6 +1046,8 @@ public class ExpressionIntegration<T> : ExpressionTransformer where T : IFloatin
     protected override Expression FinalizeExpression(Expression e, Expression[] parameters)
     {
         ArgumentNullException.ThrowIfNull(e);
+        // The integral of an expression that does not read the variable is its product by the variable.
+        if (e.Type == typeof(T) && !DependsOnVariable(e) && IsExtractable(e)) return Expression.Multiply(e, parameter);
         throw new NotSupportedException(
             $"No integration rule is registered for the expression '{e.NodeType}'.").Tag(e);
     }

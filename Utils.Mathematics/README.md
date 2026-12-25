@@ -136,6 +136,14 @@ LambdaExpression F = f.Integrate(); // x³  (+ C)
 double value = (double)F.Compile().DynamicInvoke(2.0)!; // 8
 ```
 
+The factors that do not depend on the variable leave the integral, wherever they are:
+
+```csharp
+Expression<Func<double, double, double, double>> g = (x, a, b) => a * x * x / b;
+LambdaExpression G = g.Integrate<double>("x"); // a·x³ / (3·b)
+double area = (double)G.Compile().DynamicInvoke(3.0, 2.0, 6.0)!; // 3
+```
+
 ### Generic numeric type
 
 ```csharp

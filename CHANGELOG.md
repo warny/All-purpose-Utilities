@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added — `omy.Utils.Mathematics` (`ExpressionIntegration<T>`: products and quotients)
+- A product or quotient is integrated as one flat chain (`[Flatten]` rule): the factors that do not read the variable leave the integral
+  and the powers of the variable are gathered, whatever the parentheses and the order. `a * x`, `x * x`, `(a * x) / b`, `a / x`, `1 / (2 * x)` and
+  `sin(x) * a * 2` were refused with a `NotSupportedException`.
+- An expression that does not read the variable (`a * b`, `sin(a)`) is integrated as a constant when its evaluation is deterministic and has
+  no side effect (`docs/expressions/FlattenArchitecture.md` §22).
+
 ### Added — `omy.Utils` (`ExpressionSimplifierOptions`: every option of the simplifier in one object)
 - `PolynomialFactoring` (`x**2 - 5*x + 6` gives `(-3 + x) * (-2 + x)`) and `CommonDivisorFactoring` (`6*x + 9*y` gives
   `3 * (2*x + 3*y)`): the M4 and C1 factorings below become public options, off by default.

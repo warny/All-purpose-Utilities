@@ -121,11 +121,20 @@ public class ReadmeExamplesTests
     public void Readme_Symbolic_Integral_Double()
     {
         // F(x) = ∫3·x² dx = x³  →  F(2) = 8
-        // Use Math.Pow(x,2) so the engine sees a Power node (x*x as Multiply is unsupported).
         Expression<Func<double, double>> f = x => 3 * Math.Pow(x, 2);
         LambdaExpression F = f.Integrate();
         double value = (double)F.Compile().DynamicInvoke(2.0)!;
         Assert.AreEqual(8.0, value, Delta);
+    }
+
+    /// <summary>The README integral of a product with constant factors: the integral of a·x²/b is a·x³/(3·b).</summary>
+    [TestMethod]
+    public void Readme_Symbolic_Integral_ConstantFactors()
+    {
+        Expression<Func<double, double, double, double>> g = (x, a, b) => a * x * x / b;
+        LambdaExpression G = g.Integrate<double>("x");
+        double area = (double)G.Compile().DynamicInvoke(3.0, 2.0, 6.0)!;
+        Assert.AreEqual(3.0, area, Delta);
     }
 
     [TestMethod]
