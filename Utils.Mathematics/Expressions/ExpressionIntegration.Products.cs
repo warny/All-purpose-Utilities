@@ -126,9 +126,9 @@ public partial class ExpressionIntegration<T>
     private bool BelongsToOneOperatorRules(FlattenedTerm[] terms)
     {
         if (terms.Length != 2) return false;
-        if (terms[1].Operand is ConstantExpression right && NumberUtils.IsNumeric(right.Value)) return true;
+        if (terms[1].Operand is ConstantExpression { Value: { } right } && NumberUtils.IsNumeric(right)) return true;
         if (terms[1].Operation == ExpressionType.Divide) return TryReadConstant(terms[0].Operand, out _) && DependsOnVariable(terms[1].Operand);
-        return terms[0].Operand is ConstantExpression left && NumberUtils.IsNumeric(left.Value);
+        return terms[0].Operand is ConstantExpression { Value: { } left } && NumberUtils.IsNumeric(left);
     }
 
     /// <summary>
@@ -180,8 +180,8 @@ public partial class ExpressionIntegration<T>
     {
         value = 0;
         if (expression is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked, Method: null } conversion) expression = conversion.Operand;
-        if (expression is not ConstantExpression constant || !NumberUtils.IsNumeric(constant.Value)) return false;
-        value = System.Convert.ToDouble(constant.Value);
+        if (expression is not ConstantExpression { Value: { } constant } || !NumberUtils.IsNumeric(constant)) return false;
+        value = System.Convert.ToDouble(constant);
         return double.IsFinite(value);
     }
 
