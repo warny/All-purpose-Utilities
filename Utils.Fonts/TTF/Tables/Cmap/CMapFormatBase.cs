@@ -92,7 +92,7 @@ public abstract class CMapFormatBase
     /// </remarks>
     /// <param name="data">The reader from which to read the CMap data.</param>
     /// <returns>An instance of <see cref="CMapFormatBase"/> containing the parsed data.</returns>
-    public static CMapFormatBase? GetMap(Reader data)
+    public static CMapFormatBase GetMap(Reader data)
     {
         const int HeaderLength = 6; // format(UInt16) + length(UInt16) + language(UInt16)
         long available = data.BytesLeft;
@@ -114,8 +114,8 @@ public abstract class CMapFormatBase
         // start (per the TrueType spec's idRangeOffset convention), matching `data`'s own frame.
         Reader exact = data.Slice(0, length);
         exact.Position = HeaderLength;
-        CMapFormatBase? cMap = CreateCMap(format, language);
-        cMap?.ReadData(length, exact);
+        CMapFormatBase cMap = CreateCMap(format, language);
+        cMap.ReadData(length, exact);
         return cMap;
     }
 

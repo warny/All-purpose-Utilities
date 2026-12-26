@@ -177,4 +177,37 @@ public class DNSTextParserTests
         string content = writer.Write(header).TrimEnd();
         Assert.AreEqual("example.com. 3600 IN TXT hi", content);
     }
+
+    /// <summary>
+    /// Verifies that a line without a valid record yields the reason, while <see cref="DNSText.ParseLine"/> yields null.
+    /// </summary>
+    /// <param name="line">The line to parse.</param>
+    /// <param name="expectedReason">A fragment expected in the error message.</param>
+    [TestMethod]
+    [DataRow("", "empty")]
+    [DataRow("; only a comment", "comment")]
+    [DataRow("example.com. 3600 IN A", "4 element(s)")]
+    [DataRow("example.com. soon IN A 192.0.2.1", "'soon' is not a valid TTL")]
+    [DataRow("example.com. 3600 XX A 192.0.2.1", "'XX' is not a known DNS class")]
+    public void ParseRecord_InvalidLine_ReturnsTheReason(string line, string expectedReason)
+    {
+        var result = DNSText.ParseRecord(line);
+
+        Assert.IsTrue(result.IsError);
+        StringAssert.Contains(result.Error, expectedReason);
+        Assert.IsNull(DNSText.ParseLine(line));
+    }
+
+    /// <summary>
+    /// Verifies that a valid line yields a successful result.
+    /// </summary>
+    [TestMethod]
+    public void ParseRecord_ValidLine_ReturnsTheRecord()
+    {
+        var result = DNSText.ParseRecord("example.com. 3600 IN A 192.0.2.1 ; comment");
+
+        Assert.IsTrue(result.IsSuccess);
+        Assert.AreEqual(3600u, result.Value.TTL);
+        Assert.IsInstanceOfType(result.Value.RData, typeof(Address));
+    }
 }
