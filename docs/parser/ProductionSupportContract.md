@@ -82,6 +82,8 @@ Generated import composition is **Supported under option** for the deterministic
 
 This release covers grammars written or reviewed by trusted developers, embedded C# treated exactly like source code in the consuming project, and imports resolved from a controlled environment. It offers no sandbox for hostile grammars or code, no safe evaluation boundary for untrusted C#, and no guarantee against malicious resource consumption or side effects.
 
+`FileSystemGrammarSourceResolver` only reads the root directory, the directory of the program or the allowed directories given instead, and their subdirectories. Symbolic links inside them are followed. `CreateUnrestricted` removes this restriction.
+
 ## 9. Stability during the 2.x series
 
 - Documented diagnostic identifiers, severities, and trigger conditions are treated as contracts.

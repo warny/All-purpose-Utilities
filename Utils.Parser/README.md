@@ -317,6 +317,28 @@ catch (ParserResourceLimitException refusal)
 Use `ParserResourceLimits.Unlimited` only for trusted input; the stack guard stays active. Defaults and measurements:
 [`docs/parser/ParserResourceSafety.md`](../docs/parser/ParserResourceSafety.md).
 
+### 7 — Directories allowed for imported grammars
+
+`Antlr4GrammarProjectCompiler.ParseFromFile` and `CompileFromFile` read the grammars named by `import` and `tokenVocab`.
+They only read files of the directory of the entry grammar, of the directory of the program, and of their
+subdirectories: a path outside them, such as `tokenVocab='../../secret'`, is reported as not found (`UP0010`).
+
+Give a resolver to choose the directories:
+
+```csharp
+using Utils.Parser.ProjectCompilation;
+
+// Only the grammar directory and the shared one; an empty list only allows the grammar directory.
+var resolver = new FileSystemGrammarSourceResolver(grammarDirectory, [sharedGrammarDirectory]);
+
+// Any file that the process can read: only for trusted grammars.
+var unrestricted = FileSystemGrammarSourceResolver.CreateUnrestricted(grammarDirectory);
+
+var definition = Antlr4GrammarProjectCompiler.Parse("Main", resolver);
+```
+
+A symbolic link placed inside an allowed directory is followed.
+
 ---
 
 

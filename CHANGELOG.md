@@ -10,6 +10,23 @@ First stable release of the synchronized `omy.Utils` product train. This section
 published `2.0.0-rc.1`; `2.0.0-rc.2` was prepared but never published. Coming from 1.x, read the
 [migration guide](docs/releasing/MigrationTo2.0.md) and the [accepted API breaks](docs/releasing/AcceptedApiBreaks.md).
 
+### Security — `omy.Utils.Parser` (`FileSystemGrammarSourceResolver`: allowed directories)
+- **Behavior change**: the text of a grammar could make the resolver read any file (`tokenVocab='../../x'`, an absolute path). A name
+  now only designates a file of the root directory, of the directory of the program, or of their subdirectories; any other
+  path is not found (`UP0010`). `Antlr4GrammarProjectCompiler.ParseFromFile` and `CompileFromFile` follow this rule.
+- A second constructor replaces the directory of the program with a list of allowed directories, and
+  `FileSystemGrammarSourceResolver.CreateUnrestricted` removes the restriction.
+- A grammar that is not in the root directory is searched in the allowed directories. `*` and `?` in a name are no longer a
+  search pattern.
+
+### Added — maintenance
+- [Versioning, support, urgent fixes, and withdrawal of a version](docs/releasing/Maintenance.md), a bug report form, and a reduced
+  [dependency inventory](docs/releasing/DependencyInventory.md) whose check is part of the release-script tests.
+- The [catalogue of parser diagnostics](Utils.Parser.Diagnostics/README.md) lists every code; it lacked 14 of them.
+
+### Fixed — `omy.Utils.OData`
+- The package description no longer says that the package is a pre-release.
+
 ### Changed — release infrastructure
 - The Visual Studio extension leaves its provisional `0.0.x` series and uses the version of the product train.
 - The SourceLink gate retries when the source host is temporarily unavailable; any other failure still stops it at once.

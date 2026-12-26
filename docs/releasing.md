@@ -1,5 +1,8 @@
 # Releasing and publishing
 
+See also [versioning, support, urgent fixes, and withdrawal](releasing/Maintenance.md) and the
+[dependency inventory](releasing/DependencyInventory.md).
+
 Use this guide to align GitHub releases with NuGet publishing for the `omy.Utils` package family.
 
 ## Versioning and tags
