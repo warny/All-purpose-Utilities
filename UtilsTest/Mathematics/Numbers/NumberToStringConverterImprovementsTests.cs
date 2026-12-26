@@ -1209,6 +1209,8 @@ public class NumberToStringConverterImprovementsTests
         Assert.IsFalse(closed.Contains(-2));
         Assert.IsTrue(closed.Contains(-1));
         Assert.IsFalse(closed.Contains(1));
+
+        Assert.AreEqual("-5--3", NumberToStringConverter.ParseRangeExpression("(-5)..(-3)").ToString());
     }
 
     [TestMethod]

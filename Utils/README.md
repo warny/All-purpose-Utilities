@@ -17,7 +17,7 @@ dotnet add package omy.Utils
 - **Mathematics** — `MathEx.Mod`, `Round`, `Deg2Rad`/`Rad2Deg` constants
 - **Objects** — `FluentResult<T>` chainable predicates, `ConstrainedValue<T>`, `Enumerators.Enumerate`
 - **Randomization** — `Random.RandomString` helpers
-- **Range** — `IRange<T>`, `DoubleRanges`, `IntRanges` with overlap/intersect/contains
+- **Range** — `IRange<T>`, `DoubleRanges` with overlap/intersect/contains, `IntRange<T>` integer sets with open bounds
 - **Security** — TOTP `Authenticator` (Google Authenticator-compatible)
 - **Strings** — `Like` wildcard matching, predicate `Trim`, `AddPrefix`/`AddSuffix`
 - **Async** — `AsyncExecutor` with parallel, sequential, and threshold-based dispatch
@@ -280,6 +280,7 @@ executor.Execute([new FileWriteAction(), new FileWriteAction()]);
 ## Ranges
 
 ```csharp
+using System.Globalization;
 using Utils.Range;
 
 // Parse a range string
@@ -291,6 +292,13 @@ Console.WriteLine(ranges.Contains(101.0));  // false
 var a = DoubleRanges.Parse("[1;5]");
 var b = DoubleRanges.Parse("[3;7]");
 // Check per-range overlap via IRange<double> members
+
+// Sets of integers; ∞ (or inf) is an open bound
+if (IntRange<int>.TryParse("∞-0, 5 - 10, 42", out var set)) // false when any part of the text is not valid
+{
+    Console.WriteLine(set.Contains(-3)); // true
+    Console.WriteLine((~set).ToString(CultureInfo.InvariantCulture)); // 1-4,11-41,43-∞
+}
 ```
 
 ## Randomization

@@ -255,6 +255,10 @@ namespace UtilsTest.Objects
         [DataRow("∞--1", "∞--1")]
         [DataRow("-3-∞", "-3-∞")]
         [DataRow("3;-5--1;0", "-5-0;3")]
+        [DataRow("(-5)-(-1)", "-5--1")]
+        [DataRow("(-5)--1;(3)", "-5--1;3")]
+        [DataRow("-5-( -1 )", "-5--1")]
+        [DataRow("(∞)-(-1)", "∞--1")]
         public void IntRangeNegativeBoundsTest(string input, string expected)
         {
             Assert.AreEqual(expected, Parse(input).ToString(FrenchCulture));
@@ -364,6 +368,128 @@ namespace UtilsTest.Objects
                 AssertValues(left ^ right, v => leftValues[v] != rightValues[v], $"{left} xor {right}");
                 AssertValues(~left, v => !leftValues[v], $"not {left}");
             }
+        }
+
+        /// <summary>
+        /// Verifies that the enumeration ends after the largest value of the type.
+        /// </summary>
+        [TestMethod]
+        public void IntRangeEnumerationAtTypeLimitTest()
+        {
+            CollectionAssert.AreEqual(new byte[] { 0, 253, 254, 255 }, new IntRange<byte>("0;253-255").Take(10).ToArray());
+        }
+
+        /// <summary>
+        /// Verifies the example of the documentation.
+        /// </summary>
+        [TestMethod]
+        public void TryParseDocumentationExampleTest()
+        {
+            Assert.IsTrue(IntRange<int>.TryParse("∞-0, 5 - 10, 42", out IntRange<int> range));
+            Assert.IsTrue(range.Contains(-3));
+            Assert.AreEqual("1-4,11-41,43-∞", (~range).ToString(CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>
+        /// Verifies the texts accepted by the strict parsing.
+        /// </summary>
+        /// <param name="input">The text to parse.</param>
+        /// <param name="expected">The expected canonical text.</param>
+        [TestMethod]
+        [DataRow("42", "42")]
+        [DataRow("-5", "-5")]
+        [DataRow("1-5", "1-5")]
+        [DataRow("1 - 5", "1-5")]
+        [DataRow("  1-5 ; 7 ", "1-5;7")]
+        [DataRow("-5--1", "-5--1")]
+        [DataRow("-5 - -1", "-5--1")]
+        [DataRow("∞--1", "∞--1")]
+        [DataRow("inf-inf", "∞-∞")]
+        [DataRow("(-5)-(-1)", "-5--1")]
+        [DataRow("-5-(-1)", "-5--1")]
+        [DataRow("( -5 ) - ( -1 ) ; (3)", "-5--1;3")]
+        [DataRow("(∞)-(-1)", "∞--1")]
+        [DataRow("5-∞", "5-∞")]
+        [DataRow("3,1|2;10-12", "1-3;10-12")]
+        [DataRow("-9223372036854775808-9223372036854775807", "-9223372036854775808-9223372036854775807")]
+        public void TryParseValidTest(string input, string expected)
+        {
+            Assert.IsTrue(IntRange<long>.TryParse(input, out IntRange<long> range));
+            Assert.AreEqual(expected, range.ToString(FrenchCulture));
+        }
+
+        /// <summary>
+        /// Verifies that the strict parsing refuses a text that is not entirely valid.
+        /// </summary>
+        /// <param name="input">The text to parse.</param>
+        [TestMethod]
+        [DataRow(null)]
+        [DataRow("")]
+        [DataRow("  ")]
+        [DataRow("abc")]
+        [DataRow("1;x;3")]
+        [DataRow("1-5x")]
+        [DataRow("1;;3")]
+        [DataRow("1;")]
+        [DataRow(";1")]
+        [DataRow("1-")]
+        [DataRow("- 5")]
+        [DataRow("--5")]
+        [DataRow("+5")]
+        [DataRow("1 5")]
+        [DataRow("1-2-3")]
+        [DataRow("5-1")]
+        [DataRow("1--5")]
+        [DataRow("∞")]
+        [DataRow("-∞-5")]
+        [DataRow("1.5")]
+        [DataRow("(")]
+        [DataRow("()")]
+        [DataRow("(5")]
+        [DataRow("5)")]
+        [DataRow("((5))")]
+        [DataRow("(1-5)")]
+        [DataRow("-(5)")]
+        [DataRow("(1)(5)")]
+        [DataRow("(∞)")]
+        [DataRow("\u0661")]
+        [DataRow("9223372036854775808")]
+        public void TryParseInvalidTest(string input)
+        {
+            Assert.IsFalse(IntRange<long>.TryParse(input, out IntRange<long> range));
+            Assert.IsNull(range);
+        }
+
+        /// <summary>
+        /// Verifies that a bound that the type cannot hold is refused.
+        /// </summary>
+        [TestMethod]
+        public void TryParseBoundOutsideTypeTest()
+        {
+            Assert.IsTrue(IntRange<byte>.TryParse("0-255", out _));
+            Assert.IsFalse(IntRange<byte>.TryParse("0-256", out _));
+            Assert.IsFalse(IntRange<byte>.TryParse("-1", out _));
+        }
+
+        /// <summary>
+        /// Verifies that the parsing with a culture reads the text written with this culture, and only its separator.
+        /// </summary>
+        /// <param name="negativeSign">The negative sign of the culture.</param>
+        [TestMethod]
+        [DataRow("-")]
+        [DataRow("\u2212")]
+        [DataRow("\u200E-")]
+        public void TryParseCultureTest(string negativeSign)
+        {
+            var culture = (CultureInfo)FrenchCulture.Clone();
+            culture.NumberFormat.NegativeSign = negativeSign;
+            string text = Parse("∞--10;-5--1;3;7-∞").ToString(culture);
+
+            Assert.IsTrue(IntRange<long>.TryParse(text, culture, out IntRange<long> range), text);
+            Assert.AreEqual(text, range.ToString(culture));
+            Assert.IsTrue(IntRange<long>.TryParse("-5--1", culture, out _));
+            Assert.IsFalse(IntRange<long>.TryParse("1,2", culture, out _));
+            Assert.ThrowsExactly<ArgumentNullException>(() => IntRange<long>.TryParse("1", null, out _));
         }
 
         /// <summary>
