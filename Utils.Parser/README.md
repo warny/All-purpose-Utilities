@@ -562,7 +562,6 @@ The points below reflect the current implementation behavior.
 | `locals`, `throws`, `catch`, `finally` | ⚠️ Parsed but ignored | ❌ Not supported | No runtime semantics yet. |
 | Rule labels | ⚠️ Partially supported | ⚠️ Partially supported | Runtime applies labels on `RuleRef` paths. |
 | Lexer commands (`skip`, `more`, `channel`, `type`, `pushMode`, `popMode`, `mode`) | ✅ Supported | ⚠️ Parsed without full validation | Runtime validates command names and known behaviors. |
-| Character sets (`[a-z]`, `[0-9]+`) | ❌ Refused (known defect) | ✅ Supported | At runtime, write `('a'..'z')`. |
 | Unknown lexer commands | ❌ Not supported (explicit error) | ⚠️ Kept as parsed tokens | Runtime rejects unknown commands. |
 | Direct left recursion | ⚠️ Partially supported | N/A | Runtime supports guarded direct left recursion. |
 | Indirect left recursion | ❌ Not supported | ❌ Not supported | Explicitly diagnosed as unsupported. |
