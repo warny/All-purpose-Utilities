@@ -31,10 +31,15 @@ internal sealed class LexerCharSetExtension : ILexerExtension
             return [];
         }
 
-        string? text = ReadCharSet(context.Input);
-        return text is null
-            ? []
-            : [new Token(new SourceSpan(context.Position, text.Length, context.Line, context.Column), "LEXER_CHAR_SET", context.CurrentMode, "DEFAULT_CHANNEL", text)];
+        // Extensions are not asked again before the next rule is matched: read the adjacent classes ([a][b]) together.
+        var tokens = new List<Token>();
+        int offset = 0;
+        while (ReadCharSet(context.Input, offset) is string text)
+        {
+            tokens.Add(new Token(new SourceSpan(context.Position + offset, text.Length, context.Line, context.Column + offset), "LEXER_CHAR_SET", context.CurrentMode, "DEFAULT_CHANNEL", text));
+            offset += text.Length;
+        }
+        return tokens;
     }
 
     /// <inheritdoc />
@@ -70,12 +75,18 @@ internal sealed class LexerCharSetExtension : ILexerExtension
     /// <summary>
     /// Reads a character class without consuming it.
     /// </summary>
-    /// <param name="input">Input positioned on the opening bracket.</param>
-    /// <returns>The text with its brackets, or <see langword="null"/> when the class does not end on its line.</returns>
-    private static string? ReadCharSet(TextReaderLookahead input)
+    /// <param name="input">Input of the lexer.</param>
+    /// <param name="start">Offset of the class from the current position.</param>
+    /// <returns>
+    /// The text with its brackets, or <see langword="null"/> when there is no opening bracket or when the class does not end on
+    /// its line.
+    /// </returns>
+    private static string? ReadCharSet(TextReaderLookahead input, int start)
     {
+        if (input.Peek(start) != '[') return null;
+
         var text = new StringBuilder();
-        for (int offset = 0; ; offset++)
+        for (int offset = start; ; offset++)
         {
             int current = input.Peek(offset);
             if (current is < 0 or '\r' or '\n') return null;

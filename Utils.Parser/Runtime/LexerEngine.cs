@@ -608,7 +608,7 @@ public sealed class LexerEngine
     {
         if (!_definition.AllRules.TryGetValue(ruleRef.RuleName, out var referenced))
         {
-            return new(false, 0);
+            return new(ruleRef.RuleName == EndOfInput.Name && input.Peek(offset) < 0, 0);
         }
 
         var key = (ruleRef.RuleName, offset);

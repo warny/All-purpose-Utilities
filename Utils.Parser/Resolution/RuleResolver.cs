@@ -375,7 +375,7 @@ public static class RuleResolver
 
     /// <summary>
     /// Recursively validates that every <see cref="RuleRef"/> in <paramref name="content"/>
-    /// names a rule that exists in <paramref name="rules"/>.
+    /// names a rule that exists in <paramref name="rules"/>, or the built-in <c>EOF</c>.
     /// </summary>
     /// <param name="content">Grammar element to inspect.</param>
     /// <param name="rules">All known rules, keyed by name.</param>
@@ -390,7 +390,7 @@ public static class RuleResolver
         switch (content)
         {
             case RuleRef r:
-                if (!rules.ContainsKey(r.RuleName))
+                if (r.RuleName != EndOfInput.Name && !rules.ContainsKey(r.RuleName))
                 {
                     diagnostics?.AddWithContext(ParserDiagnostics.UnknownRuleReference, null, null, contextRuleName, null, contextRuleName, r.RuleName);
                     throw new GrammarValidationException(
@@ -434,7 +434,7 @@ public static class RuleResolver
         switch (content)
         {
             case RuleRef r when r.Label is not null:
-                if (!rules.ContainsKey(r.Label.RuleName))
+                if (r.Label.RuleName != EndOfInput.Name && !rules.ContainsKey(r.Label.RuleName))
                 {
                     diagnostics?.AddWithContext(ParserDiagnostics.UnknownRuleReference, null, null, contextRuleName, null, contextRuleName, r.Label.RuleName);
                     throw new GrammarValidationException(

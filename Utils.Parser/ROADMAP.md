@@ -463,6 +463,7 @@ Current clarification status:
 
 - converter now emits explicit diagnostics for unsupported grammar options instead of implicit acceptance,
 - `tokens` / `channels` prequel constructs now emit deterministic partial-support diagnostics during conversion,
+- `EOF` is built in, in parser and lexer rules; a declared `EOF` rule replaces it,
 - the runtime converter reads character classes (`[a-z]`) in lexer rules, as the generator does; `\p{…}` and `\u{…}` are refused,
 - labels targeting non-rule-reference elements now emit deterministic compatibility diagnostics instead of being accepted silently,
 - compatibility documentation is aligned with explicit parsed/normalized/rejected boundaries,

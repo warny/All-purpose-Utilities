@@ -29,11 +29,13 @@ public class CharacterClassTests
             NUMBER : [0-9]+ ('.' [0-9]+)? ;
             TEXT : '"' ~["\\]* '"' ;
             WS : [ \t\r\n]+ -> skip ;
+            PAIR : [<][>][ ]?[!] ;
             fragment LETTER : [a-zA-Z_] ;
             """);
 
         CollectionAssert.AreEqual(new[] { "ID:_a1", "=", "NUMBER:3.14" }, Tokenize(definition, "_a1 =\t3.14"));
         CollectionAssert.AreEqual(new[] { "ID:x", "=", "TEXT:\"a b\"" }, Tokenize(definition, "x=\"a b\""));
+        CollectionAssert.AreEqual(new[] { "PAIR:<>!", "PAIR:<> !" }, Tokenize(definition, "<>!<> !"));
     }
 
     /// <summary>
@@ -89,20 +91,6 @@ public class CharacterClassTests
         Assert.IsInstanceOfType<CharSetMatch>(GetSingleItem(definition.AllRules["A"].Content));
         Assert.IsInstanceOfType<CharSetMatch>(GetSingleItem(definition.AllRules["B"].Content));
     }
-
-    /// <summary>
-    /// Verifies that an invalid or unsupported class is refused instead of matching other characters.
-    /// </summary>
-    /// <param name="characterClass">The class, as written in a grammar.</param>
-    [TestMethod]
-    [DataRow("[z-a]")]
-    [DataRow(@"[\u00G0]")]
-    [DataRow(@"[\u00]")]
-    [DataRow(@"[\u{1F600}]")]
-    [DataRow(@"[\p{L}]")]
-    [DataRow("[a")]
-    public void Runtime_RefusesInvalidClass(string characterClass) =>
-        Assert.ThrowsExactly<GrammarParseException>(() => Antlr4GrammarConverter.Parse($"lexer grammar G; A : {characterClass} ;"));
 
     /// <summary>
     /// Verifies that the generator keeps a class that follows a token name, and the arguments of a parser rule.

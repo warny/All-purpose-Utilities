@@ -27,6 +27,10 @@ published `2.0.0-rc.1`; `2.0.0-rc.2` was prepared but never published. Coming fr
 ### Fixed — `omy.Utils.OData`
 - The package description no longer says that the package is a pre-release.
 
+### Added — `omy.Utils.Parser` (built-in `EOF`)
+- A rule can use `EOF` without declaring it (`eval : expression EOF ;`): it was refused as an unknown rule. It matches the end of the
+  input, consumes nothing, and gives an empty `LexerNode` whose rule is named `EOF`. A declared `EOF` rule keeps its own meaning.
+
 ### Fixed — `omy.Utils.Parser`, `omy.Utils.Parser.Generators` (character classes)
 - `Antlr4GrammarConverter` accepts character classes in lexer rules (`ID : [a-zA-Z_] [a-zA-Z_0-9]* ;`), which it refused with a
   parse error. An invalid class (`[z-a]`, a wrong `\uXXXX`) or an unsupported one (`\p{…}`, `\u{…}`) is refused with an explicit error.
@@ -41,6 +45,7 @@ published `2.0.0-rc.1`; `2.0.0-rc.2` was prepared but never published. Coming fr
 - Strict parsing, with the default separators or those of a culture: a text that is not entirely valid is refused, where the
   constructors skip what they do not recognize (`1 - 5` gives `5` with a constructor, `1-5` with `TryParse`).
 - `TryParse` and the constructors accept bounds between parentheses: `(-5)-(-1)` is `-5--1`.
+- `TryParse` reads the negative sign of the culture even when it starts with a hyphen.
 
 ### Fixed — `omy.Utils` (`IntRange<T>`: open and negative bounds)
 - Enumerating a range that contains the largest value of the type never ended (`250-255` for `byte`).
