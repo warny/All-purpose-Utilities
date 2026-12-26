@@ -157,22 +157,23 @@ namespace Utils.Range
                 // If r1 or r2 covers full range, they definitely can union
                 if (r1.Value.IsFullRange || r2.Value.IsFullRange) return true;
 
-                // We'll interpret adjacency as "r1.Max + 1 >= r2.Min" 
-                // but handle null for infinite endpoints
-                // 
-                // Condition:
-                //   (r1.Min <= r2.Max + 1) and (r2.Min <= r1.Max + 1)
-                // in an "infinite-friendly" manner
+                // They overlap or touch when each one starts no later than just after the end of the other.
+                return StartsBeforeOrNextTo(r1.Value.Minimum, r2.Value.Maximum)
+                    && StartsBeforeOrNextTo(r2.Value.Minimum, r1.Value.Maximum);
+            }
 
-                // We'll define helper to see "r1.Max + 1" effectively
-                var r1maxPlusOne = NullableIntEx.Increment(r1.Value.Maximum); // might be null => +∞
-                var r2maxPlusOne = NullableIntEx.Increment(r2.Value.Maximum);
+            /// <summary>
+            /// Determines whether a start point is at most one step after an end point.
+            /// </summary>
+            /// <param name="start">The start point; <see langword="null"/> is -∞.</param>
+            /// <param name="end">The end point; <see langword="null"/> is +∞.</param>
+            /// <returns><see langword="true"/> if no value lies strictly between the end point and the start point.</returns>
+            private static bool StartsBeforeOrNextTo(T? start, T? end)
+            {
+                if (start is not T startValue || end is not T endValue) return true;
 
-                // Check overlap
-                bool cond1 = NullableIntEx.LessOrEqual(r1.Value.Minimum, r2maxPlusOne);
-                bool cond2 = NullableIntEx.LessOrEqual(r2.Value.Minimum, r1maxPlusOne);
-
-                return (cond1 && cond2);
+                // The first test also avoids the overflow of the increment when the end is the largest value.
+                return startValue <= endValue || startValue == endValue + T.One;
             }
 
             /// <summary>
@@ -213,68 +214,32 @@ namespace Utils.Range
             }
 
             /// <summary>
-            /// Subtracts <paramref name="r2"/> from <paramref name="r1"/> =&gt; 0..2 intervals.
+            /// Subtracts <paramref name="r2"/> from <paramref name="r1"/>, which must overlap.
             /// </summary>
-            public static SimpleRange[] Except(SimpleRange r1, SimpleRange? r2)
+            /// <param name="r1">The interval to subtract from.</param>
+            /// <param name="r2">The interval to remove.</param>
+            /// <returns>
+            /// The part of <paramref name="r1"/> before <paramref name="r2"/> and the part after it,
+            /// each <see langword="null"/> when it is empty.
+            /// </returns>
+            public static (SimpleRange? Before, SimpleRange? After) Except(SimpleRange r1, SimpleRange r2)
             {
-                // If r2 is null or disjoint => keep r1 entirely
-                if (r2 is null || Intersect(r1, r2) is null)
+                SimpleRange? before = null;
+                SimpleRange? after = null;
+
+                // No value of the type lies before MinValue or after MaxValue, even when r1 is unbounded.
+                if (r2.Minimum is T start && start != T.MinValue
+                    && NullableIntEx.CompareStartpoint(r1.Minimum, r2.Minimum) < 0)
                 {
-                    return [r1];
+                    before = new SimpleRange(r1.Minimum, start - T.One);
+                }
+                if (r2.Maximum is T end && end != T.MaxValue
+                    && NullableIntEx.CompareEndpoint(r2.Maximum, r1.Maximum) < 0)
+                {
+                    after = new SimpleRange(end + T.One, r1.Maximum);
                 }
 
-                // If r2 fully covers r1 => no remainder
-                bool covers = Covers(r2.Value, r1);
-                if (covers) return [];
-
-                // Possibly we produce up to 2 intervals
-                var results = new List<SimpleRange>();
-
-                // 1) If r2 min is > r1 min => keep [r1.Min, r2.Min - 1] 
-                // but handle infinite endpoints
-                var leftPartMax = NullableIntEx.Decrement(r2.Value.Minimum);
-                if (leftPartMax.Less(r1.Minimum))
-                {
-                    // that sub-interval is empty
-                }
-                else
-                {
-                    // we produce [r1.Min, leftPartMax]
-                    var leftRange = new SimpleRange(r1.Minimum, leftPartMax);
-                    // we also must ensure leftRange is valid => leftPartMax >= r1.Min
-                    SimpleRange? intersection = Intersect(leftRange, r1);
-                    if (intersection != null)
-                    {
-                        results.Add(intersection.Value);
-                    }
-                }
-
-                // 2) If r2 max is < r1 max => keep [r2.Max + 1, r1.Max]
-                var rightPartMin = NullableIntEx.Increment(r2.Value.Maximum);
-                if (r1.Maximum.Less(rightPartMin))
-                {
-                    // no sub-interval
-                }
-                else
-                {
-                    var rightRange = new SimpleRange(rightPartMin, r1.Maximum);
-                    SimpleRange? intersection = Intersect(rightRange, r1);
-                    if (intersection != null)
-                    {
-                        results.Add(intersection.Value);
-                    }
-                }
-
-                return [.. results];
-
-                // local: checks if r1 covers r2 => i.e. r1's min <= r2.min, r1's max >= r2.max
-                static bool Covers(SimpleRange r1, SimpleRange r2)
-                {
-                    // r1.Min <= r2.Min && r1.Max >= r2.Max
-                    bool leftOk = NullableIntEx.LessOrEqual(r1.Minimum, r2.Minimum);
-                    bool rightOk = NullableIntEx.GreaterOrEqual(r1.Maximum, r2.Maximum);
-                    return leftOk && rightOk;
-                }
+                return (before, after);
             }
 
             #endregion
@@ -341,6 +306,7 @@ namespace Utils.Range
         ///   "5-∞" =&gt; [5..+∞]
         ///   "2-5" =&gt; [2..5]
         ///   "42"  =&gt; single value [42..42]
+        ///   "-5--1" =&gt; [-5..-1]
         /// And possibly multiple intervals separated by commas or semicolons, e.g. "∞-0, 5-10, 42".
         /// </summary>
         public IntRange(string input, TextInfo textInfo) : this(input, textInfo.ListSeparator) { }
@@ -353,6 +319,7 @@ namespace Utils.Range
         ///   "5-∞" =&gt; [5..+∞]
         ///   "2-5" =&gt; [2..5]
         ///   "42"  =&gt; single value [42..42]
+        ///   "-5--1" =&gt; [-5..-1]
         /// And possibly multiple intervals separated by commas or semicolons, e.g. "∞-0, 5-10, 42".
         /// </summary>
         public IntRange(string input, CultureInfo cultureInfo) : this(input, cultureInfo.TextInfo.ListSeparator) { }
@@ -365,6 +332,7 @@ namespace Utils.Range
         ///   "5-∞" =&gt; [5..+∞]
         ///   "2-5" =&gt; [2..5]
         ///   "42"  =&gt; single value [42..42]
+        ///   "-5--1" =&gt; [-5..-1]
         /// And possibly multiple intervals separated by commas or semicolons, e.g. "∞-0, 5-10, 42".
         /// </summary>
         public IntRange(string input, params string[] separators)
@@ -378,9 +346,9 @@ namespace Utils.Range
             }
 
             var sepPattern = string.Join("|", separators.Select(Regex.Escape));
-            // Single value =>  (?<singleValue>(∞|\d+))
-            // Range =>        (?<start>(∞|\d+))-(?<end>(∞|\d+))
-            var pattern = $@"((?<singleValue>(inf|∞|\d+))|(?<start>(inf|∞|\d+))-(?<end>(inf|∞|\d+)))({sepPattern}|$)";
+            // Single value =>  (?<singleValue>(inf|∞|-?\d+))
+            // Range =>        (?<start>(inf|∞|-?\d+))-(?<end>(inf|∞|-?\d+))
+            var pattern = $@"((?<singleValue>(inf|∞|-?\d+))|(?<start>(inf|∞|-?\d+))-(?<end>(inf|∞|-?\d+)))({sepPattern}|$)";
 
             var matches = Regex.Matches(input, pattern, RegexOptions.Compiled | RegexOptions.ExplicitCapture);
             var list = new List<SimpleRange>();
@@ -475,7 +443,7 @@ namespace Utils.Range
                     return true;
 
                 // If the value is less than rng.Minimum, no further intervals can contain it
-                if (NullableIntEx.Less(value, range.Minimum))
+                if (range.Minimum is T minimum && value < minimum)
                     return false;
             }
             return false;
@@ -667,25 +635,12 @@ namespace Utils.Range
                         break;
                     }
 
-                    var exception = SimpleRange.Except(current.Value, e2.Current);
-                    if (exception.Length == 0)
-                    {
-                        current = null;
-                        break;
-                    }
-                    // the first piece is guaranteed non-overlapping
-                    diffList.Add(exception[0]);
+                    var (before, after) = SimpleRange.Except(current.Value, e2.Current);
+                    if (before is not null) diffList.Add(before.Value);
 
-                    if (exception.Length == 1)
-                    {
-                        // no second piece
-                        current = null;
-                        break;
-                    }
-                    else
-                    {
-                        current = exception[1];
-                    }
+                    // The next right ranges can only remove values from the part after this one.
+                    current = after;
+                    if (current is null) break;
                 }
                 if (current is not null) diffList.Add(current.Value);
             }

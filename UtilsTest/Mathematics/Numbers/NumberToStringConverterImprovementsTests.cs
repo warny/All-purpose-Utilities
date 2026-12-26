@@ -1191,6 +1191,26 @@ public class NumberToStringConverterImprovementsTests
         Assert.IsTrue(r.Contains(999));
     }
 
+    /// <summary>
+    /// Verifies that the bounds of a range expression can be negative.
+    /// </summary>
+    [TestMethod]
+    public void ParseRangeExpression_NegativeBounds()
+    {
+        var open = NumberToStringConverter.ParseRangeExpression("..-1");
+        Assert.IsTrue(open.Contains(-7));
+        Assert.IsTrue(open.Contains(-1));
+        Assert.IsFalse(open.Contains(0));
+        Assert.IsFalse(open.Contains(1));
+
+        var closed = NumberToStringConverter.ParseRangeExpression("-5..-3,-1");
+        Assert.IsFalse(closed.Contains(-6));
+        Assert.IsTrue(closed.Contains(-4));
+        Assert.IsFalse(closed.Contains(-2));
+        Assert.IsTrue(closed.Contains(-1));
+        Assert.IsFalse(closed.Contains(1));
+    }
+
     [TestMethod]
     public void ParseRangeExpression_EmptyString_Throws()
     {
