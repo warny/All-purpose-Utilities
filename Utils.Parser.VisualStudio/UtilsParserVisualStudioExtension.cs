@@ -23,7 +23,7 @@ public sealed class UtilsParserVisualStudioExtension : Extension
     {
         Metadata = new ExtensionMetadata(
             id: "Utils.Parser.VisualStudio",
-            version: new Version(0, 0, 1),
+            version: new Version(2, 0, 0),
             publisherName: "Olivier MARTY",
             displayName: "Utils Parser for Visual Studio",
             description: "Syntax highlighting for custom languages defined with .syntaxcolor descriptors, powered by Utils.Parser with isolated out-of-process extensions.")

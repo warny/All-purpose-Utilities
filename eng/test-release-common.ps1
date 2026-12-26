@@ -124,6 +124,14 @@ try {
     Remove-Item $nativeRoot -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+# A SourceLink retrieval is retried only when every error is a temporary refusal of the source host.
+$unavailable = "https://host/a.cs`nerror: url failed ServiceUnavailable: Backend.max_conn reached"
+if (-not (Test-TransientSourceLinkFailure $unavailable)) { throw "A temporary refusal of the source host must be retried." }
+if (-not (Test-TransientSourceLinkFailure "$unavailable`r`nerror: url failed TooManyRequests: Too Many Requests")) { throw "Several temporary refusals must be retried." }
+if (Test-TransientSourceLinkFailure "$unavailable`nerror: url failed NotFound: Not Found") { throw "A missing document must not be retried." }
+if (Test-TransientSourceLinkFailure "$unavailable`nerror: checksums do not match") { throw "A wrong checksum must not be retried." }
+if (Test-TransientSourceLinkFailure "") { throw "A failure without any reported error must not be retried." }
+
 $failedGateOutput = @()
 $gateInformation = @()
 try {

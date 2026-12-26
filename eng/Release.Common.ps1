@@ -121,6 +121,24 @@ function Invoke-NativeCommand {
     }
 }
 
+<#
+.SYNOPSIS
+Tells whether a failed SourceLink retrieval is worth retrying.
+.DESCRIPTION
+True only when every reported error is a temporary refusal of the source host. A wrong checksum, a missing
+document, or a failure without any reported error is never transient.
+.PARAMETER Output
+The complete output of the SourceLink tool.
+#>
+function Test-TransientSourceLinkFailure {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][AllowEmptyString()][string] $Output)
+    $errors = @($Output -split '\r?\n' | Where-Object { $_ -match '^\s*error:' })
+    if ($errors.Count -eq 0) { return $false }
+    $transient = '^\s*error: url failed (ServiceUnavailable|BadGateway|GatewayTimeout|TooManyRequests)\b'
+    return @($errors | Where-Object { $_ -notmatch $transient }).Count -eq 0
+}
+
 <# Runs a named release gate with timestamps, elapsed time, and GitHub log grouping. #>
 function Invoke-ReleaseGate {
     [CmdletBinding()]

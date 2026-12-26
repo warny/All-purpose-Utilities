@@ -3,7 +3,7 @@
 Every package in `eng/product-train-manifest.json`'s `packages` array follows the synchronized
 `omy.Utils` product train: it declares `<Version>$(ProductTrainVersion)</Version>` and is
 validated, packed, and published at exactly `ProductTrainVersion` (`Directory.Build.props`,
-currently `2.0.0-rc.2`). There is no per-package exception inside `packages` - every release gate
+currently `2.0.0`). There is no per-package exception inside `packages` - every release gate
 (`eng/validate-product-train.ps1` and everything downstream of it) enforces the single rule
 `manifest package version == ProductTrainVersion` for the whole array.
 
@@ -18,12 +18,12 @@ manifest's `exclusions` array instead, each with its own independent, explicit v
 | Component | Manifest location | Version | Reason |
 |---|---|---|---|
 | `omy.Utils.Collections` (NuGet package) | `exclusions[]`, `"classification": "provisional-package"` | `0.0.1` (literal `<Version>` in `Utils.Collections.csproj`) | Only contains `SkipList`/`SkipListDictionary` today; not yet considered mature enough to join the 2.0 product train as a stable component. |
-| `Utils.Parser.VisualStudio` (VSIX, not a NuGet package - see below) | `exclusions[]`, `"classification": "vsix"` | `0.0.1` | The VSIX version format has no representation for a SemVer prerelease suffix like `2.0.0-rc.1`; see [VSIX versioning and release](VisualStudioExtension.md). |
+| `Utils.Parser.VisualStudio` (VSIX, not a NuGet package - see below) | `exclusions[]`, `"classification": "vsix"` | the product train version, declared separately | The VSIX is not a NuGet package. Its version format has no prerelease suffix, so it used `0.0.1` during the `2.0.0` prereleases; see [VSIX versioning and release](VisualStudioExtension.md). |
 
 Both are excluded from the train for different reasons (maturity vs. VSIX versioning format), but
 the mechanics are the same in spirit: an explicit, independent version declared where each
 packaging format expects it - a literal MSBuild `<Version>` in `Utils.Collections.csproj` for the
-NuGet package, and `<Identity Version="0.0.1">` in `source.extension.vsixmanifest` for the VSIX
+NuGet package, and `<Identity Version="…">` in `source.extension.vsixmanifest` for the VSIX
 (there is no MSBuild `<Version>` involved for the VSIX). Either way, packed/published independently
 of the train, and never part of the train's canonical package set, candidate manifest, publication
 order, or all-or-none publish preflight (`eng/publish-product-train.ps1` only ever iterates the
@@ -77,7 +77,7 @@ itself keeps exactly one physical copy of the image.
 repository, labeled with a single version derived from the product train's version (see
 `docs/releasing.md`) - it does not generate a separate site per package version. A provisional
 package's own README should therefore keep linking to the product-train's version label (currently
-`v2.0.0-rc.2`), not to its own package version (`v0.0.1` would be a dead link, since that folder is
+`v2.0.0`), not to its own package version (`v0.0.1` would be a dead link, since that folder is
 never generated), and should say so explicitly so the discrepancy reads as intentional rather than
 a mistake. See `Utils.Collections/README.md` for the wording used.
 

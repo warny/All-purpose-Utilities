@@ -1,8 +1,8 @@
-# Production Support Contract for `Utils.Parser 2.0.0-rc.2`
+# Production Support Contract for `Utils.Parser 2.0.0`
 
 ## 1. Purpose and scope
 
-This document is the normative product-support contract for `Utils.Parser 2.0.0-rc.2`. This version is a release candidate: it is suitable for evaluation and controlled production use within the boundaries below, but it does not yet carry the final binary-compatibility promise of `2.0.0`.
+This document is the normative product-support contract for `Utils.Parser 2.0.0`. This version is the first stable release: it is suitable for controlled production use within the boundaries below, and carries the stability commitments of section 9, which still allow documented breaking changes in minor releases.
 
 `Utils.Parser` implements a tested subset of ANTLR4 grammar ingestion and execution; it is not a drop-in or exhaustive replacement for ANTLR4. The supported scope is grammars owned or reviewed by trusted developers, validated with application-specific tests, and resolved in a controlled environment. Arbitrary grammars or embedded code supplied by untrusted users are excluded.
 
@@ -19,17 +19,17 @@ This document is the normative product-support contract for `Utils.Parser 2.0.0-
 
 ## 3. Normative statuses
 
-- **Stable:** guaranteed for the RC subset, with deterministic behavior covered by tests. RC stabilization commitments in section 9 apply.
+- **Stable:** guaranteed for the supported subset, with deterministic behavior covered by tests. The stability commitments in section 9 apply.
 - **Supported under option:** executable only after the documented explicit opt-in, policy, transformer, or generation option is selected; the conservative default is unchanged.
-- **Experimental:** usable and tested in a bounded form, but its API or detailed behavior may change between release candidates with documentation.
+- **Experimental:** usable and tested in a bounded form, but its API or detailed behavior may change in a minor release with documentation.
 - **Metadata-only:** syntax or information is recognized and preserved, but it has no execution authority. This status never means supported execution.
 - **Rejected with diagnostic:** the construct is not accepted for the relevant surface and produces a documented deterministic diagnostic.
 - **Preparatory/internal:** infrastructure exists for future work but is not a consumer execution contract.
-- **Out of scope for `2.0.0-rc.2`:** no production-support commitment is made for that capability in this RC.
+- **Out of scope for `2.0.0`:** no production-support commitment is made for that capability in this release.
 
 ## 4. Support matrix
 
-| Area | Runtime / project compiler | Generator and `Parse(...)` | Explicit opt-in path | RC status and limits |
+| Area | Runtime / project compiler | Generator and `Parse(...)` | Explicit opt-in path | Status and limits |
 |---|---|---|---|---|
 | Combined, lexer, and parser grammars; lexer and parser rules | Ingested, resolved, tokenized, and parsed within the tested subset | Local definitions are emitted; `Grammar`, `Tokenize(...)`, and conservative `Parse(...)` execute them | Generated hooks require `ParseWithEmbeddedCode(...)` | **Stable** for controlled, tested local grammars; not exhaustive ANTLR4 parity |
 | Literals, groups, alternatives, and quantifiers | Executed by lexer/parser runtime | Emitted and executed conservatively | No opt-in required | **Stable** within documented diagnostics and non-progress guards |
@@ -52,7 +52,7 @@ This document is the normative product-support contract for `Utils.Parser 2.0.0-
 
 ## 5. Conservative-path guarantees
 
-Generated `Parse(...)` does not execute generated embedded code. An action that was not executed and a predicate that was not evaluated never acquire implicit authority over acceptance. Advanced behavior requires an explicit API, policy, transformer, or build option. During the `2.0.0` RC series, the guaranteed subset will not receive silent parse-tree-shape or diagnostic-contract breaks.
+Generated `Parse(...)` does not execute generated embedded code. An action that was not executed and a predicate that was not evaluated never acquire implicit authority over acceptance. Advanced behavior requires an explicit API, policy, transformer, or build option. During the 2.x series, the guaranteed subset will not receive silent parse-tree-shape or diagnostic-contract breaks.
 
 Metadata—including continuations, shared-prefix plans, arguments, returns, locals, labels, imports recorded on a definition, and unsupported options—is descriptive until an expressly documented execution path consumes it.
 
@@ -80,24 +80,24 @@ Generated import composition is **Supported under option** for the deterministic
 
 ## 8. Trust model
 
-The RC covers grammars written or reviewed by trusted developers, embedded C# treated exactly like source code in the consuming project, and imports resolved from a controlled environment. It offers no sandbox for hostile grammars or code, no safe evaluation boundary for untrusted C#, and no guarantee against malicious resource consumption or side effects.
+This release covers grammars written or reviewed by trusted developers, embedded C# treated exactly like source code in the consuming project, and imports resolved from a controlled environment. It offers no sandbox for hostile grammars or code, no safe evaluation boundary for untrusted C#, and no guarantee against malicious resource consumption or side effects.
 
-## 9. Stability during the RC
+## 9. Stability during the 2.x series
 
-- Documented diagnostic identifiers, severities, and trigger conditions are treated as RC contracts.
+- Documented diagnostic identifiers, severities, and trigger conditions are treated as contracts.
 - The guaranteed subset will not receive silent parse-tree-shape changes.
-- Public APIs may still change between release candidates when the change is documented and accompanied by migration notes; final `2.0.0` binary stability is not promised yet.
+- Public APIs, including those of the **Stable** surfaces, may still change incompatibly in a minor 2.x release. Every such change is documented in the changelog with migration notes; a patch release (2.x.y) contains none.
 - Experimental or opt-in behavior will not become enabled implicitly.
-- Explicit, tested bug fixes may correct behavior during the RC and will be called out in release notes.
+- Explicit, tested bug fixes may correct behavior during the series and will be called out in release notes.
 
 ## 10. Non-goals
 
-`2.0.0-rc.2` does not promise exhaustive ANTLR4 compatibility, GLL, adaptive LL, continuation replay, shared-prefix execution, parsing-internal parallelism, async runtime parsing, full rollback of external effects, action buffering, typed ANTLR rule signatures, arbitrary argument expressions, complete lexer embedded code, or a sandbox for untrusted code execution.
+`2.0.0` does not promise exhaustive ANTLR4 compatibility, GLL, adaptive LL, continuation replay, shared-prefix execution, parsing-internal parallelism, async runtime parsing, full rollback of external effects, action buffering, typed ANTLR rule signatures, arbitrary argument expressions, complete lexer embedded code, or a sandbox for untrusted code execution.
 
 ## 11. Package-train distribution boundary
 
-The `2.0.0-rc.2` parser packages share one centrally declared version. Runtime package dependencies are `Source -> Diagnostics -> Parser`, with `Antlr4.Common -> Parser`; `Parser.Expressions` depends exactly on `Parser` and `omy.Utils` 2.0.0-rc.2. The generator is a compiler analyzer package that embeds only its Source, Diagnostics, and Antlr4.Common compiler-host support DLLs. Package-only consumers are restored with an isolated global-package cache and source mapping that resolves every `omy.*` candidate from the local feed. This distribution validation does not broaden the functional compatibility matrix and does not establish reproducibility, performance, trimming/AOT, signing, or transactional multi-package publication guarantees.
+The `2.0.0` parser packages share one centrally declared version. Runtime package dependencies are `Source -> Diagnostics -> Parser`, with `Antlr4.Common -> Parser`; `Parser.Expressions` depends exactly on `Parser` and `omy.Utils` 2.0.0. The generator is a compiler analyzer package that embeds only its Source, Diagnostics, and Antlr4.Common compiler-host support DLLs. Package-only consumers are restored with an isolated global-package cache and source mapping that resolves every `omy.*` candidate from the local feed. This distribution validation does not broaden the functional compatibility matrix and does not establish reproducibility, performance, trimming/AOT, signing, or transactional multi-package publication guarantees.
 
-Package acceptance for this release candidate now crosses both runtime and generated composition paths. It executes direct/transitive imports, `tokenVocab`, separate lexer/parser grammars, populated and empty modes, local masking, root ownership, collision precedence, graph diagnostics, and generator rebuild replacement after graph changes. This evidence is distribution validation of the already documented subset; it does not expand the ANTLR4 compatibility contract.
+Package acceptance for this release crosses both runtime and generated composition paths. It executes direct/transitive imports, `tokenVocab`, separate lexer/parser grammars, populated and empty modes, local masking, root ownership, collision precedence, graph diagnostics, and generator rebuild replacement after graph changes. This evidence is distribution validation of the already documented subset; it does not expand the ANTLR4 compatibility contract.
 
-The parser packages are released only as part of the synchronized repository-wide `omy.Utils` 2.0.0-rc.2 product train. Global packaging, API, warning, SourceLink, reproducibility, dependency, and artifact-integrity gates strengthen distribution evidence without expanding the parser behavior or ANTLR4 feature guarantees in this contract.
+The parser packages are released only as part of the synchronized repository-wide `omy.Utils` 2.0.0 product train. Global packaging, API, warning, SourceLink, reproducibility, dependency, and artifact-integrity gates strengthen distribution evidence without expanding the parser behavior or ANTLR4 feature guarantees in this contract.

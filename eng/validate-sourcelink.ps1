@@ -3,7 +3,7 @@
 Validates SourceLink mappings, source checksums, and remote retrieval for every symbol package.
 #>
 [CmdletBinding()]
-param([string] $ArtifactsPath = "artifacts", [switch] $SkipRemoteRetrieval, [TimeSpan] $ToolInstallTimeout = ([TimeSpan]::FromMinutes(5)), [TimeSpan] $RemoteTimeout = ([TimeSpan]::FromMinutes(3)))
+param([string] $ArtifactsPath = "artifacts", [switch] $SkipRemoteRetrieval, [TimeSpan] $ToolInstallTimeout = ([TimeSpan]::FromMinutes(5)), [TimeSpan] $RemoteTimeout = ([TimeSpan]::FromMinutes(3)), [ValidateRange(1, 10)][int] $RemoteAttempts = 4)
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "Release.Common.ps1")
 $repoRoot = Split-Path -Parent $PSScriptRoot
@@ -29,7 +29,17 @@ foreach ($package in $manifest.packages) {
         $urlResult = Invoke-NativeCommand -FilePath $tool -ArgumentList @('print-urls', $pdb.FullName) -Timeout ([TimeSpan]::FromMinutes(1)) -LogPath (Join-Path $workRoot "$($package.packageId)-$($pdb.Name)-urls.log")
         $urls = $urlResult.StandardOutput
         if ($urls -notmatch 'https://') { throw "$($package.packageId): documents are not remapped to remote URLs in '$($pdb.Name)'." }
-        if (-not $SkipRemoteRetrieval) { Invoke-NativeCommand -FilePath $tool -ArgumentList @('test', $pdb.FullName) -Timeout $RemoteTimeout -LogPath (Join-Path $workRoot "$($package.packageId)-$($pdb.Name)-remote.log") | Out-Null }
+        if (-not $SkipRemoteRetrieval) {
+            for ($attempt = 1; ; $attempt++) {
+                $remote = Invoke-NativeCommand -FilePath $tool -ArgumentList @('test', $pdb.FullName) -Timeout $RemoteTimeout -LogPath (Join-Path $workRoot "$($package.packageId)-$($pdb.Name)-remote-$attempt.log") -IgnoreExitCode
+                if ($remote.ExitCode -eq 0) { break }
+                $transient = Test-TransientSourceLinkFailure "$($remote.StandardOutput)`n$($remote.StandardError)"
+                if (-not $transient -or $attempt -ge $RemoteAttempts) { throw "$($package.packageId): SourceLink retrieval failed for '$($pdb.Name)' after $attempt attempt(s) (exit code: $($remote.ExitCode)). Log: $($remote.LogPath)" }
+                $delay = 30 * $attempt
+                Write-Warning "$($package.packageId): the source host is temporarily unavailable; retrying in $delay seconds."
+                Start-Sleep -Seconds $delay
+            }
+        }
         $pdbResults += [ordered]@{ pdb = $pdb.Name; mappings = 'valid'; checksums = if ($SkipRemoteRetrieval) { 'not-run' } else { 'valid' }; remoteRetrieval = if ($SkipRemoteRetrieval) { 'not-run' } else { 'passed' } }
     }
     $results += [ordered]@{ packageId = $package.packageId; pdbs = $pdbResults; passed = $true }

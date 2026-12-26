@@ -12,11 +12,10 @@ The main component is `VBSyntaxExpressionCompiler` in the `Utils.Expressions.VBS
 
 ## Installation
 
-First published as `2.0.0-rc.1`; the current candidate is `2.0.0-rc.2`. No stable release exists yet,
-so `dotnet add package` requires an explicit version (NuGet does not install a prerelease by default):
+`2.0.0` is the first stable release:
 
 ```bash
-dotnet add package omy.Utils.Expressions.VBSyntax --version 2.0.0-rc.2
+dotnet add package omy.Utils.Expressions.VBSyntax
 ```
 
 ## Examples
@@ -261,4 +260,4 @@ int result = sumValues(); // 10
 - **Nullable operands** — when an operand is `Nullable<T>`, the operation is lifted to the nullable common type, whichever side it is on; nullability is never discarded and no default value is substituted. Arithmetic with a null operand produces null. Comparisons return a non-nullable `Boolean` with the lifted semantics of each operator: `=` is `True` when both operands are null and `False` when only one is; `<>` is its negation (a null operand compared with a value is `True`, two nulls are `False`); `<`, `<=`, `>`, `>=` are `False` as soon as an operand is null, including `null <= null`.
 - **Unary operators and shifts** are not promoted: `-`, `Not` and `<<` / `>>` keep their operand types (the shift count must be `Int32`). Integer literals are `Int32` (a literal outside the `Int32` range is rejected), literals with a decimal point or an exponent are `Double`, and type suffixes are accepted but ignored.
 
-[Versioned API documentation](https://warny.github.io/All-purpose-Utilities/v2.0.0-rc.2/)
+[Versioned API documentation](https://warny.github.io/All-purpose-Utilities/v2.0.0/)

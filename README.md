@@ -52,31 +52,15 @@ It is designed for consumers who want small, task-oriented packages (networking,
 
 ## Quick install
 
-Install only the package you need. Most packages already have a published stable release, so a
-plain `dotnet add package` installs that stable version, **not** the `2.0.0-rc.2` release candidate
-described throughout this README and its linked docs:
+Install only the package you need:
 
 ```bash
-# Latest stable
 dotnet add package omy.Utils
 # or
 dotnet add package omy.Utils.Net
 ```
 
-To try the `2.0.0-rc.2` candidate itself (the version this documentation describes), pin it
-explicitly:
-
-```bash
-# 2.0 release candidate
-dotnet add package omy.Utils --version 2.0.0-rc.2
-# or
-dotnet add package omy.Utils.Net --version 2.0.0-rc.2
-```
-
-A handful of packages (`omy.Utils.NumberToString`, the `omy.Utils.Parser*` family,
-`omy.Utils.Expressions.CSyntax`/`Expressions.VBSyntax`) have **no published stable release yet** -
-they were first published as `2.0.0-rc.1`, so the `--version 2.0.0-rc.2` form is required for those,
-not just recommended; see each package's own README for its exact install command.
+Coming from a 1.x version? Start with the [2.0 migration guide](docs/releasing/MigrationTo2.0.md).
 
 ## Usage example
 
@@ -199,6 +183,6 @@ dotnet test Utils.sln
 
 Apache 2.0 (`LICENSE-apache-2.0.txt`).
 
-## Synchronized 2.0 release candidate
+## Synchronized 2.0 release
 
-Most publishable `omy.Utils` libraries and source generators are prepared as one `2.0.0-rc.2` product train. A small number of components are explicitly `provisional` and ship at their own independent version instead (`omy.Utils.Collections` at `0.0.1` today; see [provisional versioning](docs/releasing/ProvisionalVersioning.md), which also covers the `Utils.Parser.VisualStudio` Visual Studio extension's own `0.0.x` series). Contributors can review the [product-train inventory and release boundary](docs/releasing/ProductTrain.md); consumers upgrading from published packages should start with the [2.0 migration guide](docs/releasing/MigrationTo2.0.md).
+Most publishable `omy.Utils` libraries and source generators are released as one `2.0.0` product train. A small number of components are explicitly `provisional` and ship at their own independent version instead (`omy.Utils.Collections` at `0.0.1` today; see [provisional versioning](docs/releasing/ProvisionalVersioning.md)); the `Utils.Parser.VisualStudio` Visual Studio extension follows the version of the train ([policy](docs/releasing/VisualStudioExtension.md)). Contributors can review the [product-train inventory and release boundary](docs/releasing/ProductTrain.md); consumers upgrading from published packages should start with the [2.0 migration guide](docs/releasing/MigrationTo2.0.md).

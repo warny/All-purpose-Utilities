@@ -17,7 +17,7 @@ This section is the source for the Visual Studio Marketplace listing fields that
 - **Name:** Utils Parser for Visual Studio
 - **Short description:** Syntax highlighting for custom languages defined with .syntaxcolor descriptors, powered by Utils.Parser with isolated out-of-process extensions.
 - **Tags:** syntax, syntax highlighting, colorization, parser, language, editor, utils
-- **Status:** provisional pre-2.0 release (`0.0.x` version series — see [VSIX versioning and release](../docs/releasing/VisualStudioExtension.md)). Interfaces and descriptor formats are expected to remain stable, but this is not yet the first stable `2.0.0` build.
+- **Status:** stable. The version is the one of the `omy.Utils` product train — see [VSIX versioning and release](../docs/releasing/VisualStudioExtension.md).
 
 ### Prerequisites
 
@@ -49,7 +49,7 @@ descriptor file can express — see "Plugin system" below. Plugins always run ou
 from Visual Studio itself (see "Security architecture" below); this isolation is enforced by the
 extension itself and does not depend on any Marketplace-side setting.
 
-### Known limitations (this provisional release)
+### Known limitations (this release)
 
 - No dedicated Marketplace preview image yet (the Extension Manager/listing icon is the solution's common logo, `res/AllPurposeUtilities_logo.png`; a larger preview image is tracked separately).
 - No `.vsixlangpack`/localized manifest strings; `DisplayName`/`Description`/`Tags` are English-only.

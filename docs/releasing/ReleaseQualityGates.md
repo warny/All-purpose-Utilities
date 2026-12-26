@@ -25,6 +25,8 @@ Undeclared or ambiguous projects, duplicate IDs, graph cycles, divergent version
 
 Warning exceptions are project-and-code specific in `eng/release-warning-exceptions.json`; dependency exceptions require scope, reason, tracking issue, and expiry in `eng/dependency-exceptions.json`. No wildcard exception is allowed.
 
+The remote SourceLink check downloads every source file. When all its errors are temporary refusals of the source host (HTTP 429, 502, 503 or 504), it is retried up to three times after 30, 60 and 90 seconds. A missing document or a wrong checksum fails at once.
+
 ## CI validation tiers
 
 | Tier | Trigger | Gates | Target | Artifact | Publishable |

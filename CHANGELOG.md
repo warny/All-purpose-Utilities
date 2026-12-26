@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.0.0]
+
+First stable release of the synchronized `omy.Utils` product train. This section lists the changes since the
+published `2.0.0-rc.1`; `2.0.0-rc.2` was prepared but never published. Coming from 1.x, read the
+[migration guide](docs/releasing/MigrationTo2.0.md) and the [accepted API breaks](docs/releasing/AcceptedApiBreaks.md).
+
+### Changed — release infrastructure
+- The Visual Studio extension leaves its provisional `0.0.x` series and uses the version of the product train.
+- The SourceLink gate retries when the source host is temporarily unavailable; any other failure still stops it at once.
+
 ### Added — `omy.Utils` (`IntRange<T>.TryParse`)
 - Strict parsing, with the default separators or those of a culture: a text that is not entirely valid is refused, where the
   constructors skip what they do not recognize (`1 - 5` gives `5` with a constructor, `1-5` with `TryParse`).
