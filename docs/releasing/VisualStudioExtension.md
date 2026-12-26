@@ -5,30 +5,18 @@ the synchronized `omy.Utils` product train (`eng/product-train-manifest.json`, `
 `classification: "vsix"`) because the VSIX Marketplace version format cannot carry a SemVer
 prerelease suffix such as `2.0.0-rc.1`.
 
-## Why the VSIX version differs from `ProductTrainVersion`
+## How the VSIX version relates to `ProductTrainVersion`
 
-`Directory.Build.props` declares `<ProductTrainVersion>2.0.0-rc.2</ProductTrainVersion>` for the
-manifested NuGet packages (see [`ProductTrain.md`](ProductTrain.md) for the current count). The
-VSIX cannot use this value directly:
-
-- the Marketplace/`VSIXVersion` format is a plain `Major.Minor.Build[.Revision]` with no prerelease
-  label, so `2.0.0-rc.2` has no faithful representation, and
-- inventing a lossy encoding (for example `2.0.0.1` for `rc.1`) would risk colliding with, or
-  sorting incorrectly against, the eventual stable `2.0.0`.
-
-Instead the VSIX follows an independent, provisional version series while the product train is a
-2.0.0 prerelease:
+Since the stable `2.0.0`, the two versions are equal. They are declared separately because the VSIX
+cannot always use the product-train value: the Marketplace/`VSIXVersion` format is a plain
+`Major.Minor.Build[.Revision]` with no prerelease label. During the `2.0.0` prereleases the VSIX
+therefore used an independent, provisional series:
 
 | Product train (`ProductTrainVersion`) | VSIX version |
 |---|---|
-| `2.0.0-rc.1`, `2.0.0-rc.2`, ... (any 2.0.0 prerelease) | `0.0.1`, `0.0.2`, ... (provisional series) |
+| `2.0.0-rc.1`, `2.0.0-rc.2` (2.0.0 prereleases) | `0.0.1` (provisional series) |
 | `2.0.0` (first stable) | `2.0.0` |
-| `2.0.1`, `2.1.0`, ... (later stable trains) | tracks the product train version |
-
-The `0.0.x` series communicates "provisional, pre-2.0, not the final identity" to anyone who
-installs it from the Marketplace before the 2.0.0 stable release. Once the product train reaches
-`2.0.0`, the VSIX jumps directly to `2.0.0` and should track the product train version from then on
-— it does not need to keep incrementing independently once both are stable.
+| `2.0.1`, `2.1.0`, ... (later stable trains) | the product train version |
 
 ## Source of authority
 
@@ -55,18 +43,12 @@ to decide whether a new upload is an update to an existing extension or a brand-
 stay identical across the `0.0.x` provisional series, the first `2.0.0` stable release, and every
 release after that.
 
-## Bumping the provisional version
+## Bumping the version
 
-To publish another `0.0.x` prerelease build before the product train reaches `2.0.0` stable:
-
-1. Increment the `Version` attribute in `source.extension.vsixmanifest` (`0.0.1` → `0.0.2`, etc.).
-2. Do **not** touch `ProductTrainVersion` in `Directory.Build.props` for this — the two are
-   intentionally decoupled until the product train stabilizes.
-3. Do **not** touch the `Id`.
-
-When the product train reaches `2.0.0` stable, set the VSIX `Version` to `2.0.0` directly (skipping
-any further `0.0.x` numbers), and from then on keep it aligned with `ProductTrainVersion` on
-subsequent stable releases.
+Since the stable `2.0.0`, change the VSIX version together with `ProductTrainVersion`, in both
+`source.extension.vsixmanifest` and `UtilsParserVisualStudioExtension.cs`. Do **not** touch the `Id`.
+`eng/test-vsix-package.ps1` fails when the versions differ. While a future train is a prerelease, the
+VSIX version format still cannot carry its suffix: that case needs a decision before the first prerelease.
 
 ## Icon
 
@@ -166,7 +148,7 @@ being used as-is. Once that identifier exists, create
 }
 ```
 
-Leave `"private": true` for the initial `0.0.x` provisional releases (see the checklist below); the
+Leave `"private": true` for the first releases (see the checklist below); the
 `"categories"` list can grow beyond `"Coding"` once a maintainer picks the best Marketplace category
 fit.
 

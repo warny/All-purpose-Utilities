@@ -1,7 +1,7 @@
 {
-  "name": "omy-utils-2.0.0-rc.2",
+  "name": "omy-utils-2.0.0",
   "productTrain": "omy.Utils",
-  "version": "2.0.0-rc.2",
+  "version": "2.0.0",
   "versionProperty": "ProductTrainVersion",
   "repository": "https://github.com/warny/All-purpose-Utilities",
   "packages": [

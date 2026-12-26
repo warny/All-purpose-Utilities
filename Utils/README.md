@@ -479,4 +479,4 @@ See `docs/expressions/SimplificationPolicies.md` for the contract of each axis a
 - `omy.Utils.Net` — networking helpers (DNS, ICMP, Wake-on-LAN)
 
 
-[Versioned API documentation](https://warny.github.io/All-purpose-Utilities/v2.0.0-rc.2/)
+[Versioned API documentation](https://warny.github.io/All-purpose-Utilities/v2.0.0/)

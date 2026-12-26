@@ -14,11 +14,10 @@ The main component is `CSyntaxExpressionCompiler` in the `Utils.Expressions.CSyn
 
 ## Installation
 
-First published as `2.0.0-rc.1`; the current candidate is `2.0.0-rc.2`. No stable release exists yet,
-so `dotnet add package` requires an explicit version (NuGet does not install a prerelease by default):
+`2.0.0` is the first stable release:
 
 ```bash
-dotnet add package omy.Utils.Expressions.CSyntax --version 2.0.0-rc.2
+dotnet add package omy.Utils.Expressions.CSyntax
 ```
 
 ## Examples
@@ -238,4 +237,4 @@ int result = Expression.Lambda<Func<int>>(Expression.Convert(expression, typeof(
 - For advanced scenarios, use `ExpressionCompilerContext` to register symbols, overloaded callables, and persisted runtime values.
 - **Unused variable elimination** — local variable declarations that are never read are silently removed from the compiled block. If the initializer expression has observable side effects (e.g. a method call), the initializer is kept as a standalone statement and the variable itself is dropped. Pure initializers (constants, parameter references) are discarded entirely.
 
-[Versioned API documentation](https://warny.github.io/All-purpose-Utilities/v2.0.0-rc.2/)
+[Versioned API documentation](https://warny.github.io/All-purpose-Utilities/v2.0.0/)

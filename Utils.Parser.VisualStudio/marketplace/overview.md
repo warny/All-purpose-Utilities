@@ -3,10 +3,6 @@
 Syntax highlighting for custom languages defined with `.syntaxcolor` descriptors, powered by
 `Utils.Parser` with isolated out-of-process extensions.
 
-> **Provisional release.** This is a `0.0.x` pre-2.0 build of the extension. Interfaces and
-> descriptor formats are expected to remain stable, but this is not yet the first stable `2.0.0`
-> build - see [VSIX versioning and release](https://github.com/warny/All-purpose-Utilities/blob/master/docs/releasing/VisualStudioExtension.md).
-
 ## What it does
 
 - Loads `*.syntaxcolor` descriptor files from the edited file's folder and parent folders.

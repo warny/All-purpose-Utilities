@@ -143,7 +143,7 @@ Write-Host "Get-ApiDiagnosticDifference scenarios passed."
 # Scenario: eng/product-train-manifest.json - every package that was 'first-candidate' before RC1
 # (no publishedVersion) is now 'published-baseline' at exactly '2.0.0-rc.1', since all of them were
 # actually published as part of RC1. Also confirms every published-baseline package's
-# apiBreakAcceptanceFile now points at the RC1->RC2 delta file, not the historical major-migration
+# apiBreakAcceptanceFile now points at the file of the changes since RC1 (named after RC2, never published), not the historical major-migration
 # file, and that baselineApiAssemblies/apiAssemblies stay one-to-one.
 # ---------------------------------------------------------------------------------------------
 $repoRoot = Split-Path -Parent $PSScriptRoot
@@ -159,9 +159,9 @@ foreach ($packageId in $formerlyFirstCandidate) {
 }
 foreach ($package in $manifest.packages) {
     if (-not $package.publishedVersion) { continue }
-    Assert-True ($package.apiBreakAcceptanceFile -eq 'eng/api-breaking-changes/2.0.0-rc.2.json') "'$($package.packageId)' must use the RC1->RC2 acceptance file, not the historical major-migration one."
+    Assert-True ($package.apiBreakAcceptanceFile -eq 'eng/api-breaking-changes/2.0.0-rc.2.json') "'$($package.packageId)' must use the acceptance file of the changes since RC1, not the historical major-migration one."
 }
-Assert-True ($manifest.version -eq '2.0.0-rc.2') "Manifest version must be the RC2 candidate."
+Assert-True ($manifest.version -eq '2.0.0') "Manifest version must be the stable 2.0.0."
 
 Write-Host "Manifest first-candidate-to-published-baseline transition scenarios passed."
 

@@ -4,11 +4,10 @@ Number-to-string conversion for multiple languages and cultures, with support fo
 
 ## Install
 
-First published as `2.0.0-rc.1`; the current candidate is `2.0.0-rc.2`. No stable release exists yet,
-so `dotnet add package` requires an explicit version (NuGet does not install a prerelease by default):
+`2.0.0` is the first stable release:
 
 ```bash
-dotnet add package omy.Utils.NumberToString --version 2.0.0-rc.2
+dotnet add package omy.Utils.NumberToString
 ```
 
 ## Supported frameworks
@@ -2865,7 +2864,7 @@ and `<OrdinalException>`:
 - `omy.Utils.Mathematics` — provides `MathEx.RoundToSignificantDigits` used by the significant-digits precision overload.
 
 
-[Versioned API documentation](https://warny.github.io/All-purpose-Utilities/v2.0.0-rc.2/)
+[Versioned API documentation](https://warny.github.io/All-purpose-Utilities/v2.0.0/)
 # Configuration validation and runtime contracts
 
 Configuration completeness is validated only after all `baseOn` inheritance has been resolved.
@@ -3001,4 +3000,4 @@ declarative ordinal fallback exists, declining a value also throws `NotSupported
 of silently returning its cardinal representation. This includes long values outside the default
 int-only plugin bridge.
 
-Versioned API documentation: https://warny.github.io/All-purpose-Utilities/v2.0.0-rc.2/
+Versioned API documentation: https://warny.github.io/All-purpose-Utilities/v2.0.0/

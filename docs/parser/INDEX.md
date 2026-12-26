@@ -4,7 +4,7 @@ This index consolidates the parser documentation set and gives a short summary o
 
 ## Core contracts and boundaries
 
-- [`ProductionSupportContract.md`](./ProductionSupportContract.md): Normative `2.0.0-rc.2` product-support contract and first entry point for deciding what is guaranteed, including the concurrent-use boundary (shared `CompiledGrammar` and generated static facades safe under the default policy, caller-owned execution contexts and stateful policy components); unlike the technical compatibility matrices, it defines the RC commitment rather than only describing implementation state.
+- [`ProductionSupportContract.md`](./ProductionSupportContract.md): Normative `2.0.0` product-support contract and first entry point for deciding what is guaranteed, including the concurrent-use boundary (shared `CompiledGrammar` and generated static facades safe under the default policy, caller-owned execution contexts and stateful policy components); unlike the technical compatibility matrices, it defines the support commitment rather than only describing implementation state.
 - [`RuntimeStateOwnership.md`](./RuntimeStateOwnership.md): Canonical authority map for runtime responsibilities (parse decisions, diagnostics, parse-tree ownership, scheduler/registry boundaries), including the per-operation state ownership table behind concurrent use of a shared `CompiledGrammar` (issue #709) and the engine-reuse audit outcome: retention guarantees (no input text kept after `Tokenize` / `Parse` or a completed/disposed lexer enumeration, per-parse collections shrunk above 1,024 entries), per-enumeration lexer mode stack and `more` text, and the decision to keep fresh engines per call without a pool, plus the verified producer/consumer matrix of the `ParserStateRegistry` collections and their compact exact storage (registry-metadata audit), and the producer/consumer matrix of the `ParserLookaheadCache` with its compact exact storage (look-ahead cache audit).
 - [`ParserMetadataAndRuntimeLimitations.md`](./ParserMetadataAndRuntimeLimitations.md): Limitations-first reference that clarifies metadata-only semantics, unsupported runtime semantics, resource-limit boundaries, and activation preconditions.
 - [`ParserResourceSafety.md`](./ParserResourceSafety.md): Canonical S-06 (ETC-16/ETC-18) reference: recursive call graph and guard placement, `ParserResourceLimits` / `ParserResourceLimitException` design, per-operation budget ownership, charging rules, measured default thresholds, stack-safety and allocation campaigns on Windows and Linux, the shared-grammar concurrency defect and its fix (issue #709: baseline and corrected concurrency campaigns, throughput and allocation measurements), the registry-metadata audit (section 9: strategies studied, compact exact registry storage, differential and memory measurements, and the `RetainedStates` contract change left to a separate proposal), the look-ahead cache audit (section 10: memory characterization, strategies studied, compact exact cache storage, differential, memory and timing measurements on Windows and Linux, and the expected-name sharing left to a separate proposal), and remaining limitations.
@@ -52,7 +52,7 @@ The parser documentation now records that generated-C# positional rule-call argu
 
 `ANTLRCompatibility.md` and `Antlr4CompatibilityMatrix.md` now define the common runtime/generator planning semantics: ordinal structural identities, source-order traversal, declared versus effective full-import/`tokenVocab` edge kinds after visibility propagation, visibility-specific rule provenance paths, local masking, imported collisions with deterministic source-order precedence, diamond deduplication, cycles, missing/ambiguous dependencies, alias limits, entry-owned options/actions/root, descriptive `ParserDefinition.Imports`, effective generator emission, and certainty-gated local/imported `APU0107`.
 
-## Packaged release-candidate note
+## Packaged release note
 
 `ProductionSupportContract.md` now also records the manifest-driven `omy.Utils`/`omy.Utils.Parser.*` package graph, isolated-feed acceptance boundary, analyzer support-assembly strategy, and the distribution properties that remain unclaimed.
 
@@ -60,7 +60,7 @@ The packaging audit additionally records package-only runtime/generator import s
 
 ## Synchronized product-train release gate
 
-`PackagingAudit.md` now records the single `omy` 2.0.0-rc.2 version authority, strict topological order, and the published `omy.Utils` 2.0.0-rc.1 API comparison boundary shared by every manifested package, including the parser packages.
+`PackagingAudit.md` now records the single `omy` 2.0.0 version authority, strict topological order, and the published `omy.Utils` 2.0.0-rc.1 API comparison boundary shared by every manifested package, including the parser packages.
 
 ## Global product-train integration
 
