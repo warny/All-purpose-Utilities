@@ -16,7 +16,9 @@ public class ParserExecutionStateManagerTests
     public void NullParserExecutionStateManager_Instance_IsSingleton()
     {
         Assert.IsNotNull(NullParserExecutionStateManager.Instance);
+#pragma warning disable MSTEST0032 // Pins the singleton behaviour of the property on purpose.
         Assert.AreSame(NullParserExecutionStateManager.Instance, NullParserExecutionStateManager.Instance);
+#pragma warning restore MSTEST0032
     }
 
     /// <summary>

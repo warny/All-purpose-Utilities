@@ -17,13 +17,11 @@ public class HmtxTable : TrueTypeTable
     /// <summary>
     /// Array containing the advance widths for the glyphs.
     /// </summary>
-    internal short[] advanceWidths;
-
+    internal short[] advanceWidths = null!;
     /// <summary>
     /// Array containing the left side bearings for the glyphs.
     /// </summary>
-    internal short[] leftSideBearings;
-
+    internal short[] leftSideBearings = null!;
     /// <summary>
     /// Initializes a new instance of the <see cref="HmtxTable"/> class.
     /// </summary>

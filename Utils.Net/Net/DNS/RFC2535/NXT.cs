@@ -64,5 +64,5 @@ public class NXT : DNSResponseDetail
     /// with <see href="https://www.rfc-editor.org/rfc/rfc2535#section-5.2">RFC 2535 §5.2</see>.
     /// </summary>
     [DNSField]
-    public byte[] TypeBitMap { get; set; }
+    public byte[] TypeBitMap { get; set; } = null!;
 }

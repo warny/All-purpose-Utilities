@@ -176,7 +176,7 @@ namespace UtilsTest.Geography
             Assert.IsFalse(ok);
         }
 
-        [DataTestMethod]
+        [TestMethod]
         [DataRow("45°30'\"")]
         [DataRow("45°'\"")]
         [DataRow("45°30''")]

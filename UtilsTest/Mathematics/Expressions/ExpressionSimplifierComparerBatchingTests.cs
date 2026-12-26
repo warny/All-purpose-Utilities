@@ -370,13 +370,13 @@ public class ExpressionSimplifierComparerBatchingTests
     // policy - and exception behavior must both be preserved exactly.
     // ------------------------------------------------------------------------------------------
 
-    /// <summary>Marker exception used by <see cref="HostileConstant"/> to prove its <see cref="Equals(object?)"/> is actually invoked (the non-safe policy), and that the resulting exception propagates unmodified.</summary>
+    /// <summary>Marker exception used by <see cref="HostileConstant"/> to prove its <see cref="object.Equals(object)"/> is actually invoked (the non-safe policy), and that the resulting exception propagates unmodified.</summary>
     private sealed class HostileConstantException : Exception { }
 
     /// <summary>A reference-type constant value whose <see cref="object.Equals(object?)"/> records a call and then throws, so a test can prove it was invoked exactly once and that the exception was not swallowed.</summary>
     private sealed class HostileConstant
     {
-        /// <summary>The number of times <see cref="Equals(object?)"/> has been called.</summary>
+        /// <summary>The number of times <see cref="object.Equals(object)"/> has been called.</summary>
         public int EqualsCallCount { get; private set; }
 
         /// <inheritdoc/>
@@ -577,7 +577,7 @@ public class ExpressionSimplifierComparerBatchingTests
     /// <summary>A reference-type constant value whose <see cref="object.Equals(object?)"/> records a call count and returns <see langword="false"/>, without throwing - used to observe an INVOCATION COUNT rather than an exception.</summary>
     private sealed class CountingConstant
     {
-        /// <summary>The number of times <see cref="Equals(object?)"/> has been called.</summary>
+        /// <summary>The number of times <see cref="object.Equals(object)"/> has been called.</summary>
         public int EqualsCallCount { get; private set; }
 
         /// <inheritdoc/>

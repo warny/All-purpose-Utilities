@@ -78,19 +78,19 @@ public class CvarTable : TrueTypeTable
         /// Gets the start coordinates of an intermediate region, or <see langword="null"/> if this is
         /// a non-intermediate (peak-only) region. Length must equal <see cref="AxisCount"/> when set.
         /// </summary>
-        public short[] IntermedStartCoords { get; init; }
+        public short[]? IntermedStartCoords { get; init; }
 
         /// <summary>
         /// Gets the end coordinates of an intermediate region, or <see langword="null"/> if this is
         /// a non-intermediate region. Length must equal <see cref="AxisCount"/> when set.
         /// </summary>
-        public short[] IntermedEndCoords { get; init; }
+        public short[]? IntermedEndCoords { get; init; }
 
         /// <summary>
         /// Gets or sets the CVT indices to which <see cref="Deltas"/> apply, or <see langword="null"/>
         /// to indicate that deltas apply to <em>all</em> CVT entries (in order).
         /// </summary>
-        public int[] PointNumbers { get; set; }
+        public int[]? PointNumbers { get; set; }
 
         /// <summary>
         /// Gets or sets the delta values (signed 16-bit) to add to each targeted CVT entry.
@@ -107,9 +107,9 @@ public class CvarTable : TrueTypeTable
         /// <param name="deltas">Delta values to apply.</param>
         public TupleVariation(
             short[] peakCoords,
-            short[] intermedStartCoords,
-            short[] intermedEndCoords,
-            int[]   pointNumbers,
+            short[]? intermedStartCoords,
+            short[]? intermedEndCoords,
+            int[]?  pointNumbers,
             short[] deltas)
         {
             PeakCoords         = peakCoords         ?? throw new ArgumentNullException(nameof(peakCoords));
@@ -214,7 +214,7 @@ public class CvarTable : TrueTypeTable
         }
 
         // Read all tuple variation headers
-        var hdrs = new (int dataSize, short[] peak, short[] start, short[] end, bool privatePoints)[count];
+        var hdrs = new (int dataSize, short[]? peak, short[]? start, short[]? end, bool privatePoints)[count];
         for (int i = 0; i < count; i++)
         {
             ushort variationDataSize = data.Read<UInt16>();
@@ -224,9 +224,9 @@ public class CvarTable : TrueTypeTable
             bool hasIntermed  = (tupleIndex & IntermediateRegion)   != 0;
             bool hasPrivate   = (tupleIndex & PrivatePointNumbers)  != 0;
 
-            short[] peak  = null;
-            short[] start = null;
-            short[] end   = null;
+            short[]? peak  = null;
+            short[]? start = null;
+            short[]? end   = null;
 
             if (hasEmbedded)
             {
@@ -252,7 +252,7 @@ public class CvarTable : TrueTypeTable
         data.Push((int)dataOffset, SeekOrigin.Begin);
 
         // Optional shared point numbers at the start of the serialized data block
-        int[] sharedPoints = null;
+        int[]? sharedPoints = null;
         if (hasSharedPoints)
             sharedPoints = ReadPackedPointNumbers(data);
 
@@ -263,7 +263,7 @@ public class CvarTable : TrueTypeTable
             var (dataSize, peak, start, end, hasPrivate) = hdrs[i];
             long tupleDataStart = data.Position;
 
-            int[] points;
+            int[]? points;
             if (hasPrivate)
                 points = ReadPackedPointNumbers(data);
             else
@@ -276,7 +276,7 @@ public class CvarTable : TrueTypeTable
             // Advance past any unread padding (defensive)
             data.Position = tupleDataStart + dataSize;
 
-            variations[i] = new TupleVariation(peak, start, end, points, deltas);
+            variations[i] = new TupleVariation(peak!, start, end, points, deltas);
         }
 
         data.Pop();
@@ -287,7 +287,7 @@ public class CvarTable : TrueTypeTable
     /// Reads packed point numbers at the current stream position.
     /// Returns <see langword="null"/> when the count byte is 0 (meaning "all CVTs").
     /// </summary>
-    private static int[] ReadPackedPointNumbers(Reader data)
+    private static int[]? ReadPackedPointNumbers(Reader data)
     {
         byte b0 = (byte)data.ReadByte();
         if (b0 == 0)
@@ -400,9 +400,9 @@ public class CvarTable : TrueTypeTable
             if (hasIntermed)
             {
                 for (int a = 0; a < AxisCount; a++)
-                    data.Write<Int16>(a < tv.IntermedStartCoords.Length ? tv.IntermedStartCoords[a] : (short)0);
+                    data.Write<Int16>(a < tv.IntermedStartCoords!.Length ? tv.IntermedStartCoords[a] : (short)0);
                 for (int a = 0; a < AxisCount; a++)
-                    data.Write<Int16>(a < tv.IntermedEndCoords.Length  ? tv.IntermedEndCoords[a]   : (short)0);
+                    data.Write<Int16>(a < tv.IntermedEndCoords!.Length  ? tv.IntermedEndCoords[a]   : (short)0);
             }
         }
 
@@ -419,7 +419,7 @@ public class CvarTable : TrueTypeTable
     /// <summary>Writes packed point numbers for a single tuple variation.</summary>
     /// <param name="data">Target writer.</param>
     /// <param name="points">CVT indices, or <see langword="null"/> to encode "all CVTs".</param>
-    private static void WritePackedPointNumbers(Writer data, int[] points)
+    private static void WritePackedPointNumbers(Writer data, int[]? points)
     {
         if (points == null)
         {
@@ -471,7 +471,7 @@ public class CvarTable : TrueTypeTable
     /// <summary>
     /// Computes the encoded byte size of packed point numbers without writing.
     /// </summary>
-    private static int PackedPointNumbersSize(int[] points)
+    private static int PackedPointNumbersSize(int[]? points)
     {
         if (points == null)
             return 1;   // single 0x00 byte

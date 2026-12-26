@@ -12,7 +12,7 @@ namespace UtilsTest.Mathematics.Expressions;
 /// and <see cref="LambdaExpression"/> nodes without silently dropping metadata (a custom
 /// <see cref="UnaryExpression.Method"/>, a typed <c>Throw</c>'s declared <see cref="Expression.Type"/>, a
 /// custom <see cref="LambdaExpression.Type"/>/<see cref="LambdaExpression.TailCall"/>/
-/// <see cref="LambdaExpression.Name"/>), while the GENERIC <see cref="ExpressionTransformer"/> and any
+/// <see cref="LambdaExpression.Name"/>), while the GENERIC <see cref="Utils.Expressions.ExpressionTransformer"/> and any
 /// DERIVED <see cref="ExpressionSimplifier"/> subclass keep the historical, metadata-dropping
 /// reconstruction unchanged. Several tests here are documented as "regression": they fail on the pre-fix
 /// baseline (either by throwing or by preserving/asserting the wrong value) and only pass once the new

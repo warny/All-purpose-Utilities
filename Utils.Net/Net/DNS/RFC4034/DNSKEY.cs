@@ -66,5 +66,5 @@ public class DNSKEY : DNSResponseDetail
     /// This variable-length field contains the public key data used for DNSSEC signature verification.
     /// </summary>
     [DNSField]
-    public byte[] Key { get; set; }
+    public byte[] Key { get; set; } = null!;
 }

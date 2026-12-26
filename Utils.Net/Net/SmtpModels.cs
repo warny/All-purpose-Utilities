@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System;
 using System.Globalization;
 using System.Linq;
@@ -28,10 +29,10 @@ public sealed record SmtpPath
     }
 
     /// <summary>Attempts to parse an ASCII SMTP path.</summary>
-    public static bool TryParse(string value, out SmtpPath? path) => TryParse(value, false, out path);
+    public static bool TryParse(string value, [NotNullWhen(true)] out SmtpPath? path) => TryParse(value, false, out path);
 
     /// <summary>Attempts to parse an SMTP path with an explicit SMTPUTF8 policy.</summary>
-    public static bool TryParse(string? value, bool allowUtf8, out SmtpPath? path)
+    public static bool TryParse(string? value, bool allowUtf8, [NotNullWhen(true)] out SmtpPath? path)
     {
         path = null;
         if (value is null) return false;

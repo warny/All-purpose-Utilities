@@ -14,8 +14,8 @@ namespace Fractals
 {
     public partial class FactalsForm : Form
     {
-        IComputeFractal computeFractalMandelbrot = null;
-        IComputeFractal computeFractalJulia = null;
+        IComputeFractal computeFractalMandelbrot = null!;
+        IComputeFractal computeFractalJulia = null!;
 
         public FactalsForm()
         {

@@ -34,23 +34,19 @@ public sealed class DNSFactory : IAdditionOperators<DNSFactory, DNSFactory, DNSF
     /// <remarks>
     /// Only set if you call a constructor that explicitly scans assemblies or a provided collection of types.
     /// </remarks>
-    public IReadOnlyList<Type> DNSTypes { get; }
-
+    public IReadOnlyList<Type> DNSTypes { get; } = null!;
     /// <summary>
     /// Maps a (<see cref="DNSClassId"/>, <c>ushort</c>) pair to the corresponding DNS response type.
     /// </summary>
-    private IReadOnlyDictionary<UshortRecordKey, Type> DNSResponsesById { get; }
-
+    private IReadOnlyDictionary<UshortRecordKey, Type> DNSResponsesById { get; } = null!;
     /// <summary>
     /// Maps a (<see cref="DNSClassId"/>, record name) pair to the corresponding record ID (<c>ushort</c>).
     /// </summary>
-    private IReadOnlyDictionary<StringRecordKey, ushort> DNSClassIdByName { get; }
-
+    private IReadOnlyDictionary<StringRecordKey, ushort> DNSClassIdByName { get; } = null!;
     /// <summary>
     /// Maps a (<see cref="DNSClassId"/>, record ID) pair to the associated record name (<see cref="string"/>).
     /// </summary>
-    private IReadOnlyDictionary<UshortRecordKey, string> DNSClassNameById { get; }
-
+    private IReadOnlyDictionary<UshortRecordKey, string> DNSClassNameById { get; } = null!;
     /// <summary>
     /// Initializes a new instance of the <see cref="DNSFactory"/> class by scanning the assembly
     /// that contains this type for DNS-related classes.

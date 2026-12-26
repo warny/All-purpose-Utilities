@@ -254,7 +254,7 @@ namespace Utils.Net.DNS
         /// using the default encoding.
         /// </summary>
         /// <returns>The domain name that was read, or <c>null</c> if the string is empty.</returns>
-        public string ReadString() => ReadString(Position);
+        public string? ReadString() => ReadString(Position);
 
         /// <summary>
         /// Reads a DNS-formatted string (domain name) from the datagram at the current <see cref="Position"/>,
@@ -262,7 +262,7 @@ namespace Utils.Net.DNS
         /// </summary>
         /// <param name="encoding">The encoding used to parse label bytes into characters.</param>
         /// <returns>The domain name that was read, or <c>null</c> if the string is empty.</returns>
-        public string ReadString(Encoding encoding) => ReadString(Position, encoding);
+        public string? ReadString(Encoding encoding) => ReadString(Position, encoding);
 
         /// <summary>
         /// Reads a DNS-formatted string (domain name) from the specified <paramref name="position"/>,
@@ -270,7 +270,7 @@ namespace Utils.Net.DNS
         /// </summary>
         /// <param name="position">The byte position in the datagram at which to start reading.</param>
         /// <returns>The domain name that was read, or <c>null</c> if the string is empty.</returns>
-        private string ReadString(int position) => ReadString(position, defaultEncoding);
+        private string? ReadString(int position) => ReadString(position, defaultEncoding);
 
         /// <summary>
         /// Reads a DNS-formatted string (domain name) from the specified <paramref name="position"/>,
@@ -279,7 +279,7 @@ namespace Utils.Net.DNS
         /// <param name="position">The byte position in the datagram at which to start reading.</param>
         /// <param name="encoding">The encoding used to parse label bytes into characters.</param>
         /// <returns>The domain name that was read, or <c>null</c> if the label length is 0.</returns>
-        private string ReadString(int position, Encoding encoding)
+        private string? ReadString(int position, Encoding encoding)
         {
             encoding.Arg().MustNotBeNull();
 
@@ -299,7 +299,7 @@ namespace Utils.Net.DNS
                 ushort pointerPosition = (ushort)(((lengthOrPointer & 0x3F) << 8) | ReadByte());
 
                 // If we've already resolved this string, return it.
-                if (positionStrings.TryGetValue(pointerPosition, out string s))
+                if (positionStrings.TryGetValue(pointerPosition, out string? s))
                 {
                     if (restorePosition)
                         this.Position = tempPosition;

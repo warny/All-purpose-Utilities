@@ -15,7 +15,7 @@ namespace UtilsTest.Parser;
 public sealed class GeneratedImportedRuleArgumentBindingDiagnosticsTests
 {
     /// <summary>Verifies imported binding validation remains disabled even when the local generated-binding option is enabled.</summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(null)]
     [DataRow("false")]
     [DataRow("true")]
@@ -47,7 +47,7 @@ public sealed class GeneratedImportedRuleArgumentBindingDiagnosticsTests
     }
 
     /// <summary>Verifies imported direct and transitive targets do not produce APU0107 conclusions.</summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("Direct", "parser grammar Root; import Shared; start : child[bad] ;", "parser grammar Shared; child[int value] : TOKEN ;", "parser grammar Other; other : TOKEN ;")]
     [DataRow("Transitive", "parser grammar Root; import Middle; start : child[] ;", "parser grammar Middle; import Shared;", "parser grammar Shared; child[int value] : TOKEN ;")]
     [DataRow("Diamond", "parser grammar Root; import A, B; start : child[bad] ;", "parser grammar A; import Shared;", "parser grammar B; import Shared; child[int value] : TOKEN ;")]

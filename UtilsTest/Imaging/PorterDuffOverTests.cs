@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Utils.Imaging;
 
@@ -10,6 +11,7 @@ namespace UtilsTest.Imaging;
 ///   C_out = (C_src × α_src + C_dst × α_dst × (1 − α_src)) / α_out
 /// </summary>
 [TestClass]
+[SupportedOSPlatform("windows")]
 public class PorterDuffOverTests
 {
     // ── ColorArgb (double, [0,1]) ─────────────────────────────────────────────

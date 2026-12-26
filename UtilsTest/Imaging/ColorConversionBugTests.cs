@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Utils.Imaging;
 
@@ -9,6 +10,7 @@ namespace UtilsTest.Imaging;
 /// and #23 (wrong IColorArgb&lt;byte&gt; constructor).
 /// </summary>
 [TestClass]
+[SupportedOSPlatform("windows")]
 public class ColorConversionBugTests
 {
     // ── Finding #10: 8-bit → 16-bit expansion ────────────────────────────────

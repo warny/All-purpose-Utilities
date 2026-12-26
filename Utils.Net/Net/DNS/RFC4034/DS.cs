@@ -82,6 +82,6 @@ namespace Utils.Net.DNS.RFC4034
         /// Gets or sets the Digest field, a variable-length byte array containing the cryptographic digest of the DNSKEY.
         /// </summary>
         [DNSField]
-        public byte[] Digest { get; set; }
+        public byte[] Digest { get; set; } = null!;
     }
 }

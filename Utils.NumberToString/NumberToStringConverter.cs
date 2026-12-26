@@ -129,8 +129,8 @@ namespace Utils.NumberToString
 
             Separator = options.Separator ?? " ";
             GroupSeparator = options.GroupSeparator ?? "";
-            Zero = options.Zero;
-            Minus = options.Minus;
+            Zero = options.Zero!;
+            Minus = options.Minus!;
             DecimalSeparator = options.DecimalSeparator ?? ",";
 
             // Validate options.Groups before building the immutable snapshot so that failures
@@ -170,7 +170,7 @@ namespace Utils.NumberToString
             _scaleReplacements = Replacements
                 .Where(r => r.OnScale is not null)
                 .ToImmutableArray();
-            Scale = options.Scale;
+            Scale = options.Scale!;
             ValidatePairedScaleWidths();
             // Override-only snapshots, taken once: CompileScaleForms validates exactly these copies, and
             // they are what a clone receives, so the singular/plural synthesized from this Scale never
@@ -2291,6 +2291,7 @@ namespace Utils.NumberToString
             /// </summary>
             /// <param name="constraints">Dimension name → required value pairs.</param>
             /// <param name="replacements">Replacement rules applied when this variant is active.</param>
+            /// <param name="priority">Priority of the rule.</param>
             public VariantRule(IReadOnlyDictionary<string, string> constraints, IReadOnlyList<ReplacementRule> replacements, int priority = 0)
             {
                 ArgumentNullException.ThrowIfNull(constraints);
@@ -2480,7 +2481,7 @@ namespace Utils.NumberToString
             var leftText = ConvertGroup(table, groupNumber - 1, remainder, afterNonZero || groupValue != 0, out bool lowerHasFinalConnector, ordinalBase);
             var valueText = groups[groupNumber][groupValue];
             string stringValue = afterNonZero && valueText.InnerString != null ? valueText.InnerString : valueText.StringValue;
-            string buildString = afterNonZero && valueText.InnerBuildString != null ? valueText.InnerBuildString : valueText.BuildString;
+            string buildString = afterNonZero && valueText.InnerBuildString != null ? valueText.InnerBuildString : valueText.BuildString!;
 
             // A digit standing alone ends its group; in an ordinal base it is the constituent the ordinal is derived
             // from, whose derivational base replaces the agreed standalone form (deux cents → deux cent → deux centième).

@@ -346,7 +346,7 @@ public class DateFormulaExpressionTests
     public void Parse_DayAsBasePeriod_Throws()
         => Assert.ThrowsExactly<ArgumentException>(() => DateFormulaExpression.Parse("FJ", Fr));
 
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("FM+LuMa")]   // AdjustToWeekDay (+Lu) followed by MoveToSameWeekDay (Ma)
     [DataRow("FM+LuXYZ")]  // AdjustToWeekDay (+Lu) followed by unknown tokens
     [DataRow("FM+1JLuX")]  // MoveToSameWeekDay (Lu) with trailing garbage

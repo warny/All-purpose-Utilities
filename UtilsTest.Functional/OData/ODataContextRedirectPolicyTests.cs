@@ -265,7 +265,7 @@ public class ODataContextRedirectPolicyTests
 
         public override int Read(byte[] buffer, int offset, int count)
         {
-            Task.Delay(TimeSpan.FromSeconds(60)).GetAwaiter().GetResult();
+            Thread.Sleep(TimeSpan.FromSeconds(60));
             return 0;
         }
 

@@ -39,10 +39,10 @@ public record RuleOptions(IReadOnlyDictionary<string, string> Values)
 /// A typed parameter declared on a parser rule:
 /// <c>rule[int x, String y]</c>.
 /// </summary>
+/// <param name="Type">Declared parameter type (e.g. <c>"int"</c>).</param>
+/// <param name="Name">Parameter name (e.g. <c>"x"</c>).</param>
 public record RuleParameter(
-    /// <summary>Declared parameter type (e.g. <c>"int"</c>).</summary>
     string Type,
-    /// <summary>Parameter name (e.g. <c>"x"</c>).</summary>
     string Name
 );
 
@@ -50,40 +50,40 @@ public record RuleParameter(
 /// A typed return value declared on a parser rule:
 /// <c>rule returns [int value]</c>.
 /// </summary>
+/// <param name="Type">Declared return type (e.g. <c>"int"</c>).</param>
+/// <param name="Name">Return value name (e.g. <c>"value"</c>).</param>
 public record RuleReturn(
-    /// <summary>Declared return type (e.g. <c>"int"</c>).</summary>
     string Type,
-    /// <summary>Return value name (e.g. <c>"value"</c>).</summary>
     string Name
 );
 
 /// <summary>
 /// A parser rule local declaration preserved as passive metadata only.
 /// </summary>
+/// <param name="RawDeclaration">Raw local declaration text from the grammar, without semantic type binding.</param>
 public record RuleLocal(
-    /// <summary>Raw local declaration text from the grammar, without semantic type binding.</summary>
     string RawDeclaration
 );
 
 /// <summary>
 /// A parser rule catch clause preserved as passive metadata only.
 /// </summary>
+/// <param name="RawArgument">Raw catch argument text from the grammar, without semantic type binding.</param>
+/// <param name="RawAction">Raw catch action body from the grammar, without execution semantics.</param>
 public record RuleCatchClause(
-    /// <summary>Raw catch argument text from the grammar, without semantic type binding.</summary>
     string RawArgument,
-    /// <summary>Raw catch action body from the grammar, without execution semantics.</summary>
     string RawAction
 );
 
 /// <summary>
 /// Parser rule exception metadata preserved without runtime exception semantics.
 /// </summary>
+/// <param name="Throws">Raw exception names declared by a <c>throws</c> clause.</param>
+/// <param name="CatchClauses">Raw catch clauses declared after the parser rule body.</param>
+/// <param name="FinallyAction">Raw finally action body, or <c>null</c> when absent.</param>
 public record RuleExceptionMetadata(
-    /// <summary>Raw exception names declared by a <c>throws</c> clause.</summary>
     IReadOnlyList<string> Throws,
-    /// <summary>Raw catch clauses declared after the parser rule body.</summary>
     IReadOnlyList<RuleCatchClause> CatchClauses,
-    /// <summary>Raw finally action body, or <c>null</c> when absent.</summary>
     string? FinallyAction
 )
 {
@@ -112,40 +112,40 @@ public record RuleExceptionMetadata(
 /// A single grammar rule — either a lexer rule (upper-case name by convention)
 /// or a parser rule (lower-case name by convention).
 /// </summary>
+/// <param name="Name">Rule name as declared in the grammar (e.g. <c>"ID"</c>, <c>"expr"</c>).</param>
+/// <param name="DeclarationOrder">
+/// Zero-based position in the source file.
+/// Used by <see cref="Utils.Parser.Runtime.LexerEngine"/> to break ties when two rules
+/// match the same length: the rule with the lower declaration order wins.
+/// </param>
+/// <param name="IsFragment">
+/// <c>true</c> when the <c>fragment</c> keyword is present.
+/// Fragment rules are only usable from other lexer rules and are never emitted as tokens.
+/// </param>
+/// <param name="Content">The rule body as an <see cref="Alternation"/> of one or more alternatives.</param>
+/// <param name="Options">Per-rule options block, or <c>null</c> when absent.</param>
+/// <param name="Parameters">Typed parameters for parameterised parser rules, or <c>null</c>.</param>
+/// <param name="Returns">Typed return specifications for parser rules with <c>returns</c>, or <c>null</c>.</param>
+/// <param name="InitAction">Code executed before the rule body (<c>@init { }</c>), or <c>null</c>.</param>
+/// <param name="AfterAction">Code executed after the rule body (<c>@after { }</c>), or <c>null</c>.</param>
+/// <param name="Kind">
+/// Whether this is a lexer or parser rule.
+/// The default <see cref="RuleKind.Unresolved"/> value is valid before resolution.
+/// </param>
+/// <param name="Locals">Rule-level local declarations preserved as passive metadata, or <c>null</c> when absent.</param>
+/// <param name="ExceptionMetadata">Rule-level exception metadata preserved as passive metadata, or <c>null</c> when absent.</param>
 public record Rule(
-    /// <summary>Rule name as declared in the grammar (e.g. <c>"ID"</c>, <c>"expr"</c>).</summary>
     string Name,
-    /// <summary>
-    /// Zero-based position in the source file.
-    /// Used by <see cref="Utils.Parser.Runtime.LexerEngine"/> to break ties when two rules
-    /// match the same length: the rule with the lower declaration order wins.
-    /// </summary>
     int DeclarationOrder,
-    /// <summary>
-    /// <c>true</c> when the <c>fragment</c> keyword is present.
-    /// Fragment rules are only usable from other lexer rules and are never emitted as tokens.
-    /// </summary>
     bool IsFragment,
-    /// <summary>The rule body as an <see cref="Alternation"/> of one or more alternatives.</summary>
     Alternation Content,
-    /// <summary>Per-rule options block, or <c>null</c> when absent.</summary>
     RuleOptions? Options = null,
-    /// <summary>Typed parameters for parameterised parser rules, or <c>null</c>.</summary>
     IReadOnlyList<RuleParameter>? Parameters = null,
-    /// <summary>Typed return specifications for parser rules with <c>returns</c>, or <c>null</c>.</summary>
     IReadOnlyList<RuleReturn>? Returns = null,
-    /// <summary>Code executed before the rule body (<c>@init { }</c>), or <c>null</c>.</summary>
     EmbeddedAction? InitAction = null,
-    /// <summary>Code executed after the rule body (<c>@after { }</c>), or <c>null</c>.</summary>
     EmbeddedAction? AfterAction = null,
-    /// <summary>
-    /// Whether this is a lexer or parser rule.
-    /// The default <see cref="RuleKind.Unresolved"/> value is valid before resolution.
-    /// </summary>
     RuleKind Kind = RuleKind.Unresolved,
-    /// <summary>Rule-level local declarations preserved as passive metadata, or <c>null</c> when absent.</summary>
     IReadOnlyList<RuleLocal>? Locals = null,
-    /// <summary>Rule-level exception metadata preserved as passive metadata, or <c>null</c> when absent.</summary>
     RuleExceptionMetadata? ExceptionMetadata = null
 )
 {

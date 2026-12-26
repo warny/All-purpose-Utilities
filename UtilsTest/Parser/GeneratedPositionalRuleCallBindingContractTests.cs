@@ -159,7 +159,7 @@ public sealed class GeneratedPositionalRuleCallBindingContractTests
     /// <summary>
     /// Verifies representative successful conversions delegated by the generated wrapper.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("42", "int", "int", 42)]
     [DataRow("42", "byte", "byte", (byte)42)]
     [DataRow("1", "double", "double", 1.0d)]
@@ -189,7 +189,7 @@ public sealed class GeneratedPositionalRuleCallBindingContractTests
     /// <summary>
     /// Verifies representative conversion failures reject before child entry.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("300", "byte", "value")]
     [DataRow("\"text\"", "int", "value")]
     [DataRow("null", "int", "value")]
@@ -220,7 +220,7 @@ public sealed class GeneratedPositionalRuleCallBindingContractTests
     /// <summary>
     /// Verifies exact generated arity validation and default omission rejection.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("child[int value] : A ;", "child[]", "", 1, 0)]
     [DataRow("child[int value] : A ;", "child[1, 2]", "1, 2", 1, 2)]
     [DataRow("child[int value = 5] : A ;", "child[]", "", 1, 0)]
@@ -245,7 +245,7 @@ public sealed class GeneratedPositionalRuleCallBindingContractTests
     /// <summary>
     /// Verifies zero-parameter callees accept both absent and explicit empty argument clauses.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("child")]
     [DataRow("child[]")]
     public void ParseWithEmbeddedCode_ZeroParameterRule_AllowsAbsentOrEmptyArgumentClause(string call)
@@ -269,7 +269,7 @@ public sealed class GeneratedPositionalRuleCallBindingContractTests
     /// <summary>
     /// Verifies named, mixed, and expression arguments are rejected before child entry.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("value: 42", "Named rule-call arguments are not supported")]
     [DataRow("value = 42", "Named rule-call arguments are not supported")]
     [DataRow("1, value: 2", "Argument count mismatch")]

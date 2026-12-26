@@ -706,7 +706,7 @@ public class Antlr4GrammarConverterTests
         Assert.IsFalse(diagnostics.Any(diagnostic => diagnostic.Code == ParserDiagnostics.UnsupportedAntlrOptionIgnored.Code));
     }
 
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("CSharp")]
     [DataRow("Java")]
     public void ParseLanguageOption_EmitsWarning(string language)

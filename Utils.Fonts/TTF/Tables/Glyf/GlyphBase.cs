@@ -47,8 +47,7 @@ public class GlyphBase
     /// Each contour is a sequence of <see cref="TTFPoint"/> objects.
     /// By default, this property is not initialized.
     /// </summary>
-    public virtual IEnumerable<IEnumerable<TTFPoint>> Contours { get; }
-
+    public virtual IEnumerable<IEnumerable<TTFPoint>> Contours { get; } = null!;
     /// <summary>
     /// Resolves this glyph's contours as a leaf of a (possibly compound) glyph expansion, counting
     /// its points against the shared <paramref name="context"/> budget. The default implementation
@@ -87,8 +86,7 @@ public class GlyphBase
     /// <summary>
     /// Gets or sets the GlyfTable associated with this glyph.
     /// </summary>
-    internal GlyfTable GlyfTable { get; set; }
-
+    internal GlyfTable GlyfTable { get; set; } = null!;
     /// <summary>
     /// Gets the length (in bytes) of the glyph data.
     /// The default value is 10 (the fixed-size glyph header: numberOfContours + the bounding box).

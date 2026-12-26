@@ -176,7 +176,7 @@ public class NtpClientTests
 
     /// <summary>
     /// Verifies that <see cref="UdpNtpTransport.ExchangeAsync"/> throws
-    /// <see cref="ArgumentNullException"/> when <paramref name="endpoint"/> is <see langword="null"/>.
+    /// <see cref="ArgumentNullException"/> when <c>endpoint</c> is <see langword="null"/>.
     /// </summary>
     [TestMethod]
     public async Task UdpNtpTransport_NullEndpoint_ThrowsArgumentNullException()

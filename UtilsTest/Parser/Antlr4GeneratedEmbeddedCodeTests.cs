@@ -114,7 +114,7 @@ public class Antlr4GeneratedEmbeddedCodeTests
     /// <summary>
     /// Ensures lexer <c>$text</c> inside fragments exposes the owning accepted token context text.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("fragment F : 'a' { Seen = $text; } ;", "a")]
     [DataRow("fragment F : 'a' 'b' { Seen = $text; } ;", "ab")]
     public void ParseWithEmbeddedCode_LexerTextAttribute_InFragmentReadsAcceptedTokenText(string fragmentRule, string input)
@@ -171,7 +171,7 @@ public class Antlr4GeneratedEmbeddedCodeTests
     /// <summary>
     /// Ensures lexer <c>$text</c> reads the text accepted by the selected alternative.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("a", "a")]
     [DataRow("bc", "bc")]
     public void ParseWithEmbeddedCode_LexerTextAttribute_InAlternativeReadsSelectedText(string input, string expectedText)
@@ -871,7 +871,7 @@ public class Antlr4GeneratedEmbeddedCodeTests
     /// <summary>
     /// Ensures lexer attribute writes do not mutate the passive lexer action execution context read by later statements.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("$type = B; SeenType = $type; $channel = HIDDEN; SeenChannel = $channel;", DisplayName = "Write then read")]
     [DataRow("SeenType = $type; SeenChannel = $channel; $type = B; $channel = HIDDEN;", DisplayName = "Read then write")]
     public void ParseWithEmbeddedCode_LexerAttributeWrites_ReadsUseInitialPassiveContext(string actionCode)
@@ -903,7 +903,7 @@ public class Antlr4GeneratedEmbeddedCodeTests
     /// <summary>
     /// Ensures lexer type writes in nested lexer structures belong to the accepted outer token.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("start : B ;\nA : F ;\nfragment F : 'a' { $type = B; } ;\nB : 'b' ;", "a", DisplayName = "Fragment write")]
     [DataRow("start : C ;\nA : 'a' { $type = B; } F { $type = C; } ;\nfragment F : 'b' ;\nB : 'x' ;\nC : 'y' ;", "ab", DisplayName = "Around fragment")]
     [DataRow("start : B ;\nA : R ;\nR : 'a' { $type = B; } ;\nB : 'b' ;", "a", DisplayName = "Lexer rule reference")]
@@ -930,7 +930,7 @@ public class Antlr4GeneratedEmbeddedCodeTests
     /// <summary>
     /// Ensures channel writes from rejected alternatives and intermediate more chunks do not leak to the emitted token.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("start : A ;\nA : 'a' ;\nX : 'a' 'x' { $channel = HIDDEN; } | 'a' ;", "a", "DEFAULT_CHANNEL", DisplayName = "Rejected alternative")]
     [DataRow("start : A ;\nM : 'm' { $channel = HIDDEN; } -> more ;\nA : 'a' ;", "ma", "DEFAULT_CHANNEL", DisplayName = "More intermediate chunk")]
     [DataRow("start : ;\nA : 'a' { $channel = HIDDEN; $channel = HIDDEN; } -> channel(DEFAULT_CHANNEL) ;", "a", "DEFAULT_CHANNEL", DisplayName = "Command override")]
@@ -953,7 +953,7 @@ public class Antlr4GeneratedEmbeddedCodeTests
     /// <summary>
     /// Ensures final more chunks and lexer commands remain deterministic after multiple lexer attribute writes.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("start : C ;\nM : 'm' { $type = B; } -> more ;\nA : 'a' { $type = C; } ;\nB : 'b' ;\nC : 'c' ;", "ma", DisplayName = "More final write wins")]
     [DataRow("start : A ;\nM : 'm' { $type = B; } -> more ;\nA : 'a' ;\nB : 'b' ;", "ma", DisplayName = "More without final write uses final chunk")]
     [DataRow("start : D ;\nA : 'a' { $type = B; $type = C; } -> type(D) ;\nB : 'b' ;\nC : 'c' ;\nD : 'd' ;", "a", DisplayName = "Command overrides multiple writes")]
@@ -976,7 +976,7 @@ public class Antlr4GeneratedEmbeddedCodeTests
     /// <summary>
     /// Ensures simple lexer attribute write values and whitespace variations are accepted by the transformer.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("$type=\"B\";")]
     [DataRow("$type   =   B   ;")]
     [DataRow("$channel=\"HIDDEN\";")]
@@ -1007,7 +1007,7 @@ public class Antlr4GeneratedEmbeddedCodeTests
     /// <summary>
     /// Ensures simple lexer mode write values are accepted by the transformer.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("$mode = SECOND;")]
     [DataRow("$mode = \"SECOND\";")]
     public void EmitWithAntlrStyleTransformer_LexerModeWrites_RewriteToActionResult(string actionCode)
@@ -1078,7 +1078,7 @@ public class Antlr4GeneratedEmbeddedCodeTests
     /// <summary>
     /// Ensures lexer mode writes do not mutate the passive lexer action context read by lexer attributes.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("$mode = SECOND; SeenMode = $mode;", DisplayName = "Write then read")]
     [DataRow("SeenMode = $mode; $mode = SECOND;", DisplayName = "Read then write")]
     public void ParseWithEmbeddedCode_LexerModeWrites_ReadsUseInitialPassiveContext(string actionCode)
@@ -1108,7 +1108,7 @@ public class Antlr4GeneratedEmbeddedCodeTests
     /// <summary>
     /// Ensures multiple accepted lexer mode writes use the last accepted action-result value.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("start : A C ;\nA : 'a' { $mode = FIRST; $mode = SECOND; } ;\nmode FIRST;\nB : 'b' ;\nmode SECOND;\nC : 'b' ;", "ab", DisplayName = "Multiple writes")]
     [DataRow("start : A C ;\nA : 'a' { $mode = FIRST; } 'b' { $mode = SECOND; } ;\nmode FIRST;\nB : 'c' ;\nmode SECOND;\nC : 'c' ;", "abc", DisplayName = "Multiple actions")]
     [DataRow("start : A B ;\nA : F ;\nfragment F : 'a' { $mode = SECOND; } ;\nmode SECOND;\nB : 'b' ;", "ab", DisplayName = "Fragment")]
@@ -1132,7 +1132,7 @@ public class Antlr4GeneratedEmbeddedCodeTests
     /// <summary>
     /// Ensures rejected lexer paths and rejected predicates do not leak lexer mode writes.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("start : A B ;\nA : 'a' ;\nB : 'b' ;\nX : 'a' 'x' { $mode = SECOND; } | 'a' ;\nmode SECOND;\nC : 'b' ;", "ab", DisplayName = "Rejected alternative")]
     [DataRow("start : A B ;\nA : 'a' ;\nB : 'b' ;\nX : 'a' { false }? { $mode = SECOND; } | 'a' ;\nmode SECOND;\nC : 'b' ;", "ab", DisplayName = "Rejected predicate")]
     public void ParseWithEmbeddedCode_LexerModeWrites_RejectedPathsDoNotLeak(string rules, string input)
@@ -1154,7 +1154,7 @@ public class Antlr4GeneratedEmbeddedCodeTests
     /// <summary>
     /// Ensures lexer mode writes from more chunks are applied before the next chunk.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("start : A ;\nM : 'm' { $mode = SECOND; } -> more ;\nmode SECOND;\nA : 'a' ;", "ma", DisplayName = "More switches mode")]
     public void ParseWithEmbeddedCode_LexerModeWrites_MoreHonorsModeOrdering(string rules, string input)
     {
@@ -1369,7 +1369,7 @@ public class Antlr4GeneratedEmbeddedCodeTests
     /// <summary>
     /// Ensures unsupported lexer attributes in predicates are rejected by the transformer before raw C# compilation.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("$type == \"A\"")]
     [DataRow("$channel == \"DEFAULT_CHANNEL\"")]
     [DataRow("$mode == \"DEFAULT_MODE\"")]
@@ -1394,7 +1394,7 @@ public class Antlr4GeneratedEmbeddedCodeTests
     /// <summary>
     /// Ensures unsupported lexer attribute writes report deterministic transformer diagnostics.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("$mode += SECOND;")]
     [DataRow("$mode ??= SECOND;")]
     [DataRow("$mode++;")]
@@ -4040,7 +4040,7 @@ public class Antlr4GeneratedEmbeddedCodeTests
     /// <summary>
     /// Ensures comparison operators in return write right-hand sides are accepted by the transformer.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("$count == 1 ? 10 : 20")]
     [DataRow("$count != 0 ? 1 : 0")]
     [DataRow("$count <= 10 ? 1 : 0")]
@@ -4158,7 +4158,7 @@ public class Antlr4GeneratedEmbeddedCodeTests
     /// <summary>
     /// Ensures comparison operators in typed local write right-hand sides are not mistaken for nested assignments.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("$count == 1 ? 10 : 20", 1, 10)]
     [DataRow("$count != 0 ? 1 : 0", 0, 0)]
     [DataRow("$count <= 10 ? 1 : 0", 10, 1)]

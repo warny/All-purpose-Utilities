@@ -23,13 +23,11 @@ public class LocaTable : TrueTypeTable, IEnumerable<LocaRecord>
     /// The font's 'head' table, providing <see cref="HeadTable.IndexToLocFormat"/> to determine
     /// whether offsets are stored in short or long format.
     /// </summary>
-    private HeadTable headTable;
-
+    private HeadTable headTable = null!;
     /// <summary>
     /// The font's 'maxp' table, providing the glyph count used to size <see cref="offsets"/>.
     /// </summary>
-    private MaxpTable maxpTable;
-
+    private MaxpTable maxpTable = null!;
     /// <summary>
     /// The glyph offsets into the 'glyf' table, always normalized to byte offsets regardless of
     /// whether they were read in short or long format. Has <see cref="GlyphCount"/> + 1 entries.
@@ -37,8 +35,7 @@ public class LocaTable : TrueTypeTable, IEnumerable<LocaRecord>
     /// before doubling (so <c>0x8000..0xFFFF</c> becomes <c>65536..131070</c>, not a negative
     /// value), and long-format entries are rejected up front if they exceed <see cref="int.MaxValue"/>.
     /// </summary>
-    private int[] offsets;
-
+    private int[] offsets = null!;
     /// <summary>
     /// Gets the total number of glyphs in the font.
     /// </summary>

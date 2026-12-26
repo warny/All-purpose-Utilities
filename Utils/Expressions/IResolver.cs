@@ -1,4 +1,5 @@
-﻿using System.Linq.Expressions;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Linq.Expressions;
 using System.Reflection;
 
 namespace Utils.Expressions;
@@ -16,7 +17,7 @@ public interface IResolver
     /// <returns>
     /// A <see cref="Type"/> object if resolution is successful; otherwise <see langword="null"/>.
     /// </returns>
-    Type ResolveType(string name);
+    Type? ResolveType(string name);
 
     /// <summary>
     /// Attempts to resolve a generic type by its name, using the provided generic parameters.
@@ -26,7 +27,7 @@ public interface IResolver
     /// <returns>
     /// A constructed <see cref="Type"/> object if resolution is successful; otherwise <see langword="null"/>.
     /// </returns>
-    Type ResolveType(string name, Type[] genericParameters);
+    Type? ResolveType(string name, Type[]? genericParameters);
 
     /// <summary>
     /// Retrieves all public constructors for the specified type.
@@ -76,8 +77,8 @@ public interface IResolver
     /// </returns>
     (MethodInfo Method, Expression[] Parameters)? SelectMethod(
         IEnumerable<MethodInfo> methods,
-        Expression obj,
-        Type[] genericParameters,
+        Expression? obj,
+        Type[]? genericParameters,
         Expression[] arguments);
 
     /// <summary>
@@ -89,7 +90,7 @@ public interface IResolver
     /// A <see cref="MemberInfo"/> representing the static property or field, or <see langword="null"/>
     /// if it cannot be found.
     /// </returns>
-    MemberInfo GetStaticPropertyOrField(Type type, string name);
+    MemberInfo? GetStaticPropertyOrField(Type type, string name);
 
     /// <summary>
     /// Retrieves an instance property or field on the specified type, by name.
@@ -100,7 +101,7 @@ public interface IResolver
     /// A <see cref="MemberInfo"/> representing the instance property or field, or <see langword="null"/>
     /// if it cannot be found.
     /// </returns>
-    MemberInfo GetInstancePropertyOrField(Type type, string name);
+    MemberInfo? GetInstancePropertyOrField(Type type, string name);
 
     /// <summary>
     /// Attempts to retrieve a constant expression associated with the specified name.
@@ -111,7 +112,7 @@ public interface IResolver
     /// otherwise <see langword="null"/>.
     /// </param>
     /// <returns><see langword="true"/> if the constant was found; otherwise <see langword="false"/>.</returns>
-    bool TryGetConstant(string name, out ConstantExpression constantExpression);
+    bool TryGetConstant(string name, [NotNullWhen(true)] out ConstantExpression? constantExpression);
 }
 
 /// <summary>
@@ -143,7 +144,7 @@ public interface ITypeFinder
     /// <param name="name">The name of the type to find (can include namespace).</param>
     /// <param name="genericArguments">Generic type arguments to apply if the type is generic.</param>
     /// <returns>A <see cref="Type"/> object if found; otherwise <see langword="null"/>.</returns>
-    Type FindType(string name, Type[] genericArguments);
+    Type? FindType(string name, Type[]? genericArguments);
 
     /// <summary>
     /// Searches for extension methods applicable to the specified extended type.

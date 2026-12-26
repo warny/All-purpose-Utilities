@@ -18,7 +18,7 @@ namespace Utils.VirtualMachine;
 /// The type of execution context, which must derive from <see cref="Context"/>.
 /// </typeparam>
 /// <remarks>
-/// This class is not thread-safe. Concurrent calls to <see cref="Execute"/> or
+/// This class is not thread-safe. Concurrent calls to <see cref="Execute(T, ExecutionLimits, CancellationToken)"/> or
 /// <see cref="ExecuteStep"/> on the same instance share a dispatch buffer and must not
 /// overlap; use one <see cref="VirtualProcessor{T}"/> instance per thread, or synchronize externally.
 /// </remarks>
@@ -399,7 +399,7 @@ public abstract class VirtualProcessor<T> where T : Context
     #endregion
 
     /// <summary>
-    /// Called before each instruction is dispatched during <see cref="Execute"/> and
+    /// Called before each instruction is dispatched during <see cref="Execute(T, ExecutionLimits, CancellationToken)"/> and
     /// <see cref="ExecuteStep"/>. The default implementation does nothing.
     /// Override to add breakpoints, tracing, or profiling without modifying the dispatch loop.
     /// At the time of the call, <see cref="Context.InstructionPointer"/> points to the

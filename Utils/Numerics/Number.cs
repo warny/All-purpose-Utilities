@@ -155,7 +155,7 @@ public readonly struct Number :
     {
         try
         {
-            result = Parse(text, provider);
+            result = Parse(text!, provider);
             return true;
         }
         catch

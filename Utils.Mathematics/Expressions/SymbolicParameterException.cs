@@ -6,7 +6,7 @@ namespace Utils.Mathematics.Expressions;
 /// Thrown when the symbolic transformation target parameter cannot be resolved from a
 /// <see cref="System.Linq.Expressions.LambdaExpression"/>: the named parameter was not found,
 /// is present more than once (ambiguous), or the explicit parameter instance is not declared
-/// in the given lambda. This is a caller-error: <see cref="InvalidInput"/> classification in
+/// in the given lambda. This is a caller-error: <see cref="SymbolicTransformationStatus.InvalidInput"/> classification in
 /// <see cref="SymbolicTransformationResult"/>.
 /// </summary>
 /// <remarks>

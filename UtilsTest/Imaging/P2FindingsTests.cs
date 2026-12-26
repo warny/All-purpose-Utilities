@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Drawing;
@@ -10,6 +11,7 @@ namespace UtilsTest.Imaging;
 /// Tests for P2 audit findings #27 (null accessor), #28 (Blur overflow), #29 (HSV NaN).
 /// </summary>
 [TestClass]
+[SupportedOSPlatform("windows")]
 public class P2FindingsTests
 {
     private sealed class DummyAccessor<T> : IImageAccessor<T>

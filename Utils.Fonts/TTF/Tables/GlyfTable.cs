@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System;
 using System.IO;
 using System.Linq;
@@ -21,18 +22,15 @@ public class GlyfTable : TrueTypeTable
     /// <summary>
     /// Array containing the glyph data for each glyph in the font.
     /// </summary>
-    private GlyphBase[] glyphs;
-
+    private GlyphBase[] glyphs = null!;
     /// <summary>
     /// Reference to the 'loca' table, used to determine the offsets and sizes of glyph data.
     /// </summary>
-    private LocaTable loca;
-
+    private LocaTable loca = null!;
     /// <summary>
     /// Reference to the 'maxp' table, used to determine the total number of glyphs.
     /// </summary>
-    private MaxpTable maxp;
-
+    private MaxpTable maxp = null!;
     /// <summary>
     /// Initializes a new instance of the <see cref="GlyfTable"/> class.
     /// </summary>
@@ -95,7 +93,7 @@ public class GlyfTable : TrueTypeTable
     /// this method returns <see langword="false"/>.
     /// </param>
     /// <returns><see langword="true"/> if <paramref name="i"/> is a valid glyph index; otherwise, <see langword="false"/>.</returns>
-    public virtual bool TryGetGlyph(int i, out GlyphBase glyph)
+    public virtual bool TryGetGlyph(int i, [NotNullWhen(true)] out GlyphBase? glyph)
     {
         if (i < 0 || i >= glyphs.Length)
         {

@@ -6,7 +6,8 @@
         <Nullable>enable</Nullable>
         <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
         <IsPackable>false</IsPackable>
-        <NoWarn>$(NoWarn);1591;VSEXTPREVIEW_TAGGERS</NoWarn>
+        <!-- NU1603: some Microsoft packages used by the Visual Studio extension require exact transitive builds that were never published on nuget.org; NuGet resolves the next one. -->
+        <NoWarn>$(NoWarn);1591;VSEXTPREVIEW_TAGGERS;NU1603</NoWarn>
         <CreateVsixContainer>true</CreateVsixContainer>
         <DeployExtension>false</DeployExtension>
     </PropertyGroup>

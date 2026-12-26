@@ -113,7 +113,7 @@ namespace Utils.Mathematics.Expressions
         /// simply delegates to it - except that it also establishes a fresh, empty ambient lexical-scope
         /// boundary around the call. See <see cref="_lexicalScopeStack"/>'s remarks ("Independent top-level
         /// calls") for why this boundary exists here rather than nowhere, and why it does not affect the
-        /// ordinary, same-tree recursive descent that runs through <see cref="TransformCore"/> directly.
+        /// ordinary, same-tree recursive descent that runs through <see cref="ExpressionTransformer.TransformCore(Expression)"/> directly.
         /// </summary>
         /// <param name="expression">The expression to transform.</param>
         /// <returns>A possibly rewritten expression.</returns>
@@ -673,10 +673,10 @@ namespace Utils.Mathematics.Expressions
         {
             if (e is null && GetType() == typeof(ExpressionSimplifier))
             {
-                return null;
+                return null!;
             }
 
-            return FoldNaNOperand(TransformCore(e));
+            return FoldNaNOperand(TransformCore(e!));
         }
 
         /// <summary>
@@ -1141,7 +1141,7 @@ namespace Utils.Mathematics.Expressions
         /// </summary>
         /// <remarks>Declines when <paramref name="left"/> is a constant: see <see cref="IsConstantPair"/>.</remarks>
         [ExpressionSignature(ExpressionType.Add)]
-        public Expression AdditionWithZero(BinaryExpression e, Expression left, [ConstantNumeric(0)] ConstantExpression right)
+        public Expression? AdditionWithZero(BinaryExpression e, Expression left, [ConstantNumeric(0)] ConstantExpression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e) || IsConstantPair(e)) return null;
             if (NumericValueEquals(right.Value, 0)) return TransformCore(left);
@@ -1153,7 +1153,7 @@ namespace Utils.Mathematics.Expressions
         /// </summary>
         /// <remarks>Declines when <paramref name="right"/> is a constant: see <see cref="IsConstantPair"/>.</remarks>
         [ExpressionSignature(ExpressionType.Add)]
-        public Expression AdditionWithZero(BinaryExpression e, [ConstantNumeric(0)] ConstantExpression left, Expression right)
+        public Expression? AdditionWithZero(BinaryExpression e, [ConstantNumeric(0)] ConstantExpression left, Expression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e) || IsConstantPair(e)) return null;
             if (NumericValueEquals(left.Value, 0)) return right;
@@ -1165,7 +1165,7 @@ namespace Utils.Mathematics.Expressions
         /// </summary>
         /// <remarks>Declines when <paramref name="left"/> is a constant: see <see cref="IsConstantPair"/>.</remarks>
         [ExpressionSignature(ExpressionType.Subtract)]
-        public Expression SubstractionWithZero(BinaryExpression e, Expression left, [ConstantNumeric(0)] ConstantExpression right)
+        public Expression? SubstractionWithZero(BinaryExpression e, Expression left, [ConstantNumeric(0)] ConstantExpression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e) || IsConstantPair(e)) return null;
             if (NumericValueEquals(right.Value, 0)) return left;
@@ -1182,7 +1182,7 @@ namespace Utils.Mathematics.Expressions
         /// Declines when <paramref name="right"/> is a constant: see <see cref="IsConstantPair"/>.
         /// </remarks>
         [ExpressionSignature(ExpressionType.Subtract)]
-        public Expression SubstractionWithZero(BinaryExpression e, [ConstantNumeric(0)] ConstantExpression left, Expression right)
+        public Expression? SubstractionWithZero(BinaryExpression e, [ConstantNumeric(0)] ConstantExpression left, Expression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e) || IsConstantPair(e) || !_ordinaryNegateMethods.ContainsKey(right.Type)) return null;
             if (NumericValueEquals(left.Value, 0)) return TransformCore(Expression.Negate(right));
@@ -1198,7 +1198,7 @@ namespace Utils.Mathematics.Expressions
         /// <c>±1</c> identities keep its single evaluation, and the ordinary operator cannot throw for these constants.
         /// </remarks>
         [ExpressionSignature(ExpressionType.Multiply)]
-        public Expression MultiplicationWithZeroOrOne(BinaryExpression e, Expression left, [ConstantNumeric(0, 1, -1)] ConstantExpression right)
+        public Expression? MultiplicationWithZeroOrOne(BinaryExpression e, Expression left, [ConstantNumeric(0, 1, -1)] ConstantExpression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e) || IsConstantPair(e)) return null;
             if (NumericValueEquals(right.Value, 0)) return CanDropOperand(left) ? right : null;  // x * 0 => 0
@@ -1215,7 +1215,7 @@ namespace Utils.Mathematics.Expressions
         /// <c>0 * x</c> drops <paramref name="right"/> only when <see cref="CanDropOperand"/> allows it.
         /// </remarks>
         [ExpressionSignature(ExpressionType.Multiply)]
-        public Expression MultiplicationWithZeroOrOne(BinaryExpression e, [ConstantNumeric(0, 1, -1)] ConstantExpression left, Expression right)
+        public Expression? MultiplicationWithZeroOrOne(BinaryExpression e, [ConstantNumeric(0, 1, -1)] ConstantExpression left, Expression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e) || IsConstantPair(e)) return null;
             if (NumericValueEquals(left.Value, 0)) return CanDropOperand(right) ? left : null;
@@ -1253,7 +1253,7 @@ namespace Utils.Mathematics.Expressions
         /// </para>
         /// </remarks>
         [ExpressionSignature(ExpressionType.Divide)]
-        public Expression DivideWithZeroOrOne(BinaryExpression e, Expression left, ConstantExpression right)
+        public Expression? DivideWithZeroOrOne(BinaryExpression e, Expression left, ConstantExpression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e) || NumericValueEquals(right.Value, 0)) return null;
             if (left is not ConstantExpression)
@@ -1278,7 +1278,7 @@ namespace Utils.Mathematics.Expressions
         /// C) it drops <paramref name="right"/> only when <see cref="CanDropOperand"/> allows it.
         /// </remarks>
         [ExpressionSignature(ExpressionType.Divide)]
-        public Expression DivideWithZero(BinaryExpression e, [ConstantNumeric(0)] ConstantExpression left, Expression right)
+        public Expression? DivideWithZero(BinaryExpression e, [ConstantNumeric(0)] ConstantExpression left, Expression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e) || right is ConstantExpression || !Types.FloatingPointNumber.Contains(e.Type) || e.Type == typeof(decimal)) return null;
             if (NumericValueEquals(left.Value, 0)) return CanDropOperand(right) ? left : null;
@@ -1298,7 +1298,7 @@ namespace Utils.Mathematics.Expressions
         /// <paramref name="right"/> only when <see cref="CanDropOperand"/> allows it.
         /// </remarks>
         [ExpressionSignature(ExpressionType.Power)]
-        public Expression PowerOfZeroOrOne(BinaryExpression e, [ConstantNumeric(0, 1)] ConstantExpression left, Expression right)
+        public Expression? PowerOfZeroOrOne(BinaryExpression e, [ConstantNumeric(0, 1)] ConstantExpression left, Expression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e) || right is ConstantExpression) return null;
             if (!NumericValueEquals(left.Value, 0) && !NumericValueEquals(left.Value, 1)) return null;
@@ -1329,7 +1329,7 @@ namespace Utils.Mathematics.Expressions
         /// </para>
         /// </remarks>
         [ExpressionSignature(ExpressionType.Power)]
-        public Expression PowerByZeroOrOne(BinaryExpression e, Expression left, ConstantExpression right)
+        public Expression? PowerByZeroOrOne(BinaryExpression e, Expression left, ConstantExpression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e) || left is ConstantExpression || right.Value is not double exponent || !double.IsFinite(exponent)) return null;
             if (exponent == 0) return CanDropOperand(left) ? Expression.Constant(Convert.ChangeType(1, right.Type)) : null;
@@ -1354,7 +1354,7 @@ namespace Utils.Mathematics.Expressions
         /// Simplifies constant addition <c>(a + b)</c> where both are numeric constants.
         /// </summary>
         [ExpressionSignature(ExpressionType.Add)]
-        protected Expression AdditionOfConstants(BinaryExpression e, [ConstantNumeric] ConstantExpression left, [ConstantNumeric] ConstantExpression right)
+        protected Expression? AdditionOfConstants(BinaryExpression e, [ConstantNumeric] ConstantExpression left, [ConstantNumeric] ConstantExpression right)
         {
             return IsOrdinaryBinaryArithmetic(e) ? FoldConstants(ExpressionType.Add, e.Type, left.Value, right.Value) : null;
         }
@@ -1364,7 +1364,7 @@ namespace Utils.Mathematics.Expressions
         /// </summary>
         /// <remarks>The rewritten difference reuses the forms simplified by the comparison: see <see cref="EqualsKeepingSimplifiedForms"/>.</remarks>
         [ExpressionSignature(ExpressionType.Add)]
-        protected Expression AdditionWithNegate(BinaryExpression e, Expression left, [ExpressionSignature(ExpressionType.Negate)] UnaryExpression right)
+        protected Expression? AdditionWithNegate(BinaryExpression e, Expression left, [ExpressionSignature(ExpressionType.Negate)] UnaryExpression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e) || !IsOrdinaryUnaryNegate(right)) return null;
 
@@ -1392,7 +1392,7 @@ namespace Utils.Mathematics.Expressions
         /// tie keep the source order instead of being reversed at every call (<see cref="TransformKeepingLeadingSubtrahend"/>).
         /// </remarks>
         [ExpressionSignature(ExpressionType.Add)]
-        protected Expression AdditionWithNegate(BinaryExpression e, [ExpressionSignature(ExpressionType.Negate)] UnaryExpression left, Expression right)
+        protected Expression? AdditionWithNegate(BinaryExpression e, [ExpressionSignature(ExpressionType.Negate)] UnaryExpression left, Expression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e) || !IsOrdinaryUnaryNegate(left)) return null;
 
@@ -1554,7 +1554,7 @@ namespace Utils.Mathematics.Expressions
         /// Rewrites <c>left - (-right)</c> as <c>left + right</c>.
         /// </summary>
         [ExpressionSignature(ExpressionType.Subtract)]
-        protected Expression SubstractionWithNegate(BinaryExpression e, Expression left, [ExpressionSignature(ExpressionType.Negate)] UnaryExpression right)
+        protected Expression? SubstractionWithNegate(BinaryExpression e, Expression left, [ExpressionSignature(ExpressionType.Negate)] UnaryExpression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e) || !IsOrdinaryUnaryNegate(right)) return null;
 
@@ -1565,7 +1565,7 @@ namespace Utils.Mathematics.Expressions
         /// Rewrites <c>(-left) - right</c> as <c>-(left + right)</c>.
         /// </summary>
         [ExpressionSignature(ExpressionType.Subtract)]
-        protected Expression SubstractionWithNegate(BinaryExpression e, [ExpressionSignature(ExpressionType.Negate)] UnaryExpression left, Expression right)
+        protected Expression? SubstractionWithNegate(BinaryExpression e, [ExpressionSignature(ExpressionType.Negate)] UnaryExpression left, Expression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e) || !IsOrdinaryUnaryNegate(left)) return null;
 
@@ -1576,7 +1576,7 @@ namespace Utils.Mathematics.Expressions
         /// Rewrites <c>-(left - right)</c> as <c>-right + left</c>.
         /// </summary>
         [ExpressionSignature(ExpressionType.Negate)]
-        protected Expression NegateWithSubstraction(UnaryExpression e, [ExpressionSignature(ExpressionType.Subtract)] BinaryExpression operand)
+        protected Expression? NegateWithSubstraction(UnaryExpression e, [ExpressionSignature(ExpressionType.Subtract)] BinaryExpression operand)
         {
             if (!IsOrdinaryUnaryNegate(e) || !IsOrdinaryBinaryArithmetic(operand)) return null;
 
@@ -1593,7 +1593,7 @@ namespace Utils.Mathematics.Expressions
         /// canonicalization alone (<see cref="CanonicalizeReassociation"/>).
         /// </remarks>
         [ExpressionSignature(ExpressionType.Subtract)]
-        protected Expression SubstractionWithAddition(BinaryExpression e, Expression left, [ExpressionSignature(ExpressionType.Add)] BinaryExpression right)
+        protected Expression? SubstractionWithAddition(BinaryExpression e, Expression left, [ExpressionSignature(ExpressionType.Add)] BinaryExpression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e) || !IsOrdinaryBinaryArithmetic(right)) return null;
 
@@ -1608,7 +1608,7 @@ namespace Utils.Mathematics.Expressions
         /// </summary>
         /// <remarks>Mission C3d: finished like <see cref="SubstractionWithAddition"/> for the built-in type.</remarks>
         [ExpressionSignature(ExpressionType.Subtract)]
-        protected Expression SubstractionWithSubstraction(BinaryExpression e, Expression left, [ExpressionSignature(ExpressionType.Subtract)] BinaryExpression right)
+        protected Expression? SubstractionWithSubstraction(BinaryExpression e, Expression left, [ExpressionSignature(ExpressionType.Subtract)] BinaryExpression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e) || !IsOrdinaryBinaryArithmetic(right)) return null;
 
@@ -1698,7 +1698,7 @@ namespace Utils.Mathematics.Expressions
         /// Simplifies constant subtraction <c>(a - b)</c> where both are numeric constants.
         /// </summary>
         [ExpressionSignature(ExpressionType.Subtract)]
-        protected Expression SubstractionOfConstants(BinaryExpression e, [ConstantNumeric] ConstantExpression left, [ConstantNumeric] ConstantExpression right)
+        protected Expression? SubstractionOfConstants(BinaryExpression e, [ConstantNumeric] ConstantExpression left, [ConstantNumeric] ConstantExpression right)
         {
             return IsOrdinaryBinaryArithmetic(e) ? FoldConstants(ExpressionType.Subtract, e.Type, left.Value, right.Value) : null;
         }
@@ -2112,7 +2112,7 @@ namespace Utils.Mathematics.Expressions
         /// </para>
         /// </remarks>
         [ExpressionSignature(ExpressionType.Add)]
-        protected Expression AdditionOfEqualsElements(BinaryExpression e, Expression left, Expression right)
+        protected Expression? AdditionOfEqualsElements(BinaryExpression e, Expression left, Expression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e) || IsConstantPair(e)) return null;
             if (!Types.Number.Contains(left.Type) || !Types.Number.Contains(right.Type))
@@ -2207,7 +2207,7 @@ namespace Utils.Mathematics.Expressions
         /// E.g., rewriting <c>a*x - b*x</c> as <c>(a-b)*x</c>.
         /// </summary>
         [ExpressionSignature(ExpressionType.Subtract)]
-        protected Expression SubstractionOfEqualsElements(BinaryExpression e, Expression left, Expression right)
+        protected Expression? SubstractionOfEqualsElements(BinaryExpression e, Expression left, Expression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e)) return null;
             if (!Types.Number.Contains(left.Type) || !Types.Number.Contains(right.Type))
@@ -2753,7 +2753,7 @@ namespace Utils.Mathematics.Expressions
         /// Simplifies constant multiplication <c>(a * b)</c> where both are numeric constants.
         /// </summary>
         [ExpressionSignature(ExpressionType.Multiply)]
-        protected Expression MultiplicationOfConstants(
+        protected Expression? MultiplicationOfConstants(
             BinaryExpression e,
             [ConstantNumeric] ConstantExpression left,
             [ConstantNumeric] ConstantExpression right)
@@ -2771,7 +2771,7 @@ namespace Utils.Mathematics.Expressions
         /// it gave <c>decimal.MaxValue * 3m</c>, which the next call commuted back.
         /// </remarks>
         [ExpressionSignature(ExpressionType.Multiply)]
-        protected Expression Multiplication(BinaryExpression e, Expression left, [ConstantNumeric] ConstantExpression right)
+        protected Expression? Multiplication(BinaryExpression e, Expression left, [ConstantNumeric] ConstantExpression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e) || IsConstantPair(e)) return null;
             return FinishProduct(right, left);
@@ -2781,7 +2781,7 @@ namespace Utils.Mathematics.Expressions
         /// Combines a constant with another multiply expression, e.g., <c>c * (c2 * rest)</c> =&gt; <c>(c*c2) * rest</c>.
         /// </summary>
         [ExpressionSignature(ExpressionType.Multiply)]
-        protected Expression Multiplication(
+        protected Expression? Multiplication(
             BinaryExpression e,
             [ConstantNumeric] ConstantExpression left,
             [ExpressionSignature(ExpressionType.Multiply)] BinaryExpression right)
@@ -2801,7 +2801,7 @@ namespace Utils.Mathematics.Expressions
         /// e.g. <c>(c1 * x) * (c2 * y)</c> =&gt; <c>(c1*c2) * (x*y)</c>.
         /// </summary>
         [ExpressionSignature(ExpressionType.Multiply)]
-        protected Expression Multiplication(
+        protected Expression? Multiplication(
             BinaryExpression e,
             [ExpressionSignature(ExpressionType.Multiply)] BinaryExpression left,
             [ExpressionSignature(ExpressionType.Multiply)] BinaryExpression right)
@@ -2853,7 +2853,7 @@ namespace Utils.Mathematics.Expressions
         /// does, when it is evaluated.
         /// </remarks>
         [ExpressionSignature(ExpressionType.Divide)]
-        protected Expression DivisionOfConstants(
+        protected Expression? DivisionOfConstants(
             BinaryExpression e,
             [ConstantNumeric] ConstantExpression left,
             [ConstantNumeric] ConstantExpression right)
@@ -2865,7 +2865,7 @@ namespace Utils.Mathematics.Expressions
         /// Rewrites <c>left * (-right)</c> as <c>-(left * right)</c>.
         /// </summary>
         [ExpressionSignature(ExpressionType.Multiply)]
-        protected Expression MultiplicationWithNegate(BinaryExpression e, Expression left, [ExpressionSignature(ExpressionType.Negate)] UnaryExpression right)
+        protected Expression? MultiplicationWithNegate(BinaryExpression e, Expression left, [ExpressionSignature(ExpressionType.Negate)] UnaryExpression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e) || !IsOrdinaryUnaryNegate(right)) return null;
 
@@ -2878,7 +2878,7 @@ namespace Utils.Mathematics.Expressions
         /// Rewrites <c>(-left) * right</c> as <c>-(left * right)</c>.
         /// </summary>
         [ExpressionSignature(ExpressionType.Multiply)]
-        protected Expression MultiplicationWithNegate(BinaryExpression e, [ExpressionSignature(ExpressionType.Negate)] UnaryExpression left, Expression right)
+        protected Expression? MultiplicationWithNegate(BinaryExpression e, [ExpressionSignature(ExpressionType.Negate)] UnaryExpression left, Expression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e) || !IsOrdinaryUnaryNegate(left)) return null;
 
@@ -2895,7 +2895,7 @@ namespace Utils.Mathematics.Expressions
         /// divides by <c>-1</c> and throws <see cref="OverflowException"/>, whereas the negated quotient wraps silently.
         /// </remarks>
         [ExpressionSignature(ExpressionType.Divide)]
-        protected Expression DivisionWithNegate(BinaryExpression e, Expression left, [ExpressionSignature(ExpressionType.Negate)] UnaryExpression right)
+        protected Expression? DivisionWithNegate(BinaryExpression e, Expression left, [ExpressionSignature(ExpressionType.Negate)] UnaryExpression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e) || !IsOrdinaryUnaryNegate(right) || IsSignedIntegral(e.Type)) return null;
 
@@ -2914,7 +2914,7 @@ namespace Utils.Mathematics.Expressions
         /// against <c>1073741824</c>).
         /// </remarks>
         [ExpressionSignature(ExpressionType.Divide)]
-        protected Expression DivisionWithNegate(BinaryExpression e, [ExpressionSignature(ExpressionType.Negate)] UnaryExpression left, Expression right)
+        protected Expression? DivisionWithNegate(BinaryExpression e, [ExpressionSignature(ExpressionType.Negate)] UnaryExpression left, Expression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e) || !IsOrdinaryUnaryNegate(left) || IsSignedIntegral(e.Type)) return null;
 
@@ -2928,7 +2928,7 @@ namespace Utils.Mathematics.Expressions
         /// <c>(c * x) * y</c> =&gt; <c>c * (x * y)</c>.
         /// </summary>
         [ExpressionSignature(ExpressionType.Multiply)]
-        protected Expression MultiplicationOfEqualsElements(BinaryExpression e, [ExpressionSignature(ExpressionType.Multiply)] BinaryExpression left, Expression right)
+        protected Expression? MultiplicationOfEqualsElements(BinaryExpression e, [ExpressionSignature(ExpressionType.Multiply)] BinaryExpression left, Expression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e) || !IsOrdinaryBinaryArithmetic(left)) return null;
 
@@ -2963,7 +2963,7 @@ namespace Utils.Mathematics.Expressions
         /// <c>x * (c * y)</c> =&gt; <c>c * (x * y)</c>.
         /// </summary>
         [ExpressionSignature(ExpressionType.Multiply)]
-        protected Expression MultiplicationOfEqualsElements(BinaryExpression e, Expression left, [ExpressionSignature(ExpressionType.Multiply)] BinaryExpression right)
+        protected Expression? MultiplicationOfEqualsElements(BinaryExpression e, Expression left, [ExpressionSignature(ExpressionType.Multiply)] BinaryExpression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e) || !IsOrdinaryBinaryArithmetic(right)) return null;
 
@@ -2998,7 +2998,7 @@ namespace Utils.Mathematics.Expressions
         /// <c>(x^a) * (x^b)</c> =&gt; <c>x^(a+b)</c>.
         /// </summary>
         [ExpressionSignature(ExpressionType.Multiply)]
-        protected Expression MultiplicationOfEqualsElements(BinaryExpression e, Expression left, Expression right)
+        protected Expression? MultiplicationOfEqualsElements(BinaryExpression e, Expression left, Expression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e)) return null;
 
@@ -3021,7 +3021,7 @@ namespace Utils.Mathematics.Expressions
         /// </summary>
         /// <remarks>Declines when <c>y</c>, <c>z</c> or <c>w</c> is a zero constant: see <see cref="IsZeroDivisorOutsideFieldDomain"/>.</remarks>
         [ExpressionSignature(ExpressionType.Divide)]
-        protected Expression DivisionOfDivision(BinaryExpression e,
+        protected Expression? DivisionOfDivision(BinaryExpression e,
             [ExpressionSignature(ExpressionType.Divide)] BinaryExpression left,
             [ExpressionSignature(ExpressionType.Divide)] BinaryExpression right)
         {
@@ -3038,7 +3038,7 @@ namespace Utils.Mathematics.Expressions
         /// </summary>
         /// <remarks>Declines when <c>y</c> or <c>z</c> is a zero constant: see <see cref="IsZeroDivisorOutsideFieldDomain"/>.</remarks>
         [ExpressionSignature(ExpressionType.Divide)]
-        protected Expression DivisionOfDivision(BinaryExpression e, Expression left, [ExpressionSignature(ExpressionType.Divide)] BinaryExpression right)
+        protected Expression? DivisionOfDivision(BinaryExpression e, Expression left, [ExpressionSignature(ExpressionType.Divide)] BinaryExpression right)
         {
             if (!IsOrdinaryFieldDivision(e) || !IsOrdinaryFieldDivision(right)
                 || IsZeroDivisorOutsideFieldDomain(right.Left, right.Right)) return null;
@@ -3051,7 +3051,7 @@ namespace Utils.Mathematics.Expressions
         /// </summary>
         /// <remarks>Declines when <c>y</c> or <c>z</c> is a zero constant: see <see cref="IsZeroDivisorOutsideFieldDomain"/>.</remarks>
         [ExpressionSignature(ExpressionType.Divide)]
-        protected Expression DivisionOfDivision(BinaryExpression e,
+        protected Expression? DivisionOfDivision(BinaryExpression e,
             [ExpressionSignature(ExpressionType.Divide)] BinaryExpression left,
             Expression right)
         {
@@ -3196,10 +3196,10 @@ namespace Utils.Mathematics.Expressions
         /// e.g. <c>(2)^(3)</c> =&gt; <c>8</c>.
         /// </summary>
         [ExpressionSignature(ExpressionType.Power)]
-        protected Expression PowerOfConstants(BinaryExpression e, [ConstantNumeric] ConstantExpression left, [ConstantNumeric] ConstantExpression right)
+        protected Expression? PowerOfConstants(BinaryExpression e, [ConstantNumeric] ConstantExpression left, [ConstantNumeric] ConstantExpression right)
         {
             if (!IsOrdinaryBinaryArithmetic(e)) return null;
-            var result = double.Pow((double)left.Value, (double)right.Value);
+            var result = double.Pow((double)left.Value!, (double)right.Value!);
             return Expression.Constant(result);
         }
 

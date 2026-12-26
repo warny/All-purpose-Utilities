@@ -65,7 +65,7 @@ public class NtpClientSpoofingTests
         return response;
     }
 
-    private static Task<DateTime> Query(INtpResolver resolver, INtpTransport transport, string host = "pool.ntp", int port = 123, CancellationToken ct = default)
+    private static Task<DateTime> QueryAsync(INtpResolver resolver, INtpTransport transport, string host = "pool.ntp", int port = 123, CancellationToken ct = default)
         => NtpClient.GetTimeAsync(host, port, resolver, transport, ct);
 
     [TestMethod]
@@ -73,7 +73,7 @@ public class NtpClientSpoofingTests
     {
         var transport = new FakeTransport((ep, req) => ServerResponse(req, DateTime.UtcNow, mode: 5));
         var ex = await Assert.ThrowsExactlyAsync<NtpQueryException>(
-            () => Query(new FakeResolver(IPAddress.Loopback), transport));
+            () => QueryAsync(new FakeResolver(IPAddress.Loopback), transport));
         Assert.IsInstanceOfType(ex.Failures[0].Exception, typeof(InvalidDataException));
     }
 
@@ -82,7 +82,7 @@ public class NtpClientSpoofingTests
     {
         var transport = new FakeTransport((ep, req) => ServerResponse(req, DateTime.UtcNow, mode: 3));
         await Assert.ThrowsExactlyAsync<NtpQueryException>(
-            () => Query(new FakeResolver(IPAddress.Loopback), transport));
+            () => QueryAsync(new FakeResolver(IPAddress.Loopback), transport));
     }
 
     [TestMethod]
@@ -90,7 +90,7 @@ public class NtpClientSpoofingTests
     {
         var transport = new FakeTransport((ep, req) => ServerResponse(req, DateTime.UtcNow, echoOriginate: false));
         var ex = await Assert.ThrowsExactlyAsync<NtpQueryException>(
-            () => Query(new FakeResolver(IPAddress.Loopback), transport));
+            () => QueryAsync(new FakeResolver(IPAddress.Loopback), transport));
         Assert.IsInstanceOfType(ex.Failures[0].Exception, typeof(InvalidDataException));
     }
 
@@ -104,7 +104,7 @@ public class NtpClientSpoofingTests
             return response;
         });
         await Assert.ThrowsExactlyAsync<NtpQueryException>(
-            () => Query(new FakeResolver(IPAddress.Loopback), transport));
+            () => QueryAsync(new FakeResolver(IPAddress.Loopback), transport));
     }
 
     [TestMethod]
@@ -112,7 +112,7 @@ public class NtpClientSpoofingTests
     {
         var transport = new FakeTransport((ep, req) => ServerResponse(req, DateTime.UtcNow, leap: 0xC0));
         await Assert.ThrowsExactlyAsync<NtpQueryException>(
-            () => Query(new FakeResolver(IPAddress.Loopback), transport));
+            () => QueryAsync(new FakeResolver(IPAddress.Loopback), transport));
     }
 
     [TestMethod]
@@ -120,7 +120,7 @@ public class NtpClientSpoofingTests
     {
         var transport = new FakeTransport((ep, req) => ServerResponse(req, DateTime.UtcNow, stratum: 0));
         await Assert.ThrowsExactlyAsync<NtpQueryException>(
-            () => Query(new FakeResolver(IPAddress.Loopback), transport));
+            () => QueryAsync(new FakeResolver(IPAddress.Loopback), transport));
     }
 
     [TestMethod]
@@ -128,7 +128,7 @@ public class NtpClientSpoofingTests
     {
         var transport = new FakeTransport((ep, req) => new byte[10]);
         await Assert.ThrowsExactlyAsync<NtpQueryException>(
-            () => Query(new FakeResolver(IPAddress.Loopback), transport));
+            () => QueryAsync(new FakeResolver(IPAddress.Loopback), transport));
     }
 
     [TestMethod]
@@ -138,7 +138,7 @@ public class NtpClientSpoofingTests
         // IOException surfacing as an aggregated failure.
         var transport = new FakeTransport((ep, req) => throw new IOException("NTP response received from unexpected endpoint."));
         var ex = await Assert.ThrowsExactlyAsync<NtpQueryException>(
-            () => Query(new FakeResolver(IPAddress.Loopback), transport));
+            () => QueryAsync(new FakeResolver(IPAddress.Loopback), transport));
         Assert.AreEqual(NtpPhase.Exchange, ex.Failures[0].Phase);
     }
 }

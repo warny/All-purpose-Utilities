@@ -266,7 +266,7 @@ public static class TypeEx
     /// <param name="type">The type being checked.</param>
     /// <param name="baseType">The generic base type definition.</param>
     /// <returns>An array of generic type arguments if found; otherwise, null.</returns>
-    public static Type[] GetGenericTypeDefinitionFor(this Type type, Type baseType)
+    public static Type[]? GetGenericTypeDefinitionFor(this Type type, Type baseType)
     {
         if (!baseType.IsGenericTypeDefinition) return null;
 

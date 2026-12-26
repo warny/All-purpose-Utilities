@@ -1,4 +1,5 @@
-﻿using System;
+﻿using System.Diagnostics.CodeAnalysis;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Collections.Specialized;
@@ -114,6 +115,7 @@ public class QueryString
     /// If the key does not exist, a call to <c>get</c> will lazily create it with an empty list of values.
     /// Setting <c>null</c> or an empty array removes all instances of the key.
     /// </remarks>
+    [AllowNull]
     public QueryValues this[string key]
     {
         get
@@ -294,8 +296,8 @@ public class QueryString
         IEqualityOperators<QueryValues, string, bool>,
         IEqualityOperators<QueryValues, IEnumerable<string>, bool>
     {
-        private readonly QueryString _parent;
-        private readonly string _key;
+        private readonly QueryString? _parent;
+        private readonly string? _key;
         private readonly List<string> _values;
 
         /// <summary>
@@ -304,7 +306,7 @@ public class QueryString
         /// <param name="parent">The parent <see cref="QueryString"/>.</param>
         /// <param name="key">The query parameter key these values belong to.</param>
         /// <param name="values">The actual list of values for this key.</param>
-        internal QueryValues(QueryString parent, string key, IEnumerable<string> values)
+        internal QueryValues(QueryString? parent, string? key, IEnumerable<string> values)
         {
             _parent = parent;
             _key = key;
@@ -443,7 +445,7 @@ public class QueryString
         /// <inheritdoc/>
         public void Add(string item)
         {
-            _parent._parameters[_key].Add(item);
+            _parent!._parameters[_key!].Add(item);
         }
 
         /// <inheritdoc/>

@@ -63,6 +63,6 @@ namespace Utils.Net.DNS.RFC4701
         /// The length of this field depends on the digest type specified.
         /// </summary>
         [DNSField]
-        public byte[] Digest { get; set; }
+        public byte[] Digest { get; set; } = null!;
     }
 }

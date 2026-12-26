@@ -264,9 +264,9 @@ public class ExpressionIntegrationTests
 
     /// <summary>
     /// ∫c/x² dx = -c/x for a non-<see cref="double"/> scalar type. The shifted exponent (<c>1-n</c>)
-    /// must be a <typeparamref name="float"/>-typed constant shared between the numerator's power call
+    /// must be a <see cref="float"/>-typed constant shared between the numerator's power call
     /// and the denominator, rather than a raw <see cref="double"/> constant combined with
-    /// <typeparamref name="float"/>-typed expressions (which fails to construct).
+    /// <see cref="float"/>-typed expressions (which fails to construct).
     /// </summary>
     [TestMethod]
     public void Integrate_ConstantDividedByPower_WorksForFloat()
@@ -288,8 +288,8 @@ public class ExpressionIntegrationTests
 
     /// <summary>
     /// ∫c/√x dx = 2c·√x for a non-<see cref="double"/> scalar type. The doubled-constant factor must be
-    /// <typeparamref name="float"/>-typed rather than a raw <see cref="double"/> constant multiplied
-    /// against the <typeparamref name="float"/>-typed <c>Sqrt</c> call result.
+    /// <see cref="float"/>-typed rather than a raw <see cref="double"/> constant multiplied
+    /// against the <see cref="float"/>-typed <c>Sqrt</c> call result.
     /// </summary>
     [TestMethod]
     public void Integrate_ConstantDividedBySqrt_WorksForFloat()

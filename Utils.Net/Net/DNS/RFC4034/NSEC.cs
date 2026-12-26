@@ -61,5 +61,5 @@ public class NSEC : DNSResponseDetail
     /// for the owner name. For example, if bit 15 is set, it indicates that RRs of type 15 exist.
     /// </summary>
     [DNSField]
-    public byte[] TypeBitmaps { get; set; }
+    public byte[] TypeBitmaps { get; set; } = null!;
 }

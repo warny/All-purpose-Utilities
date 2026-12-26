@@ -116,7 +116,7 @@ public class SkipListSafetyTests
     /// Verifies comparer exceptions from every mutating and lookup path preserve content and topology.
     /// </summary>
     /// <param name="operation">The public operation whose traversal is tested.</param>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(SearchOperation.Contains)]
     [DataRow(SearchOperation.TryGet)]
     [DataRow(SearchOperation.Add)]

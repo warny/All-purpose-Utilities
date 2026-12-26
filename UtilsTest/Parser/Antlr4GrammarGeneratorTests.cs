@@ -129,7 +129,7 @@ public class Antlr4GrammarGeneratorTests
 
     // ── G4Parser ──────────────────────────────────────────────────────────────
 
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("grammar Exp; rule : 'a' ;",         "Exp", (int)G4GrammarKind.Combined)]
     [DataRow("lexer grammar Lex; TOKEN : 'a' ;",  "Lex", (int)G4GrammarKind.Lexer)]
     [DataRow("parser grammar Par; rule : TOKEN ;", "Par", (int)G4GrammarKind.Parser)]

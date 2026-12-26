@@ -11,7 +11,7 @@ namespace Utils.Expressions.Resolvers
     {
         private ParserOptions Options { get; }
         private Assembly[] Assemblies { get; }
-        private IDictionary<(string name, Type[] genericArguments), Type> Cache { get; } = new Dictionary<(string name, Type[] genericArguments), Type> { };
+        private IDictionary<(string name, Type[]? genericArguments), Type> Cache { get; } = new Dictionary<(string name, Type[]? genericArguments), Type> { };
 
         private IDictionary<string, Type> Types { get; } = new Dictionary<string, Type>();
         private IDictionary<Type, IList<MethodInfo>> ExtensionMethods = new Dictionary<Type, IList<MethodInfo>>();
@@ -22,19 +22,19 @@ namespace Utils.Expressions.Resolvers
         /// <param name="options">Parser options providing default type mappings.</param>
         /// <param name="namespaces">Namespaces whose public types should be indexed by simple name.</param>
         /// <param name="assemblies">Assemblies to scan; if <see langword="null"/> or empty the current domain assemblies are used.</param>
-        public TypeFinder(ParserOptions options, string[] namespaces, Assembly[] assemblies)
+        public TypeFinder(ParserOptions options, string[]? namespaces, Assembly[]? assemblies)
         {
             namespaces ??= [];
 
             Options = options;
             this.Assemblies = (assemblies?.Length ?? 0) == 0
-                ? ((AppDomain)typeof(string).GetTypeInfo().Assembly.GetType("System.AppDomain").GetRuntimeProperty("CurrentDomain").GetMethod.Invoke(null, [])).GetAssemblies()
-                : assemblies;
+                ? ((AppDomain)typeof(string).GetTypeInfo().Assembly.GetType("System.AppDomain")!.GetRuntimeProperty("CurrentDomain")!.GetMethod!.Invoke(null, [])!).GetAssemblies()
+                : assemblies!;
 
             foreach (Type type in Assemblies.SelectMany(GetExportedTypes))
             {
                 if (type.Namespace is null) continue;
-                Types[type.FullName] = type;
+                Types[type.FullName!] = type;
                 if (namespaces.Contains(type.Namespace))
                 {
                     Types[type.Name] = type;
@@ -81,26 +81,26 @@ namespace Utils.Expressions.Resolvers
         }
 
         /// <inheritdoc />
-        public Type FindType(string name, Type[] genericArguments)
+        public Type? FindType(string name, Type[]? genericArguments)
         {
-            if (Options.DefaultTypes.TryGetValue(name, out Type defaultType)) return defaultType;
+            if (Options.DefaultTypes.TryGetValue(name, out Type? defaultType)) return defaultType;
             if (Cache.TryGetValue((name, genericArguments), out var type)) return type;
 
             var genericPosition = name.LastIndexOf('<');
             if (genericPosition < 0) genericPosition = name.Length;
 
             var typeName = (genericArguments?.Length ?? 0) > 0
-                ? name[..genericPosition] + "`" + genericArguments.Length
+                ? name[..genericPosition] + "`" + genericArguments!.Length
                 : name;
 
             var result = InnerFindType(typeName, genericArguments);
             if (result is null) return null;
-            if ((genericArguments?.Length ?? 0) > 0) result = result.MakeGenericType(genericArguments);
+            if ((genericArguments?.Length ?? 0) > 0) result = result.MakeGenericType(genericArguments!);
             Cache[(name, genericArguments)] = result;
             return result;
         }
 
-        private Type InnerFindType(string name, Type[] genericArguments)
+        private Type? InnerFindType(string name, Type[]? genericArguments)
         {
             if (Types.TryGetValue(name, out var type))
             {
@@ -110,7 +110,7 @@ namespace Utils.Expressions.Resolvers
             return null;
         }
 
-        private static int CheckGenericArguments(Type t, Type[] genericArguments)
+        private static int CheckGenericArguments(Type t, Type[]? genericArguments)
         {
             genericArguments ??= [];
             if (t.IsGenericTypeDefinition && !genericArguments.Any()) return -1;
@@ -143,7 +143,7 @@ namespace Utils.Expressions.Resolvers
             List<MethodInfo> result = new List<MethodInfo>();
 
             // récupère toutes les extensions qui peuvent s'appliquer sur le type ou les types de base
-            for (Type type = extendedType; type != null; type = type.BaseType)
+            for (Type? type = extendedType; type != null; type = type.BaseType)
             {
                 if (ExtensionMethods.TryGetValue(type, out var extensionMethods))
                 {

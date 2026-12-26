@@ -61,7 +61,7 @@ public static class ObjectUtils
     /// <returns>A task representing the asynchronous operation.</returns>
     /// <remarks>
     /// <paramref name="ifNotNull"/> and <paramref name="ifNull"/> are synchronous delegates offloaded
-    /// to the thread pool via <see cref="Task.Run(Func{Result})"/>; this consumes a thread-pool thread
+    /// to the thread pool via <see cref="Task.Run{TResult}(Func{TResult})"/>; this consumes a thread-pool thread
     /// for the duration of the call. For delegates that are already asynchronous, use the
     /// <see cref="DoAsync{T, Result}(T, Func{T, Task{Result}}, Func{Task{Result}})"/> overload instead,
     /// which composes the returned tasks directly without occupying an extra thread.
@@ -82,7 +82,7 @@ public static class ObjectUtils
     /// <returns>A task representing the asynchronous operation.</returns>
     /// <remarks>
     /// <paramref name="ifNotNull"/> is a synchronous delegate offloaded to the thread pool via
-    /// <see cref="Task.Run(Func{Result})"/>; this consumes a thread-pool thread for the duration of the
+    /// <see cref="Task.Run{TResult}(Func{TResult})"/>; this consumes a thread-pool thread for the duration of the
     /// call. For a delegate that is already asynchronous, use the
     /// <see cref="DoAsync{T, Result}(T, Func{T, Task{Result}}, Result)"/> overload instead, which
     /// composes the returned task directly without occupying an extra thread.
@@ -104,7 +104,7 @@ public static class ObjectUtils
     /// <remarks>
     /// Unlike the synchronous-delegate overloads, this composes the tasks returned by
     /// <paramref name="ifNotNull"/> and <paramref name="ifNull"/> directly, without offloading to the
-    /// thread pool via <see cref="Task.Run(Func{Result})"/>.
+    /// thread pool via <see cref="Task.Run{TResult}(Func{TResult})"/>.
     /// </remarks>
     public static async Task<Result> DoAsync<T, Result>(this T value, Func<T, Task<Result>> ifNotNull, Func<Task<Result>> ifNull)
     {
@@ -123,7 +123,7 @@ public static class ObjectUtils
     /// <remarks>
     /// Unlike the synchronous-delegate overload, this composes the task returned by
     /// <paramref name="ifNotNull"/> directly, without offloading to the thread pool via
-    /// <see cref="Task.Run(Func{Result})"/>.
+    /// <see cref="Task.Run{TResult}(Func{TResult})"/>.
     /// </remarks>
     public static async Task<Result> DoAsync<T, Result>(this T value, Func<T, Task<Result>> ifNotNull, Result ifNull)
     {
@@ -185,7 +185,7 @@ public static class ObjectUtils
         {
             if (rank == array.Rank)
             {
-                hash = hash * HashMultiplier +getHashCode((T)array.GetValue(indices));
+                hash = hash * HashMultiplier +getHashCode((T)array.GetValue(indices)!);
             }
             else
             {
@@ -246,7 +246,7 @@ public static class ObjectUtils
             var result = HashSeed;
             for (int i = 0; i < objects.Length; i++)
             {
-                result = result * HashMultiplier +objects[i].GetHashCode();
+                result = result * HashMultiplier +objects[i]!.GetHashCode();
             }
             return result;
         }
@@ -389,7 +389,7 @@ public static class ObjectUtils
         int index = 0;
         foreach (var element in enumeration)
         {
-            if (element.Equals(toFind)) return index;
+            if (element!.Equals(toFind)) return index;
             index++;
         }
         return -1;

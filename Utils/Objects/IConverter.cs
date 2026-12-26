@@ -112,7 +112,7 @@ public sealed class ConverterAggregator : IConverter
     /// <inheritdoc />
     public TTo Convert<TFrom, TTo>(TFrom value)
     {
-        if (!TryConvert(value, typeof(TFrom), typeof(TTo), out var result))
+        if (!TryConvert(value!, typeof(TFrom), typeof(TTo), out var result))
         {
             throw new InvalidOperationException(
                 $"Cannot convert from {typeof(TFrom).FullName} to {typeof(TTo).FullName}."
@@ -208,7 +208,7 @@ public class SimpleConverter : IConverter, IEnumerable<Delegate>
     /// <inheritdoc />
     public TTo Convert<TFrom, TTo>(TFrom value)
     {
-        if (TryConvert(value, typeof(TFrom), typeof(TTo), out var result))
+        if (TryConvert(value!, typeof(TFrom), typeof(TTo), out var result))
         {
             return (TTo)result!;
         }

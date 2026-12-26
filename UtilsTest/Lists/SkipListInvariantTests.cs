@@ -40,7 +40,7 @@ public class SkipListInvariantTests
     /// Verifies every insertion in ascending, descending, and mixed deterministic sequences.
     /// </summary>
     /// <param name="threshold">The adaptive promotion threshold to exercise.</param>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(2)]
     [DataRow(3)]
     [DataRow(10)]

@@ -8,7 +8,7 @@ using Utils.Net.Arp;
 namespace UtilsTest.Security.Net;
 
 /// <summary>
-/// Verifies that <see cref="ArpPacket.Read(byte[])"/> rejects truncated, oversized, zero-length,
+/// Verifies that <c>ArpPacket.Read</c> rejects truncated, oversized, zero-length,
 /// or otherwise malformed raw ARP frames rather than reading out of bounds or misinterpreting
 /// hostile network-captured bytes.
 /// </summary>

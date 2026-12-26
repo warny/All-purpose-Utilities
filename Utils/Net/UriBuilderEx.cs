@@ -73,7 +73,7 @@ public class UriBuilderEx
         uriString.Arg().MustNotBeNull();
 
         if (uriString.StartsWith("//", StringComparison.Ordinal)
-            && Uri.TryCreate($"http:{uriString}", UriKind.Absolute, out Uri schemelessHostUri))
+            && Uri.TryCreate($"http:{uriString}", UriKind.Absolute, out Uri? schemelessHostUri))
         {
             InitializeFromUri(schemelessHostUri, hasExplicitScheme: false);
             _hasExplicitPort = HasExplicitPortInSchemelessUri(uriString);
@@ -82,19 +82,19 @@ public class UriBuilderEx
         }
 
         if (uriString.StartsWith("/", StringComparison.Ordinal)
-            && Uri.TryCreate(uriString, UriKind.Relative, out Uri slashPrefixedRelativeUri))
+            && Uri.TryCreate(uriString, UriKind.Relative, out Uri? slashPrefixedRelativeUri))
         {
             InitializeFromRelativeUriString(slashPrefixedRelativeUri.OriginalString);
             return;
         }
 
-        if (Uri.TryCreate(uriString, UriKind.Absolute, out Uri absoluteUri))
+        if (Uri.TryCreate(uriString, UriKind.Absolute, out Uri? absoluteUri))
         {
             InitializeFromUri(absoluteUri, hasExplicitScheme: true);
             return;
         }
 
-        if (Uri.TryCreate(uriString, UriKind.Relative, out Uri relativeUri))
+        if (Uri.TryCreate(uriString, UriKind.Relative, out Uri? relativeUri))
         {
             InitializeFromRelativeUriString(relativeUri.OriginalString);
             return;
@@ -135,7 +135,7 @@ public class UriBuilderEx
         }
 
         QueryString = new QueryString(uri.Query);
-        Fragment = uri.Fragment?.StartsWith("#") ?? false
+        Fragment = uri.Fragment.StartsWith("#")
             ? uri.Fragment[1..]
             : uri.Fragment;
     }
@@ -143,12 +143,12 @@ public class UriBuilderEx
     /// <summary>
     /// Gets or sets the URI scheme (e.g., http, https, ftp).
     /// </summary>
-    public string Scheme { get; set; }
+    public string Scheme { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the hostname or IP address for the URI.
     /// </summary>
-    public string Host { get; set; }
+    public string Host { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the port number. If it matches a known default port for the scheme, it may be excluded in the final URI.
@@ -158,22 +158,22 @@ public class UriBuilderEx
     /// <summary>
     /// Gets or sets the username for basic authentication.
     /// </summary>
-    public string Username { get; set; }
+    public string? Username { get; set; }
 
     /// <summary>
     /// Gets or sets the password for basic authentication.
     /// </summary>
-    public string Password { get; set; }
+    public string? Password { get; set; }
 
     /// <summary>
     /// Gets or sets the absolute path part of the URI.
     /// </summary>
-    public string AbsolutePath { get; set; }
+    public string AbsolutePath { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the fragment portion of the URI (the part after the '#').
     /// </summary>
-    public string Fragment { get; set; }
+    public string Fragment { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets a collection representing the query parameters.
@@ -181,7 +181,7 @@ public class UriBuilderEx
     /// <remarks>
     /// When building the final URL, each key/value pair is encoded and appended to the query string.
     /// </remarks>
-    public QueryString QueryString { get; set; }
+    public QueryString QueryString { get; set; } = null!;
 
     /// <summary>
     /// Encodes and returns a Basic Authorization header value using <see cref="Username"/> and <see cref="Password"/>.

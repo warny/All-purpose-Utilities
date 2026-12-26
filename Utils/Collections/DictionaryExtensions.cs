@@ -31,7 +31,7 @@ public static class DictionaryExtensions
             {
                 val = value;
             }
-            return val;
+            return val!;
         }
     }
 
@@ -57,7 +57,7 @@ public static class DictionaryExtensions
             {
                 val = func();
             }
-            return val;
+            return val!;
         }
     }
 

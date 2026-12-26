@@ -112,5 +112,5 @@ public class APL : DNSResponseDetail
     /// Its length must match the value specified by <see cref="AfdLength"/>.
     /// </summary>
     [DNSField(nameof(AfdLength))]
-    public byte[] AfdPart { get; set; }
+    public byte[] AfdPart { get; set; } = null!;
 }

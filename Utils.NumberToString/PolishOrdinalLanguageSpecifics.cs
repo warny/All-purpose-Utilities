@@ -433,7 +433,7 @@ public sealed class PolishOrdinalLanguageSpecifics : INumberToStringLanguageSpec
             if (lower == 0) return s_hundreds[hundredsIdx][ri * 6 + pi];
             // Hundreds stays cardinal, remainder takes full ordinal.
             string cardinal = s_cardinalHundreds[hundredsIdx];
-            string lowerOrdinal = GetForm(lower, ri, pi);
+            string? lowerOrdinal = GetForm(lower, ri, pi);
             return lowerOrdinal is null ? null : cardinal + " " + lowerOrdinal;
         }
 

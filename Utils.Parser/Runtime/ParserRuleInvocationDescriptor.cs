@@ -739,7 +739,7 @@ public sealed class ParserRuleInvocationDescriptor
     /// <summary>
     /// Joins represented metadata declarations into a raw descriptor field.
     /// </summary>
-    /// <param name="descriptors">Descriptors whose raw declarations should be joined.</param>
+    /// <param name="rawDeclarations">Raw declarations that should be joined.</param>
     /// <returns>A comma-separated raw metadata string, or <c>null</c> when no metadata is represented.</returns>
     private static string? JoinRawDeclarations(IEnumerable<string> rawDeclarations)
     {

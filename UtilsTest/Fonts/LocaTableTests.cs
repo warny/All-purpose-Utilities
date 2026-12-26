@@ -94,7 +94,7 @@ public class LocaTableTests
     // TODO-pass2 item 21: short-format loca entries are Offset16 (unsigned), read as raw*2. Verify
     // the specific boundary values called out by the audit, in particular that 0x8000..0xFFFF widen
     // to large positive offsets (65536..131070) instead of being misread as negative via Int16.
-    [DataTestMethod]
+    [TestMethod]
     [DataRow((ushort)0x0000, 0)]
     [DataRow((ushort)0x7FFF, 65534)]
     [DataRow((ushort)0x8000, 65536)]

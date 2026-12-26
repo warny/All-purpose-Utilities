@@ -33,9 +33,9 @@ public sealed class EnumerableEqualityComparer<T> : IEqualityComparer<IEnumerabl
         Type tType = typeof(T);
         if (tType.IsArray)
         {
-            var elementComparerType = typeof(EnumerableEqualityComparer<>).MakeGenericType(tType.GetElementType());
+            var elementComparerType = typeof(EnumerableEqualityComparer<>).MakeGenericType(tType.GetElementType()!);
             var defaultProperty = elementComparerType.GetProperty(nameof(Default));
-            this.elementComparer = (IEqualityComparer<T>)defaultProperty.GetValue(null);
+            this.elementComparer = (IEqualityComparer<T>)defaultProperty!.GetValue(null)!;
         }
         else
         {
@@ -48,7 +48,7 @@ public sealed class EnumerableEqualityComparer<T> : IEqualityComparer<IEnumerabl
     /// Initializes a new instance of the <see cref="EnumerableEqualityComparer{T}"/> class
     /// using a provided element equality comparer.
     /// </summary>
-    public EnumerableEqualityComparer(Func<T, T, bool> comparer, Func<T, int> hasher = null) : this(new QuickEqualityComparer<T>(comparer, hasher)) { }
+    public EnumerableEqualityComparer(Func<T, T, bool> comparer, Func<T, int>? hasher = null) : this(new QuickEqualityComparer<T>(comparer, hasher)) { }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="EnumerableEqualityComparer{T}"/> class
@@ -106,7 +106,7 @@ public sealed class EnumerableEqualityComparer<T> : IEqualityComparer<IEnumerabl
     public int GetHashCode(IEnumerable<T> obj)
     {
         ArgumentNullException.ThrowIfNull(obj);
-        return obj.ComputeHash(elementComparer.GetHashCode);
+        return obj.ComputeHash(e => elementComparer.GetHashCode(e!));
     }
 
     /// <summary>

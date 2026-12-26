@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Drawing;
@@ -7,6 +8,7 @@ using Utils.Imaging;
 namespace UtilsTest.Imaging;
 
 [TestClass]
+[SupportedOSPlatform("windows")]
 public class DrawMappingTests
 {
     private sealed class ArrayImageAccessor<T> : IImageAccessor<T>

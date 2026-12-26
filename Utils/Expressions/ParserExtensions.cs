@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Collections;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -19,10 +20,10 @@ internal static class ParserExtensions
     /// </summary>
     private static AppDomain CurrentDomain { get; } =
         (AppDomain)typeof(string).GetTypeInfo().Assembly
-            .GetType("System.AppDomain")
-            .GetRuntimeProperty("CurrentDomain")
-            .GetMethod
-            .Invoke(null, []);
+            .GetType("System.AppDomain")!
+            .GetRuntimeProperty("CurrentDomain")!
+            .GetMethod!
+            .Invoke(null, [])!;
 
     /// <summary>
     /// Determines whether the given symbol is a valid name, i.e., whether it starts
@@ -51,7 +52,7 @@ internal static class ParserExtensions
     /// <returns>A nullable <see cref="Type"/> if requested, or the original type.</returns>
     public static Type ToNullableIf(this Type type, bool setNullable)
     {
-        if (type == null) return type;
+        if (type == null) return type!;
         if (!setNullable) return type;
         return typeof(Nullable<>).MakeGenericType(type);
     }
@@ -64,7 +65,7 @@ internal static class ParserExtensions
     /// <returns>
     /// The <see cref="Type"/> if found; otherwise <see langword="null"/>.
     /// </returns>
-    public static Type GetTypeCore(string typeName)
+    public static Type? GetTypeCore(string typeName)
     {
         var assemblies = CurrentDomain.GetAssemblies();
         foreach (Assembly assembly in assemblies)
@@ -157,7 +158,7 @@ internal static class ParserExtensions
     /// <returns>
     /// An integer representing the total match distance, or -1 if the parameters are not assignable.
     /// </returns>
-    public static int CompareParametersAndTypes(this MethodInfo methodInfo, Expression obj, IEnumerable<Type> toAssign)
+    public static int CompareParametersAndTypes(this MethodInfo methodInfo, Expression? obj, IEnumerable<Type> toAssign)
     {
         ParameterInfo[] toBeAssigned = methodInfo.GetParameters();
         return CompareParametersAndTypes(obj, toAssign, toBeAssigned);
@@ -187,13 +188,13 @@ internal static class ParserExtensions
     /// <param name="toAssign">An enumerable of <see cref="Type"/> objects representing argument types.</param>
     /// <param name="toBeAssigned">An array of <see cref="ParameterInfo"/> to compare against.</param>
     /// <returns>A total distance measure, or -1 if unassignable.</returns>
-    public static int CompareParametersAndTypes(Expression obj, IEnumerable<Type> toAssign, ParameterInfo[] toBeAssigned)
+    public static int CompareParametersAndTypes(Expression? obj, IEnumerable<Type> toAssign, ParameterInfo[] toBeAssigned)
     {
         int totalDistance = 0;
 
         var eToBeAssigned = ((IEnumerable<ParameterInfo>)toBeAssigned).GetEnumerator();
         var eToAssign = toBeAssigned.Any() && toBeAssigned.IsExtension()
-            ? toAssign.Prepend(obj.Type).GetEnumerator()
+            ? toAssign.Prepend(obj!.Type).GetEnumerator()
             : toAssign.GetEnumerator();
 
         ParameterInfo toBeAssignLast;
@@ -204,9 +205,9 @@ internal static class ParserExtensions
             if (toBeAssignLast.HasParams())
             {
                 // Param array scenario
-                var paramType = toBeAssignLast.ParameterType.GetElementType();
+                var paramType = toBeAssignLast.ParameterType.GetElementType()!;
                 // Check if an array has been passed directly
-                if (eToAssign.Current.IsArray && eToAssign.Current.GetElementType().ToString() == paramType.ToString())
+                if (eToAssign.Current.IsArray && eToAssign.Current.GetElementType()!.ToString() == paramType.ToString())
                 {
                     var arrayDistance = toBeAssignLast.ParameterType.GetTypeDistance(eToAssign.Current);
                     if (arrayDistance != -1)
@@ -260,10 +261,10 @@ internal static class ParserExtensions
             distance += GetTypeDistance(toBeAssignedElement, toAssignElement);
         }
 
-        for (Type type = toAssign; type != typeof(object); type = type.BaseType, distance++)
+        for (Type type = toAssign; type != typeof(object); type = type.BaseType!, distance++)
         {
             if (type == toBeAssigned) return distance;
-            foreach (var @interface in type.GetInterfaces().Except(type.BaseType.GetInterfaces()))
+            foreach (var @interface in type.GetInterfaces().Except(type.BaseType!.GetInterfaces()))
             {
                 if (toBeAssigned == @interface) return distance + 1;
             }
@@ -295,14 +296,14 @@ internal static class ParserExtensions
     /// otherwise <see langword="null"/>.
     /// </param>
     /// <returns><see langword="true"/> if the type is a generic enumerable; otherwise <see langword="false"/>.</returns>
-    public static bool IsGenericEnumerable(this Type type, out Type elementType)
+    public static bool IsGenericEnumerable(this Type type, [NotNullWhen(true)] out Type? elementType)
     {
         elementType = null;
         if (!IEnumerableType.IsAssignableFrom(type)) return false;
         var result = type.IsOfGenericType(IGenericEnumerableType, out var elementsTypes);
         if (result)
         {
-            elementType = elementsTypes[0];
+            elementType = elementsTypes![0];
         }
         return result;
     }
@@ -327,7 +328,7 @@ internal static class ParserExtensions
     /// When this method returns, contains the array of type arguments if matched; otherwise <see langword="null"/>.
     /// </param>
     /// <returns><see langword="true"/> if <paramref name="type"/> matches; otherwise <see langword="false"/>.</returns>
-    public static bool IsOfGenericType(this Type type, Type IGenericEnumerableType, out Type[] elementType)
+    public static bool IsOfGenericType(this Type type, Type IGenericEnumerableType, [NotNullWhen(true)] out Type[]? elementType)
     {
         elementType = null;
         if (type.IsGenericType && type.GetGenericTypeDefinition() == IGenericEnumerableType)
@@ -367,7 +368,7 @@ internal static class ParserExtensions
         }
         if (parameterType.IsArray && toAssign.IsArray)
         {
-            GetGenericArgumentComparableType(parameterType.GetElementType(), toAssign.GetElementType(), baseDistance + 1, correspondances);
+            GetGenericArgumentComparableType(parameterType.GetElementType()!, toAssign.GetElementType()!, baseDistance + 1, correspondances);
             return;
         }
 
@@ -391,7 +392,7 @@ internal static class ParserExtensions
     /// <param name="type">The candidate <see cref="Type"/>.</param>
     /// <param name="baseType">A generic type definition or interface to match.</param>
     /// <returns>The matching <see cref="Type"/>, or <see langword="null"/> if no match is found.</returns>
-    public static Type FindGenericBaseType(this Type type, Type baseType)
+    public static Type? FindGenericBaseType(this Type type, Type baseType)
     {
         if (type.ToString() == baseType.ToString()) return type;
         if (type == typeof(object)) return null;
@@ -406,7 +407,7 @@ internal static class ParserExtensions
                                      || i.ToString() == baseType.ToString());
         }
 
-        return type.BaseType.FindGenericBaseType(baseType);
+        return type.BaseType!.FindGenericBaseType(baseType);
     }
 
     /// <summary>
@@ -418,14 +419,14 @@ internal static class ParserExtensions
     /// <param name="objectType">The receiver type if the method is an extension method; otherwise <see langword="null"/>.</param>
     /// <param name="parameterTypes">An array of <see cref="Type"/> representing argument types.</param>
     /// <returns>A specialized <see cref="MethodInfo"/> if successful; otherwise <see langword="null"/>.</returns>
-    public static MethodInfo InferGenericMethod(this MethodInfo method, Type objectType, Type[] parameterTypes)
+    public static MethodInfo? InferGenericMethod(this MethodInfo method, Type? objectType, Type[] parameterTypes)
     {
         if (!method.IsGenericMethodDefinition) return method;
 
         var methodParameters = method.GetParameters();
         var eParameters = ((IEnumerable<ParameterInfo>)method.GetParameters()).GetEnumerator();
         var eTypes = methodParameters.Length > 0 && methodParameters[0].GetCustomAttribute<ExtensionAttribute>() != null
-            ? parameterTypes.Prepend(objectType).GetEnumerator()
+            ? parameterTypes.Prepend(objectType!).GetEnumerator()
             : ((IEnumerable<Type>)parameterTypes).GetEnumerator();
 
         var correspondances = new List<(Type GenericType, Type Correspondance, int Distance)>();
@@ -466,7 +467,7 @@ internal static class ParserExtensions
         var genericArguments = method.GetGenericArguments().Select(a => candidateArguments[a].FirstOrDefault()).ToArray();
         if (genericArguments.Any(ga => ga == null)) return null;
 
-        return method.MakeGenericMethod(genericArguments);
+        return method.MakeGenericMethod(genericArguments!);
     }
 
     /// <summary>
@@ -492,7 +493,7 @@ internal static class ParserExtensions
     /// </param>
     /// <param name="listParams">An array of <see cref="Expression"/> representing arguments.</param>
     /// <returns>A new array of <see cref="Expression"/> that matches the method's parameter signature.</returns>
-    public static Expression[] AdjustParameters(this MethodInfo methodInfo, Expression obj, Expression[] listParams)
+    public static Expression[] AdjustParameters(this MethodInfo methodInfo, Expression? obj, Expression[] listParams)
     {
         var methodParams = methodInfo.GetParameters();
         return AdjustParameters(obj, listParams, methodParams);
@@ -502,7 +503,7 @@ internal static class ParserExtensions
     /// Internal helper that adjusts a set of <paramref name="listParams"/> to match
     /// <paramref name="methodParams"/>, handling extension parameters, param arrays, etc.
     /// </summary>
-    private static Expression[] AdjustParameters(Expression obj, Expression[] listParams, ParameterInfo[] methodParams)
+    private static Expression[] AdjustParameters(Expression? obj, Expression[] listParams, ParameterInfo[] methodParams)
     {
         Expression[] result;
         int lastResultIndex;
@@ -511,7 +512,7 @@ internal static class ParserExtensions
         if (methodParams.IsExtension())
         {
             result = new Expression[methodParams.Length + 1];
-            result[0] = obj;
+            result[0] = obj!;
             listParams[0..result.Length].CopyTo(result, 1);
         }
         else
@@ -531,7 +532,7 @@ internal static class ParserExtensions
             if (lastParameters.Length != 1 || lastParameter.ParameterType == elementType)
             {
                 // Create an array of the param elements
-                result[lastResultIndex] = Expression.NewArrayInit(elementType, listParams[lastResultIndex..]);
+                result[lastResultIndex] = Expression.NewArrayInit(elementType!, listParams[lastResultIndex..]);
             }
         }
 

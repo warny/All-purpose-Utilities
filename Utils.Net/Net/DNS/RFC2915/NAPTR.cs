@@ -90,28 +90,28 @@ public class NAPTR : DNSResponseDetail
     /// This field is stored with a one-byte length prefix.
     /// </summary>
     [DNSField(FieldsSizeOptions.PrefixedSize1B)]
-    public string Flags { get; set; }
+    public string Flags { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the SERVICE string, which indicates the service and protocol used.
     /// This field is stored with a one-byte length prefix.
     /// </summary>
     [DNSField(FieldsSizeOptions.PrefixedSize1B)]
-    public string Service { get; set; }
+    public string Service { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the REGEXP string that contains a regular expression for rewriting the
     /// domain name. This field is stored with a one-byte length prefix.
     /// </summary>
     [DNSField(FieldsSizeOptions.PrefixedSize1B)]
-    public string Regexp { get; set; }
+    public string Regexp { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the REPLACEMENT string which specifies the new domain name if the REGEXP does
     /// not result in a usable URI. This field is stored with a one-byte length prefix.
     /// </summary>
     [DNSField(FieldsSizeOptions.PrefixedSize1B)]
-    public string Replacement { get; set; }
+    public string Replacement { get; set; } = null!;
 
     /// <summary>
     /// Returns a string representation of the NAPTR record,

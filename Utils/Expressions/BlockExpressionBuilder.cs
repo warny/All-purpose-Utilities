@@ -159,7 +159,7 @@ public class BlockExpressionBuilder
     /// <returns>An enumerable of used <see cref="ParameterExpression"/> objects.</returns>
     private static IEnumerable<ParameterExpression> GetVariablesInExpression<T>(
         IEnumerable<T> expression,
-        params Func<T, IEnumerable<Expression>>[] expressionGetters)
+        params Func<T, IEnumerable<Expression?>>[] expressionGetters)
     {
         return [.. expression.SelectMany(e => expressionGetters
             .SelectMany(g => GetVariablesInExpression(g(e))))
@@ -182,7 +182,7 @@ public class BlockExpressionBuilder
     /// match. Pattern-matching <see langword="switch"/> correctly handles the full inheritance
     /// hierarchy and is therefore the only safe approach here.
     /// </remarks>
-    private static IEnumerable<ParameterExpression> GetVariablesInExpression(Expression expression)
+    private static IEnumerable<ParameterExpression> GetVariablesInExpression(Expression? expression)
     {
         if (expression is null) return [];
 

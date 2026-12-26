@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -94,7 +95,7 @@ public class LRUCache<K, V> : IDictionary<K, V>
         {
             lock (syncRoot)
             {
-                if (!TryGetValueCore(key, out V value))
+                if (!TryGetValueCore(key, out V? value))
                     throw new KeyNotFoundException($"The key '{key}' was not found in the cache.");
                 return value;
             }
@@ -198,7 +199,7 @@ public class LRUCache<K, V> : IDictionary<K, V>
     /// <param name="key">The key whose value to get.</param>
     /// <param name="value">When this method returns, the value associated with the specified key, if the key is found; otherwise, the default value for the type of the value parameter.</param>
     /// <returns><see langword="true"/> if the cache contains an element with the specified key; otherwise, <see langword="false"/>.</returns>
-    public bool TryGetValue(K key, out V value)
+    public bool TryGetValue(K key, [MaybeNullWhen(false)] out V value)
     {
         lock (syncRoot)
         {
@@ -209,7 +210,7 @@ public class LRUCache<K, V> : IDictionary<K, V>
     /// <summary>
     /// Gets the value associated with the specified key. Must be called while holding <see cref="syncRoot"/>.
     /// </summary>
-    private bool TryGetValueCore(K key, out V value)
+    private bool TryGetValueCore(K key, [MaybeNullWhen(false)] out V value)
     {
         if (cacheMap.TryGetValue(key, out var node))
         {

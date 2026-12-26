@@ -225,12 +225,12 @@ public static class Validations
     /// <param name="value">Array to inspect.</param>
     /// <param name="sizes">Expected sizes per dimension, or <see langword="null"/> for unconstrained dimensions.</param>
     /// <returns>An exception describing the size constraint when it is met; otherwise <see langword="null"/>.</returns>
-    public static Exception MustBeOfSize(this Array value, int?[] sizes)
+    public static Exception? MustBeOfSize(this Array value, int?[] sizes)
     {
         if (value.Rank != sizes.Length) return new ArrayDimensionException($"must be of rank {sizes.Length}");
         for (int i = 0; i < sizes.Length; i++)
         {
-            if (sizes[i] != null && value.GetLength(i) != sizes[i].Value)
+            if (sizes[i] is int size && value.GetLength(i) != size)
             {
                 return new ArrayDimensionException($"must be of size [{string.Join(", ", sizes.Select(s => s is null ? "free" : s.ToString()))}]");
             }
@@ -290,7 +290,7 @@ public static class Validations
         }
         for (int i = 0; i < sizes.Length; i++)
         {
-            if (sizes[i] != null && value.GetLength(i) != sizes[i].Value)
+            if (sizes[i] is int size && value.GetLength(i) != size)
             {
 #pragma warning disable S112 // General exceptions should never be thrown
                 throw new ArgumentException($"{valueName} must be of size {sizes[i]}");
@@ -316,13 +316,13 @@ public static class Validations
         }
         for (int i = 0; i < bounds.Length; i++)
         {
-            if (bounds[i].lBound != null && value.GetLowerBound(i) != bounds[i].lBound.Value)
+            if (bounds[i].lBound is int lBound && value.GetLowerBound(i) != lBound)
             {
 #pragma warning disable S112 // General exceptions should never be thrown
                 throw new ArgumentException($"{valueName}[{i}] must be of lower bound {bounds[i].lBound}");
 #pragma warning restore S112 // General exceptions should never be thrown
             }
-            if (bounds[i].uBound != null && value.GetUpperBound(i) != bounds[i].uBound.Value)
+            if (bounds[i].uBound is int uBound && value.GetUpperBound(i) != uBound)
             {
 #pragma warning disable S112 // General exceptions should never be thrown
                 throw new ArgumentException($"{valueName}[{i}] must be of upper bound {bounds[i].uBound}");

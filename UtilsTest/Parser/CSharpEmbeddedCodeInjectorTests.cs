@@ -31,7 +31,7 @@ public sealed class CSharpEmbeddedCodeInjectorTests
     }
 
     /// <summary>Ensures supported newline forms are normalized through <see cref="StringBuilder.AppendLine()"/>.</summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("a();\nb();")]
     [DataRow("a();\r\nb();")]
     [DataRow("a();\rb();")]

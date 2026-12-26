@@ -160,7 +160,7 @@ public class Type3Font : IFont
 
     /// <inheritdoc />
     /// <remarks>Only glyphs defined in <c>CharProcs</c> will be available.</remarks>
-    public IGlyph GetGlyph(char c) => _glyphs.TryGetValue(c, out var g) ? g : null;
+    public IGlyph? GetGlyph(char c) => _glyphs.TryGetValue(c, out var g) ? g : null;
 
     /// <inheritdoc />
     /// <remarks>No kerning information is provided in this minimal parser.</remarks>

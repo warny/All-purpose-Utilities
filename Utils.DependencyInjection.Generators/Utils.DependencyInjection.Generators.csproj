@@ -3,6 +3,8 @@
         <IsProductTrainProject>true</IsProductTrainProject>
         <TargetFramework>netstandard2.0</TargetFramework>
         <IsRoslynAnalyzer>true</IsRoslynAnalyzer>
+        <!-- Roslyn components ship under analyzers/ and must not expose their build dependencies. -->
+        <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
         <BuildOutputTargetFolder>analyzers/dotnet/cs</BuildOutputTargetFolder>
         <PackageId>omy.Utils.DependencyInjection.Generators</PackageId>
         <Copyright>Olivier MARTY 2025</Copyright>

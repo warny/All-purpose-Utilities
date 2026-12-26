@@ -1,4 +1,5 @@
-﻿using System;
+﻿using System.Diagnostics.CodeAnalysis;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -32,7 +33,7 @@ namespace Utils.String
         /// Defaults to <see cref="CultureInfo.CurrentCulture"/> if not provided.
         /// </param>
         /// <returns>True if the string matches the pattern; otherwise, false.</returns>
-        public static bool Like(this string value, string pattern, bool ignoreCase = false, TextInfo textInfo = null)
+        public static bool Like(this string value, string pattern, bool ignoreCase = false, TextInfo? textInfo = null)
         {
             value.Arg().MustNotBeNull();
             pattern.Arg().MustNotBeNull();
@@ -50,7 +51,7 @@ namespace Utils.String
         /// when <paramref name="ignoreCase"/> is true. Defaults to <see cref="CultureInfo.CurrentCulture"/> if not provided.
         /// </param>
         /// <returns>True if the span matches the pattern; otherwise, false.</returns>
-        public static bool Like(this ReadOnlySpan<char> value, string pattern, bool ignoreCase = false, CultureInfo cultureInfo = null)
+        public static bool Like(this ReadOnlySpan<char> value, string pattern, bool ignoreCase = false, CultureInfo? cultureInfo = null)
         {
             pattern.Arg().MustNotBeNull();
             cultureInfo ??= CultureInfo.CurrentCulture;
@@ -65,7 +66,7 @@ namespace Utils.String
         /// <param name="ignoreCase">If true, performs a case-insensitive comparison.</param>
         /// <param name="textInfo">TextInfo used to handle case conversions if <paramref name="ignoreCase"/> is true.</param>
         /// <returns>True if the span matches the pattern; otherwise, false.</returns>
-        public static bool Like(this ReadOnlySpan<char> value, string pattern, bool ignoreCase, TextInfo textInfo)
+        public static bool Like(this ReadOnlySpan<char> value, string pattern, bool ignoreCase, TextInfo? textInfo)
         {
             pattern.Arg().MustNotBeNull();
             if (pattern == "*") return true;
@@ -280,7 +281,8 @@ namespace Utils.String
         /// <summary>
         /// Retrieves a substring from this instance. The substring starts at a specified zero-based character position and has a defined length.
         /// </summary>
-        public static string Mid(this string s, int start, int length)
+        [return: NotNullIfNotNull(nameof(s))]
+        public static string? Mid(this string? s, int start, int length)
         {
             if (s is null) return null;
             return s.AsSpan().Mid(start, length).ToString();
@@ -289,7 +291,8 @@ namespace Utils.String
         /// <summary>
         /// Retrieves a substring from this instance starting at a specified zero-based character position until the end of the string.
         /// </summary>
-        public static string Mid(this string s, int start)
+        [return: NotNullIfNotNull(nameof(s))]
+        public static string? Mid(this string? s, int start)
         {
             if (s is null) return null;
             return s.AsSpan().Mid(start).ToString();
@@ -298,7 +301,8 @@ namespace Utils.String
         /// <summary>
         /// Retrieves a substring from the end of this instance. The substring has the specified length.
         /// </summary>
-        public static string Right(this string s, int length)
+        [return: NotNullIfNotNull(nameof(s))]
+        public static string? Right(this string? s, int length)
         {
             if (s is null) return null;
             if (length > s.Length) return s;
@@ -365,7 +369,8 @@ namespace Utils.String
         /// Returns <paramref name="defaultValue"/> if <paramref name="text"/> is found in <paramref name="candidates"/>; 
         /// otherwise returns <paramref name="text"/>.
         /// </summary>
-        public static string ToDefaultIfIn(this string text, IEnumerable<string> candidates, string defaultValue)
+        [return: NotNullIfNotNull(nameof(text))]
+        public static string? ToDefaultIfIn(this string? text, IEnumerable<string> candidates, string defaultValue)
         {
             if (text is null) return null;
             if (candidates is null) return text;
@@ -376,7 +381,8 @@ namespace Utils.String
         /// Returns <paramref name="defaultValue"/> if <paramref name="text"/> is *not* found in <paramref name="candidates"/>; 
         /// otherwise returns <paramref name="text"/>.
         /// </summary>
-        public static string ToDefaultIfNotIn(this string text, IEnumerable<string> candidates, string defaultValue)
+        [return: NotNullIfNotNull(nameof(text))]
+        public static string? ToDefaultIfNotIn(this string? text, IEnumerable<string> candidates, string defaultValue)
         {
             if (text is null) return null;
             if (candidates is null) return defaultValue;
@@ -390,7 +396,7 @@ namespace Utils.String
         /// <summary>
         /// Checks if the string represents a number based on the specified <see cref="NumberFormatInfo"/>.
         /// </summary>
-        public static bool IsNumber(this string text, NumberFormatInfo format = null)
+        public static bool IsNumber(this string text, NumberFormatInfo? format = null)
         {
             format ??= CultureInfo.CurrentCulture.NumberFormat;
             if (text.IsNullOrWhiteSpace()) return false;
@@ -431,7 +437,8 @@ namespace Utils.String
         /// Removes characters from the string that do not pass the given condition. 
         /// If a character is removed, it is replaced with the specified replacement character (if any).
         /// </summary>
-        public static string PurgeString(this string s, Func<char, bool> keepFunction, char? replacement = null)
+        [return: NotNullIfNotNull(nameof(s))]
+        public static string? PurgeString(this string? s, Func<char, bool> keepFunction, char? replacement = null)
         {
             keepFunction.Arg().MustNotBeNull();
             if (s is null) return null;
@@ -453,7 +460,7 @@ namespace Utils.String
         /// Removes the specified special characters from the string.
         /// </summary>
         public static string RemoveSpecialChars(this string s, string specialChars, char? replacement = null)
-            => s.RemoveSpecialChars(specialChars?.ToCharArray(), replacement);
+            => s.RemoveSpecialChars(specialChars?.ToCharArray()!, replacement);
 
         /// <summary>
         /// Removes the specified special characters from the string.
@@ -468,7 +475,7 @@ namespace Utils.String
         /// Keeps only the specified characters in the string, removing all others.
         /// </summary>
         public static string KeepOnlyChars(this string s, string chars, char? replacement = null)
-            => s.KeepOnlyChars(chars?.ToCharArray(), replacement);
+            => s.KeepOnlyChars(chars?.ToCharArray()!, replacement);
 
         /// <summary>
         /// Keeps only the specified characters in the string, removing all others.

@@ -22,7 +22,7 @@ public static class DeserializeMetadatas
         typeof(AnnotationsSet),
         typeof(Annotation),
         typeof(EnumMember)*/
-    ])[0];
+    ])[0]!;
 
     /// <summary>
     /// Deserializes EDMX metadata from the provided XML stream.

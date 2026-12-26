@@ -579,7 +579,7 @@ public class ExpressionSimplifierGroupedQuotientChainTests
     }
 
     /// <summary>A derived simplifier with a division rule of its own.</summary>
-    private sealed class DividingSimplifier : ExpressionSimplifier
+    private class DividingSimplifier : ExpressionSimplifier
     {
         /// <summary>Gets the number of divisions the rule saw.</summary>
         public int Divisions { get; private set; }

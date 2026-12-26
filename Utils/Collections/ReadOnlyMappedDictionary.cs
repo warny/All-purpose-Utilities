@@ -1,4 +1,5 @@
-﻿using System;
+﻿using System.Diagnostics.CodeAnalysis;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -24,7 +25,7 @@ public class ReadOnlyMappedDictionary<K, V> : IReadOnlyDictionary<K, V>
     public ReadOnlyMappedDictionary(
         Func<K, V> GetValue,
         Func<IEnumerable<KeyValuePair<K, V>>> GetValues,
-        Func<int> GetCount = null
+        Func<int>? GetCount = null
     )
     {
         map = new ReadOnlyDictionaryMap<K, V>(GetValue, GetValues, GetCount);
@@ -69,13 +70,13 @@ public class ReadOnlyMappedDictionary<K, V> : IReadOnlyDictionary<K, V>
     public IEnumerable<V> Values => map.GetValues().Select(v => v.Value);
 
     /// <inheritdoc />
-    public bool ContainsKey(K key) => Keys.Any(k => k.Equals(key));
+    public bool ContainsKey(K key) => Keys.Any(k => k!.Equals(key));
 
     /// <inheritdoc />
     public IEnumerator<KeyValuePair<K, V>> GetEnumerator() => map.GetValues().GetEnumerator();
 
     /// <inheritdoc />
-    public bool TryGetValue(K key, out V value)
+    public bool TryGetValue(K key, [MaybeNullWhen(false)] out V value)
     {
         try
         {
@@ -129,7 +130,7 @@ public class ReadOnlyDictionaryMap<K, V> : IReadOnlyDictionaryMap<K, V>
 {
     private readonly Func<K, V> getValue;
     private readonly Func<IEnumerable<KeyValuePair<K, V>>> getItems;
-    private readonly Func<int> getCount;
+    private readonly Func<int>? getCount;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ReadOnlyDictionaryMap{K, V}"/> class using delegate-based accessors.
@@ -140,7 +141,7 @@ public class ReadOnlyDictionaryMap<K, V> : IReadOnlyDictionaryMap<K, V>
     public ReadOnlyDictionaryMap(
         Func<K, V> getValue,
         Func<IEnumerable<KeyValuePair<K, V>>> getItems,
-        Func<int> getCount
+        Func<int>? getCount
     )
     {
         this.getValue = getValue.Arg().MustNotBeNull();
@@ -149,7 +150,7 @@ public class ReadOnlyDictionaryMap<K, V> : IReadOnlyDictionaryMap<K, V>
     }
 
     /// <inheritdoc />
-    public int GetCount() => getCount();
+    public int GetCount() => getCount!();
 
     /// <inheritdoc />
     public V GetValue(K key) => getValue(key);

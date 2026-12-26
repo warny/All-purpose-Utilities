@@ -86,14 +86,14 @@ public class IPSECKEY : DNSResponseDetail
     /// <see cref="GatewayType"/> is <see cref="GatewayType.IPV4GatewayAddress"/>.
     /// </summary>
     [DNSField(4, Condition = "GatewayType==Utils.Net.DNS.GatewayType.IPV4GatewayAddress")]
-    private IPAddress gatewayAddressIPv4 = null;
+    private IPAddress? gatewayAddressIPv4 = null;
 
     /// <summary>
     /// Backing field for IPv6 gateway address, serialized when
     /// <see cref="GatewayType"/> is <see cref="GatewayType.IPV6GatewayAddress"/>.
     /// </summary>
     [DNSField(16, Condition = "GatewayType==Utils.Net.DNS.GatewayType.IPV6GatewayAddress")]
-    private IPAddress gatewayAddressIPv6 = null;
+    private IPAddress? gatewayAddressIPv6 = null;
 
     /// <summary>
     /// Gets or sets the IP gateway address if the gateway is of type IPv4 or IPv6.
@@ -101,7 +101,7 @@ public class IPSECKEY : DNSResponseDetail
     /// Setting it to <c>null</c> resets to <see cref="GatewayType.NoGateway"/>.
     /// </summary>
     /// <exception cref="NotSupportedException">Thrown if the address is not IPv4 or IPv6.</exception>
-    public IPAddress GatewayAddress
+    public IPAddress? GatewayAddress
     {
         get => gatewayAddressIPv4 ?? gatewayAddressIPv6;
         set
@@ -185,5 +185,5 @@ public class IPSECKEY : DNSResponseDetail
     /// <remarks>
     /// In many implementations, the public key is mandatory, but your usage may vary.
     /// </remarks>
-    public byte[] PublicKey { get; set; }
+    public byte[] PublicKey { get; set; } = null!;
 }

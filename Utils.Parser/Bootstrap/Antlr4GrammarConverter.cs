@@ -21,7 +21,7 @@ public class GrammarParseException(string message) : Exception(message);
 /// Converts a parse tree produced by <see cref="Antlr4Grammar.Build()"/> into a
 /// fully-resolved <see cref="Utils.Parser.Model.ParserDefinition"/>.
 /// <para>
-/// The typical entry point is the static <see cref="Parse"/> method, which runs
+/// The typical entry point is the static <see cref="Parse(string, DiagnosticBag?)"/> method, which runs
 /// the complete pipeline: tokenize → parse → convert → resolve.
 /// </para>
 /// </summary>
@@ -34,6 +34,7 @@ public sealed class Antlr4GrammarConverter
 
     /// <summary>Initialises a new converter instance. The <paramref name="sourceText"/> parameter is reserved for future use.</summary>
     /// <param name="sourceText">The original grammar source text (currently unused).</param>
+    /// <param name="diagnostics">Optional collector that receives the diagnostics produced by the operation.</param>
     public Antlr4GrammarConverter(string sourceText, DiagnosticBag? diagnostics = null)
     {
         _diagnostics = diagnostics;
@@ -49,6 +50,7 @@ public sealed class Antlr4GrammarConverter
     /// </para>
     /// </summary>
     /// <param name="grammarText">ANTLR4 grammar source (<c>.g4</c> content).</param>
+    /// <param name="diagnostics">Optional collector that receives the diagnostics produced by the operation.</param>
     /// <returns>A <see cref="Utils.Parser.Runtime.CompiledGrammar"/> backed by the compiled definition.</returns>
     /// <exception cref="GrammarParseException">
     /// Thrown when the input cannot be parsed as a valid ANTLR4 grammar.
@@ -120,6 +122,7 @@ public sealed class Antlr4GrammarConverter
     /// </list>
     /// </summary>
     /// <param name="grammarText">ANTLR4 grammar source (<c>.g4</c> content).</param>
+    /// <param name="diagnostics">Optional collector that receives the diagnostics produced by the operation.</param>
     /// <returns>A fully resolved <see cref="Utils.Parser.Model.ParserDefinition"/>.</returns>
     /// <exception cref="GrammarParseException">
     /// Thrown when the input cannot be parsed as a valid ANTLR4 grammar.
@@ -179,6 +182,7 @@ public sealed class Antlr4GrammarConverter
     /// fully-resolved <see cref="Utils.Parser.Model.ParserDefinition"/>.
     /// </summary>
     /// <param name="root">Root node returned by <see cref="Utils.Parser.Runtime.ParserEngine.Parse"/>.</param>
+    /// <param name="diagnostics">Optional collector that receives the diagnostics produced by the operation.</param>
     /// <returns>A resolved <see cref="Utils.Parser.Model.ParserDefinition"/>.</returns>
     /// <exception cref="GrammarParseException">
     /// Thrown when <paramref name="root"/> is not a <c>grammarSpec</c> parser node.

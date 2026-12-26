@@ -13,8 +13,7 @@ namespace Utils.Fonts.TTF.Tables
         /// <summary>
         /// Gets or sets the control values.
         /// </summary>
-        public short[] ControlValues { get; set; }
-
+        public short[] ControlValues { get; set; } = null!;
         /// <summary>
         /// Initializes a new instance of the <see cref="CvtTable"/> class.
         /// </summary>

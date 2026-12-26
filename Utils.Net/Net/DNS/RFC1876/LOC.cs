@@ -136,12 +136,6 @@ public class LOC : DNSResponseDetail
     private const double arcSec = 1_296_000;                // Thousandths of seconds of arc per degree? (Typically 3600 sec/degree * 360 degrees = 1,296,000)
     private const double meter2Centimeter = 100;
 
-    /// <summary>
-    /// Converts an exponential value (stored in one byte) to a double.
-    /// The high 4 bits represent the base and the low 4 bits represent the exponent.
-    /// </summary>
-    /// <param name="value">The byte to convert.</param>
-    /// <returns>The computed value.</returns>
     // The exponent nibble is 0–15; precomputing avoids Math.Pow on every property access.
     private static readonly double[] PowersOf10 =
     [
@@ -149,6 +143,12 @@ public class LOC : DNSResponseDetail
         1e8,  1e9,  1e10, 1e11, 1e12, 1e13, 1e14, 1e15,
     ];
 
+    /// <summary>
+    /// Converts an exponential value (stored in one byte) to a double.
+    /// The high 4 bits represent the base and the low 4 bits represent the exponent.
+    /// </summary>
+    /// <param name="value">The byte to convert.</param>
+    /// <returns>The computed value.</returns>
     private double ExponentialValueConvert(byte value) => (value >> 4) * PowersOf10[value & 0xF];
 
     /// <summary>

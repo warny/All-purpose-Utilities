@@ -82,7 +82,7 @@ public class BaseDescriptorTests
     /// <summary>
     /// Verifies that duplicate symbols are rejected explicitly regardless of their position.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("AABC")]
     [DataRow("ABCA")]
     public void Constructor_DuplicateAlphabet_ThrowsArgumentException(string alphabet)
@@ -122,7 +122,7 @@ public class BaseDescriptorTests
     /// Verifies that an unused filler modulus remains compatible when no filler is configured.
     /// </summary>
     /// <param name="fillerMod">The historically accepted, inactive filler modulus.</param>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(-1)]
     [DataRow(0)]
     [DataRow(1)]

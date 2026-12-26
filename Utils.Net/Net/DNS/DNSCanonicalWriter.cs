@@ -412,7 +412,7 @@ public class DNSCanonicalWriter : IDNSWriter<byte[]>
         }
 
         // Look up a suitable expression writer in WriterExpressions, or handle custom conversions.
-        Expression[] callExpression = null;
+        Expression[]? callExpression = null;
         if (WriterExpressions.TryGetValue(underLyingType, out var getWriterFunction))
         {
             callExpression = getWriterFunction(datasParameter, assignationSource, dnsField);
@@ -462,7 +462,7 @@ public class DNSCanonicalWriter : IDNSWriter<byte[]>
         /// <summary>
         /// Gets or sets the datagram buffer where DNS data is written.
         /// </summary>
-        public byte[] Datagram { get; init; }
+        public byte[] Datagram { get; init; } = null!;
 
         /// <summary>
         /// Gets or sets the current write position in the <see cref="Datagram"/>.
@@ -473,7 +473,7 @@ public class DNSCanonicalWriter : IDNSWriter<byte[]>
         /// Holds the current <see cref="Context"/> state if writing a resource record that tracks
         /// data length. When <c>null</c>, length tracking is not in use.
         /// </summary>
-        public Context Context { get; set; } = null;
+        public Context? Context { get; set; } = null;
 
         /// <summary>
         /// Writes a single byte to the datagram, and advances <see cref="Position"/>.

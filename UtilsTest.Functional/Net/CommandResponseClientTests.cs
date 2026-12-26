@@ -340,7 +340,9 @@ public class CommandResponseClientTests
         CommandResponseClient client = new() { NoOpInterval = Timeout.InfiniteTimeSpan };
         await client.ConnectAsync("127.0.0.1", port);
         Task disposeTask = Task.Run(client.Dispose);
-        Assert.IsTrue(disposeTask.Wait(TimeSpan.FromSeconds(1)), "Dispose timed out");
+        Task completed = await Task.WhenAny(disposeTask, Task.Delay(TimeSpan.FromSeconds(1)));
+        Assert.AreSame(disposeTask, completed, "Dispose timed out");
+        await disposeTask;
         tcs.SetResult();
         await serverTask;
     }

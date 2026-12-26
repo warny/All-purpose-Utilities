@@ -73,7 +73,7 @@ public partial class DNSText : IDNSWriter<string>, IDNSReader<string>, IDNSReade
                     PropertyInfo pi => FormatValue(pi.GetValue(rdata)),
                     FieldInfo fi => FormatValue(fi.GetValue(rdata)),
                     _ => null
-                }
+                } ?? string.Empty
             );
         }
 
@@ -86,7 +86,7 @@ public partial class DNSText : IDNSWriter<string>, IDNSReader<string>, IDNSReade
     /// </summary>
     /// <param name="line">The textual line.</param>
     /// <returns>The parsed record or <c>null</c> if the line is empty or a comment.</returns>
-    public static DNSResponseRecord ParseLine(string line)
+    public static DNSResponseRecord? ParseLine(string line)
     {
         if (string.IsNullOrWhiteSpace(line))
             return null;
@@ -108,7 +108,7 @@ public partial class DNSText : IDNSWriter<string>, IDNSReader<string>, IDNSReade
         var factory = DNSFactory.Default;
         ushort id = factory.GetClassId(dnsClass, typeName);
         var rdataType = factory.GetDNSType(dnsClass, id);
-        var rdata = (DNSResponseDetail)Activator.CreateInstance(rdataType);
+        var rdata = (DNSResponseDetail)Activator.CreateInstance(rdataType)!;
         var attr = rdataType.GetCustomAttribute<DNSTextRecordAttribute>();
         string[] fieldNames = attr != null
             ? FormatRegex.Matches(attr.Format).Select(m => m.Groups["name"].Value).ToArray()
@@ -154,7 +154,7 @@ public partial class DNSText : IDNSWriter<string>, IDNSReader<string>, IDNSReade
     /// <returns>A list of records parsed from <paramref name="reader"/>.</returns>
     public static List<DNSResponseRecord> Parse(TextReader reader)
     {
-        string line;
+        string? line;
         var lines = new List<string>();
         while ((line = reader.ReadLine()) != null)
             lines.Add(line);
@@ -255,7 +255,7 @@ public partial class DNSText : IDNSWriter<string>, IDNSReader<string>, IDNSReade
     /// </summary>
     /// <param name="value">Value to format.</param>
     /// <returns>The textual representation written in zone files.</returns>
-    private static string FormatValue(object value)
+    private static string? FormatValue(object? value)
             => value switch
             {
                 string s => s.Contains(' ') ? $"\"{s}\"" : s,
@@ -292,7 +292,7 @@ public partial class DNSText : IDNSWriter<string>, IDNSReader<string>, IDNSReade
         var sb = new StringBuilder();
         int paren = 0;
 
-        string raw = null;
+        string? raw = null;
         while ((raw = reader.ReadLine()) is not null)
         {
             var line = raw;

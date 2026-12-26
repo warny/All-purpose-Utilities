@@ -87,10 +87,10 @@ namespace UtilsTest.Lists
             Assert.ThrowsExactly<ArgumentException>(() => dict.Add("a", 2));
         }
 
-        [TestMethod]
         /// <summary>
         /// Verifies comparer-based duplicate detection and update-or-insert indexer behavior.
         /// </summary>
+        [TestMethod]
         public void ComparerEqualKeys_UseDictionaryAddAndIndexerContracts()
         {
             var dict = new SkipListDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -110,19 +110,19 @@ namespace UtilsTest.Lists
             Assert.AreEqual(5, dict["MISSING"]);
         }
 
-        [TestMethod]
         /// <summary>
         /// Verifies that every public key boundary rejects null when using the default comparer.
         /// </summary>
+        [TestMethod]
         public void NullKeys_DefaultComparer_AreRejectedAtEveryPublicBoundary()
         {
             AssertNullKeysAreRejected(new SkipListDictionary<string, int>());
         }
 
-        [TestMethod]
         /// <summary>
         /// Verifies that public key validation rejects null before invoking a null-capable comparer.
         /// </summary>
+        [TestMethod]
         public void NullKeys_NullCapableComparer_AreRejectedBeforeComparison()
         {
             var comparer = Comparer<string>.Create((x, y) => string.Compare(x, y, StringComparison.Ordinal));
@@ -293,7 +293,7 @@ namespace UtilsTest.Lists
         /// Verifies that each successful dictionary content mutation invalidates its main enumerator.
         /// </summary>
         /// <param name="mutation">The mutation to execute.</param>
-        [DataTestMethod]
+        [TestMethod]
         [DataRow("Add")]
         [DataRow("Remove")]
         [DataRow("Clear")]

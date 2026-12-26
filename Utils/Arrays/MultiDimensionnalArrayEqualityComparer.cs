@@ -23,29 +23,29 @@ namespace Utils.Arrays
         {
             if (typeof(IEquatable<T>).IsAssignableFrom(typeOfT))
             {
-                areEquals = (e1, e2) => ((IEquatable<T>)e1).Equals(e2);
+                areEquals = (e1, e2) => ((IEquatable<T>)e1!).Equals(e2);
             }
             else if (typeof(IComparable<T>).IsAssignableFrom(typeOfT))
             {
-                areEquals = (e1, e2) => ((IComparable<T>)e1).CompareTo(e2) == 0;
+                areEquals = (e1, e2) => ((IComparable<T>)e1!).CompareTo(e2) == 0;
             }
             else if (typeOfT.IsArray)
             {
                 // If T is itself an array, create a sub-comparer for array elements
-                var typeOfElement = typeOfT.GetElementType();
+                var typeOfElement = typeOfT.GetElementType()!;
                 Type equalityComparerGenericType = typeof(MultiDimensionalArrayEqualityComparer<>);
                 Type equalityComparerType = equalityComparerGenericType.MakeGenericType(typeOfElement);
-                object subComparer = Activator.CreateInstance(equalityComparerType);
-                areEquals = (Func<T, T, bool>)equalityComparerType.GetMethod(nameof(Equals), [typeOfT, typeOfT]).CreateDelegate(typeof(Func<T, T, bool>), subComparer);
-                getHashCode = (Func<T, int>)equalityComparerType.GetMethod(nameof(GetHashCode), [typeOfT]).CreateDelegate(typeof(Func<T, int>), subComparer);
+                object subComparer = Activator.CreateInstance(equalityComparerType)!;
+                areEquals = (Func<T, T, bool>)equalityComparerType.GetMethod(nameof(Equals), [typeOfT, typeOfT])!.CreateDelegate(typeof(Func<T, T, bool>), subComparer);
+                getHashCode = (Func<T, int>)equalityComparerType.GetMethod(nameof(GetHashCode), [typeOfT])!.CreateDelegate(typeof(Func<T, int>), subComparer);
                 return;
             }
             else
             {
-                areEquals = (e1, e2) => e1.Equals(e2);
+                areEquals = (e1, e2) => e1!.Equals(e2);
             }
 
-            getHashCode = e => e.GetHashCode();
+            getHashCode = e => e!.GetHashCode();
         }
 
         /// <summary>
@@ -55,7 +55,7 @@ namespace Utils.Arrays
         public MultiDimensionalArrayEqualityComparer(IEqualityComparer<T> equalityComparer)
         {
             areEquals = equalityComparer.Equals;
-            getHashCode = equalityComparer.GetHashCode;
+            getHashCode = e => equalityComparer.GetHashCode(e!);
         }
 
         /// <summary>
@@ -63,10 +63,10 @@ namespace Utils.Arrays
         /// </summary>
         /// <param name="comparer">A comparer for elements of type T.</param>
         /// <param name="getHashCode">A hash code function for elements of type T.</param>
-        public MultiDimensionalArrayEqualityComparer(IComparer<T> comparer, Func<T, int> getHashCode = null)
+        public MultiDimensionalArrayEqualityComparer(IComparer<T> comparer, Func<T, int>? getHashCode = null)
         {
             areEquals = (e1, e2) => comparer.Compare(e1, e2) == 0;
-            this.getHashCode = getHashCode ?? (e => e.GetHashCode());
+            this.getHashCode = getHashCode ?? (e => e!.GetHashCode());
         }
 
         /// <summary>
@@ -74,10 +74,10 @@ namespace Utils.Arrays
         /// </summary>
         /// <param name="areEquals">A function to determine equality between two elements of type T.</param>
         /// <param name="getHashCode">A function to compute the hash code for elements of type T.</param>
-        public MultiDimensionalArrayEqualityComparer(Func<T, T, bool> areEquals, Func<T, int> getHashCode = null)
+        public MultiDimensionalArrayEqualityComparer(Func<T, T, bool> areEquals, Func<T, int>? getHashCode = null)
         {
             this.areEquals = areEquals;
-            this.getHashCode = getHashCode ?? (e => e.GetHashCode());
+            this.getHashCode = getHashCode ?? (e => e!.GetHashCode());
         }
 
         /// <summary>
@@ -89,10 +89,10 @@ namespace Utils.Arrays
         public bool Equals(Array? x, Array? y)
         {
             // Ensure the elements in the arrays are of the correct type
-            if (!typeOfT.IsAssignableFrom(x.GetType().GetElementType()))
+            if (!typeOfT.IsAssignableFrom(x!.GetType().GetElementType()))
                 throw new ArgumentException($"The array x is not of a type compatible with {typeOfT.Name}.", nameof(x));
 
-            if (!typeOfT.IsAssignableFrom(y.GetType().GetElementType()))
+            if (!typeOfT.IsAssignableFrom(y!.GetType().GetElementType()))
                 throw new ArgumentException($"The array y is not of a type compatible with {typeOfT.Name}.", nameof(y));
 
             // Check if both arrays have the same dimensions
@@ -112,7 +112,7 @@ namespace Utils.Arrays
             {
                 if (r == positions.Length)
                 {
-                    return areEquals((T)x.GetValue(positions), (T)y.GetValue(positions));
+                    return areEquals((T)x.GetValue(positions)!, (T)y.GetValue(positions)!);
                 }
 
                 for (int i = x.GetLowerBound(r); i <= x.GetUpperBound(r); i++)

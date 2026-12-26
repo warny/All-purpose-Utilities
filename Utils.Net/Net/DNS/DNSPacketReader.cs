@@ -131,14 +131,14 @@ public class DNSPacketReader : IDNSReader<byte[]>, IDNSReader<Stream>
 
     private Expression CreateExpression(ParameterExpression datasParameter, ParameterExpression resultVariable, MemberInfo field, DNSFieldAttribute dnsField)
     {
-        Type type = (field as PropertyInfo)?.PropertyType ?? (field as FieldInfo).FieldType;
+        Type type = (field as PropertyInfo)?.PropertyType ?? (field as FieldInfo)!.FieldType;
         var assignationTarget = field is PropertyInfo
             ? Expression.Property(resultVariable, (PropertyInfo)field)
             : Expression.Field(resultVariable, (FieldInfo)field);
 
         Type underLyingType = type.GetUnderlyingType();
 
-        Expression callExpression = null;
+        Expression? callExpression = null;
         if (ReaderExpressions.TryGetValue(underLyingType, out var getFunction))
         {
             callExpression = getFunction(datasParameter, resultVariable, dnsField);
@@ -174,11 +174,11 @@ public class DNSPacketReader : IDNSReader<byte[]>, IDNSReader<Stream>
 
     private sealed class Datas
     {
-        public byte[] Datagram { get; init; }
+        public byte[] Datagram { get; init; } = null!;
         public int Length { get; init; }
         public int Position { get; set; } = 0;
         public Dictionary<ushort, string> PositionsStrings { get; } = new();
-        public Context Context { get; set; } = null;
+        public Context? Context { get; set; } = null;
 
         public byte ReadByte()
         {
@@ -226,7 +226,7 @@ public class DNSPacketReader : IDNSReader<byte[]>, IDNSReader<Stream>
 
         private const int MaxDomainNameDepth = 128;
 
-        public DNSDomainName ReadDomainName() => ReadDomainName(Position, 0).Value;
+        public DNSDomainName ReadDomainName() => ReadDomainName(Position, 0)!.Value;
 
         private DNSDomainName? ReadDomainName(int position, int depth)
         {
@@ -318,14 +318,14 @@ public class DNSPacketReader : IDNSReader<byte[]>, IDNSReader<Stream>
     }
 
 
+    // DNS header is 12 bytes (ID + Flags + 4 × 2-byte counts).
+    private const int DnsHeaderLength = 12;
+
     /// <summary>
     /// Reads a DNS datagram represented as a byte array and returns the parsed header.
     /// </summary>
     /// <param name="datas">The datagram content to parse.</param>
     /// <returns>The populated <see cref="DNSHeader"/> representing the packet.</returns>
-    // DNS header is 12 bytes (ID + Flags + 4 × 2-byte counts).
-    private const int DnsHeaderLength = 12;
-
     public DNSHeader Read(byte[] datas)
     {
         if (datas.Length < DnsHeaderLength)

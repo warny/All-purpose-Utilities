@@ -15,10 +15,10 @@ public static partial class EnumerableEx
     /// <param name="defaultValue">Default value</param>
     /// <returns>Value of specific key or default value</returns>
     /// <exception cref="ArgumentNullException">Raise if dictionary is null</exception>
-    public static TValue GetValueOrDefault<TKey, TValue>(this IDictionary<TKey, TValue> dictionary, TKey key, TValue defaultValue = default(TValue))
+    public static TValue? GetValueOrDefault<TKey, TValue>(this IDictionary<TKey, TValue> dictionary, TKey key, TValue? defaultValue = default(TValue))
     {
         dictionary.Arg().MustNotBeNull();
-        if (dictionary.TryGetValue(key, out TValue result)) return result;
+        if (dictionary.TryGetValue(key, out TValue? result)) return result;
         return defaultValue;
     }
 
@@ -151,12 +151,12 @@ public static partial class EnumerableEx
     /// <returns></returns>
     public static IEnumerable<(T1 Item1, T2 Item2)> Zip<T1, T2>(
         IEnumerable<T1> enumeration1, IEnumerable<T2> enumeration2,
-        T1 default1 = default(T1), T2 default2 = default(T2),
+        T1? default1 = default(T1), T2? default2 = default(T2),
         bool continueAfterShortestListEnds = true
     )
         => Zip(continueAfterShortestListEnds,
             (IEnumerable[])[enumeration1, enumeration2],
-            (object[])[default1, default2])
+            (object[])[default1!, default2!])
         .Select(o => ((T1)o[0], (T2)o[1]));
 
     /// <summary>
@@ -192,12 +192,12 @@ public static partial class EnumerableEx
     /// <returns></returns>
     public static IEnumerable<(T1 Item1, T2 Item2, T3 Item3)> Zip<T1, T2, T3>(
         IEnumerable<T1> enumeration1, IEnumerable<T2> enumeration2, IEnumerable<T3> enumeration3,
-        T1 default1 = default(T1), T2 default2 = default(T2), T3 default3 = default(T3),
+        T1? default1 = default(T1), T2? default2 = default(T2), T3? default3 = default(T3),
         bool continueAfterShortestListEnds = true
     )
         => Zip(true,
             (IEnumerable[])[enumeration1, enumeration2, enumeration3],
-            (object[])[default1, default2, default3])
+            (object[])[default1!, default2!, default3!])
         .Select(o => ((T1)o[0], (T2)o[1], (T3)o[2]));
 
     /// <summary>

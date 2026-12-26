@@ -150,8 +150,7 @@ public class GlyphCompound : GlyphBase
     /// <summary>
     /// Gets the array of glyph components that make up this compound glyph.
     /// </summary>
-    private GlyfComponent[] Components { get; set; }
-
+    private GlyfComponent[] Components { get; set; } = null!;
     /// <summary>
     /// Gets the instruction bytes for the compound glyph. A defensive copy is not needed on every
     /// access: the backing array is never exposed or mutated after <see cref="ReadData"/>.
@@ -512,7 +511,7 @@ public class GlyphCompound : GlyphBase
         }
     }
 
-    private List<IReadOnlyList<TTFPoint>> resolvedContours;
+    private List<IReadOnlyList<TTFPoint>>? resolvedContours;
 
     /// <inheritdoc/>
     internal override IEnumerable<IEnumerable<TTFPoint>> ResolveContours(CompositeGlyphResolutionContext context)

@@ -51,7 +51,7 @@ namespace UtilsTest.Net
             var loc = (LOC)header.Responses[0].RData;
             Assert.AreEqual(45.5, loc.Latitude, loc.HorizontalPrecision / 1852);
             Assert.AreEqual(15.25, loc.Longitude, loc.HorizontalPrecision / 1852);
-            Assert.AreEqual(loc.Altitude, 452, 1);
+            Assert.AreEqual(452, loc.Altitude, 1);
         }
 
 

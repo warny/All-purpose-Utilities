@@ -84,7 +84,7 @@ namespace Utils.Imaging
             catch
             {
                 bitmap.UnlockBits(bmpdata);
-                bmpdata = null;
+                bmpdata = null!;
                 throw;
             }
         }
@@ -210,9 +210,9 @@ namespace Utils.Imaging
             {
                 if (bitmap is not null && bmpdata is not null)
                     bitmap.UnlockBits(bmpdata);
-                bitmap = null;
+                bitmap = null!;
                 uintdata = null;
-                bmpdata = null;
+                bmpdata = null!;
                 disposed = true;
             }
         }

@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Drawing;
 using Utils.Drawing;
@@ -6,6 +7,7 @@ using Utils.Imaging;
 namespace UtilsTest.Drawing;
 
 [TestClass]
+[SupportedOSPlatform("windows")]
 public class DrawShapeThickTests
 {
     // ── helpers ──────────────────────────────────────────────────────────────

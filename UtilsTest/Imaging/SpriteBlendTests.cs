@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Drawing;
 using System.Numerics;
@@ -27,6 +28,7 @@ internal class ArrayImageAccessor<A, T> : IImageAccessor<A, T>
     }
 }
 [TestClass]
+[SupportedOSPlatform("windows")]
 public class SpriteBlendTests
 {
     [TestMethod]

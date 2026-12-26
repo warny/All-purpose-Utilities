@@ -450,7 +450,7 @@ public class NumberToStringNts37Tests
     /// eli tuhat miljardia"; triljoona "miljoona biljoonaa"; kvadriljoona "miljoona triljoonaa (10^24)";
     /// kvintiljoona "miljoona kvadriljoonaa (10^30)"), extended by the localized Conway-Wechsler prefixes.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(2, "miljoona")]
     [DataRow(3, "miljardi")]
     [DataRow(4, "biljoona")]
@@ -470,7 +470,7 @@ public class NumberToStringNts37Tests
     /// consonants (se + ks/s, tre + s, septe + m/n) and the grouped names above 999, in Finnish spelling
     /// (qu → kv, x → ks, c → k before a back vowel or a consonant and s before e/i, as in desi-, senti-).
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(11, "undesiljoona")]
     [DataRow(12, "duodesiljoona")]
     [DataRow(14, "kvattuordesiljoona")]
@@ -566,7 +566,7 @@ public class NumberToStringNts37Tests
     /// Kielitoimiston ohjepankki "numeroiden ryhmittely": miljoona, miljardi … usually stand apart from their
     /// multiplier ("kolme miljoonaa", "neljäkymmentäyhdeksän miljoonaa", "sata miljoonaa"), one space between groups.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("1000000", "miljoona")]
     [DataRow("1000001", "miljoona yksi")]
     [DataRow("1001000", "miljoona tuhat")]
@@ -638,7 +638,7 @@ public class NumberToStringNts37Tests
     /// sataanviiteenkymmeneenkolmeen), the scale nouns with their dictionary paradigms (Kielitoimiston sanakirja:
     /// miljoonan, miljoonaa; miljardin, miljardia; biljoonan, biljoonaa; triljoonan; kvadriljoonan).
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("1000000", "miljoonaa", "miljoonan")]
     [DataRow("2000000", "kahta miljoonaa", "kahden miljoonan")]
     [DataRow("21000000", "kahtakymmentäyhtä miljoonaa", "kahdenkymmenenyhden miljoonan")]
@@ -660,7 +660,7 @@ public class NumberToStringNts37Tests
     }
 
     /// <summary>The small-number case matrix of NTS-30E is unchanged.</summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(1, "yksi", "yhtä", "yhden")]
     [DataRow(2, "kaksi", "kahta", "kahden")]
     [DataRow(21, "kaksikymmentäyksi", "kahtakymmentäyhtä", "kahdenkymmenenyhden")]
@@ -718,7 +718,7 @@ public class NumberToStringNts37Tests
     /// neljässadas (one space between groups, multiplier and tuhannes in one word); "järjestyslukujen taivuttaminen":
     /// 1 000 000:s miljoonas.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(1000L, "tuhannes")]
     [DataRow(1001L, "tuhannes ensimmäinen")]
     [DataRow(1002L, "tuhannes toinen")]
@@ -747,7 +747,7 @@ public class NumberToStringNts37Tests
         => Assert.AreEqual(expected, FI.ConvertOrdinal(value));
 
     /// <summary>The ordinals below 1000 keep their NTS-08/NTS-28 forms.</summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(0L, "nollas")]
     [DataRow(1L, "ensimmäinen")]
     [DataRow(2L, "toinen")]

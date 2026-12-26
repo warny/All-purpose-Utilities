@@ -173,7 +173,9 @@ public class ExpressionSimplifierConstantSignTests
     {
         ParameterExpression i = Expression.Parameter(typeof(int), "i"), j = Expression.Parameter(typeof(int), "j");
         const int wrapping = int.MinValue; // 3 * int.MinValue wraps to int.MinValue (3 is odd).
+#pragma warning disable MSTEST0032 // Checks the arithmetic premise of the test.
         Assert.AreEqual(int.MinValue, unchecked(3 * wrapping));
+#pragma warning restore MSTEST0032
 
         Expression dividend = Expression.Negate(Expression.Divide(Expression.Multiply(Expression.Constant(3), i), Expression.Constant(4)));
         Assert.AreEqual("(3 * i) / -4", Text(S(dividend)));

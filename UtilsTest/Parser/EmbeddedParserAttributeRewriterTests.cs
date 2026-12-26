@@ -67,7 +67,7 @@ public class EmbeddedParserAttributeRewriterTests
     }
 
     /// <summary>Verifies unsupported roots, token labels, missing returns, bare reads, and chains are diagnosed.</summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("$unknown.value", "not the current rule name")]
     [DataRow("$child.value", "not the current rule name")]
     [DataRow("$ctx", "does not resolve to a current-rule parameter, local, or return")]
@@ -91,7 +91,7 @@ public class EmbeddedParserAttributeRewriterTests
     }
 
     /// <summary>Verifies every supported write-target shape is rejected before C# compilation.</summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("$x.value = 1;")]
     [DataRow("$start.own = 1;")]
     [DataRow("$x.value += 1;")]
@@ -115,7 +115,7 @@ public class EmbeddedParserAttributeRewriterTests
     }
 
     /// <summary>Verifies bare parameter and local write-target shapes are rejected.</summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("$count = 1;")]
     [DataRow("$count += 1;")]
     [DataRow("$count++;")]
@@ -144,7 +144,7 @@ public class EmbeddedParserAttributeRewriterTests
     }
 
     /// <summary>Verifies comparison operators in return write right-hand sides are not treated as nested assignments.</summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("$own = $count == 1 ? 10 : 20;")]
     [DataRow("$own = $count != 0 ? 1 : 0;")]
     [DataRow("$own = $count <= 10 ? 1 : 0;")]
@@ -158,7 +158,7 @@ public class EmbeddedParserAttributeRewriterTests
     }
 
     /// <summary>Verifies unsupported current-rule return write contexts produce deterministic diagnostics.</summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("value = $own++;", "Increment/decrement parser attributes are supported only as standalone statements")]
     [DataRow("Foo(++$own);", "Increment/decrement parser attributes are supported only as standalone statements")]
     [DataRow("Use(ref $own);", "ref/out parser attributes are not supported")]
@@ -172,7 +172,7 @@ public class EmbeddedParserAttributeRewriterTests
     }
 
     /// <summary>Verifies current-rule return writes are rejected outside supported parser action code.</summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(0, "Parser return writes are not supported in @init")]
     [DataRow(2, "Parser return writes are not supported in semantic predicates")]
     public void Rewrite_CurrentRuleReturnWriteInUnsupportedLocation_ReportsLifecycleError(int kindValue, string expectedMessage)
@@ -266,7 +266,7 @@ public class EmbeddedParserAttributeRewriterTests
 
 
     /// <summary>Verifies reused assignment labels validate every referenced parser-rule target before rewriting.</summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("x=withoutValue | x=withValue")]
     [DataRow("x=withValue | x=withoutValue")]
     public void Rewrite_ReusedAssignmentLabelTargets_RejectsWhenAnyTargetMissingReturn(string alternatives)
@@ -310,7 +310,7 @@ public class EmbeddedParserAttributeRewriterTests
     }
 
     /// <summary>Verifies repeated list-label targets validate every referenced parser-rule target before rewriting.</summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("xs+=withValue | xs+=withoutValue")]
     [DataRow("xs+=withoutValue | xs+=withValue")]
     public void Rewrite_RepeatedListLabelTargets_RejectsWhenAnyTargetMissingReturn(string alternatives)
@@ -383,7 +383,7 @@ public class EmbeddedParserAttributeRewriterTests
     }
 
     /// <summary>Verifies unsupported dotted forms stay rejected after list-label sugar support.</summary>
-    [DataTestMethod]
+    [TestMethod]
         [DataRow("Seen = $child.value;", "not the current rule name")]
     [DataRow("Seen = $start.value;", "Dotted current-rule return attribute '$start.value' is not supported")]
     public void ParseWithEmbeddedCode_TransformerStillRejectsUnsupportedLabelReturnSyntax(string code, string expectedMessage)

@@ -235,8 +235,8 @@ namespace Utils.Collections
             Func<IEnumerable<KeyValuePair<K, V>>> getItems,
             Func<int> getCount,
             Action clear,
-            Func<IEnumerable<K>> getKeys = null,
-            Func<IEnumerable<V>> getValues = null) :
+            Func<IEnumerable<K>>? getKeys = null,
+            Func<IEnumerable<V>>? getValues = null) :
             base(getValue, getItems, getCount)
         {
             this.containsKeyValue = containsKeyValue ?? throw new ArgumentNullException(nameof(containsKeyValue));

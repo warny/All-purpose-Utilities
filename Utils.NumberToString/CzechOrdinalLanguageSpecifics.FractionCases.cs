@@ -222,7 +222,7 @@ public sealed partial class CzechOrdinalLanguageSpecifics
     /// <i>dvacet dva</i>). A <c>jedna</c> ending the number or a multiplier, after the tens, the hundreds or a larger
     /// group (21, 101, 1001, 21 000), is <see cref="FinalOne"/>: in the oblique cases it agrees with what it counts, the
     /// feminine <paramref name="gender"/> of the fraction noun or of the arithmetic term (<c>jedné</c>; <c>jednou</c> in
-    /// the instrumental of the mathematical reading, see <see cref="TryGetFractionDenominator"/>), or the gender of the
+    /// the instrumental of the mathematical reading, see <see cref="TryGetFractionDenominator(System.Numerics.BigInteger, System.Numerics.BigInteger, IReadOnlyDictionary{string, string}, out FractionDenominatorReading?)"/>), or the gender of the
     /// scale noun after a multiplier, which is then in the singular of the case (<i>dvaceti jednomu tisíci</i>,
     /// <i>dvaceti jedním milionem</i>, <i>dvaceti jedné miliardě</i>).
     /// </summary>

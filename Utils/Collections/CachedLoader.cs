@@ -15,7 +15,7 @@ namespace Utils.Collections;
 public class CachedLoader<TKey, TValue> : IDictionary<TKey, TValue>
     where TKey : notnull
 {
-    private readonly TryLoadValueDelegate loader;
+    private readonly TryLoadValueDelegate? loader;
     private readonly IDictionary<TKey, TValue> holder;
 
     /// <summary>
@@ -68,25 +68,25 @@ public class CachedLoader<TKey, TValue> : IDictionary<TKey, TValue>
                     ref var val = ref CollectionsMarshal.GetValueRefOrAddDefault(dictionary, key, out bool exists);
                     if (!exists && AutoCreateObject)
                     {
-                        exists = loader(key, out val);
+                        exists = loader!(key, out val);
                     }
-                    value = val;
+                    value = val!;
                     return exists;
                 }
             ,
             _ =>
                 (TKey key, out TValue value) =>
                 {
-                    if (holder.TryGetValue(key, out value))
+                    if (holder.TryGetValue(key, out value!))
                     {
                         return true;
                     }
-                    if (AutoCreateObject && loader(key, out value))
+                    if (AutoCreateObject && loader!(key, out value))
                     {
                         holder[key] = value;
                         return true;
                     }
-                    value = default;
+                    value = default!;
                     return false;
                 }
         };
@@ -176,7 +176,7 @@ public class CachedLoader<TKey, TValue> : IDictionary<TKey, TValue>
     /// </summary>
     /// <param name="item">The key-value pair to locate in the cache.</param>
     /// <returns><see langword="true"/> if the cache contains the specified key-value pair; otherwise, <see langword="false"/>.</returns>
-    public bool Contains(KeyValuePair<TKey, TValue> item) => holder.TryGetValue(item.Key, out TValue value) && EqualityComparer<TValue>.Default.Equals(value, item.Value);
+    public bool Contains(KeyValuePair<TKey, TValue> item) => holder.TryGetValue(item.Key, out TValue? value) && EqualityComparer<TValue>.Default.Equals(value, item.Value);
 
     /// <summary>
     /// Copies the elements of the cache to an array, starting at a particular array index.

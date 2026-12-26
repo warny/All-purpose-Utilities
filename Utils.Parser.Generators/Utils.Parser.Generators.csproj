@@ -45,6 +45,8 @@
     </ItemGroup>
 
     <ItemGroup>
+        <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
+        <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
         <None Include="README.md" Pack="true" PackagePath="\" />
         <None Include="buildTransitive\Utils.Parser.Generators.targets" Pack="true" PackagePath="buildTransitive\omy.Utils.Parser.Generators.targets" />
         <None Include="..\Utils.Parser.Antlr4.Common\bin\$(Configuration)\netstandard2.0\Utils.Parser.Antlr4.Common.dll" Pack="true" PackagePath="analyzers\dotnet\cs\netstandard2.0" Visible="false" />

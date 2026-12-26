@@ -222,12 +222,12 @@ public class SIG : DNSResponseDetail
     /// The signer's name may be compressed in transit.
     /// </summary>
     [DNSField]
-    public string SignerName { get; set; }
+    public string SignerName { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the signature data. This is the cryptographic signature that binds the
     /// RDATA fields to the covered RRset.
     /// </summary>
     [DNSField]
-    public byte[] Signature { get; set; }
+    public byte[] Signature { get; set; } = null!;
 }

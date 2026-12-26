@@ -142,7 +142,7 @@ public class ExpressionDerivation<T> : ExpressionTransformer where T : IFloating
     /// is always routed through <see cref="Derivate(LambdaExpression)"/> (which also validates, for the
     /// parameter-identity constructor, that the instance is actually declared by the lambda). For a bare
     /// expression, the differentiation variable can only be resolved when this instance was constructed
-    /// with an exact <see cref="ParameterExpression"/> identity (see <see cref="ExpressionDerivation(ParameterExpression, bool)"/>) -
+    /// with an exact <see cref="ParameterExpression"/> identity (see <see cref="ExpressionDerivation{T}.ExpressionDerivation(ParameterExpression, bool)"/>) -
     /// the name-based constructor has no parameter list to resolve a name against outside of a lambda.
     /// </summary>
     /// <param name="expression">The lambda expression, or a bare expression when this instance was

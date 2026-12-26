@@ -484,7 +484,7 @@ namespace Utils.NumberToString
         /// <b>Precision:</b> only whole hours, minutes, and seconds are represented.
         /// Milliseconds and sub-millisecond ticks are silently discarded.
         /// A duration whose entire magnitude is sub-second (e.g. 500 ms) is rendered as
-        /// <see cref="Zero"/> because no second component is emitted.
+        /// <see cref="NumberToStringConverter.Zero"/> because no second component is emitted.
         /// </remarks>
         /// <exception cref="ArgumentOutOfRangeException"><see cref="TimeSpan.MinValue"/> cannot be converted because negating it overflows.</exception>
         /// <exception cref="NotSupportedException">The converter has no <c>&lt;TimeUnits&gt;</c> configuration (<see cref="SupportsTimeConversion"/> is <see langword="false"/>).</exception>
@@ -519,8 +519,10 @@ namespace Utils.NumberToString
         /// the hour fragment for a configured special hour (e.g. "midnight" for 0, "noon" for 12).
         /// Requires <c>&lt;TimeUnits&gt;</c> in the XML configuration.
         /// </summary>
+        /// <param name="time">The time to convert.</param>
         /// <param name="replaceSpecialHours">
         /// When <see langword="true"/> — the behavior of <see cref="Convert(TimeOnly, string[])"/>
+        /// <param name="variants">Optional grammatical variant selections applied to the conversion.</param>
         /// — a configured special-hour word replaces the numeral hour fragment for a matching
         /// hour. When <see langword="false"/>, the hour is always rendered as a numeral.
         /// </param>
@@ -570,8 +572,10 @@ namespace Utils.NumberToString
         /// Converts a <see cref="DateTime"/> to its spoken form, optionally replacing the hour
         /// fragment of its time portion for a configured special hour (e.g. "midnight", "noon").
         /// </summary>
+        /// <param name="dateTime">The date and time to convert.</param>
         /// <param name="replaceSpecialHours">
         /// Forwarded to the time portion exactly as <see cref="Convert(TimeOnly, bool, string[])"/>
+        /// <param name="variants">Optional grammatical variant selections applied to the conversion.</param>
         /// describes.
         /// </param>
         /// <remarks>

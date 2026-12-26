@@ -428,7 +428,9 @@ public class EmitWorkerProtocolTests
     {
         // Both sides declare the same constant to ensure an incompatibility is caught at
         // compile time, not only at runtime. Mismatching the values here is a build error.
+#pragma warning disable MSTEST0032 // Compares two constants that must stay equal.
         Assert.AreEqual(EmitWorkerHost.ProtocolVersion, EmitWorkerProcess.ProtocolVersion);
+#pragma warning restore MSTEST0032
     }
 
     [TestMethod]

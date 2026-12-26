@@ -54,7 +54,7 @@ public static class StringUtils
                 start = i + 1;
                 continue;
             }
-            Brackets currentBrackets = brackets.FirstOrDefault(b => b.Open == c);
+            Brackets? currentBrackets = brackets.FirstOrDefault(b => b.Open == c);
             if (currentBrackets == null) break;
             if (str[end] == currentBrackets.Close)
             {
@@ -251,7 +251,7 @@ public static class StringUtils
 
             // Check for an opening marker.  The full Start token is matched at the current
             // position so that multi-character delimiters are handled correctly (#60).
-            Parenthesis opener = null;
+            Parenthesis? opener = null;
             foreach (var m in depthMarkerChars)
             {
                 if (i + m.Start.Length <= commaSeparatedValues.Length &&
@@ -279,7 +279,7 @@ public static class StringUtils
             }
 
             // Check for a closing marker.  Full End token is matched (#60).
-            Parenthesis closer = null;
+            Parenthesis? closer = null;
             foreach (var m in depthMarkerChars)
             {
                 // Skip symmetric markers here — they are handled as openers above.

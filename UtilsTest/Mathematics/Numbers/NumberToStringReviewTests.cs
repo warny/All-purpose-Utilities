@@ -48,7 +48,7 @@ public class NumberToStringReviewTests
     }
 
     /// <summary>Verifies that malformed and unknown date tokens fail during construction.</summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("{unknown}")]
     [DataRow("{year")]
     [DataRow("year}")]

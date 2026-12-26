@@ -16,7 +16,7 @@ public class Numbers
     /// Gets or sets the language-specific conversion definitions.
     /// </summary>
     [XmlElement(ElementName = "Language")]
-    public List<LanguageType> Languages { get; set; }
+    public List<LanguageType> Languages { get; set; } = null!;
 }
 
 /// <summary>
@@ -34,7 +34,7 @@ public class NumberType
     /// Gets or sets the literal value rendered for <see cref="Value"/>.
     /// </summary>
     [XmlAttribute("string")]
-    public string StringValue { get; set; }
+    public string StringValue { get; set; } = null!;
 
     /// <inheritdoc />
     public override string ToString() => $"N : {Value} => {StringValue}";
@@ -128,7 +128,7 @@ public class OrdinalRuleType
 {
     /// <summary>Gets or sets the cardinal word to match.</summary>
     [XmlAttribute("from")]
-    public string From { get; set; }
+    public string From { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the base ordinal replacement word (default variant).
@@ -155,7 +155,7 @@ public class OrdinalsType
     /// Gets or sets the suffix appended to the last word of the cardinal when no rule matches.
     /// </summary>
     [XmlAttribute("suffix")]
-    public string Suffix { get; set; }
+    public string Suffix { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the trailing string to remove from the last word before appending the suffix.
@@ -175,13 +175,13 @@ public class OrdinalsType
     /// These take priority over word-level rules.
     /// </summary>
     [XmlElement("OrdinalException")]
-    public List<OrdinalExceptionType> Exceptions { get; set; }
+    public List<OrdinalExceptionType> Exceptions { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the word-level ordinal rules applied to the last word of the cardinal.
     /// </summary>
     [XmlElement("Ordinal")]
-    public List<OrdinalRuleType> Rules { get; set; }
+    public List<OrdinalRuleType> Rules { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the stem rules that rewrite the ending of the last word before the ordinal
@@ -346,7 +346,7 @@ public class NumberListType
     /// Gets or sets the list of numeric exceptions defined for the language.
     /// </summary>
     [XmlElement("Number")]
-    public List<NumberType> Numbers { get; set; }
+    public List<NumberType> Numbers { get; set; } = null!;
 }
 
 /// <summary>
@@ -364,13 +364,13 @@ public class DigitType
     /// Gets or sets the literal representation of the digit.
     /// </summary>
     [XmlAttribute("string")]
-    public string StringValue { get; set; }
+    public string StringValue { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the optional template used to build composite number names.
     /// </summary>
     [XmlAttribute("buildString")]
-    public string BuildString { get; set; }
+    public string? BuildString { get; set; }
 
     /// <summary>
     /// Gets or sets the optional literal used instead of <see cref="StringValue"/> when a higher digit of the
@@ -425,7 +425,7 @@ public class DigitType
     /// <param name="digit">The digit described by the entry.</param>
     /// <param name="stringValue">The literal representation of the digit.</param>
     /// <param name="buildString">An optional template for concatenation.</param>
-    public DigitType(int digit, string stringValue, string buildString = null)
+    public DigitType(int digit, string stringValue, string? buildString = null)
     {
         Digit = digit;
         StringValue = stringValue;
@@ -437,7 +437,7 @@ public class DigitType
     /// </summary>
     /// <param name="values">The literal text and optional build template.</param>
     /// <returns>A populated digit definition.</returns>
-    public static implicit operator DigitType(string[] values)
+    public static implicit operator DigitType?(string[] values)
     {
         if (values.Length == 0) return null;
         var result = new DigitType();
@@ -508,7 +508,7 @@ public class DigitListType
     /// Gets or sets the digits that belong to the list.
     /// </summary>
     [XmlElement("Digit")]
-    public List<DigitType> Digits { get; set; }
+    public List<DigitType> Digits { get; set; } = null!;
 }
 
 /// <summary>
@@ -520,7 +520,7 @@ public class ReplacementsListType
     /// Gets or sets the replacement rules.
     /// </summary>
     [XmlElement("Replacement")]
-    public List<ReplacementType> Replacements { get; set; }
+    public List<ReplacementType> Replacements { get; set; } = null!;
 }
 
 /// <summary>
@@ -532,7 +532,7 @@ public class ReplacementType
     /// Gets or sets the text to replace.
     /// </summary>
     [XmlAttribute("oldValue")]
-    public string OldValue { get; set; }
+    public string OldValue { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the base replacement text (default variant).
@@ -545,7 +545,7 @@ public class ReplacementType
     /// Gets or sets the textual scope representation supplied by the configuration.
     /// </summary>
     [XmlAttribute("scope")]
-    public string ScopeValue { get; set; }
+    public string ScopeValue { get; set; } = null!;
 
     /// <summary>
     /// Gets the parsed scope that determines how the replacement is applied.
@@ -649,7 +649,7 @@ public class VariantDimensionType
 {
     /// <summary>Gets or sets the canonical English dimension name (e.g. "gender", "case").</summary>
     [XmlAttribute("name")]
-    public string Name { get; set; }
+    public string Name { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets an optional language-specific alias accepted alongside <see cref="Name"/>
@@ -663,7 +663,7 @@ public class VariantDimensionType
     /// (e.g. "masculin,feminin,neutrum"). The first value is the default.
     /// </summary>
     [XmlAttribute("values")]
-    public string ValuesRaw { get; set; }
+    public string ValuesRaw { get; set; } = null!;
 }
 
 /// <summary>
@@ -734,7 +734,7 @@ public class FractionType
     /// Gets or sets the literal representation of the fraction.
     /// </summary>
     [XmlAttribute("string")]
-    public string StringValue { get; set; }
+    public string StringValue { get; set; } = null!;
 
     /// <summary>
     /// Optional comma-separated "dimension=value" pairs (e.g. "gender=feminin") forcing
@@ -754,7 +754,7 @@ public class FractionListType
     /// Gets or sets the list of fraction mappings.
     /// </summary>
     [XmlElement("Fraction")]
-    public List<FractionType> Fractions { get; set; }
+    public List<FractionType> Fractions { get; set; } = null!;
 }
 
 /// <summary>
@@ -769,7 +769,7 @@ public class DecimalDigitType
 
     /// <summary>Gets or sets the text read for the digit after the decimal separator.</summary>
     [XmlAttribute("string")]
-    public string StringValue { get; set; }
+    public string StringValue { get; set; } = null!;
 }
 
 /// <summary>
@@ -780,7 +780,7 @@ public class DecimalDigitListType
 {
     /// <summary>Gets or sets the digit forms.</summary>
     [XmlElement("DecimalDigit")]
-    public List<DecimalDigitType> DecimalDigits { get; set; }
+    public List<DecimalDigitType> DecimalDigits { get; set; } = null!;
 }
 
 /// <summary>
@@ -1342,13 +1342,13 @@ public class LanguageType
     /// Gets or sets the list of culture names served by the configuration.
     /// </summary>
     [XmlElement("Culture")]
-    public List<string> Cultures { get; set; }
+    public List<string> Cultures { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the base culture identifier to inherit defaults from.
     /// </summary>
     [XmlAttribute("baseOn")]
-    public string BaseOn { get; set; }
+    public string BaseOn { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the number of digits grouped together when formatting.
@@ -1368,43 +1368,43 @@ public class LanguageType
     /// Gets or sets the separator used between groups.
     /// </summary>
     [XmlAttribute("separator")]
-    public string Separator { get; set; }
+    public string Separator { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the textual separator used between digit groups.
     /// </summary>
     [XmlAttribute("groupSeparator")]
-    public string GroupSeparator { get; set; }
+    public string GroupSeparator { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the literal used to represent zero.
     /// </summary>
     [XmlAttribute("zero")]
-    public string Zero { get; set; }
+    public string Zero { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the literal prefix applied to negative numbers.
     /// </summary>
     [XmlAttribute("minus")]
-    public string Minus { get; set; }
+    public string Minus { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the string inserted before fractional parts.
     /// </summary>
     [XmlAttribute("decimalSeparator")]
-    public string DecimalSeparator { get; set; }
+    public string DecimalSeparator { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the connector used when pronouncing fractions (e.g., "sur").
     /// </summary>
     [XmlAttribute("fractionSeparator")]
-    public string FractionSeparator { get; set; }
+    public string FractionSeparator { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the maximum supported number as a string representation.
     /// </summary>
     [XmlAttribute("maxNumber")]
-    public string MaxNumber { get; set; }
+    public string MaxNumber { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the largest number of decimal digits that <c>LanguageDefault</c> may read digit by digit when no
@@ -1412,7 +1412,7 @@ public class LanguageType
     /// fallback). <see langword="null"/> when absent: unlimited, or inherited through <c>baseOn</c>.
     /// </summary>
     [XmlAttribute("decimalDigitByDigitMaxDigits")]
-    public string DecimalDigitByDigitMaxDigits { get; set; }
+    public string DecimalDigitByDigitMaxDigits { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the connector joining a non-zero integer part to a named decimal fraction in
@@ -1420,14 +1420,14 @@ public class LanguageType
     /// that mode then supports a zero integer part only.
     /// </summary>
     [XmlAttribute("mixedFractionSeparator")]
-    public string MixedFractionSeparator { get; set; }
+    public string MixedFractionSeparator { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the group definitions used when splitting large numbers (the default tables,
     /// declared by the <c>&lt;Groups&gt;</c> element without <c>onScale</c>).
     /// </summary>
     [XmlElement(ElementName = "Groups")]
-    public GroupsListType Groups { get; set; }
+    public GroupsListType Groups { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the tables declared by <c>&lt;Groups onScale="…"&gt;</c> elements, rendering the
@@ -1447,51 +1447,51 @@ public class LanguageType
     /// Gets or sets the special-case number mappings for the language.
     /// </summary>
     [XmlElement(ElementName = "Exceptions")]
-    public NumberListType Exceptions { get; set; }
+    public NumberListType Exceptions { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the scale definition for large numbers.
     /// </summary>
     [XmlElement(ElementName = "NumberScale")]
-    public NumberScaleType NumberScale { get; set; }
+    public NumberScaleType NumberScale { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the post-processing replacement rules.
     /// </summary>
     [XmlElement(ElementName = "Replacements")]
-    public ReplacementsListType Replacements { get; set; }
+    public ReplacementsListType Replacements { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the optional language-specific finalizer type name.
     /// The value can be either the full type name or the short type name.
     /// </summary>
     [XmlElement(ElementName = "LanguageSpecifics")]
-    public string LanguageSpecificsTypeName { get; set; }
+    public string LanguageSpecificsTypeName { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the fraction configuration applied to decimal values.
     /// </summary>
     [XmlElement(ElementName = "Fractions")]
-    public FractionListType Fractions { get; set; }
+    public FractionListType Fractions { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the forms of the pronounced decimal digits that differ from the default (NTS-30A).
     /// </summary>
     [XmlElement(ElementName = "DecimalDigits")]
-    public DecimalDigitListType DecimalDigits { get; set; }
+    public DecimalDigitListType DecimalDigits { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the ordinal configuration for this language.
     /// </summary>
     [XmlElement(ElementName = "Ordinals")]
-    public OrdinalsType Ordinals { get; set; }
+    public OrdinalsType Ordinals { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the morphological variant configuration for this language.
     /// Declares the available dimensions and the replacement rules for each combination.
     /// </summary>
     [XmlElement(ElementName = "Variants")]
-    public VariantsType Variants { get; set; }
+    public VariantsType Variants { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the year-format configuration used by <see cref="NumberToStringConverter.ConvertYear(int)"/>.
@@ -1626,7 +1626,7 @@ public class TriggerReplaceType
 {
     /// <summary>Gets or sets the text or regex pattern to match.</summary>
     [XmlAttribute("from")]
-    public string From { get; set; }
+    public string From { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the unconditional default replacement.
@@ -1663,7 +1663,7 @@ public class TriggerType
     /// Group indices: 0=units, 1=thousands, 2=millions, … (negative values reserved for decimals).
     /// </summary>
     [XmlAttribute("executeAt")]
-    public string ExecuteAt { get; set; }
+    public string ExecuteAt { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the replacement rules applied when this trigger fires.
@@ -1743,7 +1743,7 @@ public class GroupsListType
     /// Gets or sets the ordered groups that participate in formatting.
     /// </summary>
     [XmlElement("Group")]
-    public List<GroupType> Groups { get; set; }
+    public List<GroupType> Groups { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the scale indices whose multiplier these tables render (see
@@ -1763,7 +1763,7 @@ public class SuffixesType
     /// Gets or sets the suffix values applied to scale prefixes.
     /// </summary>
     [XmlElement(ElementName = "Suffix")]
-    public List<string> Values { get; set; }
+    public List<string> Values { get; set; } = null!;
 }
 
 /// <summary>
@@ -1775,7 +1775,7 @@ public class StaticNamesType
     /// Gets or sets the predefined scale names.
     /// </summary>
     [XmlElement(ElementName = "Scale")]
-    public List<NumberType> Scales { get; set; }
+    public List<NumberType> Scales { get; set; } = null!;
 }
 
 /// <summary>
@@ -1793,13 +1793,13 @@ public class NumberScaleType
     /// Gets or sets the literal inserted when a group value is zero.
     /// </summary>
     [XmlAttribute("voidGroup")]
-    public string VoidGroup { get; set; }
+    public string VoidGroup { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the separator used between prefix segments.
     /// </summary>
     [XmlAttribute("groupSeparator")]
-    public string GroupSeparator { get; set; }
+    public string GroupSeparator { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the junction inserted between the last prefix group and the suffix, or <see langword="null"/>
@@ -1840,37 +1840,37 @@ public class NumberScaleType
     /// Gets or sets the static names applied to the first scale levels.
     /// </summary>
     [XmlElement(ElementName = "StaticNames")]
-    public StaticNamesType StaticNames { get; set; }
+    public StaticNamesType StaticNames { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the prefixes used for the 10^0 scale.
     /// </summary>
     [XmlElement(ElementName = "Scale0Prefixes")]
-    public DigitListType Scale0Prefixes { get; set; }
+    public DigitListType Scale0Prefixes { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the prefixes used for unit multipliers.
     /// </summary>
     [XmlElement(ElementName = "UnitsPrefixes")]
-    public DigitListType UnitsPrefixes { get; set; }
+    public DigitListType UnitsPrefixes { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the prefixes used for tens multipliers.
     /// </summary>
     [XmlElement(ElementName = "TensPrefixes")]
-    public DigitListType TensPrefixes { get; set; }
+    public DigitListType TensPrefixes { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the prefixes used for hundreds multipliers.
     /// </summary>
     [XmlElement(ElementName = "HundredsPrefixes")]
-    public DigitListType HundredsPrefixes { get; set; }
+    public DigitListType HundredsPrefixes { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the suffix table associated with scale prefixes.
     /// </summary>
     [XmlElement(ElementName = "Suffixes")]
-    public SuffixesType Suffixes { get; set; }
+    public SuffixesType Suffixes { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the per-scale lexical forms and selectors (see <see cref="ScaleFormEntry"/>).

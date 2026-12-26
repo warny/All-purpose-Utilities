@@ -302,8 +302,8 @@ internal sealed class PluginWorkerProcess : IAsyncDisposable
     private async Task ResetWorkerAsync()
     {
         pipeReader?.Dispose();
-        pipeWriter?.Dispose();
-        serverPipe?.Dispose();
+        if (pipeWriter is not null) await pipeWriter.DisposeAsync();
+        if (serverPipe is not null) await serverPipe.DisposeAsync();
         pipeReader = null;
         pipeWriter = null;
         serverPipe = null;

@@ -19,7 +19,7 @@ namespace Utils.Drawing
         /// </summary>
         public PointF[] Points { get; }
 
-        private Segment[] segments;
+        private Segment[]? segments;
         private float length = -1;
 
         /// <summary>

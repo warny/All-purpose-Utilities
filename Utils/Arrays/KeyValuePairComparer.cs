@@ -51,8 +51,8 @@ namespace Utils.Arrays
         /// <returns>A hash code for the specified key-value pair.</returns>
         public int GetHashCode([DisallowNull] KeyValuePair<K, V> obj)
             => ObjectUtils.ComputeHash(
-                keyComparer.GetHashCode(obj.Key),
-                valueComparer.GetHashCode(obj.Value)
+                keyComparer.GetHashCode(obj.Key!),
+                valueComparer.GetHashCode(obj.Value!)
             );
     }
 }

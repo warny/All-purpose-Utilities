@@ -20,7 +20,7 @@ namespace UtilsTest.Mathematics.Expressions;
 /// Every test exercises the PUBLIC <c>new ExpressionSimplifier().Simplify(...)</c> path. Where a test needs
 /// to inspect canonical order/binding position directly (rather than only via <see cref="ExpressionComparer"/>,
 /// which itself re-simplifies its operands and could mask a first-pass canonicalization defect), it walks
-/// the raw resulting tree with <see cref="ReferenceEquals(object?, object?)"/>-based position checks instead.
+/// the raw resulting tree with <see cref="object.ReferenceEquals(object, object)"/>-based position checks instead.
 /// </remarks>
 [TestClass]
 public class ExpressionSimplifierStructuralCanonicalizationTests
@@ -666,7 +666,7 @@ public class ExpressionSimplifierStructuralCanonicalizationTests
     /// <summary>
     /// Two dynamically-generated methods (<see cref="System.Reflection.Emit.DynamicMethod"/>) sharing the
     /// same name and signature (and, being owner-less, both a <see langword="null"/>
-    /// <see cref="MethodBase.DeclaringType"/>) can reach the canonical key's final member tie-break with an
+    /// <see cref="System.Reflection.MemberInfo.DeclaringType"/>) can reach the canonical key's final member tie-break with an
     /// unbaked <see cref="MemberInfo.MetadataToken"/>, which throws <see cref="InvalidOperationException"/>
     /// for such a method on some runtimes. The comparison must not throw merely because two otherwise-
     /// identical-looking methods happen to be such dynamic methods.
@@ -676,7 +676,7 @@ public class ExpressionSimplifierStructuralCanonicalizationTests
     /// the full <c>Simplify()</c> pipeline: routing two owner-less <see cref="System.Reflection.Emit.DynamicMethod"/>
     /// calls through <c>Simplify()</c> hits an unrelated, pre-existing gap in
     /// <c>ExpressionCallSignatureAttribute.Match</c> (it dereferences a <see langword="null"/>
-    /// <see cref="MethodBase.DeclaringType"/> before this canonical-key code is ever reached) — a
+    /// <see cref="System.Reflection.MemberInfo.DeclaringType"/> before this canonical-key code is ever reached) — a
     /// legitimate finding, but a different, out-of-scope bug from the one this test targets.
     /// </remarks>
     [TestMethod]
@@ -699,7 +699,7 @@ public class ExpressionSimplifierStructuralCanonicalizationTests
     }
 
     /// <summary>
-    /// Creates a real, baked, owner-less "global" method (<see cref="MethodBase.DeclaringType"/> is
+    /// Creates a real, baked, owner-less "global" method (<see cref="System.Reflection.MemberInfo.DeclaringType"/> is
     /// <see langword="null"/>, exactly like an owner-less <see cref="System.Reflection.Emit.DynamicMethod"/>)
     /// with a genuine <see cref="MemberInfo.MetadataToken"/>, in its own freshly-created dynamic assembly, so
     /// its assembly identity is distinct and controllable. <paramref name="paddingMethodCount"/> additional
@@ -828,9 +828,9 @@ public class ExpressionSimplifierStructuralCanonicalizationTests
     /// the argument-list dimension ties completely, forcing the decision down to <c>MethodCallKey</c>'s own
     /// method comparison, which is where this fix actually lives. Compared directly via
     /// <c>ExpressionCanonicalOrder.Compare</c> rather than through a full <c>Simplify()</c> call: routing an
-    /// owner-less method (<see cref="MethodBase.DeclaringType"/> <see langword="null"/>, exactly like these
+    /// owner-less method (<see cref="System.Reflection.MemberInfo.DeclaringType"/> <see langword="null"/>, exactly like these
     /// two baked global methods) through the full pipeline hits the same unrelated, pre-existing
-    /// <c>ExpressionCallSignatureAttribute.Match</c> null-<see cref="MethodBase.DeclaringType"/> gap noted on
+    /// <c>ExpressionCallSignatureAttribute.Match</c> null-<see cref="System.Reflection.MemberInfo.DeclaringType"/> gap noted on
     /// <see cref="CompareMethod_TwoDynamicMethodsWithIdenticalSignature_DoesNotThrow"/> - a different,
     /// out-of-scope bug from the one this test targets.
     /// </summary>
@@ -1378,7 +1378,7 @@ public class ExpressionSimplifierStructuralCanonicalizationTests
     /// object identity, which it deliberately never uses (see this file's remarks on free
     /// parameters/opaque constants). This does NOT translate into an observable
     /// <see cref="ExpressionComparer.Default"/> regression, unlike the round 3-5 findings this test's
-    /// sibling tests cover: <see cref="ExpressionComparer.ConstantsEqual"/>'s PUBLIC (non-safe) path calls
+    /// sibling tests cover: <c>ExpressionComparer.ConstantsEqual</c>'s PUBLIC (non-safe) path calls
     /// <c>1.0.Equals(1.0)</c>, which is <see langword="true"/> regardless of which boxed instance ends up on
     /// which side, so positional comparison already succeeds without ever needing the commutative-swap
     /// fallback - the two reversed source orderings below are correctly reported equal by the public
@@ -1558,7 +1558,7 @@ public class ExpressionSimplifierStructuralCanonicalizationTests
     /// A <see cref="ConditionalExpression"/> term beneath an ordinary addition survives conservatively and
     /// participates in deterministic (rank-based) ordering against a supported sibling term. The rebuilt
     /// result is checked structurally (node shape/position), not via <see cref="ExpressionComparer.Default"/>
-    /// or reference identity: <see cref="ExpressionTransformer"/> always rebuilds a fresh
+    /// or reference identity: <see cref="Utils.Expressions.ExpressionTransformer"/> always rebuilds a fresh
     /// <see cref="ConditionalExpression"/> instance (even when unchanged), and <see cref="ExpressionComparer"/>
     /// conservatively never proves two <see cref="ConditionalExpression"/> instances structurally equal
     /// (an unsupported node kind for it too) — neither of those is an S4 regression.

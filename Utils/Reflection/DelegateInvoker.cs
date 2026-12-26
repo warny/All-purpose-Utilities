@@ -13,7 +13,7 @@ namespace Utils.Reflection;
 /// Dispatch order: exact type match first, then base classes from most- to least-derived, then
 /// interfaces. Interface matches are ambiguous when two registered interfaces are both implemented
 /// by the runtime type without one being a sub-interface of the other; an
-/// <see cref="AmbiguousMatchException"/> is thrown in that case.
+/// <see cref="System.Reflection.AmbiguousMatchException"/> is thrown in that case.
 /// </remarks>
 /// <typeparam name="TBaseArg">The base type for the argument of the delegates.</typeparam>
 /// <typeparam name="TResult">The return type of the delegates.</typeparam>
@@ -80,7 +80,7 @@ public class DelegateInvoker<TBaseArg, TResult> : IEnumerable<Delegate>
             return result;
         }
 
-        throw new MissingMethodException($"No delegate is registered for type {arg.GetType()} or its base types.");
+        throw new MissingMethodException($"No delegate is registered for type {arg!.GetType()} or its base types.");
     }
 
     /// <summary>

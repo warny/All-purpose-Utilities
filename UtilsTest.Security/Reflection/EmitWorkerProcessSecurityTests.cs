@@ -50,16 +50,20 @@ public class EmitWorkerProcessSecurityTests
     [TestMethod]
     public void MaxAbandonedCalls_IsPositive()
     {
+#pragma warning disable MSTEST0032 // Pins the value of a constant on purpose.
         Assert.IsTrue(EmitWorkerProcess.MaxAbandonedCalls > 0,
             "MaxAbandonedCalls must be positive so the retirement threshold is reachable.");
+#pragma warning restore MSTEST0032
     }
 
     [TestMethod]
     public void MaxAbandonedCalls_IsSmallEnoughToRetireUnreliableWorker()
     {
         // A very large threshold would never actually protect against state accumulation.
+#pragma warning disable MSTEST0032 // Pins the value of a constant on purpose.
         Assert.IsTrue(EmitWorkerProcess.MaxAbandonedCalls <= 20,
             "MaxAbandonedCalls should be low enough to retire a consistently slow worker promptly.");
+#pragma warning restore MSTEST0032
     }
 
     // ─── Item 7: timeout validation before resource allocation ───────────────────

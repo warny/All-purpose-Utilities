@@ -585,8 +585,9 @@ public class VectorTests
     public void EqualityOperator_SameReference_ReturnsTrue()
     {
         var vector = new Vector<double>(1d, 2d);
-        Assert.IsTrue(vector == vector);
-        Assert.IsFalse(vector != vector);
+        var sameReference = vector;
+        Assert.IsTrue(vector == sameReference);
+        Assert.IsFalse(vector != sameReference);
     }
 
     [TestMethod]
@@ -637,7 +638,9 @@ public class VectorTests
         const double small = 1e-200;
         var vector = new Vector<double>(small, small);
 
+#pragma warning disable MSTEST0032 // Checks the arithmetic premise of the test.
         Assert.AreEqual(0.0, small * small, "Test premise: squaring 'small' alone must underflow to zero.");
+#pragma warning restore MSTEST0032
 
         double norm = vector.Norm;
         Assert.AreNotEqual(0.0, norm, "Norm of small-but-representable components must not underflow to zero.");

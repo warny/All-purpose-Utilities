@@ -36,7 +36,7 @@ public class Default : DNSResponseDetail
     /// Gets or sets the raw data payload associated with this fallback record.
     /// </summary>
     [DNSField]
-    public byte[] Datas { get; set; }
+    public byte[] Datas { get; set; } = null!;
 
     /// <summary>
     /// Returns a textual representation of the bytes stored in <see cref="Datas"/>.

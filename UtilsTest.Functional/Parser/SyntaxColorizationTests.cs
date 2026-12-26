@@ -91,6 +91,7 @@ public class SyntaxColorizationTests
     [TestMethod]
     public void VisualStudioClassificationNames_ContainsExtendedStandardNames()
     {
+#pragma warning disable MSTEST0032 // Pins the value of a constant on purpose.
         Assert.AreEqual("Comment", VisualStudioClassificationNames.Comment);
         Assert.AreEqual("Identifier", VisualStudioClassificationNames.Identifier);
         Assert.AreEqual("Type", VisualStudioClassificationNames.Type);
@@ -108,6 +109,7 @@ public class SyntaxColorizationTests
         Assert.AreEqual("Tag Name", VisualStudioClassificationNames.TagName);
         Assert.AreEqual("Tag Delimiter", VisualStudioClassificationNames.TagDelimiter);
         Assert.AreEqual("String Escape Character", VisualStudioClassificationNames.CharacterEscape);
+#pragma warning restore MSTEST0032
     }
 
     [TestMethod]

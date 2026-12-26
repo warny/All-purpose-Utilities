@@ -8,7 +8,9 @@
 		<Authors>Olivier MARTY</Authors>
 		<Description>Security-invariant tests for all utilities: authentication, secrets, injection, path traversal, resource-exhaustion limits, sandboxing/isolation, Authenticode trust, and immutability/encapsulation guarantees.</Description>
 		<RootNamespace>UtilsTest.Security</RootNamespace>
-		<NoWarn>$(NoWarn);1591;CS0612;CS0618;CS8618;CS8625;CS8602;CS8603;CS8604;CS8600;CS8767;CS8601;CS8765;CS8620;CS8619;CS8629;CS8714;CS8622;CS8621</NoWarn>
+		<!-- NU1603: some Microsoft packages used by the Visual Studio extension require exact transitive builds that were never published on nuget.org; NuGet resolves the next one. -->
+		<!-- VSTHRD003: these tests run without a synchronization context or a JoinableTaskFactory, so awaiting a task started elsewhere cannot deadlock. -->
+		<NoWarn>$(NoWarn);1591;CS0612;CS0618;CS8618;CS8625;CS8602;CS8603;CS8604;CS8600;CS8767;CS8601;CS8765;CS8620;CS8619;CS8629;CS8714;CS8622;CS8621;VSTHRD003;NU1603</NoWarn>
 		<RollForward>Major</RollForward>
 	</PropertyGroup>
 

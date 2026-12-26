@@ -126,7 +126,7 @@ namespace Utils.Net.DNS
                 comparerExpressions.Add(
                     Expression.Assign(
                         comparison,
-                        Expression.Call(variable1, equalsMethod, [variable2])
+                        Expression.Call(variable1, equalsMethod!, [variable2])
                     )
                 );
             }
@@ -198,7 +198,7 @@ namespace Utils.Net.DNS
             var member2 = PropertyOrField(variable2, field.Member);
 
             // First compare the array lengths. If they differ, comparison is already false.
-            var lengthProperty = member1.Type.GetProperty("Length");
+            var lengthProperty = member1.Type.GetProperty("Length")!;
             comparer.Add(
                 Expression.Assign(
                     comparison,
@@ -292,7 +292,7 @@ namespace Utils.Net.DNS
         private Expression CreateValueEqualityComparer(Expression member1, Expression member2)
         {
             // Try to call a strongly-typed 'Equals' method first.
-            var equalsMethod = member1.Type.GetMethod("Equals", new[] { member2.Type });
+            var equalsMethod = member1.Type.GetMethod("Equals", new[] { member2.Type })!;
             if (equalsMethod != null && equalsMethod.GetParameters()[0].ParameterType != typeof(object))
             {
                 return Expression.Call(member1, equalsMethod, member2);
@@ -306,7 +306,7 @@ namespace Utils.Net.DNS
             }
 
             // Otherwise, fall back to the object-based 'Equals(object)' method.
-            return Expression.Call(member1, equalsMethod, Expression.Convert(member2, typeof(object)));
+            return Expression.Call(member1, equalsMethod!, Expression.Convert(member2, typeof(object)));
         }
 
         /// <summary>
@@ -346,7 +346,7 @@ namespace Utils.Net.DNS
                     getHashCodeExpressions.Add(
                         Expression.Block(
                             Expression.Assign(variableI, Expression.Constant(0)),
-                            Expression.Assign(variableLength, Expression.Call(member, lengthMethod)),
+                            Expression.Assign(variableLength, Expression.Call(member, lengthMethod!)),
                             Expression.Loop(
                                 Expression.Block(
                                     Expression.IfThen(

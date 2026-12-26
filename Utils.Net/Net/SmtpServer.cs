@@ -112,6 +112,7 @@ public sealed class SmtpServer : IDisposable
     /// </summary>
     /// <param name="ctx">Command context.</param>
     /// <param name="args">Command arguments.</param>
+    /// <param name="cancellationToken">Token observed while the line or command is being handled.</param>
     /// <returns>Responses to send.</returns>
     private Task<IEnumerable<ServerResponse>> HandleEhlo(CommandContext ctx, string[] args, CancellationToken cancellationToken)
     {
@@ -133,6 +134,7 @@ public sealed class SmtpServer : IDisposable
     /// </summary>
     /// <param name="ctx">Command context.</param>
     /// <param name="args">Command arguments.</param>
+    /// <param name="cancellationToken">Token observed while the line or command is being handled.</param>
     /// <returns>Responses to send.</returns>
     private Task<IEnumerable<ServerResponse>> HandleHelo(CommandContext ctx, string[] args, CancellationToken cancellationToken)
     {
@@ -145,6 +147,7 @@ public sealed class SmtpServer : IDisposable
     /// </summary>
     /// <param name="ctx">Command context.</param>
     /// <param name="args">Command arguments.</param>
+    /// <param name="cancellationToken">Token observed while the line or command is being handled.</param>
     /// <returns>Responses to send.</returns>
     private Task<IEnumerable<ServerResponse>> HandleMail(CommandContext ctx, string[] args, CancellationToken cancellationToken)
     {
@@ -165,6 +168,7 @@ public sealed class SmtpServer : IDisposable
     /// </summary>
     /// <param name="ctx">Command context.</param>
     /// <param name="args">Command arguments.</param>
+    /// <param name="cancellationToken">Token observed while the line or command is being handled.</param>
     /// <returns>Responses to send.</returns>
     private async Task<IEnumerable<ServerResponse>> HandleAuth(CommandContext ctx, string[] args, CancellationToken cancellationToken)
     {
@@ -233,6 +237,7 @@ public sealed class SmtpServer : IDisposable
     /// </summary>
     /// <param name="ctx">Command context.</param>
     /// <param name="args">Command arguments.</param>
+    /// <param name="cancellationToken">Token observed while the line or command is being handled.</param>
     /// <returns>Responses to send.</returns>
     private static Task<IEnumerable<ServerResponse>> HandleVrfy(CommandContext ctx, string[] args, CancellationToken cancellationToken)
     {
@@ -244,6 +249,7 @@ public sealed class SmtpServer : IDisposable
     /// </summary>
     /// <param name="ctx">Command context.</param>
     /// <param name="args">Command arguments.</param>
+    /// <param name="cancellationToken">Token observed while the line or command is being handled.</param>
     /// <returns>Responses to send.</returns>
     private static Task<IEnumerable<ServerResponse>> HandleExpn(CommandContext ctx, string[] args, CancellationToken cancellationToken)
     {
@@ -255,6 +261,7 @@ public sealed class SmtpServer : IDisposable
     /// </summary>
     /// <param name="ctx">Command context.</param>
     /// <param name="args">Command arguments.</param>
+    /// <param name="cancellationToken">Token observed while the line or command is being handled.</param>
     /// <returns>Responses to send.</returns>
     private static Task<IEnumerable<ServerResponse>> HandleHelp(CommandContext ctx, string[] args, CancellationToken cancellationToken)
     {
@@ -266,6 +273,7 @@ public sealed class SmtpServer : IDisposable
     /// </summary>
     /// <param name="ctx">Command context.</param>
     /// <param name="args">Command arguments.</param>
+    /// <param name="cancellationToken">Token observed while the line or command is being handled.</param>
     /// <returns>Responses to send.</returns>
     private Task<IEnumerable<ServerResponse>> HandleRcpt(CommandContext ctx, string[] args, CancellationToken cancellationToken)
     {
@@ -293,6 +301,7 @@ public sealed class SmtpServer : IDisposable
     /// </summary>
     /// <param name="ctx">Command context.</param>
     /// <param name="args">Command arguments.</param>
+    /// <param name="cancellationToken">Token observed while the line or command is being handled.</param>
     /// <returns>Responses to send.</returns>
     private Task<IEnumerable<ServerResponse>> HandleData(CommandContext ctx, string[] args, CancellationToken cancellationToken)
     {
@@ -307,6 +316,7 @@ public sealed class SmtpServer : IDisposable
     /// </summary>
     /// <param name="ctx">Command context.</param>
     /// <param name="args">Command arguments.</param>
+    /// <param name="cancellationToken">Token observed while the line or command is being handled.</param>
     /// <returns>Responses to send.</returns>
     private Task<IEnumerable<ServerResponse>> HandleRset(CommandContext ctx, string[] args, CancellationToken cancellationToken)
     {
@@ -324,6 +334,7 @@ public sealed class SmtpServer : IDisposable
     /// </summary>
     /// <param name="ctx">Command context.</param>
     /// <param name="args">Command arguments.</param>
+    /// <param name="cancellationToken">Token observed while the line or command is being handled.</param>
     /// <returns>Responses to send.</returns>
     private static Task<IEnumerable<ServerResponse>> HandleNoOp(CommandContext ctx, string[] args, CancellationToken cancellationToken)
     {
@@ -335,6 +346,7 @@ public sealed class SmtpServer : IDisposable
     /// </summary>
     /// <param name="ctx">Command context.</param>
     /// <param name="args">Command arguments.</param>
+    /// <param name="cancellationToken">Token observed while the line or command is being handled.</param>
     /// <returns>Responses to send.</returns>
     private static Task<IEnumerable<ServerResponse>> HandleQuit(CommandContext ctx, string[] args, CancellationToken cancellationToken)
     {
@@ -345,6 +357,7 @@ public sealed class SmtpServer : IDisposable
     /// Routes lines that are part of multi-step commands such as DATA or AUTH LOGIN.
     /// </summary>
     /// <param name="line">Line received from the client.</param>
+    /// <param name="cancellationToken">Token observed while the line or command is being handled.</param>
     /// <returns>Responses to send, or <see langword="null"/> if the line was not handled.</returns>
     private async Task<IEnumerable<ServerResponse>> HandleSpecialLinesAsync(string line, CancellationToken cancellationToken)
     {
@@ -354,15 +367,16 @@ public sealed class SmtpServer : IDisposable
             return responses;
         }
         responses = await HandleDataLinesAsync(line, cancellationToken).ConfigureAwait(false);
-        return responses;
+        return responses!;
     }
 
     /// <summary>
     /// Handles lines that belong to the AUTH LOGIN handshake.
     /// </summary>
     /// <param name="line">Line received from the client.</param>
+    /// <param name="cancellationToken">Token observed while the line or command is being handled.</param>
     /// <returns>Responses to send.</returns>
-    private async Task<IEnumerable<ServerResponse>> HandleAuthLoginAsync(string line, CancellationToken cancellationToken)
+    private async Task<IEnumerable<ServerResponse>?> HandleAuthLoginAsync(string line, CancellationToken cancellationToken)
     {
         if (_server.HasContext("AUTH-LOGIN-USER"))
         {
@@ -423,8 +437,9 @@ public sealed class SmtpServer : IDisposable
     /// Handles lines sent after the DATA command until a single dot line terminates the message.
     /// </summary>
     /// <param name="line">Line received from the client.</param>
+    /// <param name="cancellationToken">Token observed while the line or command is being handled.</param>
     /// <returns>Responses to send.</returns>
-    private async Task<IEnumerable<ServerResponse>> HandleDataLinesAsync(string line, CancellationToken cancellationToken)
+    private async Task<IEnumerable<ServerResponse>?> HandleDataLinesAsync(string line, CancellationToken cancellationToken)
     {
         if (_server.HasContext("DATA"))
         {

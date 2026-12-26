@@ -82,7 +82,7 @@ public static class DateFormula
     /// <param name="culture">Culture used to interpret tokens. If null, <see cref="CultureInfo.CurrentCulture"/> is used.</param>
     /// <param name="calendarProvider">Optional calendar provider defining the base for date computations.</param>
     /// <returns>The computed date.</returns>
-    public static DateTime Calculate(this DateTime date, string formula, CultureInfo culture = null, ICalendarProvider? calendarProvider = null)
+    public static DateTime Calculate(this DateTime date, string formula, CultureInfo? culture = null, ICalendarProvider? calendarProvider = null)
                     => date.Calculate(formula, _defaultProvider.Value, culture ?? CultureInfo.CurrentCulture, calendarProvider);
 
     /// <summary>
@@ -94,7 +94,7 @@ public static class DateFormula
     /// <param name="culture">Culture to interpret tokens. If null, <see cref="CultureInfo.CurrentCulture"/> is used.</param>
     /// <param name="calendarProvider">Optional calendar provider defining the base for date computations.</param>
     /// <returns>The computed date.</returns>
-    public static DateTime Calculate(this DateTime date, string formula, IDateFormulaLanguageProvider provider, CultureInfo culture = null, ICalendarProvider? calendarProvider = null)
+    public static DateTime Calculate(this DateTime date, string formula, IDateFormulaLanguageProvider provider, CultureInfo? culture = null, ICalendarProvider? calendarProvider = null)
     {
         culture ??= CultureInfo.CurrentCulture;
         var compiled = GetCompiledFormula(formula, provider, culture, calendarProvider);
@@ -104,13 +104,13 @@ public static class DateFormula
     /// <summary>
     /// Builds an expression tree for <paramref name="formula"/>.
     /// </summary>
-    public static Expression<Func<DateTime, DateTime>> ToExpression(string formula, CultureInfo culture = null, ICalendarProvider? calendarProvider = null)
+    public static Expression<Func<DateTime, DateTime>> ToExpression(string formula, CultureInfo? culture = null, ICalendarProvider? calendarProvider = null)
         => DateFormulaExpression.Parse(formula, _defaultProvider.Value, culture ?? CultureInfo.CurrentCulture).ToExpression(culture ?? CultureInfo.CurrentCulture, calendarProvider);
 
     /// <summary>
     /// Builds an expression tree for <paramref name="formula"/> using a custom provider.
     /// </summary>
-    public static Expression<Func<DateTime, DateTime>> ToExpression(string formula, IDateFormulaLanguageProvider provider, CultureInfo culture = null, ICalendarProvider? calendarProvider = null)
+    public static Expression<Func<DateTime, DateTime>> ToExpression(string formula, IDateFormulaLanguageProvider provider, CultureInfo? culture = null, ICalendarProvider? calendarProvider = null)
         => DateFormulaExpression.Parse(formula, provider, culture ?? CultureInfo.CurrentCulture).ToExpression(culture ?? CultureInfo.CurrentCulture, calendarProvider);
 
     /// <summary>
@@ -120,20 +120,20 @@ public static class DateFormula
     /// <param name="culture">Culture used to interpret tokens. If null, <see cref="CultureInfo.CurrentCulture"/> is used.</param>
     /// <param name="calendarProvider">Optional calendar provider defining the base for date computations.</param>
     /// <returns>A delegate computing the resulting date.</returns>
-    public static Func<DateTime, DateTime> Compile(string formula, CultureInfo culture = null, ICalendarProvider? calendarProvider = null)
+    public static Func<DateTime, DateTime> Compile(string formula, CultureInfo? culture = null, ICalendarProvider? calendarProvider = null)
                     => Compile(formula, _defaultProvider.Value, culture ?? CultureInfo.CurrentCulture, calendarProvider);
 
     /// <summary>
     /// Parses <paramref name="formula"/> into a culture-neutral <see cref="DateFormulaExpression"/>.
     /// </summary>
-    public static DateFormulaExpression Parse(string formula, CultureInfo culture = null)
+    public static DateFormulaExpression Parse(string formula, CultureInfo? culture = null)
         => DateFormulaExpression.Parse(formula, _defaultProvider.Value, culture ?? CultureInfo.CurrentCulture);
 
     /// <summary>
     /// Parses <paramref name="formula"/> into a culture-neutral <see cref="DateFormulaExpression"/>
     /// using a custom <paramref name="provider"/>.
     /// </summary>
-    public static DateFormulaExpression Parse(string formula, IDateFormulaLanguageProvider provider, CultureInfo culture = null)
+    public static DateFormulaExpression Parse(string formula, IDateFormulaLanguageProvider provider, CultureInfo? culture = null)
         => DateFormulaExpression.Parse(formula, provider, culture ?? CultureInfo.CurrentCulture);
 
     /// <summary>
@@ -144,7 +144,7 @@ public static class DateFormula
     /// <param name="culture">Culture used to interpret tokens. If null, <see cref="CultureInfo.CurrentCulture"/> is used.</param>
     /// <param name="calendarProvider">Optional calendar provider defining the base for date computations.</param>
     /// <returns>A delegate computing the resulting date.</returns>
-    public static Func<DateTime, DateTime> Compile(string formula, IDateFormulaLanguageProvider provider, CultureInfo culture = null, ICalendarProvider? calendarProvider = null)
+    public static Func<DateTime, DateTime> Compile(string formula, IDateFormulaLanguageProvider provider, CultureInfo? culture = null, ICalendarProvider? calendarProvider = null)
     {
         culture ??= CultureInfo.CurrentCulture;
         return DateFormulaExpression.Parse(formula, provider, culture).Compile(culture, calendarProvider);
@@ -170,7 +170,7 @@ public static class DateFormula
                     Expression.Constant(calendarProvider));
         }
 
-        (string methodName, value) = period switch
+        (string? methodName, value) = period switch
         {
             PeriodTypeEnum.Day => ("AddDays", value),
             PeriodTypeEnum.Week => ("AddDays", value * 7),

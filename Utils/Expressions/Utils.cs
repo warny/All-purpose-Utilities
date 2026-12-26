@@ -6,7 +6,7 @@
 /// <param name="Start">Token that opens the group.</param>
 /// <param name="End">Token that closes the group.</param>
 /// <param name="Separator">Optional separator token used between arguments.</param>
-public record Parenthesis(string Start, string End, string Separator = null)
+public record Parenthesis(string Start, string End, string? Separator = null)
 {
     /// <summary>
     /// Tests whether a token represents the end or separator of the parenthesis set.

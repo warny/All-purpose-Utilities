@@ -399,7 +399,7 @@ public class NumberToStringNts30ETests
     /// word, so is the part counting thousands; "tuhat viisisataa", "neljätoistatuhatta kuusisataa",
     /// "viisimiljoonaa neljäsataakaksikymmentäkuusituhatta kuusisataaseitsemänkymmentäneljä".
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(0, "nolla")]
     [DataRow(1, "yksi")]
     [DataRow(9, "yhdeksän")]
@@ -491,7 +491,7 @@ public class NumberToStringNts30ETests
     /// 115:tä sataaviittätoista, 125:tä sataakahtakymmentäviittä, 523:a viittäsataakahtakymmentäkolmea,
     /// 3 000:ta kolmeatuhatta). The other rows apply the same rule to the sourced component forms.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(1, "yhtä")]
     [DataRow(9, "yhdeksää")]
     [DataRow(10, "kymmentä")]
@@ -525,7 +525,7 @@ public class NumberToStringNts30ETests
     /// 125:n sadankahdenkymmenenviiden, 3 000:n kolmentuhannen; seitsemän, kahdeksan and yhdeksän are
     /// invariable (7:n seitsemän, 17:n seitsemäntoista).
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(1, "yhden")]
     [DataRow(7, "seitsemän")]
     [DataRow(10, "kymmenen")]

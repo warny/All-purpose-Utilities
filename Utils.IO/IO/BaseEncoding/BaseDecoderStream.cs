@@ -10,7 +10,7 @@ namespace Utils.IO.BaseEncoding;
 /// <summary>
 /// Writes base-encoded characters and produces binary output to an underlying <see cref="Stream"/>.
 /// By default the decoder operates in strict mode: characters outside the alphabet, misplaced
-/// padding and incomplete symbol groups are rejected. Pass <paramref name="strict"/> = false
+/// padding and incomplete symbol groups are rejected. Pass <c>strict</c> = false
 /// to revert to the original permissive behaviour.
 /// <para>
 /// <b>Streaming, non-transactional output:</b> <see cref="BaseDecoderStream"/> is a classical
@@ -38,7 +38,7 @@ public class BaseDecoderStream : TextWriter
     private readonly bool strict;
 
     /// <inheritdoc />
-    public override Encoding Encoding { get; }
+    public override Encoding Encoding { get; } = null!;
 
     private int currentValue;
     private int dataLength;

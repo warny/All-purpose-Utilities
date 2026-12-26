@@ -69,7 +69,7 @@ public class ExpressionSimplifierDivisionChainTests
     }
 
     /// <summary>A derived simplifier that changes the result of a division rule: its own rules must keep running.</summary>
-    private sealed class DividingSimplifier : ExpressionSimplifier
+    private class DividingSimplifier : ExpressionSimplifier
     {
         /// <summary>Gets the number of divisions the rule saw.</summary>
         public int Divisions { get; private set; }

@@ -227,14 +227,14 @@ namespace UtilsTest.Objects
 
             object range = ctor.Invoke(new object[] { 1, 5 });
 
-            int nullResult = (int)compareTo.Invoke(range, new object[] { null });
+            int nullResult = (int)compareTo.Invoke(range, new object[] { null })!;
             Assert.IsTrue(nullResult > 0, "Comparing to null should return a positive value.");
 
             var thrown = Assert.ThrowsExactly<TargetInvocationException>(() => compareTo.Invoke(range, new object[] { "not a range" }));
             Assert.IsInstanceOfType(thrown.InnerException, typeof(ArgumentException));
 
             object smaller = ctor.Invoke(new object[] { 0, 5 });
-            int sameTypeResult = (int)compareTo.Invoke(range, new object[] { smaller });
+            int sameTypeResult = (int)compareTo.Invoke(range, new object[] { smaller })!;
             Assert.IsTrue(sameTypeResult > 0, "Comparing to a smaller SimpleRange should return a positive value.");
         }
     }

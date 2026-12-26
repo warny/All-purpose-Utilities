@@ -320,7 +320,9 @@ public sealed class VisualStudioSyntaxColorisationRegistry
             }
         });
 
+#pragma warning disable VSTHRD002 // Deliberate bounded wait: the task runs plugin code on the thread pool and never needs this thread.
         bool completed = creationTask.Wait(ProfileCreationTimeout);
+#pragma warning restore VSTHRD002
 
         if (!completed)
         {

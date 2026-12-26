@@ -13,7 +13,7 @@ namespace Utils.Expressions;
 /// <param name="message">A short description of the parsing error.</param>
 /// <param name="errorIndex">The position (index) near where the parsing error occurred.</param>
 /// <param name="inner">The inner exception that caused this parsing error.</param>
-public abstract class ParseException(string message, int errorIndex, Exception inner) : Exception($"position {errorIndex} near：{message}", inner)
+public abstract class ParseException(string message, int errorIndex, Exception? inner) : Exception($"position {errorIndex} near：{message}", inner)
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="ParseException"/> class
@@ -69,7 +69,7 @@ public abstract class CompileException : Exception
     /// <param name="message">A short description of the compilation error.</param>
     /// <param name="errorIndex">The position (index) near where the compilation error occurred.</param>
     /// <param name="inner">The inner exception that caused this compilation error.</param>
-    protected CompileException(string message, int errorIndex, Exception inner)
+    protected CompileException(string message, int errorIndex, Exception? inner)
         : base($"position {errorIndex} near：{message}", inner)
     {
     }
@@ -235,6 +235,7 @@ public class FindTypeException : Exception
     protected FindTypeException(SerializationInfo info, StreamingContext context)
         : base(info, context)
     {
+        TypeName = null!; // The type name is not part of the serialized state.
     }
 #pragma warning restore SYSLIB0051 // Le type ou le membre est obsolète
 }

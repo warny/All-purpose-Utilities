@@ -75,7 +75,7 @@ public sealed class Address : DNSResponseDetail
     /// The underlying IP address stored in this DNS record.
     /// </summary>
     [DNSField]
-    private IPAddress ipAddress = null;
+    private IPAddress ipAddress = null!;
 
     /// <summary>
     /// Gets or sets the <see cref="System.Net.IPAddress"/> associated with this record. If the address family

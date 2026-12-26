@@ -89,7 +89,7 @@ public class AddWorkingDaysTests
         Assert.AreEqual(new DateTime(2024, 4, 16), result);
     }
 
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(2025, 6, 23, 2, 2025, 6, 25)]
     [DataRow(2025, 6, 20, 2, 2025, 6, 24)]
     [DataRow(2025, 6, 21, 2, 2025, 6, 24)]

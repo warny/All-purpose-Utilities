@@ -656,6 +656,8 @@ internal sealed class EmitWorkerProcess : IDisposable, IAsyncDisposable
     /// Supports cancellation via <paramref name="cancellationToken"/> in addition to the per-request
     /// <paramref name="timeout"/>.
     /// </summary>
+    /// <param name="request">Request sent to the worker process.</param>
+    /// <param name="timeout">Maximum time to wait for the response, or <see langword="null"/> for no limit.</param>
     /// <param name="cancellationToken">
     /// Optional token to cancel the wait before the timeout expires. When cancelled,
     /// <see cref="OperationCanceledException"/> is thrown; when the timeout fires,

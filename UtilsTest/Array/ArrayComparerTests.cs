@@ -49,7 +49,7 @@ namespace UtilsTest.Array
             ];
 
             EnumerableEqualityComparer<int[]> comparer = EnumerableEqualityComparer<int[]>.Default;
-            Assert.AreEqual(array1, array2, comparer);
+            Assert.IsTrue(comparer.Equals(array1, array2));
         }
 
         [TestMethod]

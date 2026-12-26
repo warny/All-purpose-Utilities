@@ -95,7 +95,7 @@ public class ExpressionTreeR1cTests
         ];
     }
 
-    /// <summary>Runs <paramref name="key"/> comparison of two trees through the internal canonical order.</summary>
+    /// <summary>Runs <c>key</c> comparison of two trees through the internal canonical order.</summary>
     /// <param name="x">The first tree.</param>
     /// <param name="y">The second tree.</param>
     /// <returns>The sign of the comparison.</returns>

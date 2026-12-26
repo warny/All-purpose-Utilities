@@ -308,7 +308,9 @@ public class ExpressionSimplifierDispersedSumFactorTests
     [TestMethod]
     public void InexactRatios_AreNotGathered()
     {
+#pragma warning disable MSTEST0032 // Checks the arithmetic premise of the test.
         Assert.AreNotEqual(1.0, 1.0 / 49 * 49);
+#pragma warning restore MSTEST0032
         Expression source = Add(X, Add(M(K(1.0 / 49), Y), M(A, Add(M(K(49), X), Y))));
         Expression once = S(source);
         Assert.IsTrue(ExpressionComparer.StructuralEqualsRaw(Historical(source), once), $"{Text(once)} against {Text(Historical(source))}");

@@ -31,7 +31,7 @@ namespace UtilsTest.Objects
 
             var comparer = new EnumerableEqualityComparer<(int Left, int Right)>((i1, i2) => i1.Left == i2.Left && i1.Right == i2.Right);
 
-            Assert.AreEqual(expected, result, comparer);
+            Assert.IsTrue(comparer.Equals(expected, result));
 
         }
 
@@ -52,7 +52,7 @@ namespace UtilsTest.Objects
 
             var comparer = new EnumerableEqualityComparer<(int Left, int Right)>((i1, i2) => i1.Left == i2.Left && i1.Right == i2.Right);
 
-            Assert.AreEqual(expected, result, comparer);
+            Assert.IsTrue(comparer.Equals(expected, result));
 
         }
 
@@ -73,7 +73,7 @@ namespace UtilsTest.Objects
 
             var comparer = new EnumerableEqualityComparer<(int Left, int Right)>((i1, i2) => i1.Left == i2.Left && i1.Right == i2.Right);
 
-            Assert.AreEqual(expected, result, comparer);
+            Assert.IsTrue(comparer.Equals(expected, result));
         }
 
         [TestMethod]
@@ -94,7 +94,7 @@ namespace UtilsTest.Objects
 
             var comparer = new EnumerableEqualityComparer<(int Left, int Right)>((i1, i2) => i1.Left == i2.Left && i1.Right == i2.Right);
 
-            Assert.AreEqual(expected, result, comparer);
+            Assert.IsTrue(comparer.Equals(expected, result));
         }
 
         [TestMethod]
@@ -115,7 +115,7 @@ namespace UtilsTest.Objects
 
             var comparer = new EnumerableEqualityComparer<(int Left, int Right)>((i1, i2) => i1.Left == i2.Left && i1.Right == i2.Right);
 
-            Assert.AreEqual(expected, result, comparer);
+            Assert.IsTrue(comparer.Equals(expected, result));
         }
 
         [TestMethod]
@@ -139,7 +139,7 @@ namespace UtilsTest.Objects
 
             var comparer = new EnumerableEqualityComparer<(int Left, int Right)>((i1, i2) => i1.Left == i2.Left && i1.Right == i2.Right);
 
-            Assert.AreEqual(expected, result, comparer);
+            Assert.IsTrue(comparer.Equals(expected, result));
 
         }
 
@@ -163,7 +163,7 @@ namespace UtilsTest.Objects
 
             var comparer = new EnumerableEqualityComparer<(int Left, int Right)>((i1, i2) => i1.Left == i2.Left && i1.Right == i2.Right);
 
-            Assert.AreEqual(expected, result, comparer);
+            Assert.IsTrue(comparer.Equals(expected, result));
 
         }
 
@@ -183,7 +183,7 @@ namespace UtilsTest.Objects
 
             var comparer = new EnumerableEqualityComparer<(int Left, int Right)>((i1, i2) => i1.Left == i2.Left && i1.Right == i2.Right);
 
-            Assert.AreEqual(expected, result, comparer);
+            Assert.IsTrue(comparer.Equals(expected, result));
         }
 
         [TestMethod]
@@ -204,7 +204,7 @@ namespace UtilsTest.Objects
 
             var comparer = new EnumerableEqualityComparer<(int Left, int Right)>((i1, i2) => i1.Left == i2.Left && i1.Right == i2.Right);
 
-            Assert.AreEqual(expected, result, comparer);
+            Assert.IsTrue(comparer.Equals(expected, result));
         }
 
         [TestMethod]
@@ -223,7 +223,7 @@ namespace UtilsTest.Objects
 
             var comparer = new EnumerableEqualityComparer<(int Left, int Right)>((i1, i2) => i1.Left == i2.Left && i1.Right == i2.Right);
 
-            Assert.AreEqual(expected, result, comparer);
+            Assert.IsTrue(comparer.Equals(expected, result));
         }
 
         [TestMethod]
@@ -244,7 +244,7 @@ namespace UtilsTest.Objects
 
             var comparer = new EnumerableEqualityComparer<(int Left, int Right)>((i1, i2) => i1.Left == i2.Left && i1.Right == i2.Right);
 
-            Assert.AreEqual(expected, result, comparer);
+            Assert.IsTrue(comparer.Equals(expected, result));
         }
 
         [TestMethod]
@@ -265,7 +265,7 @@ namespace UtilsTest.Objects
 
             var comparer = new EnumerableEqualityComparer<(int Left, int Right)>((i1, i2) => i1.Left == i2.Left && i1.Right == i2.Right);
 
-            Assert.AreEqual(expected, result, comparer);
+            Assert.IsTrue(comparer.Equals(expected, result));
         }
     }
 }

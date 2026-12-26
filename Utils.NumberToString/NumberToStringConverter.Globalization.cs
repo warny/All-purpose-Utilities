@@ -1148,29 +1148,29 @@ namespace Utils.NumberToString
         private static LanguageType BuildResolvedLanguage(LanguageDefinition definition) => new()
         {
             Cultures = definition.Cultures.ToList(),
-            BaseOn = null,
+            BaseOn = null!,
             GroupSize = definition.GroupSize.GetValueOrDefault(3),
             GroupPattern = definition.GroupPattern,
-            Separator = definition.Separator,
-            GroupSeparator = definition.GroupSeparator,
-            Zero = definition.Zero,
-            Minus = definition.Minus,
-            DecimalSeparator = definition.DecimalSeparator,
-            FractionSeparator = definition.FractionSeparator,
-            MaxNumber = definition.MaxNumber,
-            DecimalDigitByDigitMaxDigits = definition.DecimalDigitByDigitMaxDigits,
-            MixedFractionSeparator = definition.MixedFractionSeparator,
-            Groups = definition.Groups,
+            Separator = definition.Separator!,
+            GroupSeparator = definition.GroupSeparator!,
+            Zero = definition.Zero!,
+            Minus = definition.Minus!,
+            DecimalSeparator = definition.DecimalSeparator!,
+            FractionSeparator = definition.FractionSeparator!,
+            MaxNumber = definition.MaxNumber!,
+            DecimalDigitByDigitMaxDigits = definition.DecimalDigitByDigitMaxDigits!,
+            MixedFractionSeparator = definition.MixedFractionSeparator!,
+            Groups = definition.Groups!,
             ScaleScopedGroups = definition.ScaleScopedGroups,
             MultiplierPosition = definition.MultiplierPosition,
-            Exceptions = definition.Exceptions,
-            NumberScale = BuildNumberScale(definition.NumberScale),
-            Replacements = definition.Replacements,
-            LanguageSpecificsTypeName = definition.LanguageSpecificsTypeName,
-            Fractions = definition.Fractions,
-            DecimalDigits = definition.DecimalDigits,
-            Ordinals = definition.Ordinals,
-            Variants = definition.Variants,
+            Exceptions = definition.Exceptions!,
+            NumberScale = BuildNumberScale(definition.NumberScale)!,
+            Replacements = definition.Replacements!,
+            LanguageSpecificsTypeName = definition.LanguageSpecificsTypeName!,
+            Fractions = definition.Fractions!,
+            DecimalDigits = definition.DecimalDigits!,
+            Ordinals = definition.Ordinals!,
+            Variants = definition.Variants!,
             YearFormat = definition.YearFormat,
             Triggers = definition.Triggers,
             Multiplicatives = definition.Multiplicatives,
@@ -1201,20 +1201,20 @@ namespace Utils.NumberToString
             return new NumberScaleType
             {
                 FirstLetterUpperCase = definition.FirstLetterUpperCase.GetValueOrDefault(false),
-                VoidGroup = definition.VoidGroup,
-                GroupSeparator = definition.GroupSeparator,
+                VoidGroup = definition.VoidGroup!,
+                GroupSeparator = definition.GroupSeparator!,
                 SuffixSeparator = definition.SuffixSeparator,
                 MultiplierSeparator = definition.MultiplierSeparator,
                 StartIndex = definition.StartIndex.GetValueOrDefault(0),
                 PairedScalesFrom = definition.PairedScalesFrom.GetValueOrDefault(0),
-                StaticNames = definition.StaticNames,
-                Scale0Prefixes = definition.Scale0Prefixes,
-                UnitsPrefixes = definition.UnitsPrefixes,
-                TensPrefixes = definition.TensPrefixes,
-                HundredsPrefixes = definition.HundredsPrefixes,
+                StaticNames = definition.StaticNames!,
+                Scale0Prefixes = definition.Scale0Prefixes!,
+                UnitsPrefixes = definition.UnitsPrefixes!,
+                TensPrefixes = definition.TensPrefixes!,
+                HundredsPrefixes = definition.HundredsPrefixes!,
                 ScaleForms = definition.ScaleForms,
                 GeneratedScaleForms = definition.GeneratedScaleForms,
-                Suffixes = definition.Suffixes,
+                Suffixes = definition.Suffixes!,
             };
         }
 
@@ -2276,7 +2276,7 @@ namespace Utils.NumberToString
 
         /// <summary>
         /// Resolves a language-specific finalizer from a configured type name.
-        /// Explicitly registered instances (via <see cref="RegisterLanguageSpecifics"/>) take
+        /// Explicitly registered instances (via <see cref="RegisterLanguageSpecifics(string, INumberToStringLanguageSpecifics)"/>) take
         /// priority over the reflection-based lookup.
         /// </summary>
         /// <param name="typeName">The configured type name.</param>
@@ -2300,7 +2300,7 @@ namespace Utils.NumberToString
                 }
             }
 
-            Type specificsType = Type.GetType(typeName, throwOnError: false);
+            Type? specificsType = Type.GetType(typeName, throwOnError: false);
             if (specificsType == null)
             {
                 specificsType = AppDomain.CurrentDomain.GetAssemblies()
@@ -2470,7 +2470,7 @@ namespace Utils.NumberToString
             }
             catch (ReflectionTypeLoadException ex)
             {
-                return ex.Types.Where(t => t != null);
+                return ex.Types.OfType<Type>();
             }
         }
     }

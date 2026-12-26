@@ -136,7 +136,7 @@ public class MathExpressionExtensionsTests
 
     /// <summary>
     /// The non-generic overloads dispatch to their <c>&lt;T&gt;</c> counterpart through
-    /// <see cref="MethodInfo.Invoke(object?, object?[]?)"/>, which by default wraps any exception thrown by
+    /// <see cref="System.Reflection.MethodBase.Invoke(object, object[])"/>, which by default wraps any exception thrown by
     /// the invoked method in a <see cref="TargetInvocationException"/>. That would silently change the
     /// public exception contract of these convenience overloads (their generic counterparts throw
     /// <see cref="InvalidOperationException"/> directly); the dispatch helper must unwrap it.

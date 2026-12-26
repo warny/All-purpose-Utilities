@@ -38,7 +38,7 @@ public class Antlr4GrammarGeneratorOptionsTests
     /// <summary>
     /// Verifies boolean option parsing defaults and accepted values.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(null, false, 0)]
     [DataRow("", false, 0)]
     [DataRow("false", false, 0)]

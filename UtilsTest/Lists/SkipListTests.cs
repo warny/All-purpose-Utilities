@@ -22,7 +22,7 @@ namespace UtilsTest.Lists
             }
             System.Array.Sort(result);
 
-            Assert.AreEqual(result, list, Comparer, string.Format($"[{string.Join(",", result)}] != [{string.Join(",", list)}]"));
+            Assert.IsTrue(Comparer.Equals(result, list), string.Format($"[{string.Join(",", result)}] != [{string.Join(",", list)}]"));
         }
 
         [TestMethod]
@@ -31,10 +31,10 @@ namespace UtilsTest.Lists
             TestAdd(10, [2, 3, 1]);
         }
 
-        [TestMethod]
         /// <summary>
         /// Verifies that the default comparer rejects a duplicate without making the list unusable.
         /// </summary>
+        [TestMethod]
         public void Add_DefaultComparer_RejectsDuplicateAndRemainsUsable()
         {
             SkipList<string> list = new();
@@ -48,10 +48,10 @@ namespace UtilsTest.Lists
             Assert.AreEqual(0, list.Count);
         }
 
-        [TestMethod]
         /// <summary>
         /// Verifies that distinct values considered equal by a custom comparer are not inserted twice.
         /// </summary>
+        [TestMethod]
         public void Add_CustomComparer_RejectsDistinctComparerEqualItem()
         {
             SkipList<string> list = new(StringComparer.OrdinalIgnoreCase);
@@ -65,10 +65,10 @@ namespace UtilsTest.Lists
             Assert.AreEqual(0, list.Count);
         }
 
-        [TestMethod]
         /// <summary>
         /// Verifies that adding comparer-equal values through <see cref="ICollection{T}"/> preserves uniqueness.
         /// </summary>
+        [TestMethod]
         public void ICollectionAdd_RejectsComparerEqualDuplicate()
         {
             SkipList<string> list = new(StringComparer.OrdinalIgnoreCase);
@@ -87,10 +87,10 @@ namespace UtilsTest.Lists
             TestAdd(3, [5, 6, 1, 2, 0, 3, 4, 7]);
         }
 
-        [TestMethod]
         /// <summary>
         /// Verifies insertion and ordering for a large, deterministically shuffled set of unique values.
         /// </summary>
+        [TestMethod]
         public void AddTestLargeArray()
         {
             Random rng = new Random(0);

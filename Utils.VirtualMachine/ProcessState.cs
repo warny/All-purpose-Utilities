@@ -21,8 +21,8 @@ public enum ProcessState
     /// The process encountered an unhandled exception during instruction execution.
     /// The exception is available via <see cref="ScheduledProcess{T}.FaultException"/>.
     /// A faulted process will not run again; it is treated the same as
-    /// <see cref="Terminated"/> by <see cref="Scheduler{T}.Run"/> and
-    /// <see cref="Scheduler{T}.RunAsync"/>.
+    /// <see cref="Terminated"/> by <see cref="Scheduler{T}.Run(ExecutionLimits, System.Threading.CancellationToken)"/> and
+    /// <see cref="Scheduler{T}.RunAsync(ExecutionLimits, System.Threading.CancellationToken)"/>.
     /// </summary>
     Faulted,
 }

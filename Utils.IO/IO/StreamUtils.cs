@@ -202,7 +202,7 @@ public static class StreamUtils
     /// <returns>A string containing all text read from the stream.</returns>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="maxBytes"/> is negative.</exception>
     /// <exception cref="InvalidOperationException">Thrown when <paramref name="maxBytes"/> is exceeded.</exception>
-    public static string ReadAllText(this Stream s, Encoding encoding, int? maxBytes)
+    public static string ReadAllText(this Stream s, Encoding? encoding, int? maxBytes)
     {
         if (s == null) throw new ArgumentNullException(nameof(s));
         encoding ??= Encoding.UTF8;
@@ -211,7 +211,7 @@ public static class StreamUtils
 
         // Bound the encoded bytes first (preserving the BOM), then decode with the same detection logic.
         Stream source = s;
-        MemoryStream bounded = null;
+        MemoryStream? bounded = null;
         if (maxBytes.HasValue)
             source = bounded = s.ReadToMemoryStream(maxBytes.Value);
         try
@@ -246,7 +246,7 @@ public static class StreamUtils
     /// <param name="encoding">
     /// The character encoding to use. If <c>null</c>, defaults to <see cref="Encoding.UTF8"/>.
     /// </param>
-    public static void WriteAllText(this Stream s, string text, Encoding encoding = null)
+    public static void WriteAllText(this Stream s, string text, Encoding? encoding = null)
     {
         if (s == null) throw new ArgumentNullException(nameof(s));
         if (text == null) throw new ArgumentNullException(nameof(text));
@@ -270,14 +270,14 @@ public static class StreamUtils
     /// An <see cref="IEnumerable{String}"/> of lines read from the stream.
     /// The stream is read lazily; re-iterating this enumerable will not re-read the stream.
     /// </returns>
-    public static IEnumerable<string> ReadLines(this Stream s, Encoding encoding = null)
+    public static IEnumerable<string> ReadLines(this Stream s, Encoding? encoding = null)
     {
         if (s == null) throw new ArgumentNullException(nameof(s));
         encoding ??= Encoding.UTF8;
 
         using (var reader = new StreamReader(s, encoding, detectEncodingFromByteOrderMarks: true, bufferSize: 1024, leaveOpen: true))
         {
-            string line;
+            string? line;
             while ((line = reader.ReadLine()) != null)
             {
                 yield return line;

@@ -58,5 +58,5 @@ public class SSHFP : DNSResponseDetail
     /// This is the result of hashing the SSH public key using the specified fingerprint type.
     /// </summary>
     [DNSField]
-    public byte[] FingerPrint { get; set; }
+    public byte[] FingerPrint { get; set; } = null!;
 }

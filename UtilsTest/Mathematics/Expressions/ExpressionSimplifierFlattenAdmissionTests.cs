@@ -16,7 +16,7 @@ namespace UtilsTest.Mathematics.Expressions;
 /// lies deep is no longer walked again from every level.
 /// </summary>
 /// <remarks>
-/// The reference of every decision is <see cref="ReferenceIsLinear"/>, a direct and recursive transcription of the definition
+/// The reference of every decision is <c>ReferenceIsLinear</c>, a direct and recursive transcription of the definition
 /// (§3 of the document), independent of the iterative walk and of its table.
 /// </remarks>
 [TestClass]

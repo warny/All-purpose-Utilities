@@ -108,20 +108,20 @@ namespace Utils.Net.DNS.RFC5155
         /// determined by the preceding Salt Length field. A one-byte length prefix is used.
         /// </summary>
         [DNSField(FieldsSizeOptions.PrefixedSize1B)]
-        public byte[] Salt { get; set; }
+        public byte[] Salt { get; set; } = null!;
 
         /// <summary>
         /// Gets or sets the Next Hashed Owner Name field. This field contains the unencoded binary hash
         /// value of the next owner name, and its length is determined by a one-byte Hash Length prefix.
         /// </summary>
         [DNSField(FieldsSizeOptions.PrefixedSize1B)]
-        public byte[] NextHashOwnerName { get; set; }
+        public byte[] NextHashOwnerName { get; set; } = null!;
 
         /// <summary>
         /// Gets or sets the Type Bit Maps field, a variable-length bit map that indicates which RR types
         /// exist for the original owner name.
         /// </summary>
         [DNSField]
-        public byte[] TypeBitMaps { get; set; }
+        public byte[] TypeBitMaps { get; set; } = null!;
     }
 }

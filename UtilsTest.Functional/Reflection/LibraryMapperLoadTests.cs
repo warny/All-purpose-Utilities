@@ -15,7 +15,7 @@ public class LibraryMapperLoadTests
     private class MissingExportMapper : LibraryMapper
     {
         [External("DoesNotExist_XYZ_12345")]
-        public Action? FakeFunction;
+        public Action? FakeFunction = null;
     }
 
     [TestMethod]
@@ -34,7 +34,7 @@ public class LibraryMapperLoadTests
 
     private class ReadOnlyPropertyMapper : LibraryMapper
     {
-        private Action? _fn;
+        private Action? _fn = null;
 
         [External("GetCurrentProcessId")]
         public Action? Fn => _fn; // read-only: no setter

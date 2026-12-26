@@ -9,8 +9,7 @@ namespace Utils.Fonts.TTF.Tables.CMap;
 /// </summary>
 public class CMapFormat0 : CMapFormatBase
 {
-    private byte[] glyphIndex;
-
+    private byte[] glyphIndex = null!;
     /// <summary>
     /// Initializes a new instance of the <see cref="CMapFormat0"/> class.
     /// This constructor initializes an identity mapping for 256 possible characters.

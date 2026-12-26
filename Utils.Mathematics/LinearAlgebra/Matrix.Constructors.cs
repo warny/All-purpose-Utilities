@@ -34,7 +34,7 @@ public sealed partial class Matrix<T>
     /// Indicates whether the matrix is an identity matrix, or <see langword="null"/> when the caller
     /// does not have a mathematically guaranteed answer. Unlike <see langword="false"/> - which
     /// permanently caches a (possibly wrong) negative answer and disables the lazy recomputation
-    /// performed by <see cref="DetermineStructuralFlags"/> - <see langword="null"/> defers the
+    /// performed by <see cref="DetermineStructuralFlags()"/> - <see langword="null"/> defers the
     /// determination to the first access of <see cref="IsIdentity"/>, computed from the actual values
     /// in <paramref name="array"/> (see TODO-2026-07-11-pass5.md item #61).
     /// </param>

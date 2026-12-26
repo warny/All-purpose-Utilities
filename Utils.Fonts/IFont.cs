@@ -11,8 +11,8 @@ public interface IFont
     /// Returns the glyph associated with a given character.
     /// </summary>
     /// <param name="c">The character to retrieve the glyph for.</param>
-    /// <returns>An instance of <see cref="IGlyph"/> representing the character.</returns>
-    IGlyph GetGlyph(char c);
+    /// <returns>An instance of <see cref="IGlyph"/> representing the character, or <see langword="null"/> when the font has no glyph for it.</returns>
+    IGlyph? GetGlyph(char c);
 
     /// <summary>
     /// Returns the horizontal spacing correction between two adjacent characters.

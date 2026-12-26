@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using Utils.Imaging;
@@ -5,6 +6,7 @@ using Utils.Imaging;
 namespace UtilsTest.Imaging;
 
 [TestClass]
+[SupportedOSPlatform("windows")]
 public class ColorArgbTests
 {
     [TestMethod]

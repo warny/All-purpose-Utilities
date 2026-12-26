@@ -33,19 +33,19 @@ public class ForwardFusion<T1, T2> : IEnumerable<(T1 Left, T2 Right)>, IDisposab
         // Determine the comparison logic based on the types of T1 and T2
         if (typeof(IComparable<T2>).IsAssignableFrom(typeof(T1)))
         {
-            compare = (t1, t2) => ((IComparable<T2>)t1).CompareTo(t2);
+            compare = (t1, t2) => ((IComparable<T2>)t1!).CompareTo(t2);
         }
         else if (typeof(IComparable<T1>).IsAssignableFrom(typeof(T2)))
         {
-            compare = (t1, t2) => -((IComparable<T1>)t2).CompareTo(t1);
+            compare = (t1, t2) => -((IComparable<T1>)t2!).CompareTo(t1);
         }
         else if (typeof(IComparable).IsAssignableFrom(typeof(T1)))
         {
-            compare = (t1, t2) => ((IComparable)t1).CompareTo(t2);
+            compare = (t1, t2) => ((IComparable)t1!).CompareTo(t2);
         }
         else if (typeof(IComparable).IsAssignableFrom(typeof(T2)))
         {
-            compare = (t1, t2) => -((IComparable)t2).CompareTo(t1);
+            compare = (t1, t2) => -((IComparable)t2!).CompareTo(t1);
         }
         else
         {
@@ -137,7 +137,7 @@ public class ForwardFusion<T1, T2> : IEnumerable<(T1 Left, T2 Right)>, IDisposab
                 {
                     if (joinType.HasFlag(JoinType.LeftJoin))
                     {
-                        yield return (leftEnum.Current, default); // Emit left element with no match
+                        yield return (leftEnum.Current, default!); // Emit left element with no match
                     }
                     hasLeft = leftEnum.MoveNext();
                 }
@@ -145,7 +145,7 @@ public class ForwardFusion<T1, T2> : IEnumerable<(T1 Left, T2 Right)>, IDisposab
                 {
                     if (joinType.HasFlag(JoinType.RightJoin))
                     {
-                        yield return (default, rightEnum.Current); // Emit right element with no match
+                        yield return (default!, rightEnum.Current); // Emit right element with no match
                     }
                     hasRight = rightEnum.MoveNext();
                 }
@@ -155,7 +155,7 @@ public class ForwardFusion<T1, T2> : IEnumerable<(T1 Left, T2 Right)>, IDisposab
                 // Only left list has elements left
                 if (joinType.HasFlag(JoinType.LeftJoin))
                 {
-                    yield return (leftEnum.Current, default);
+                    yield return (leftEnum.Current, default!);
                 }
                 hasLeft = leftEnum.MoveNext();
             }
@@ -164,7 +164,7 @@ public class ForwardFusion<T1, T2> : IEnumerable<(T1 Left, T2 Right)>, IDisposab
                 // Only right list has elements left
                 if (joinType.HasFlag(JoinType.RightJoin))
                 {
-                    yield return (default, rightEnum.Current);
+                    yield return (default!, rightEnum.Current);
                 }
                 hasRight = rightEnum.MoveNext();
             }

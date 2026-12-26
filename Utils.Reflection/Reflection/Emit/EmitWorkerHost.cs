@@ -38,7 +38,7 @@ internal static class EmitWorkerHost
     /// <summary>
     /// Maximum number of requests that may be executing concurrently inside a single worker
     /// process. When this limit is reached, the reader loop blocks (backs up into the OS pipe
-    /// buffer) rather than dispatching another <see cref="Task.Run"/>, preventing a fast
+    /// buffer) rather than dispatching another <see cref="Task.Run(Action)"/>, preventing a fast
     /// producer from exhausting the thread pool or allocating unbounded native resources.
     /// </summary>
     internal const int MaxConcurrency = 64;
@@ -288,7 +288,7 @@ internal static class EmitWorkerHost
                 // when the continuation fires, even if the task completes extremely quickly.
                 activeTasks[taskId] = task;
                 _ = task.ContinueWith(
-                    _ => activeTasks.TryRemove(taskId, out _),
+                    _ => activeTasks.TryRemove(taskId, out Task? _),
                     TaskContinuationOptions.ExecuteSynchronously);
             }
 
