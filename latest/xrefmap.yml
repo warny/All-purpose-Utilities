@@ -100619,6 +100619,33 @@ references:
   fullName.vb: Utils.Range.IntRange(Of T).ToString
   nameWithType: IntRange<T>.ToString
   nameWithType.vb: IntRange(Of T).ToString
+- uid: Utils.Range.IntRange`1.TryParse(System.String,System.Globalization.CultureInfo,Utils.Range.IntRange{`0}@)
+  name: TryParse(string?, CultureInfo, out IntRange<T>?)
+  href: api/Utils.Range.IntRange-1.html#Utils_Range_IntRange_1_TryParse_System_String_System_Globalization_CultureInfo_Utils_Range_IntRange__0___
+  commentId: M:Utils.Range.IntRange`1.TryParse(System.String,System.Globalization.CultureInfo,Utils.Range.IntRange{`0}@)
+  name.vb: TryParse(String, CultureInfo, IntRange(Of T))
+  fullName: Utils.Range.IntRange<T>.TryParse(string?, System.Globalization.CultureInfo, out Utils.Range.IntRange<T>?)
+  fullName.vb: Utils.Range.IntRange(Of T).TryParse(String, System.Globalization.CultureInfo, Utils.Range.IntRange(Of T))
+  nameWithType: IntRange<T>.TryParse(string?, CultureInfo, out IntRange<T>?)
+  nameWithType.vb: IntRange(Of T).TryParse(String, CultureInfo, IntRange(Of T))
+- uid: Utils.Range.IntRange`1.TryParse(System.String,Utils.Range.IntRange{`0}@)
+  name: TryParse(string?, out IntRange<T>?)
+  href: api/Utils.Range.IntRange-1.html#Utils_Range_IntRange_1_TryParse_System_String_Utils_Range_IntRange__0___
+  commentId: M:Utils.Range.IntRange`1.TryParse(System.String,Utils.Range.IntRange{`0}@)
+  name.vb: TryParse(String, IntRange(Of T))
+  fullName: Utils.Range.IntRange<T>.TryParse(string?, out Utils.Range.IntRange<T>?)
+  fullName.vb: Utils.Range.IntRange(Of T).TryParse(String, Utils.Range.IntRange(Of T))
+  nameWithType: IntRange<T>.TryParse(string?, out IntRange<T>?)
+  nameWithType.vb: IntRange(Of T).TryParse(String, IntRange(Of T))
+- uid: Utils.Range.IntRange`1.TryParse*
+  name: TryParse
+  href: api/Utils.Range.IntRange-1.html#Utils_Range_IntRange_1_TryParse_
+  commentId: Overload:Utils.Range.IntRange`1.TryParse
+  isSpec: "True"
+  fullName: Utils.Range.IntRange<T>.TryParse
+  fullName.vb: Utils.Range.IntRange(Of T).TryParse
+  nameWithType: IntRange<T>.TryParse
+  nameWithType.vb: IntRange(Of T).TryParse
 - uid: Utils.Range.IntRange`1.Union(Utils.Range.IntRange{`0},Utils.Range.IntRange{`0})
   name: Union(IntRange<T>, IntRange<T>)
   href: api/Utils.Range.IntRange-1.html#Utils_Range_IntRange_1_Union_Utils_Range_IntRange__0__Utils_Range_IntRange__0__
