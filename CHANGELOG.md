@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed — `omy.Utils` (`IntRange<T>`: open and negative bounds)
+- An open lower bound was compared as +∞: `-`, `^` and `~` lost it (`~(0-∞)` was empty), `∞-5 | 6-9` was not merged and `Contains`
+  missed the intervals after the first one (`12` in `∞-5;10-∞`).
+- `-` skipped some intervals to remove (`1-10` minus `0-2;5` gave `3-10`), and never ended when the largest value of the type was
+  removed from an interval open on the right.
+- Negative bounds are parsed: `-5--1`, `∞--1`; the sign was ignored. `ParseRangeExpression` therefore accepts `..-1` and `-5..-1`.
+
 ### Fixed — `omy.Utils`, `omy.Utils.Net`, `omy.Utils.IO` (defects found while removing the build warnings)
 - `DNSElementsComparer`: a difference in a member declared before an array was forgotten when the arrays were equal, so
   `DNSHeader.MergeRecordsFrom` could drop a distinct record; `GetHashCode` threw for a record holding an array or an unset member.

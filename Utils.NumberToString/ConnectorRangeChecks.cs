@@ -30,8 +30,7 @@ internal static class ConnectorRangeChecks
 
     /// <summary>
     /// Determines whether <paramref name="range"/> covers a negative value: its part at or below zero is more than zero
-    /// itself. The intersection with <c>..0</c> is used rather than a difference or a complement, which do not handle
-    /// an open lower bound.
+    /// itself.
     /// </summary>
     /// <param name="range">The range to test.</param>
     /// <returns><see langword="true"/> when a negative value is covered.</returns>

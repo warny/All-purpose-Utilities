@@ -11,6 +11,11 @@ namespace UtilsTest.Objects
     [TestClass]
     public class IntRangeTests
     {
+        /// <summary>
+        /// Culture whose list separator is <c>;</c>, used to format the ranges.
+        /// </summary>
+        private static readonly CultureInfo FrenchCulture = CultureInfo.GetCultureInfo("fr-FR");
+
         [TestMethod]
         public void IntRangeParseTest()
         {
@@ -236,6 +241,178 @@ namespace UtilsTest.Objects
             object smaller = ctor.Invoke(new object[] { 0, 5 });
             int sameTypeResult = (int)compareTo.Invoke(range, new object[] { smaller })!;
             Assert.IsTrue(sameTypeResult > 0, "Comparing to a smaller SimpleRange should return a positive value.");
+        }
+
+        /// <summary>
+        /// Verifies the parsing and the formatting of negative bounds.
+        /// </summary>
+        /// <param name="input">The text to parse.</param>
+        /// <param name="expected">The expected canonical text.</param>
+        [TestMethod]
+        [DataRow("-5", "-5")]
+        [DataRow("-5--1", "-5--1")]
+        [DataRow("-5-3", "-5-3")]
+        [DataRow("∞--1", "∞--1")]
+        [DataRow("-3-∞", "-3-∞")]
+        [DataRow("3;-5--1;0", "-5-0;3")]
+        public void IntRangeNegativeBoundsTest(string input, string expected)
+        {
+            Assert.AreEqual(expected, Parse(input).ToString(FrenchCulture));
+        }
+
+        /// <summary>
+        /// Verifies the difference with open bounds and with several intervals to remove.
+        /// </summary>
+        /// <param name="left">The range to subtract from.</param>
+        /// <param name="right">The range to remove.</param>
+        /// <param name="expected">The expected canonical text.</param>
+        [TestMethod]
+        [DataRow("∞-5", "0-∞", "∞--1")]
+        [DataRow("∞-∞", "5", "∞-4;6-∞")]
+        [DataRow("∞-∞", "∞-5", "6-∞")]
+        [DataRow("∞-5", "∞-3", "4-5")]
+        [DataRow("∞-5", "∞-∞", "")]
+        [DataRow("1-∞", "3-∞", "1-2")]
+        [DataRow("1-10", "0-2;5", "3-4;6-10")]
+        [DataRow("1-10;20-30", "0-2;5;8-22;25", "3-4;6-7;23-24;26-30")]
+        public void IntRangeExceptUnboundedTest(string left, string right, string expected)
+        {
+            Assert.AreEqual(expected, (Parse(left) - Parse(right)).ToString(FrenchCulture));
+        }
+
+        /// <summary>
+        /// Verifies the complement, and that applying it twice gives the original range.
+        /// </summary>
+        /// <param name="input">The range to complement.</param>
+        /// <param name="expected">The expected canonical text.</param>
+        [TestMethod]
+        [DataRow("0-∞", "∞--1")]
+        [DataRow("∞-5", "6-∞")]
+        [DataRow("5", "∞-4;6-∞")]
+        [DataRow("0-2;5", "∞--1;3-4;6-∞")]
+        [DataRow("∞-∞", "")]
+        public void IntRangeComplementTest(string input, string expected)
+        {
+            IntRange<long> range = Parse(input);
+
+            Assert.AreEqual(expected, (~range).ToString(FrenchCulture));
+            Assert.AreEqual(input, (~~range).ToString(FrenchCulture));
+        }
+
+        /// <summary>
+        /// Verifies that intervals with an open bound are merged with the intervals they touch.
+        /// </summary>
+        /// <param name="left">The first range.</param>
+        /// <param name="right">The second range.</param>
+        /// <param name="expected">The expected canonical text.</param>
+        [TestMethod]
+        [DataRow("∞-5", "6-9", "∞-9")]
+        [DataRow("∞-5", "3-∞", "∞-∞")]
+        [DataRow("∞-5", "7-9", "∞-5;7-9")]
+        [DataRow("6-∞", "1-5", "1-∞")]
+        public void IntRangeUnionUnboundedTest(string left, string right, string expected)
+        {
+            Assert.AreEqual(expected, (Parse(left) | Parse(right)).ToString(FrenchCulture));
+            Assert.AreEqual(expected, (Parse(right) | Parse(left)).ToString(FrenchCulture));
+        }
+
+        /// <summary>
+        /// Verifies that a value after an interval open on the left is searched in the next intervals.
+        /// </summary>
+        [TestMethod]
+        public void IntRangeContainsAfterOpenIntervalTest()
+        {
+            IntRange<long> range = Parse("∞-5;10-∞");
+
+            Assert.IsTrue(range.Contains(-3));
+            Assert.IsFalse(range.Contains(7));
+            Assert.IsTrue(range.Contains(12));
+        }
+
+        /// <summary>
+        /// Verifies the operations at the limits of the type; removing the largest value from an open interval
+        /// used to loop forever.
+        /// </summary>
+        [TestMethod]
+        public void IntRangeTypeLimitsTest()
+        {
+            CultureInfo culture = FrenchCulture;
+
+            Assert.AreEqual("250-254", (new IntRange<byte>("250-∞") - new IntRange<byte>("255")).ToString(culture));
+            Assert.AreEqual("1-5", (new IntRange<byte>("∞-5") - new IntRange<byte>("0")).ToString(culture));
+            Assert.AreEqual("", (~new IntRange<byte>("0-255")).ToString(culture));
+            Assert.AreEqual("0-255", (new IntRange<byte>("0-255") | new IntRange<byte>("3")).ToString(culture));
+        }
+
+        /// <summary>
+        /// Compares every operation with the same operation on sets of values, for reproducible random ranges
+        /// that use open bounds and the limits of the type.
+        /// </summary>
+        [TestMethod]
+        public void IntRangeOperationsMatchSetsTest()
+        {
+            var random = new Random(20261226);
+            for (int i = 0; i < 1000; i++)
+            {
+                (IntRange<sbyte> left, bool[] leftValues) = NextRange(random);
+                (IntRange<sbyte> right, bool[] rightValues) = NextRange(random);
+
+                AssertValues(left, v => leftValues[v], "parse");
+                AssertValues(left - right, v => leftValues[v] && !rightValues[v], $"{left} minus {right}");
+                AssertValues(left | right, v => leftValues[v] || rightValues[v], $"{left} or {right}");
+                AssertValues(left & right, v => leftValues[v] && rightValues[v], $"{left} and {right}");
+                AssertValues(left ^ right, v => leftValues[v] != rightValues[v], $"{left} xor {right}");
+                AssertValues(~left, v => !leftValues[v], $"not {left}");
+            }
+        }
+
+        /// <summary>
+        /// Parses a range of <see cref="long"/> values with the default separators.
+        /// </summary>
+        /// <param name="input">The text to parse.</param>
+        /// <returns>The range.</returns>
+        private static IntRange<long> Parse(string input) => new(input);
+
+        /// <summary>
+        /// Creates a random range and the values it must contain.
+        /// </summary>
+        /// <param name="random">The source of random numbers.</param>
+        /// <returns>The range and, at the index <c>value - sbyte.MinValue</c>, whether each value is in it.</returns>
+        private static (IntRange<sbyte> Range, bool[] Values) NextRange(Random random)
+        {
+            var values = new bool[256];
+            var intervals = new string[random.Next(1, 5)];
+            for (int i = 0; i < intervals.Length; i++)
+            {
+                int first = random.Next(-128, 128);
+                int last = random.Next(first, 128);
+                bool openStart = random.Next(6) == 0;
+                bool openEnd = random.Next(6) == 0;
+                if (openStart || random.Next(6) == 0) first = sbyte.MinValue;
+                if (openEnd || random.Next(6) == 0) last = sbyte.MaxValue;
+
+                string start = openStart ? "∞" : first.ToString(CultureInfo.InvariantCulture);
+                string end = openEnd ? "∞" : last.ToString(CultureInfo.InvariantCulture);
+                intervals[i] = $"{start}-{end}";
+                System.Array.Fill(values, true, first - sbyte.MinValue, last - first + 1);
+            }
+            return (new IntRange<sbyte>(string.Join(";", intervals)), values);
+        }
+
+        /// <summary>
+        /// Asserts that a range contains exactly the expected values.
+        /// </summary>
+        /// <param name="range">The range to check.</param>
+        /// <param name="isExpected">Tells whether the value at the index <c>value - sbyte.MinValue</c> is expected.</param>
+        /// <param name="operation">The operation, for the failure message.</param>
+        private static void AssertValues(IntRange<sbyte> range, Func<int, bool> isExpected, string operation)
+        {
+            for (int value = sbyte.MinValue; value <= sbyte.MaxValue; value++)
+            {
+                bool expected = isExpected(value - sbyte.MinValue);
+                Assert.AreEqual(expected, range.Contains((sbyte)value), $"{operation}: {value} in {range}");
+                Assert.AreEqual(expected, range.Contains(new System.Numerics.BigInteger(value)), $"{operation}: {value} in {range} (BigInteger)");
+            }
         }
     }
 }
