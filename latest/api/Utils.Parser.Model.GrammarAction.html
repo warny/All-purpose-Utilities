@@ -96,7 +96,7 @@
 
   <h1 id="Utils_Parser_Model_GrammarAction" data-uid="Utils.Parser.Model.GrammarAction" class="text-break">
     <span dir="auto">Class GrammarAction</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/GrammarMeta.cs/#L56"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/GrammarMeta.cs/#L62"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -262,7 +262,7 @@ such as <code>@header { import ... }</code> or <code>@members { int count = 0; }
 
   <h3 id="Utils_Parser_Model_GrammarAction__ctor_System_String_System_String_System_String_" data-uid="Utils.Parser.Model.GrammarAction.#ctor(System.String,System.String,System.String)">
     <span dir="auto">GrammarAction(string, string, string?)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/GrammarMeta.cs/#L56"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/GrammarMeta.cs/#L62"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Represents a named action block declared at grammar level,
@@ -277,11 +277,15 @@ such as <code>@header { import ... }</code> or <code>@members { int count = 0; }
   <h4 class="section">Parameters</h4>
   <dl class="parameters">
     <dt><code>Name</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
-    <dd></dd>
+    <dd><p>Action name: <code>&quot;header&quot;</code>, <code>&quot;members&quot;</code>, or a custom name.</p>
+</dd>
     <dt><code>RawCode</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
-    <dd></dd>
+    <dd><p>Raw code content of the action block (without surrounding braces).</p>
+</dd>
     <dt><code>Target</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
-    <dd></dd>
+    <dd><p>Optional scope target for scoped actions like <code>@header::lexer { }</code>.
+<code>null</code> when not scoped.</p>
+</dd>
   </dl>
 
 
@@ -303,10 +307,11 @@ such as <code>@header { import ... }</code> or <code>@members { int count = 0; }
 
   <h3 id="Utils_Parser_Model_GrammarAction_Name" data-uid="Utils.Parser.Model.GrammarAction.Name">
     <span dir="auto">Name</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/GrammarMeta.cs/#L58"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/GrammarMeta.cs/#L63"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Action name: <code>&quot;header&quot;</code>, <code>&quot;members&quot;</code>, or a custom name.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -334,10 +339,11 @@ such as <code>@header { import ... }</code> or <code>@members { int count = 0; }
 
   <h3 id="Utils_Parser_Model_GrammarAction_RawCode" data-uid="Utils.Parser.Model.GrammarAction.RawCode">
     <span dir="auto">RawCode</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/GrammarMeta.cs/#L60"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/GrammarMeta.cs/#L64"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Raw code content of the action block (without surrounding braces).</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -368,7 +374,9 @@ such as <code>@header { import ... }</code> or <code>@members { int count = 0; }
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/GrammarMeta.cs/#L65"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Optional scope target for scoped actions like <code>@header::lexer { }</code>.
+<code>null</code> when not scoped.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -396,7 +404,7 @@ such as <code>@header { import ... }</code> or <code>@members { int count = 0; }
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/GrammarMeta.cs/#L56" class="edit-link">Edit this page</a>
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/GrammarMeta.cs/#L62" class="edit-link">Edit this page</a>
         </div>
 
 

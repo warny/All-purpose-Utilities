@@ -163,7 +163,7 @@
   <a id="Utils_Dates_DateFormula_Calculate_" data-uid="Utils.Dates.DateFormula.Calculate*" data-overload></a>
 
   <h3 id="Utils_Dates_DateFormula_Calculate_System_DateTime_System_String_System_Globalization_CultureInfo_Utils_Dates_ICalendarProvider_" data-uid="Utils.Dates.DateFormula.Calculate(System.DateTime,System.String,System.Globalization.CultureInfo,Utils.Dates.ICalendarProvider)">
-    <span dir="auto">Calculate(DateTime, string, CultureInfo, ICalendarProvider?)</span>
+    <span dir="auto">Calculate(DateTime, string, CultureInfo?, ICalendarProvider?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Dates/DateFormula.cs/#L85"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -172,7 +172,7 @@
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static DateTime Calculate(this DateTime date, string formula, CultureInfo culture = null, ICalendarProvider? calendarProvider = null)</code></pre>
+    <pre><code class="lang-csharp hljs">public static DateTime Calculate(this DateTime date, string formula, CultureInfo? culture = null, ICalendarProvider? calendarProvider = null)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -211,7 +211,7 @@
   <a id="Utils_Dates_DateFormula_Calculate_" data-uid="Utils.Dates.DateFormula.Calculate*" data-overload></a>
 
   <h3 id="Utils_Dates_DateFormula_Calculate_System_DateTime_System_String_Utils_Dates_IDateFormulaLanguageProvider_System_Globalization_CultureInfo_Utils_Dates_ICalendarProvider_" data-uid="Utils.Dates.DateFormula.Calculate(System.DateTime,System.String,Utils.Dates.IDateFormulaLanguageProvider,System.Globalization.CultureInfo,Utils.Dates.ICalendarProvider)">
-    <span dir="auto">Calculate(DateTime, string, IDateFormulaLanguageProvider, CultureInfo, ICalendarProvider?)</span>
+    <span dir="auto">Calculate(DateTime, string, IDateFormulaLanguageProvider, CultureInfo?, ICalendarProvider?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Dates/DateFormula.cs/#L97"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -220,7 +220,7 @@
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static DateTime Calculate(this DateTime date, string formula, IDateFormulaLanguageProvider provider, CultureInfo culture = null, ICalendarProvider? calendarProvider = null)</code></pre>
+    <pre><code class="lang-csharp hljs">public static DateTime Calculate(this DateTime date, string formula, IDateFormulaLanguageProvider provider, CultureInfo? culture = null, ICalendarProvider? calendarProvider = null)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -262,7 +262,7 @@
   <a id="Utils_Dates_DateFormula_Compile_" data-uid="Utils.Dates.DateFormula.Compile*" data-overload></a>
 
   <h3 id="Utils_Dates_DateFormula_Compile_System_String_System_Globalization_CultureInfo_Utils_Dates_ICalendarProvider_" data-uid="Utils.Dates.DateFormula.Compile(System.String,System.Globalization.CultureInfo,Utils.Dates.ICalendarProvider)">
-    <span dir="auto">Compile(string, CultureInfo, ICalendarProvider?)</span>
+    <span dir="auto">Compile(string, CultureInfo?, ICalendarProvider?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Dates/DateFormula.cs/#L123"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -271,7 +271,7 @@
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static Func&lt;DateTime, DateTime&gt; Compile(string formula, CultureInfo culture = null, ICalendarProvider? calendarProvider = null)</code></pre>
+    <pre><code class="lang-csharp hljs">public static Func&lt;DateTime, DateTime&gt; Compile(string formula, CultureInfo? culture = null, ICalendarProvider? calendarProvider = null)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -307,7 +307,7 @@
   <a id="Utils_Dates_DateFormula_Compile_" data-uid="Utils.Dates.DateFormula.Compile*" data-overload></a>
 
   <h3 id="Utils_Dates_DateFormula_Compile_System_String_Utils_Dates_IDateFormulaLanguageProvider_System_Globalization_CultureInfo_Utils_Dates_ICalendarProvider_" data-uid="Utils.Dates.DateFormula.Compile(System.String,Utils.Dates.IDateFormulaLanguageProvider,System.Globalization.CultureInfo,Utils.Dates.ICalendarProvider)">
-    <span dir="auto">Compile(string, IDateFormulaLanguageProvider, CultureInfo, ICalendarProvider?)</span>
+    <span dir="auto">Compile(string, IDateFormulaLanguageProvider, CultureInfo?, ICalendarProvider?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Dates/DateFormula.cs/#L147"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -316,7 +316,7 @@
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static Func&lt;DateTime, DateTime&gt; Compile(string formula, IDateFormulaLanguageProvider provider, CultureInfo culture = null, ICalendarProvider? calendarProvider = null)</code></pre>
+    <pre><code class="lang-csharp hljs">public static Func&lt;DateTime, DateTime&gt; Compile(string formula, IDateFormulaLanguageProvider provider, CultureInfo? culture = null, ICalendarProvider? calendarProvider = null)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -355,7 +355,7 @@
   <a id="Utils_Dates_DateFormula_Parse_" data-uid="Utils.Dates.DateFormula.Parse*" data-overload></a>
 
   <h3 id="Utils_Dates_DateFormula_Parse_System_String_System_Globalization_CultureInfo_" data-uid="Utils.Dates.DateFormula.Parse(System.String,System.Globalization.CultureInfo)">
-    <span dir="auto">Parse(string, CultureInfo)</span>
+    <span dir="auto">Parse(string, CultureInfo?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Dates/DateFormula.cs/#L129"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -364,7 +364,7 @@
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static DateFormulaExpression Parse(string formula, CultureInfo culture = null)</code></pre>
+    <pre><code class="lang-csharp hljs">public static DateFormulaExpression Parse(string formula, CultureInfo? culture = null)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -394,7 +394,7 @@
   <a id="Utils_Dates_DateFormula_Parse_" data-uid="Utils.Dates.DateFormula.Parse*" data-overload></a>
 
   <h3 id="Utils_Dates_DateFormula_Parse_System_String_Utils_Dates_IDateFormulaLanguageProvider_System_Globalization_CultureInfo_" data-uid="Utils.Dates.DateFormula.Parse(System.String,Utils.Dates.IDateFormulaLanguageProvider,System.Globalization.CultureInfo)">
-    <span dir="auto">Parse(string, IDateFormulaLanguageProvider, CultureInfo)</span>
+    <span dir="auto">Parse(string, IDateFormulaLanguageProvider, CultureInfo?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Dates/DateFormula.cs/#L136"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -404,7 +404,7 @@ using a custom <code class="paramref">provider</code>.</p>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static DateFormulaExpression Parse(string formula, IDateFormulaLanguageProvider provider, CultureInfo culture = null)</code></pre>
+    <pre><code class="lang-csharp hljs">public static DateFormulaExpression Parse(string formula, IDateFormulaLanguageProvider provider, CultureInfo? culture = null)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -436,7 +436,7 @@ using a custom <code class="paramref">provider</code>.</p>
   <a id="Utils_Dates_DateFormula_ToExpression_" data-uid="Utils.Dates.DateFormula.ToExpression*" data-overload></a>
 
   <h3 id="Utils_Dates_DateFormula_ToExpression_System_String_System_Globalization_CultureInfo_Utils_Dates_ICalendarProvider_" data-uid="Utils.Dates.DateFormula.ToExpression(System.String,System.Globalization.CultureInfo,Utils.Dates.ICalendarProvider)">
-    <span dir="auto">ToExpression(string, CultureInfo, ICalendarProvider?)</span>
+    <span dir="auto">ToExpression(string, CultureInfo?, ICalendarProvider?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Dates/DateFormula.cs/#L107"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -445,7 +445,7 @@ using a custom <code class="paramref">provider</code>.</p>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static Expression&lt;Func&lt;DateTime, DateTime&gt;&gt; ToExpression(string formula, CultureInfo culture = null, ICalendarProvider? calendarProvider = null)</code></pre>
+    <pre><code class="lang-csharp hljs">public static Expression&lt;Func&lt;DateTime, DateTime&gt;&gt; ToExpression(string formula, CultureInfo? culture = null, ICalendarProvider? calendarProvider = null)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -477,7 +477,7 @@ using a custom <code class="paramref">provider</code>.</p>
   <a id="Utils_Dates_DateFormula_ToExpression_" data-uid="Utils.Dates.DateFormula.ToExpression*" data-overload></a>
 
   <h3 id="Utils_Dates_DateFormula_ToExpression_System_String_Utils_Dates_IDateFormulaLanguageProvider_System_Globalization_CultureInfo_Utils_Dates_ICalendarProvider_" data-uid="Utils.Dates.DateFormula.ToExpression(System.String,Utils.Dates.IDateFormulaLanguageProvider,System.Globalization.CultureInfo,Utils.Dates.ICalendarProvider)">
-    <span dir="auto">ToExpression(string, IDateFormulaLanguageProvider, CultureInfo, ICalendarProvider?)</span>
+    <span dir="auto">ToExpression(string, IDateFormulaLanguageProvider, CultureInfo?, ICalendarProvider?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Dates/DateFormula.cs/#L113"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -486,7 +486,7 @@ using a custom <code class="paramref">provider</code>.</p>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static Expression&lt;Func&lt;DateTime, DateTime&gt;&gt; ToExpression(string formula, IDateFormulaLanguageProvider provider, CultureInfo culture = null, ICalendarProvider? calendarProvider = null)</code></pre>
+    <pre><code class="lang-csharp hljs">public static Expression&lt;Func&lt;DateTime, DateTime&gt;&gt; ToExpression(string formula, IDateFormulaLanguageProvider provider, CultureInfo? culture = null, ICalendarProvider? calendarProvider = null)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>

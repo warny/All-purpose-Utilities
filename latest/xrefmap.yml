@@ -703,13 +703,13 @@ references:
   fullName: Utils.Arrays.ArrayUtils.PadLeft
   nameWithType: ArrayUtils.PadLeft
 - uid: Utils.Arrays.ArrayUtils.PadLeft``1(``0[],System.Int32,``0)
-  name: PadLeft<T>(T[], int, T)
+  name: PadLeft<T>(T[], int, T?)
   href: api/Utils.Arrays.ArrayUtils.html#Utils_Arrays_ArrayUtils_PadLeft__1___0___System_Int32___0_
   commentId: M:Utils.Arrays.ArrayUtils.PadLeft``1(``0[],System.Int32,``0)
   name.vb: PadLeft(Of T)(T(), Integer, T)
-  fullName: Utils.Arrays.ArrayUtils.PadLeft<T>(T[], int, T)
+  fullName: Utils.Arrays.ArrayUtils.PadLeft<T>(T[], int, T?)
   fullName.vb: Utils.Arrays.ArrayUtils.PadLeft(Of T)(T(), Integer, T)
-  nameWithType: ArrayUtils.PadLeft<T>(T[], int, T)
+  nameWithType: ArrayUtils.PadLeft<T>(T[], int, T?)
   nameWithType.vb: ArrayUtils.PadLeft(Of T)(T(), Integer, T)
 - uid: Utils.Arrays.ArrayUtils.PadRight*
   name: PadRight
@@ -719,13 +719,13 @@ references:
   fullName: Utils.Arrays.ArrayUtils.PadRight
   nameWithType: ArrayUtils.PadRight
 - uid: Utils.Arrays.ArrayUtils.PadRight``1(``0[],System.Int32,``0)
-  name: PadRight<T>(T[], int, T)
+  name: PadRight<T>(T[], int, T?)
   href: api/Utils.Arrays.ArrayUtils.html#Utils_Arrays_ArrayUtils_PadRight__1___0___System_Int32___0_
   commentId: M:Utils.Arrays.ArrayUtils.PadRight``1(``0[],System.Int32,``0)
   name.vb: PadRight(Of T)(T(), Integer, T)
-  fullName: Utils.Arrays.ArrayUtils.PadRight<T>(T[], int, T)
+  fullName: Utils.Arrays.ArrayUtils.PadRight<T>(T[], int, T?)
   fullName.vb: Utils.Arrays.ArrayUtils.PadRight(Of T)(T(), Integer, T)
-  nameWithType: ArrayUtils.PadRight<T>(T[], int, T)
+  nameWithType: ArrayUtils.PadRight<T>(T[], int, T?)
   nameWithType.vb: ArrayUtils.PadRight(Of T)(T(), Integer, T)
 - uid: Utils.Arrays.ArrayUtils.Replace*
   name: Replace
@@ -1076,13 +1076,13 @@ references:
   nameWithType: MultiDimensionalArrayEqualityComparer<T>.MultiDimensionalArrayEqualityComparer()
   nameWithType.vb: MultiDimensionalArrayEqualityComparer(Of T).New()
 - uid: Utils.Arrays.MultiDimensionalArrayEqualityComparer`1.#ctor(System.Collections.Generic.IComparer{`0},System.Func{`0,System.Int32})
-  name: MultiDimensionalArrayEqualityComparer(IComparer<T>, Func<T, int>)
+  name: MultiDimensionalArrayEqualityComparer(IComparer<T>, Func<T, int>?)
   href: api/Utils.Arrays.MultiDimensionalArrayEqualityComparer-1.html#Utils_Arrays_MultiDimensionalArrayEqualityComparer_1__ctor_System_Collections_Generic_IComparer__0__System_Func__0_System_Int32__
   commentId: M:Utils.Arrays.MultiDimensionalArrayEqualityComparer`1.#ctor(System.Collections.Generic.IComparer{`0},System.Func{`0,System.Int32})
   name.vb: New(IComparer(Of T), Func(Of T, Integer))
-  fullName: Utils.Arrays.MultiDimensionalArrayEqualityComparer<T>.MultiDimensionalArrayEqualityComparer(System.Collections.Generic.IComparer<T>, System.Func<T, int>)
+  fullName: Utils.Arrays.MultiDimensionalArrayEqualityComparer<T>.MultiDimensionalArrayEqualityComparer(System.Collections.Generic.IComparer<T>, System.Func<T, int>?)
   fullName.vb: Utils.Arrays.MultiDimensionalArrayEqualityComparer(Of T).New(System.Collections.Generic.IComparer(Of T), System.Func(Of T, Integer))
-  nameWithType: MultiDimensionalArrayEqualityComparer<T>.MultiDimensionalArrayEqualityComparer(IComparer<T>, Func<T, int>)
+  nameWithType: MultiDimensionalArrayEqualityComparer<T>.MultiDimensionalArrayEqualityComparer(IComparer<T>, Func<T, int>?)
   nameWithType.vb: MultiDimensionalArrayEqualityComparer(Of T).New(IComparer(Of T), Func(Of T, Integer))
 - uid: Utils.Arrays.MultiDimensionalArrayEqualityComparer`1.#ctor(System.Collections.Generic.IEqualityComparer{`0})
   name: MultiDimensionalArrayEqualityComparer(IEqualityComparer<T>)
@@ -1094,13 +1094,13 @@ references:
   nameWithType: MultiDimensionalArrayEqualityComparer<T>.MultiDimensionalArrayEqualityComparer(IEqualityComparer<T>)
   nameWithType.vb: MultiDimensionalArrayEqualityComparer(Of T).New(IEqualityComparer(Of T))
 - uid: Utils.Arrays.MultiDimensionalArrayEqualityComparer`1.#ctor(System.Func{`0,`0,System.Boolean},System.Func{`0,System.Int32})
-  name: MultiDimensionalArrayEqualityComparer(Func<T, T, bool>, Func<T, int>)
+  name: MultiDimensionalArrayEqualityComparer(Func<T, T, bool>, Func<T, int>?)
   href: api/Utils.Arrays.MultiDimensionalArrayEqualityComparer-1.html#Utils_Arrays_MultiDimensionalArrayEqualityComparer_1__ctor_System_Func__0__0_System_Boolean__System_Func__0_System_Int32__
   commentId: M:Utils.Arrays.MultiDimensionalArrayEqualityComparer`1.#ctor(System.Func{`0,`0,System.Boolean},System.Func{`0,System.Int32})
   name.vb: New(Func(Of T, T, Boolean), Func(Of T, Integer))
-  fullName: Utils.Arrays.MultiDimensionalArrayEqualityComparer<T>.MultiDimensionalArrayEqualityComparer(System.Func<T, T, bool>, System.Func<T, int>)
+  fullName: Utils.Arrays.MultiDimensionalArrayEqualityComparer<T>.MultiDimensionalArrayEqualityComparer(System.Func<T, T, bool>, System.Func<T, int>?)
   fullName.vb: Utils.Arrays.MultiDimensionalArrayEqualityComparer(Of T).New(System.Func(Of T, T, Boolean), System.Func(Of T, Integer))
-  nameWithType: MultiDimensionalArrayEqualityComparer<T>.MultiDimensionalArrayEqualityComparer(Func<T, T, bool>, Func<T, int>)
+  nameWithType: MultiDimensionalArrayEqualityComparer<T>.MultiDimensionalArrayEqualityComparer(Func<T, T, bool>, Func<T, int>?)
   nameWithType.vb: MultiDimensionalArrayEqualityComparer(Of T).New(Func(Of T, T, Boolean), Func(Of T, Integer))
 - uid: Utils.Arrays.MultiDimensionalArrayEqualityComparer`1.#ctor*
   name: MultiDimensionalArrayEqualityComparer
@@ -1673,13 +1673,13 @@ references:
   nameWithType: DictionaryMap<K, V>.DictionaryMap(IDictionary<K, V>, Action<K, V>, Action<K, V>, Func<K, bool>, Action)
   nameWithType.vb: DictionaryMap(Of K, V).New(IDictionary(Of K, V), Action(Of K, V), Action(Of K, V), Func(Of K, Boolean), Action)
 - uid: Utils.Collections.DictionaryMap`2.#ctor(System.Func{System.Collections.Generic.KeyValuePair{`0,`1},System.Boolean},System.Action{`0,`1},System.Func{`0,`1},System.Action{`0,`1},System.Func{`0,System.Boolean},System.Func{System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{`0,`1}}},System.Func{System.Int32},System.Action,System.Func{System.Collections.Generic.IEnumerable{`0}},System.Func{System.Collections.Generic.IEnumerable{`1}})
-  name: DictionaryMap(Func<KeyValuePair<K, V>, bool>, Action<K, V>, Func<K, V>, Action<K, V>, Func<K, bool>, Func<IEnumerable<KeyValuePair<K, V>>>, Func<int>, Action, Func<IEnumerable<K>>, Func<IEnumerable<V>>)
+  name: DictionaryMap(Func<KeyValuePair<K, V>, bool>, Action<K, V>, Func<K, V>, Action<K, V>, Func<K, bool>, Func<IEnumerable<KeyValuePair<K, V>>>, Func<int>, Action, Func<IEnumerable<K>>?, Func<IEnumerable<V>>?)
   href: api/Utils.Collections.DictionaryMap-2.html#Utils_Collections_DictionaryMap_2__ctor_System_Func_System_Collections_Generic_KeyValuePair__0__1__System_Boolean__System_Action__0__1__System_Func__0__1__System_Action__0__1__System_Func__0_System_Boolean__System_Func_System_Collections_Generic_IEnumerable_System_Collections_Generic_KeyValuePair__0__1____System_Func_System_Int32__System_Action_System_Func_System_Collections_Generic_IEnumerable__0___System_Func_System_Collections_Generic_IEnumerable__1___
   commentId: M:Utils.Collections.DictionaryMap`2.#ctor(System.Func{System.Collections.Generic.KeyValuePair{`0,`1},System.Boolean},System.Action{`0,`1},System.Func{`0,`1},System.Action{`0,`1},System.Func{`0,System.Boolean},System.Func{System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{`0,`1}}},System.Func{System.Int32},System.Action,System.Func{System.Collections.Generic.IEnumerable{`0}},System.Func{System.Collections.Generic.IEnumerable{`1}})
   name.vb: New(Func(Of KeyValuePair(Of K, V), Boolean), Action(Of K, V), Func(Of K, V), Action(Of K, V), Func(Of K, Boolean), Func(Of IEnumerable(Of KeyValuePair(Of K, V))), Func(Of Integer), Action, Func(Of IEnumerable(Of K)), Func(Of IEnumerable(Of V)))
-  fullName: Utils.Collections.DictionaryMap<K, V>.DictionaryMap(System.Func<System.Collections.Generic.KeyValuePair<K, V>, bool>, System.Action<K, V>, System.Func<K, V>, System.Action<K, V>, System.Func<K, bool>, System.Func<System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<K, V>>>, System.Func<int>, System.Action, System.Func<System.Collections.Generic.IEnumerable<K>>, System.Func<System.Collections.Generic.IEnumerable<V>>)
+  fullName: Utils.Collections.DictionaryMap<K, V>.DictionaryMap(System.Func<System.Collections.Generic.KeyValuePair<K, V>, bool>, System.Action<K, V>, System.Func<K, V>, System.Action<K, V>, System.Func<K, bool>, System.Func<System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<K, V>>>, System.Func<int>, System.Action, System.Func<System.Collections.Generic.IEnumerable<K>>?, System.Func<System.Collections.Generic.IEnumerable<V>>?)
   fullName.vb: Utils.Collections.DictionaryMap(Of K, V).New(System.Func(Of System.Collections.Generic.KeyValuePair(Of K, V), Boolean), System.Action(Of K, V), System.Func(Of K, V), System.Action(Of K, V), System.Func(Of K, Boolean), System.Func(Of System.Collections.Generic.IEnumerable(Of System.Collections.Generic.KeyValuePair(Of K, V))), System.Func(Of Integer), System.Action, System.Func(Of System.Collections.Generic.IEnumerable(Of K)), System.Func(Of System.Collections.Generic.IEnumerable(Of V)))
-  nameWithType: DictionaryMap<K, V>.DictionaryMap(Func<KeyValuePair<K, V>, bool>, Action<K, V>, Func<K, V>, Action<K, V>, Func<K, bool>, Func<IEnumerable<KeyValuePair<K, V>>>, Func<int>, Action, Func<IEnumerable<K>>, Func<IEnumerable<V>>)
+  nameWithType: DictionaryMap<K, V>.DictionaryMap(Func<KeyValuePair<K, V>, bool>, Action<K, V>, Func<K, V>, Action<K, V>, Func<K, bool>, Func<IEnumerable<KeyValuePair<K, V>>>, Func<int>, Action, Func<IEnumerable<K>>?, Func<IEnumerable<V>>?)
   nameWithType.vb: DictionaryMap(Of K, V).New(Func(Of KeyValuePair(Of K, V), Boolean), Action(Of K, V), Func(Of K, V), Action(Of K, V), Func(Of K, Boolean), Func(Of IEnumerable(Of KeyValuePair(Of K, V))), Func(Of Integer), Action, Func(Of IEnumerable(Of K)), Func(Of IEnumerable(Of V)))
 - uid: Utils.Collections.DictionaryMap`2.#ctor*
   name: DictionaryMap
@@ -2043,13 +2043,13 @@ references:
   nameWithType: EnumerableEqualityComparer<T>.EnumerableEqualityComparer(IEqualityComparer<T>)
   nameWithType.vb: EnumerableEqualityComparer(Of T).New(IEqualityComparer(Of T))
 - uid: Utils.Collections.EnumerableEqualityComparer`1.#ctor(System.Func{`0,`0,System.Boolean},System.Func{`0,System.Int32})
-  name: EnumerableEqualityComparer(Func<T, T, bool>, Func<T, int>)
+  name: EnumerableEqualityComparer(Func<T, T, bool>, Func<T, int>?)
   href: api/Utils.Collections.EnumerableEqualityComparer-1.html#Utils_Collections_EnumerableEqualityComparer_1__ctor_System_Func__0__0_System_Boolean__System_Func__0_System_Int32__
   commentId: M:Utils.Collections.EnumerableEqualityComparer`1.#ctor(System.Func{`0,`0,System.Boolean},System.Func{`0,System.Int32})
   name.vb: New(Func(Of T, T, Boolean), Func(Of T, Integer))
-  fullName: Utils.Collections.EnumerableEqualityComparer<T>.EnumerableEqualityComparer(System.Func<T, T, bool>, System.Func<T, int>)
+  fullName: Utils.Collections.EnumerableEqualityComparer<T>.EnumerableEqualityComparer(System.Func<T, T, bool>, System.Func<T, int>?)
   fullName.vb: Utils.Collections.EnumerableEqualityComparer(Of T).New(System.Func(Of T, T, Boolean), System.Func(Of T, Integer))
-  nameWithType: EnumerableEqualityComparer<T>.EnumerableEqualityComparer(Func<T, T, bool>, Func<T, int>)
+  nameWithType: EnumerableEqualityComparer<T>.EnumerableEqualityComparer(Func<T, T, bool>, Func<T, int>?)
   nameWithType.vb: EnumerableEqualityComparer(Of T).New(Func(Of T, T, Boolean), Func(Of T, Integer))
 - uid: Utils.Collections.EnumerableEqualityComparer`1.#ctor*
   name: EnumerableEqualityComparer
@@ -2160,13 +2160,13 @@ references:
   fullName: Utils.Collections.EnumerableEx.GetValueOrDefault
   nameWithType: EnumerableEx.GetValueOrDefault
 - uid: Utils.Collections.EnumerableEx.GetValueOrDefault``2(System.Collections.Generic.IDictionary{``0,``1},``0,``1)
-  name: GetValueOrDefault<TKey, TValue>(IDictionary<TKey, TValue>, TKey, TValue)
+  name: GetValueOrDefault<TKey, TValue>(IDictionary<TKey, TValue>, TKey, TValue?)
   href: api/Utils.Collections.EnumerableEx.html#Utils_Collections_EnumerableEx_GetValueOrDefault__2_System_Collections_Generic_IDictionary___0___1____0___1_
   commentId: M:Utils.Collections.EnumerableEx.GetValueOrDefault``2(System.Collections.Generic.IDictionary{``0,``1},``0,``1)
   name.vb: GetValueOrDefault(Of TKey, TValue)(IDictionary(Of TKey, TValue), TKey, TValue)
-  fullName: Utils.Collections.EnumerableEx.GetValueOrDefault<TKey, TValue>(System.Collections.Generic.IDictionary<TKey, TValue>, TKey, TValue)
+  fullName: Utils.Collections.EnumerableEx.GetValueOrDefault<TKey, TValue>(System.Collections.Generic.IDictionary<TKey, TValue>, TKey, TValue?)
   fullName.vb: Utils.Collections.EnumerableEx.GetValueOrDefault(Of TKey, TValue)(System.Collections.Generic.IDictionary(Of TKey, TValue), TKey, TValue)
-  nameWithType: EnumerableEx.GetValueOrDefault<TKey, TValue>(IDictionary<TKey, TValue>, TKey, TValue)
+  nameWithType: EnumerableEx.GetValueOrDefault<TKey, TValue>(IDictionary<TKey, TValue>, TKey, TValue?)
   nameWithType.vb: EnumerableEx.GetValueOrDefault(Of TKey, TValue)(IDictionary(Of TKey, TValue), TKey, TValue)
 - uid: Utils.Collections.EnumerableEx.HasAtLeastElements*
   name: HasAtLeastElements
@@ -2408,22 +2408,22 @@ references:
   nameWithType: EnumerableEx.Zip<TResult>(Func<object[], TResult>, params (IEnumerable enumeration, object defaultValue)[])
   nameWithType.vb: EnumerableEx.Zip(Of TResult)(Func(Of Object(), TResult), ParamArray (enumeration As IEnumerable, defaultValue As Object)())
 - uid: Utils.Collections.EnumerableEx.Zip``2(System.Collections.Generic.IEnumerable{``0},System.Collections.Generic.IEnumerable{``1},``0,``1,System.Boolean)
-  name: Zip<T1, T2>(IEnumerable<T1>, IEnumerable<T2>, T1, T2, bool)
+  name: Zip<T1, T2>(IEnumerable<T1>, IEnumerable<T2>, T1?, T2?, bool)
   href: api/Utils.Collections.EnumerableEx.html#Utils_Collections_EnumerableEx_Zip__2_System_Collections_Generic_IEnumerable___0__System_Collections_Generic_IEnumerable___1____0___1_System_Boolean_
   commentId: M:Utils.Collections.EnumerableEx.Zip``2(System.Collections.Generic.IEnumerable{``0},System.Collections.Generic.IEnumerable{``1},``0,``1,System.Boolean)
   name.vb: Zip(Of T1, T2)(IEnumerable(Of T1), IEnumerable(Of T2), T1, T2, Boolean)
-  fullName: Utils.Collections.EnumerableEx.Zip<T1, T2>(System.Collections.Generic.IEnumerable<T1>, System.Collections.Generic.IEnumerable<T2>, T1, T2, bool)
+  fullName: Utils.Collections.EnumerableEx.Zip<T1, T2>(System.Collections.Generic.IEnumerable<T1>, System.Collections.Generic.IEnumerable<T2>, T1?, T2?, bool)
   fullName.vb: Utils.Collections.EnumerableEx.Zip(Of T1, T2)(System.Collections.Generic.IEnumerable(Of T1), System.Collections.Generic.IEnumerable(Of T2), T1, T2, Boolean)
-  nameWithType: EnumerableEx.Zip<T1, T2>(IEnumerable<T1>, IEnumerable<T2>, T1, T2, bool)
+  nameWithType: EnumerableEx.Zip<T1, T2>(IEnumerable<T1>, IEnumerable<T2>, T1?, T2?, bool)
   nameWithType.vb: EnumerableEx.Zip(Of T1, T2)(IEnumerable(Of T1), IEnumerable(Of T2), T1, T2, Boolean)
 - uid: Utils.Collections.EnumerableEx.Zip``3(System.Collections.Generic.IEnumerable{``0},System.Collections.Generic.IEnumerable{``1},System.Collections.Generic.IEnumerable{``2},``0,``1,``2,System.Boolean)
-  name: Zip<T1, T2, T3>(IEnumerable<T1>, IEnumerable<T2>, IEnumerable<T3>, T1, T2, T3, bool)
+  name: Zip<T1, T2, T3>(IEnumerable<T1>, IEnumerable<T2>, IEnumerable<T3>, T1?, T2?, T3?, bool)
   href: api/Utils.Collections.EnumerableEx.html#Utils_Collections_EnumerableEx_Zip__3_System_Collections_Generic_IEnumerable___0__System_Collections_Generic_IEnumerable___1__System_Collections_Generic_IEnumerable___2____0___1___2_System_Boolean_
   commentId: M:Utils.Collections.EnumerableEx.Zip``3(System.Collections.Generic.IEnumerable{``0},System.Collections.Generic.IEnumerable{``1},System.Collections.Generic.IEnumerable{``2},``0,``1,``2,System.Boolean)
   name.vb: Zip(Of T1, T2, T3)(IEnumerable(Of T1), IEnumerable(Of T2), IEnumerable(Of T3), T1, T2, T3, Boolean)
-  fullName: Utils.Collections.EnumerableEx.Zip<T1, T2, T3>(System.Collections.Generic.IEnumerable<T1>, System.Collections.Generic.IEnumerable<T2>, System.Collections.Generic.IEnumerable<T3>, T1, T2, T3, bool)
+  fullName: Utils.Collections.EnumerableEx.Zip<T1, T2, T3>(System.Collections.Generic.IEnumerable<T1>, System.Collections.Generic.IEnumerable<T2>, System.Collections.Generic.IEnumerable<T3>, T1?, T2?, T3?, bool)
   fullName.vb: Utils.Collections.EnumerableEx.Zip(Of T1, T2, T3)(System.Collections.Generic.IEnumerable(Of T1), System.Collections.Generic.IEnumerable(Of T2), System.Collections.Generic.IEnumerable(Of T3), T1, T2, T3, Boolean)
-  nameWithType: EnumerableEx.Zip<T1, T2, T3>(IEnumerable<T1>, IEnumerable<T2>, IEnumerable<T3>, T1, T2, T3, bool)
+  nameWithType: EnumerableEx.Zip<T1, T2, T3>(IEnumerable<T1>, IEnumerable<T2>, IEnumerable<T3>, T1?, T2?, T3?, bool)
   nameWithType.vb: EnumerableEx.Zip(Of T1, T2, T3)(IEnumerable(Of T1), IEnumerable(Of T2), IEnumerable(Of T3), T1, T2, T3, Boolean)
 - uid: Utils.Collections.EnumerableEx.Zip``3(System.Collections.Generic.IEnumerable{``0},System.Collections.Generic.IEnumerable{``1},System.Func{``0,``1,``2},System.Boolean)
   name: Zip<T1, T2, TResult>(IEnumerable<T1>, IEnumerable<T2>, Func<T1, T2, TResult>, bool)
@@ -3518,13 +3518,13 @@ references:
   nameWithType: ReadOnlyDictionaryMap<K, V>
   nameWithType.vb: ReadOnlyDictionaryMap(Of K, V)
 - uid: Utils.Collections.ReadOnlyDictionaryMap`2.#ctor(System.Func{`0,`1},System.Func{System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{`0,`1}}},System.Func{System.Int32})
-  name: ReadOnlyDictionaryMap(Func<K, V>, Func<IEnumerable<KeyValuePair<K, V>>>, Func<int>)
+  name: ReadOnlyDictionaryMap(Func<K, V>, Func<IEnumerable<KeyValuePair<K, V>>>, Func<int>?)
   href: api/Utils.Collections.ReadOnlyDictionaryMap-2.html#Utils_Collections_ReadOnlyDictionaryMap_2__ctor_System_Func__0__1__System_Func_System_Collections_Generic_IEnumerable_System_Collections_Generic_KeyValuePair__0__1____System_Func_System_Int32__
   commentId: M:Utils.Collections.ReadOnlyDictionaryMap`2.#ctor(System.Func{`0,`1},System.Func{System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{`0,`1}}},System.Func{System.Int32})
   name.vb: New(Func(Of K, V), Func(Of IEnumerable(Of KeyValuePair(Of K, V))), Func(Of Integer))
-  fullName: Utils.Collections.ReadOnlyDictionaryMap<K, V>.ReadOnlyDictionaryMap(System.Func<K, V>, System.Func<System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<K, V>>>, System.Func<int>)
+  fullName: Utils.Collections.ReadOnlyDictionaryMap<K, V>.ReadOnlyDictionaryMap(System.Func<K, V>, System.Func<System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<K, V>>>, System.Func<int>?)
   fullName.vb: Utils.Collections.ReadOnlyDictionaryMap(Of K, V).New(System.Func(Of K, V), System.Func(Of System.Collections.Generic.IEnumerable(Of System.Collections.Generic.KeyValuePair(Of K, V))), System.Func(Of Integer))
-  nameWithType: ReadOnlyDictionaryMap<K, V>.ReadOnlyDictionaryMap(Func<K, V>, Func<IEnumerable<KeyValuePair<K, V>>>, Func<int>)
+  nameWithType: ReadOnlyDictionaryMap<K, V>.ReadOnlyDictionaryMap(Func<K, V>, Func<IEnumerable<KeyValuePair<K, V>>>, Func<int>?)
   nameWithType.vb: ReadOnlyDictionaryMap(Of K, V).New(Func(Of K, V), Func(Of IEnumerable(Of KeyValuePair(Of K, V))), Func(Of Integer))
 - uid: Utils.Collections.ReadOnlyDictionaryMap`2.#ctor*
   name: ReadOnlyDictionaryMap
@@ -3614,13 +3614,13 @@ references:
   nameWithType: ReadOnlyMappedDictionary<K, V>
   nameWithType.vb: ReadOnlyMappedDictionary(Of K, V)
 - uid: Utils.Collections.ReadOnlyMappedDictionary`2.#ctor(System.Func{`0,`1},System.Func{System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{`0,`1}}},System.Func{System.Int32})
-  name: ReadOnlyMappedDictionary(Func<K, V>, Func<IEnumerable<KeyValuePair<K, V>>>, Func<int>)
+  name: ReadOnlyMappedDictionary(Func<K, V>, Func<IEnumerable<KeyValuePair<K, V>>>, Func<int>?)
   href: api/Utils.Collections.ReadOnlyMappedDictionary-2.html#Utils_Collections_ReadOnlyMappedDictionary_2__ctor_System_Func__0__1__System_Func_System_Collections_Generic_IEnumerable_System_Collections_Generic_KeyValuePair__0__1____System_Func_System_Int32__
   commentId: M:Utils.Collections.ReadOnlyMappedDictionary`2.#ctor(System.Func{`0,`1},System.Func{System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{`0,`1}}},System.Func{System.Int32})
   name.vb: New(Func(Of K, V), Func(Of IEnumerable(Of KeyValuePair(Of K, V))), Func(Of Integer))
-  fullName: Utils.Collections.ReadOnlyMappedDictionary<K, V>.ReadOnlyMappedDictionary(System.Func<K, V>, System.Func<System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<K, V>>>, System.Func<int>)
+  fullName: Utils.Collections.ReadOnlyMappedDictionary<K, V>.ReadOnlyMappedDictionary(System.Func<K, V>, System.Func<System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<K, V>>>, System.Func<int>?)
   fullName.vb: Utils.Collections.ReadOnlyMappedDictionary(Of K, V).New(System.Func(Of K, V), System.Func(Of System.Collections.Generic.IEnumerable(Of System.Collections.Generic.KeyValuePair(Of K, V))), System.Func(Of Integer))
-  nameWithType: ReadOnlyMappedDictionary<K, V>.ReadOnlyMappedDictionary(Func<K, V>, Func<IEnumerable<KeyValuePair<K, V>>>, Func<int>)
+  nameWithType: ReadOnlyMappedDictionary<K, V>.ReadOnlyMappedDictionary(Func<K, V>, Func<IEnumerable<KeyValuePair<K, V>>>, Func<int>?)
   nameWithType.vb: ReadOnlyMappedDictionary(Of K, V).New(Func(Of K, V), Func(Of IEnumerable(Of KeyValuePair(Of K, V))), Func(Of Integer))
 - uid: Utils.Collections.ReadOnlyMappedDictionary`2.#ctor(Utils.Collections.IReadOnlyDictionaryMap{`0,`1})
   name: ReadOnlyMappedDictionary(IReadOnlyDictionaryMap<K, V>)
@@ -7119,22 +7119,22 @@ references:
   fullName: Utils.Dates.DateFormula
   nameWithType: DateFormula
 - uid: Utils.Dates.DateFormula.Calculate(System.DateTime,System.String,System.Globalization.CultureInfo,Utils.Dates.ICalendarProvider)
-  name: Calculate(DateTime, string, CultureInfo, ICalendarProvider?)
+  name: Calculate(DateTime, string, CultureInfo?, ICalendarProvider?)
   href: api/Utils.Dates.DateFormula.html#Utils_Dates_DateFormula_Calculate_System_DateTime_System_String_System_Globalization_CultureInfo_Utils_Dates_ICalendarProvider_
   commentId: M:Utils.Dates.DateFormula.Calculate(System.DateTime,System.String,System.Globalization.CultureInfo,Utils.Dates.ICalendarProvider)
   name.vb: Calculate(Date, String, CultureInfo, ICalendarProvider)
-  fullName: Utils.Dates.DateFormula.Calculate(System.DateTime, string, System.Globalization.CultureInfo, Utils.Dates.ICalendarProvider?)
+  fullName: Utils.Dates.DateFormula.Calculate(System.DateTime, string, System.Globalization.CultureInfo?, Utils.Dates.ICalendarProvider?)
   fullName.vb: Utils.Dates.DateFormula.Calculate(Date, String, System.Globalization.CultureInfo, Utils.Dates.ICalendarProvider)
-  nameWithType: DateFormula.Calculate(DateTime, string, CultureInfo, ICalendarProvider?)
+  nameWithType: DateFormula.Calculate(DateTime, string, CultureInfo?, ICalendarProvider?)
   nameWithType.vb: DateFormula.Calculate(Date, String, CultureInfo, ICalendarProvider)
 - uid: Utils.Dates.DateFormula.Calculate(System.DateTime,System.String,Utils.Dates.IDateFormulaLanguageProvider,System.Globalization.CultureInfo,Utils.Dates.ICalendarProvider)
-  name: Calculate(DateTime, string, IDateFormulaLanguageProvider, CultureInfo, ICalendarProvider?)
+  name: Calculate(DateTime, string, IDateFormulaLanguageProvider, CultureInfo?, ICalendarProvider?)
   href: api/Utils.Dates.DateFormula.html#Utils_Dates_DateFormula_Calculate_System_DateTime_System_String_Utils_Dates_IDateFormulaLanguageProvider_System_Globalization_CultureInfo_Utils_Dates_ICalendarProvider_
   commentId: M:Utils.Dates.DateFormula.Calculate(System.DateTime,System.String,Utils.Dates.IDateFormulaLanguageProvider,System.Globalization.CultureInfo,Utils.Dates.ICalendarProvider)
   name.vb: Calculate(Date, String, IDateFormulaLanguageProvider, CultureInfo, ICalendarProvider)
-  fullName: Utils.Dates.DateFormula.Calculate(System.DateTime, string, Utils.Dates.IDateFormulaLanguageProvider, System.Globalization.CultureInfo, Utils.Dates.ICalendarProvider?)
+  fullName: Utils.Dates.DateFormula.Calculate(System.DateTime, string, Utils.Dates.IDateFormulaLanguageProvider, System.Globalization.CultureInfo?, Utils.Dates.ICalendarProvider?)
   fullName.vb: Utils.Dates.DateFormula.Calculate(Date, String, Utils.Dates.IDateFormulaLanguageProvider, System.Globalization.CultureInfo, Utils.Dates.ICalendarProvider)
-  nameWithType: DateFormula.Calculate(DateTime, string, IDateFormulaLanguageProvider, CultureInfo, ICalendarProvider?)
+  nameWithType: DateFormula.Calculate(DateTime, string, IDateFormulaLanguageProvider, CultureInfo?, ICalendarProvider?)
   nameWithType.vb: DateFormula.Calculate(Date, String, IDateFormulaLanguageProvider, CultureInfo, ICalendarProvider)
 - uid: Utils.Dates.DateFormula.Calculate*
   name: Calculate
@@ -7144,22 +7144,22 @@ references:
   fullName: Utils.Dates.DateFormula.Calculate
   nameWithType: DateFormula.Calculate
 - uid: Utils.Dates.DateFormula.Compile(System.String,System.Globalization.CultureInfo,Utils.Dates.ICalendarProvider)
-  name: Compile(string, CultureInfo, ICalendarProvider?)
+  name: Compile(string, CultureInfo?, ICalendarProvider?)
   href: api/Utils.Dates.DateFormula.html#Utils_Dates_DateFormula_Compile_System_String_System_Globalization_CultureInfo_Utils_Dates_ICalendarProvider_
   commentId: M:Utils.Dates.DateFormula.Compile(System.String,System.Globalization.CultureInfo,Utils.Dates.ICalendarProvider)
   name.vb: Compile(String, CultureInfo, ICalendarProvider)
-  fullName: Utils.Dates.DateFormula.Compile(string, System.Globalization.CultureInfo, Utils.Dates.ICalendarProvider?)
+  fullName: Utils.Dates.DateFormula.Compile(string, System.Globalization.CultureInfo?, Utils.Dates.ICalendarProvider?)
   fullName.vb: Utils.Dates.DateFormula.Compile(String, System.Globalization.CultureInfo, Utils.Dates.ICalendarProvider)
-  nameWithType: DateFormula.Compile(string, CultureInfo, ICalendarProvider?)
+  nameWithType: DateFormula.Compile(string, CultureInfo?, ICalendarProvider?)
   nameWithType.vb: DateFormula.Compile(String, CultureInfo, ICalendarProvider)
 - uid: Utils.Dates.DateFormula.Compile(System.String,Utils.Dates.IDateFormulaLanguageProvider,System.Globalization.CultureInfo,Utils.Dates.ICalendarProvider)
-  name: Compile(string, IDateFormulaLanguageProvider, CultureInfo, ICalendarProvider?)
+  name: Compile(string, IDateFormulaLanguageProvider, CultureInfo?, ICalendarProvider?)
   href: api/Utils.Dates.DateFormula.html#Utils_Dates_DateFormula_Compile_System_String_Utils_Dates_IDateFormulaLanguageProvider_System_Globalization_CultureInfo_Utils_Dates_ICalendarProvider_
   commentId: M:Utils.Dates.DateFormula.Compile(System.String,Utils.Dates.IDateFormulaLanguageProvider,System.Globalization.CultureInfo,Utils.Dates.ICalendarProvider)
   name.vb: Compile(String, IDateFormulaLanguageProvider, CultureInfo, ICalendarProvider)
-  fullName: Utils.Dates.DateFormula.Compile(string, Utils.Dates.IDateFormulaLanguageProvider, System.Globalization.CultureInfo, Utils.Dates.ICalendarProvider?)
+  fullName: Utils.Dates.DateFormula.Compile(string, Utils.Dates.IDateFormulaLanguageProvider, System.Globalization.CultureInfo?, Utils.Dates.ICalendarProvider?)
   fullName.vb: Utils.Dates.DateFormula.Compile(String, Utils.Dates.IDateFormulaLanguageProvider, System.Globalization.CultureInfo, Utils.Dates.ICalendarProvider)
-  nameWithType: DateFormula.Compile(string, IDateFormulaLanguageProvider, CultureInfo, ICalendarProvider?)
+  nameWithType: DateFormula.Compile(string, IDateFormulaLanguageProvider, CultureInfo?, ICalendarProvider?)
   nameWithType.vb: DateFormula.Compile(String, IDateFormulaLanguageProvider, CultureInfo, ICalendarProvider)
 - uid: Utils.Dates.DateFormula.Compile*
   name: Compile
@@ -7169,22 +7169,22 @@ references:
   fullName: Utils.Dates.DateFormula.Compile
   nameWithType: DateFormula.Compile
 - uid: Utils.Dates.DateFormula.Parse(System.String,System.Globalization.CultureInfo)
-  name: Parse(string, CultureInfo)
+  name: Parse(string, CultureInfo?)
   href: api/Utils.Dates.DateFormula.html#Utils_Dates_DateFormula_Parse_System_String_System_Globalization_CultureInfo_
   commentId: M:Utils.Dates.DateFormula.Parse(System.String,System.Globalization.CultureInfo)
   name.vb: Parse(String, CultureInfo)
-  fullName: Utils.Dates.DateFormula.Parse(string, System.Globalization.CultureInfo)
+  fullName: Utils.Dates.DateFormula.Parse(string, System.Globalization.CultureInfo?)
   fullName.vb: Utils.Dates.DateFormula.Parse(String, System.Globalization.CultureInfo)
-  nameWithType: DateFormula.Parse(string, CultureInfo)
+  nameWithType: DateFormula.Parse(string, CultureInfo?)
   nameWithType.vb: DateFormula.Parse(String, CultureInfo)
 - uid: Utils.Dates.DateFormula.Parse(System.String,Utils.Dates.IDateFormulaLanguageProvider,System.Globalization.CultureInfo)
-  name: Parse(string, IDateFormulaLanguageProvider, CultureInfo)
+  name: Parse(string, IDateFormulaLanguageProvider, CultureInfo?)
   href: api/Utils.Dates.DateFormula.html#Utils_Dates_DateFormula_Parse_System_String_Utils_Dates_IDateFormulaLanguageProvider_System_Globalization_CultureInfo_
   commentId: M:Utils.Dates.DateFormula.Parse(System.String,Utils.Dates.IDateFormulaLanguageProvider,System.Globalization.CultureInfo)
   name.vb: Parse(String, IDateFormulaLanguageProvider, CultureInfo)
-  fullName: Utils.Dates.DateFormula.Parse(string, Utils.Dates.IDateFormulaLanguageProvider, System.Globalization.CultureInfo)
+  fullName: Utils.Dates.DateFormula.Parse(string, Utils.Dates.IDateFormulaLanguageProvider, System.Globalization.CultureInfo?)
   fullName.vb: Utils.Dates.DateFormula.Parse(String, Utils.Dates.IDateFormulaLanguageProvider, System.Globalization.CultureInfo)
-  nameWithType: DateFormula.Parse(string, IDateFormulaLanguageProvider, CultureInfo)
+  nameWithType: DateFormula.Parse(string, IDateFormulaLanguageProvider, CultureInfo?)
   nameWithType.vb: DateFormula.Parse(String, IDateFormulaLanguageProvider, CultureInfo)
 - uid: Utils.Dates.DateFormula.Parse*
   name: Parse
@@ -7194,22 +7194,22 @@ references:
   fullName: Utils.Dates.DateFormula.Parse
   nameWithType: DateFormula.Parse
 - uid: Utils.Dates.DateFormula.ToExpression(System.String,System.Globalization.CultureInfo,Utils.Dates.ICalendarProvider)
-  name: ToExpression(string, CultureInfo, ICalendarProvider?)
+  name: ToExpression(string, CultureInfo?, ICalendarProvider?)
   href: api/Utils.Dates.DateFormula.html#Utils_Dates_DateFormula_ToExpression_System_String_System_Globalization_CultureInfo_Utils_Dates_ICalendarProvider_
   commentId: M:Utils.Dates.DateFormula.ToExpression(System.String,System.Globalization.CultureInfo,Utils.Dates.ICalendarProvider)
   name.vb: ToExpression(String, CultureInfo, ICalendarProvider)
-  fullName: Utils.Dates.DateFormula.ToExpression(string, System.Globalization.CultureInfo, Utils.Dates.ICalendarProvider?)
+  fullName: Utils.Dates.DateFormula.ToExpression(string, System.Globalization.CultureInfo?, Utils.Dates.ICalendarProvider?)
   fullName.vb: Utils.Dates.DateFormula.ToExpression(String, System.Globalization.CultureInfo, Utils.Dates.ICalendarProvider)
-  nameWithType: DateFormula.ToExpression(string, CultureInfo, ICalendarProvider?)
+  nameWithType: DateFormula.ToExpression(string, CultureInfo?, ICalendarProvider?)
   nameWithType.vb: DateFormula.ToExpression(String, CultureInfo, ICalendarProvider)
 - uid: Utils.Dates.DateFormula.ToExpression(System.String,Utils.Dates.IDateFormulaLanguageProvider,System.Globalization.CultureInfo,Utils.Dates.ICalendarProvider)
-  name: ToExpression(string, IDateFormulaLanguageProvider, CultureInfo, ICalendarProvider?)
+  name: ToExpression(string, IDateFormulaLanguageProvider, CultureInfo?, ICalendarProvider?)
   href: api/Utils.Dates.DateFormula.html#Utils_Dates_DateFormula_ToExpression_System_String_Utils_Dates_IDateFormulaLanguageProvider_System_Globalization_CultureInfo_Utils_Dates_ICalendarProvider_
   commentId: M:Utils.Dates.DateFormula.ToExpression(System.String,Utils.Dates.IDateFormulaLanguageProvider,System.Globalization.CultureInfo,Utils.Dates.ICalendarProvider)
   name.vb: ToExpression(String, IDateFormulaLanguageProvider, CultureInfo, ICalendarProvider)
-  fullName: Utils.Dates.DateFormula.ToExpression(string, Utils.Dates.IDateFormulaLanguageProvider, System.Globalization.CultureInfo, Utils.Dates.ICalendarProvider?)
+  fullName: Utils.Dates.DateFormula.ToExpression(string, Utils.Dates.IDateFormulaLanguageProvider, System.Globalization.CultureInfo?, Utils.Dates.ICalendarProvider?)
   fullName.vb: Utils.Dates.DateFormula.ToExpression(String, Utils.Dates.IDateFormulaLanguageProvider, System.Globalization.CultureInfo, Utils.Dates.ICalendarProvider)
-  nameWithType: DateFormula.ToExpression(string, IDateFormulaLanguageProvider, CultureInfo, ICalendarProvider?)
+  nameWithType: DateFormula.ToExpression(string, IDateFormulaLanguageProvider, CultureInfo?, ICalendarProvider?)
   nameWithType.vb: DateFormula.ToExpression(String, IDateFormulaLanguageProvider, CultureInfo, ICalendarProvider)
 - uid: Utils.Dates.DateFormula.ToExpression*
   name: ToExpression
@@ -7251,13 +7251,13 @@ references:
   fullName: Utils.Dates.DateFormulaExpression.Comparer
   nameWithType: DateFormulaExpression.Comparer
 - uid: Utils.Dates.DateFormulaExpression.Compile(System.Globalization.CultureInfo,Utils.Dates.ICalendarProvider)
-  name: Compile(CultureInfo, ICalendarProvider?)
+  name: Compile(CultureInfo?, ICalendarProvider?)
   href: api/Utils.Dates.DateFormulaExpression.html#Utils_Dates_DateFormulaExpression_Compile_System_Globalization_CultureInfo_Utils_Dates_ICalendarProvider_
   commentId: M:Utils.Dates.DateFormulaExpression.Compile(System.Globalization.CultureInfo,Utils.Dates.ICalendarProvider)
   name.vb: Compile(CultureInfo, ICalendarProvider)
-  fullName: Utils.Dates.DateFormulaExpression.Compile(System.Globalization.CultureInfo, Utils.Dates.ICalendarProvider?)
+  fullName: Utils.Dates.DateFormulaExpression.Compile(System.Globalization.CultureInfo?, Utils.Dates.ICalendarProvider?)
   fullName.vb: Utils.Dates.DateFormulaExpression.Compile(System.Globalization.CultureInfo, Utils.Dates.ICalendarProvider)
-  nameWithType: DateFormulaExpression.Compile(CultureInfo, ICalendarProvider?)
+  nameWithType: DateFormulaExpression.Compile(CultureInfo?, ICalendarProvider?)
   nameWithType.vb: DateFormulaExpression.Compile(CultureInfo, ICalendarProvider)
 - uid: Utils.Dates.DateFormulaExpression.Compile*
   name: Compile
@@ -7318,22 +7318,22 @@ references:
   fullName: Utils.Dates.DateFormulaExpression.IsStart
   nameWithType: DateFormulaExpression.IsStart
 - uid: Utils.Dates.DateFormulaExpression.Parse(System.String,System.Globalization.CultureInfo)
-  name: Parse(string, CultureInfo)
+  name: Parse(string, CultureInfo?)
   href: api/Utils.Dates.DateFormulaExpression.html#Utils_Dates_DateFormulaExpression_Parse_System_String_System_Globalization_CultureInfo_
   commentId: M:Utils.Dates.DateFormulaExpression.Parse(System.String,System.Globalization.CultureInfo)
   name.vb: Parse(String, CultureInfo)
-  fullName: Utils.Dates.DateFormulaExpression.Parse(string, System.Globalization.CultureInfo)
+  fullName: Utils.Dates.DateFormulaExpression.Parse(string, System.Globalization.CultureInfo?)
   fullName.vb: Utils.Dates.DateFormulaExpression.Parse(String, System.Globalization.CultureInfo)
-  nameWithType: DateFormulaExpression.Parse(string, CultureInfo)
+  nameWithType: DateFormulaExpression.Parse(string, CultureInfo?)
   nameWithType.vb: DateFormulaExpression.Parse(String, CultureInfo)
 - uid: Utils.Dates.DateFormulaExpression.Parse(System.String,Utils.Dates.IDateFormulaLanguageProvider,System.Globalization.CultureInfo)
-  name: Parse(string, IDateFormulaLanguageProvider, CultureInfo)
+  name: Parse(string, IDateFormulaLanguageProvider, CultureInfo?)
   href: api/Utils.Dates.DateFormulaExpression.html#Utils_Dates_DateFormulaExpression_Parse_System_String_Utils_Dates_IDateFormulaLanguageProvider_System_Globalization_CultureInfo_
   commentId: M:Utils.Dates.DateFormulaExpression.Parse(System.String,Utils.Dates.IDateFormulaLanguageProvider,System.Globalization.CultureInfo)
   name.vb: Parse(String, IDateFormulaLanguageProvider, CultureInfo)
-  fullName: Utils.Dates.DateFormulaExpression.Parse(string, Utils.Dates.IDateFormulaLanguageProvider, System.Globalization.CultureInfo)
+  fullName: Utils.Dates.DateFormulaExpression.Parse(string, Utils.Dates.IDateFormulaLanguageProvider, System.Globalization.CultureInfo?)
   fullName.vb: Utils.Dates.DateFormulaExpression.Parse(String, Utils.Dates.IDateFormulaLanguageProvider, System.Globalization.CultureInfo)
-  nameWithType: DateFormulaExpression.Parse(string, IDateFormulaLanguageProvider, CultureInfo)
+  nameWithType: DateFormulaExpression.Parse(string, IDateFormulaLanguageProvider, CultureInfo?)
   nameWithType.vb: DateFormulaExpression.Parse(String, IDateFormulaLanguageProvider, CultureInfo)
 - uid: Utils.Dates.DateFormulaExpression.Parse*
   name: Parse
@@ -7356,13 +7356,13 @@ references:
   fullName: Utils.Dates.DateFormulaExpression.Steps
   nameWithType: DateFormulaExpression.Steps
 - uid: Utils.Dates.DateFormulaExpression.ToExpression(System.Globalization.CultureInfo,Utils.Dates.ICalendarProvider)
-  name: ToExpression(CultureInfo, ICalendarProvider?)
+  name: ToExpression(CultureInfo?, ICalendarProvider?)
   href: api/Utils.Dates.DateFormulaExpression.html#Utils_Dates_DateFormulaExpression_ToExpression_System_Globalization_CultureInfo_Utils_Dates_ICalendarProvider_
   commentId: M:Utils.Dates.DateFormulaExpression.ToExpression(System.Globalization.CultureInfo,Utils.Dates.ICalendarProvider)
   name.vb: ToExpression(CultureInfo, ICalendarProvider)
-  fullName: Utils.Dates.DateFormulaExpression.ToExpression(System.Globalization.CultureInfo, Utils.Dates.ICalendarProvider?)
+  fullName: Utils.Dates.DateFormulaExpression.ToExpression(System.Globalization.CultureInfo?, Utils.Dates.ICalendarProvider?)
   fullName.vb: Utils.Dates.DateFormulaExpression.ToExpression(System.Globalization.CultureInfo, Utils.Dates.ICalendarProvider)
-  nameWithType: DateFormulaExpression.ToExpression(CultureInfo, ICalendarProvider?)
+  nameWithType: DateFormulaExpression.ToExpression(CultureInfo?, ICalendarProvider?)
   nameWithType.vb: DateFormulaExpression.ToExpression(CultureInfo, ICalendarProvider)
 - uid: Utils.Dates.DateFormulaExpression.ToExpression*
   name: ToExpression
@@ -11518,13 +11518,13 @@ references:
   nameWithType: CompileException.CompileException(string, int)
   nameWithType.vb: CompileException.New(String, Integer)
 - uid: Utils.Expressions.CompileException.#ctor(System.String,System.Int32,System.Exception)
-  name: CompileException(string, int, Exception)
+  name: CompileException(string, int, Exception?)
   href: api/Utils.Expressions.CompileException.html#Utils_Expressions_CompileException__ctor_System_String_System_Int32_System_Exception_
   commentId: M:Utils.Expressions.CompileException.#ctor(System.String,System.Int32,System.Exception)
   name.vb: New(String, Integer, Exception)
-  fullName: Utils.Expressions.CompileException.CompileException(string, int, System.Exception)
+  fullName: Utils.Expressions.CompileException.CompileException(string, int, System.Exception?)
   fullName.vb: Utils.Expressions.CompileException.New(String, Integer, System.Exception)
-  nameWithType: CompileException.CompileException(string, int, Exception)
+  nameWithType: CompileException.CompileException(string, int, Exception?)
   nameWithType.vb: CompileException.New(String, Integer, Exception)
 - uid: Utils.Expressions.CompileException.#ctor*
   name: CompileException
@@ -12206,11 +12206,14 @@ references:
   fullName: Utils.Expressions.ExpressionEx.CreateStaticExpression
   nameWithType: ExpressionEx.CreateStaticExpression
 - uid: Utils.Expressions.ExpressionEx.Do(System.Linq.Expressions.Expression,System.Linq.Expressions.Expression,System.Linq.Expressions.LabelTarget,System.Linq.Expressions.LabelTarget)
-  name: Do(Expression, Expression, LabelTarget, LabelTarget)
+  name: Do(Expression, Expression, LabelTarget?, LabelTarget?)
   href: api/Utils.Expressions.ExpressionEx.html#Utils_Expressions_ExpressionEx_Do_System_Linq_Expressions_Expression_System_Linq_Expressions_Expression_System_Linq_Expressions_LabelTarget_System_Linq_Expressions_LabelTarget_
   commentId: M:Utils.Expressions.ExpressionEx.Do(System.Linq.Expressions.Expression,System.Linq.Expressions.Expression,System.Linq.Expressions.LabelTarget,System.Linq.Expressions.LabelTarget)
-  fullName: Utils.Expressions.ExpressionEx.Do(System.Linq.Expressions.Expression, System.Linq.Expressions.Expression, System.Linq.Expressions.LabelTarget, System.Linq.Expressions.LabelTarget)
-  nameWithType: ExpressionEx.Do(Expression, Expression, LabelTarget, LabelTarget)
+  name.vb: Do(Expression, Expression, LabelTarget, LabelTarget)
+  fullName: Utils.Expressions.ExpressionEx.Do(System.Linq.Expressions.Expression, System.Linq.Expressions.Expression, System.Linq.Expressions.LabelTarget?, System.Linq.Expressions.LabelTarget?)
+  fullName.vb: Utils.Expressions.ExpressionEx.Do(System.Linq.Expressions.Expression, System.Linq.Expressions.Expression, System.Linq.Expressions.LabelTarget, System.Linq.Expressions.LabelTarget)
+  nameWithType: ExpressionEx.Do(Expression, Expression, LabelTarget?, LabelTarget?)
+  nameWithType.vb: ExpressionEx.Do(Expression, Expression, LabelTarget, LabelTarget)
 - uid: Utils.Expressions.ExpressionEx.Do*
   name: Do
   href: api/Utils.Expressions.ExpressionEx.html#Utils_Expressions_ExpressionEx_Do_
@@ -12235,13 +12238,13 @@ references:
   fullName: Utils.Expressions.ExpressionEx.ExtractInnerExpression
   nameWithType: ExpressionEx.ExtractInnerExpression
 - uid: Utils.Expressions.ExpressionEx.For(System.Linq.Expressions.ParameterExpression,System.Linq.Expressions.Expression,System.Linq.Expressions.Expression,System.Linq.Expressions.Expression[],System.Linq.Expressions.Expression,System.Linq.Expressions.LabelTarget,System.Linq.Expressions.LabelTarget)
-  name: For(ParameterExpression, Expression, Expression, Expression[], Expression, LabelTarget, LabelTarget)
+  name: For(ParameterExpression, Expression, Expression, Expression[], Expression, LabelTarget?, LabelTarget?)
   href: api/Utils.Expressions.ExpressionEx.html#Utils_Expressions_ExpressionEx_For_System_Linq_Expressions_ParameterExpression_System_Linq_Expressions_Expression_System_Linq_Expressions_Expression_System_Linq_Expressions_Expression___System_Linq_Expressions_Expression_System_Linq_Expressions_LabelTarget_System_Linq_Expressions_LabelTarget_
   commentId: M:Utils.Expressions.ExpressionEx.For(System.Linq.Expressions.ParameterExpression,System.Linq.Expressions.Expression,System.Linq.Expressions.Expression,System.Linq.Expressions.Expression[],System.Linq.Expressions.Expression,System.Linq.Expressions.LabelTarget,System.Linq.Expressions.LabelTarget)
   name.vb: For(ParameterExpression, Expression, Expression, Expression(), Expression, LabelTarget, LabelTarget)
-  fullName: Utils.Expressions.ExpressionEx.For(System.Linq.Expressions.ParameterExpression, System.Linq.Expressions.Expression, System.Linq.Expressions.Expression, System.Linq.Expressions.Expression[], System.Linq.Expressions.Expression, System.Linq.Expressions.LabelTarget, System.Linq.Expressions.LabelTarget)
+  fullName: Utils.Expressions.ExpressionEx.For(System.Linq.Expressions.ParameterExpression, System.Linq.Expressions.Expression, System.Linq.Expressions.Expression, System.Linq.Expressions.Expression[], System.Linq.Expressions.Expression, System.Linq.Expressions.LabelTarget?, System.Linq.Expressions.LabelTarget?)
   fullName.vb: Utils.Expressions.ExpressionEx.For(System.Linq.Expressions.ParameterExpression, System.Linq.Expressions.Expression, System.Linq.Expressions.Expression, System.Linq.Expressions.Expression(), System.Linq.Expressions.Expression, System.Linq.Expressions.LabelTarget, System.Linq.Expressions.LabelTarget)
-  nameWithType: ExpressionEx.For(ParameterExpression, Expression, Expression, Expression[], Expression, LabelTarget, LabelTarget)
+  nameWithType: ExpressionEx.For(ParameterExpression, Expression, Expression, Expression[], Expression, LabelTarget?, LabelTarget?)
   nameWithType.vb: ExpressionEx.For(ParameterExpression, Expression, Expression, Expression(), Expression, LabelTarget, LabelTarget)
 - uid: Utils.Expressions.ExpressionEx.For*
   name: For
@@ -12251,11 +12254,14 @@ references:
   fullName: Utils.Expressions.ExpressionEx.For
   nameWithType: ExpressionEx.For
 - uid: Utils.Expressions.ExpressionEx.ForEach(System.Linq.Expressions.ParameterExpression,System.Linq.Expressions.ParameterExpression,System.Linq.Expressions.Expression,System.Linq.Expressions.LabelTarget,System.Linq.Expressions.LabelTarget)
-  name: ForEach(ParameterExpression, ParameterExpression, Expression, LabelTarget, LabelTarget)
+  name: ForEach(ParameterExpression, ParameterExpression, Expression, LabelTarget?, LabelTarget?)
   href: api/Utils.Expressions.ExpressionEx.html#Utils_Expressions_ExpressionEx_ForEach_System_Linq_Expressions_ParameterExpression_System_Linq_Expressions_ParameterExpression_System_Linq_Expressions_Expression_System_Linq_Expressions_LabelTarget_System_Linq_Expressions_LabelTarget_
   commentId: M:Utils.Expressions.ExpressionEx.ForEach(System.Linq.Expressions.ParameterExpression,System.Linq.Expressions.ParameterExpression,System.Linq.Expressions.Expression,System.Linq.Expressions.LabelTarget,System.Linq.Expressions.LabelTarget)
-  fullName: Utils.Expressions.ExpressionEx.ForEach(System.Linq.Expressions.ParameterExpression, System.Linq.Expressions.ParameterExpression, System.Linq.Expressions.Expression, System.Linq.Expressions.LabelTarget, System.Linq.Expressions.LabelTarget)
-  nameWithType: ExpressionEx.ForEach(ParameterExpression, ParameterExpression, Expression, LabelTarget, LabelTarget)
+  name.vb: ForEach(ParameterExpression, ParameterExpression, Expression, LabelTarget, LabelTarget)
+  fullName: Utils.Expressions.ExpressionEx.ForEach(System.Linq.Expressions.ParameterExpression, System.Linq.Expressions.ParameterExpression, System.Linq.Expressions.Expression, System.Linq.Expressions.LabelTarget?, System.Linq.Expressions.LabelTarget?)
+  fullName.vb: Utils.Expressions.ExpressionEx.ForEach(System.Linq.Expressions.ParameterExpression, System.Linq.Expressions.ParameterExpression, System.Linq.Expressions.Expression, System.Linq.Expressions.LabelTarget, System.Linq.Expressions.LabelTarget)
+  nameWithType: ExpressionEx.ForEach(ParameterExpression, ParameterExpression, Expression, LabelTarget?, LabelTarget?)
+  nameWithType.vb: ExpressionEx.ForEach(ParameterExpression, ParameterExpression, Expression, LabelTarget, LabelTarget)
 - uid: Utils.Expressions.ExpressionEx.ForEach*
   name: ForEach
   href: api/Utils.Expressions.ExpressionEx.html#Utils_Expressions_ExpressionEx_ForEach_
@@ -12264,31 +12270,31 @@ references:
   fullName: Utils.Expressions.ExpressionEx.ForEach
   nameWithType: ExpressionEx.ForEach
 - uid: Utils.Expressions.ExpressionEx.TryGetConverter(System.Linq.Expressions.Expression,System.Linq.Expressions.Expression,System.Linq.Expressions.Expression@,System.Reflection.BindingFlags)
-  name: TryGetConverter(Expression, Expression, out Expression, BindingFlags)
+  name: TryGetConverter(Expression, Expression, out Expression?, BindingFlags)
   href: api/Utils.Expressions.ExpressionEx.html#Utils_Expressions_ExpressionEx_TryGetConverter_System_Linq_Expressions_Expression_System_Linq_Expressions_Expression_System_Linq_Expressions_Expression__System_Reflection_BindingFlags_
   commentId: M:Utils.Expressions.ExpressionEx.TryGetConverter(System.Linq.Expressions.Expression,System.Linq.Expressions.Expression,System.Linq.Expressions.Expression@,System.Reflection.BindingFlags)
   name.vb: TryGetConverter(Expression, Expression, Expression, BindingFlags)
-  fullName: Utils.Expressions.ExpressionEx.TryGetConverter(System.Linq.Expressions.Expression, System.Linq.Expressions.Expression, out System.Linq.Expressions.Expression, System.Reflection.BindingFlags)
+  fullName: Utils.Expressions.ExpressionEx.TryGetConverter(System.Linq.Expressions.Expression, System.Linq.Expressions.Expression, out System.Linq.Expressions.Expression?, System.Reflection.BindingFlags)
   fullName.vb: Utils.Expressions.ExpressionEx.TryGetConverter(System.Linq.Expressions.Expression, System.Linq.Expressions.Expression, System.Linq.Expressions.Expression, System.Reflection.BindingFlags)
-  nameWithType: ExpressionEx.TryGetConverter(Expression, Expression, out Expression, BindingFlags)
+  nameWithType: ExpressionEx.TryGetConverter(Expression, Expression, out Expression?, BindingFlags)
   nameWithType.vb: ExpressionEx.TryGetConverter(Expression, Expression, Expression, BindingFlags)
 - uid: Utils.Expressions.ExpressionEx.TryGetConverter(System.Type,System.Linq.Expressions.Expression,System.Linq.Expressions.Expression@,System.Reflection.BindingFlags)
-  name: TryGetConverter(Type, Expression, out Expression, BindingFlags)
+  name: TryGetConverter(Type, Expression, out Expression?, BindingFlags)
   href: api/Utils.Expressions.ExpressionEx.html#Utils_Expressions_ExpressionEx_TryGetConverter_System_Type_System_Linq_Expressions_Expression_System_Linq_Expressions_Expression__System_Reflection_BindingFlags_
   commentId: M:Utils.Expressions.ExpressionEx.TryGetConverter(System.Type,System.Linq.Expressions.Expression,System.Linq.Expressions.Expression@,System.Reflection.BindingFlags)
   name.vb: TryGetConverter(Type, Expression, Expression, BindingFlags)
-  fullName: Utils.Expressions.ExpressionEx.TryGetConverter(System.Type, System.Linq.Expressions.Expression, out System.Linq.Expressions.Expression, System.Reflection.BindingFlags)
+  fullName: Utils.Expressions.ExpressionEx.TryGetConverter(System.Type, System.Linq.Expressions.Expression, out System.Linq.Expressions.Expression?, System.Reflection.BindingFlags)
   fullName.vb: Utils.Expressions.ExpressionEx.TryGetConverter(System.Type, System.Linq.Expressions.Expression, System.Linq.Expressions.Expression, System.Reflection.BindingFlags)
-  nameWithType: ExpressionEx.TryGetConverter(Type, Expression, out Expression, BindingFlags)
+  nameWithType: ExpressionEx.TryGetConverter(Type, Expression, out Expression?, BindingFlags)
   nameWithType.vb: ExpressionEx.TryGetConverter(Type, Expression, Expression, BindingFlags)
 - uid: Utils.Expressions.ExpressionEx.TryGetConverter(System.ValueTuple{System.Type,System.Linq.Expressions.Expression}[],System.Linq.Expressions.Expression@,System.Reflection.BindingFlags)
-  name: TryGetConverter((Type targetType, Expression expressionRight)[], out Expression, BindingFlags)
+  name: TryGetConverter((Type targetType, Expression expressionRight)[], out Expression?, BindingFlags)
   href: api/Utils.Expressions.ExpressionEx.html#Utils_Expressions_ExpressionEx_TryGetConverter_System_ValueTuple_System_Type_System_Linq_Expressions_Expression____System_Linq_Expressions_Expression__System_Reflection_BindingFlags_
   commentId: M:Utils.Expressions.ExpressionEx.TryGetConverter(System.ValueTuple{System.Type,System.Linq.Expressions.Expression}[],System.Linq.Expressions.Expression@,System.Reflection.BindingFlags)
   name.vb: TryGetConverter((targetType As Type, expressionRight As Expression)(), Expression, BindingFlags)
-  fullName: Utils.Expressions.ExpressionEx.TryGetConverter((System.Type targetType, System.Linq.Expressions.Expression expressionRight)[], out System.Linq.Expressions.Expression, System.Reflection.BindingFlags)
+  fullName: Utils.Expressions.ExpressionEx.TryGetConverter((System.Type targetType, System.Linq.Expressions.Expression expressionRight)[], out System.Linq.Expressions.Expression?, System.Reflection.BindingFlags)
   fullName.vb: Utils.Expressions.ExpressionEx.TryGetConverter((targetType As System.Type, expressionRight As System.Linq.Expressions.Expression)(), System.Linq.Expressions.Expression, System.Reflection.BindingFlags)
-  nameWithType: ExpressionEx.TryGetConverter((Type targetType, Expression expressionRight)[], out Expression, BindingFlags)
+  nameWithType: ExpressionEx.TryGetConverter((Type targetType, Expression expressionRight)[], out Expression?, BindingFlags)
   nameWithType.vb: ExpressionEx.TryGetConverter((targetType As Type, expressionRight As Expression)(), Expression, BindingFlags)
 - uid: Utils.Expressions.ExpressionEx.TryGetConverter*
   name: TryGetConverter
@@ -12298,22 +12304,22 @@ references:
   fullName: Utils.Expressions.ExpressionEx.TryGetConverter
   nameWithType: ExpressionEx.TryGetConverter
 - uid: Utils.Expressions.ExpressionEx.TryGetConverterMethod(System.Linq.Expressions.Expression,System.Type,System.Linq.Expressions.Expression@)
-  name: TryGetConverterMethod(Expression, Type, out Expression)
+  name: TryGetConverterMethod(Expression, Type, out Expression?)
   href: api/Utils.Expressions.ExpressionEx.html#Utils_Expressions_ExpressionEx_TryGetConverterMethod_System_Linq_Expressions_Expression_System_Type_System_Linq_Expressions_Expression__
   commentId: M:Utils.Expressions.ExpressionEx.TryGetConverterMethod(System.Linq.Expressions.Expression,System.Type,System.Linq.Expressions.Expression@)
   name.vb: TryGetConverterMethod(Expression, Type, Expression)
-  fullName: Utils.Expressions.ExpressionEx.TryGetConverterMethod(System.Linq.Expressions.Expression, System.Type, out System.Linq.Expressions.Expression)
+  fullName: Utils.Expressions.ExpressionEx.TryGetConverterMethod(System.Linq.Expressions.Expression, System.Type, out System.Linq.Expressions.Expression?)
   fullName.vb: Utils.Expressions.ExpressionEx.TryGetConverterMethod(System.Linq.Expressions.Expression, System.Type, System.Linq.Expressions.Expression)
-  nameWithType: ExpressionEx.TryGetConverterMethod(Expression, Type, out Expression)
+  nameWithType: ExpressionEx.TryGetConverterMethod(Expression, Type, out Expression?)
   nameWithType.vb: ExpressionEx.TryGetConverterMethod(Expression, Type, Expression)
 - uid: Utils.Expressions.ExpressionEx.TryGetConverterMethod(System.Linq.Expressions.Expression,System.Type,System.Reflection.BindingFlags,System.Linq.Expressions.Expression@)
-  name: TryGetConverterMethod(Expression, Type, BindingFlags, out Expression)
+  name: TryGetConverterMethod(Expression, Type, BindingFlags, out Expression?)
   href: api/Utils.Expressions.ExpressionEx.html#Utils_Expressions_ExpressionEx_TryGetConverterMethod_System_Linq_Expressions_Expression_System_Type_System_Reflection_BindingFlags_System_Linq_Expressions_Expression__
   commentId: M:Utils.Expressions.ExpressionEx.TryGetConverterMethod(System.Linq.Expressions.Expression,System.Type,System.Reflection.BindingFlags,System.Linq.Expressions.Expression@)
   name.vb: TryGetConverterMethod(Expression, Type, BindingFlags, Expression)
-  fullName: Utils.Expressions.ExpressionEx.TryGetConverterMethod(System.Linq.Expressions.Expression, System.Type, System.Reflection.BindingFlags, out System.Linq.Expressions.Expression)
+  fullName: Utils.Expressions.ExpressionEx.TryGetConverterMethod(System.Linq.Expressions.Expression, System.Type, System.Reflection.BindingFlags, out System.Linq.Expressions.Expression?)
   fullName.vb: Utils.Expressions.ExpressionEx.TryGetConverterMethod(System.Linq.Expressions.Expression, System.Type, System.Reflection.BindingFlags, System.Linq.Expressions.Expression)
-  nameWithType: ExpressionEx.TryGetConverterMethod(Expression, Type, BindingFlags, out Expression)
+  nameWithType: ExpressionEx.TryGetConverterMethod(Expression, Type, BindingFlags, out Expression?)
   nameWithType.vb: ExpressionEx.TryGetConverterMethod(Expression, Type, BindingFlags, Expression)
 - uid: Utils.Expressions.ExpressionEx.TryGetConverterMethod*
   name: TryGetConverterMethod
@@ -12323,11 +12329,14 @@ references:
   fullName: Utils.Expressions.ExpressionEx.TryGetConverterMethod
   nameWithType: ExpressionEx.TryGetConverterMethod
 - uid: Utils.Expressions.ExpressionEx.While(System.Linq.Expressions.Expression,System.Linq.Expressions.Expression,System.Linq.Expressions.LabelTarget,System.Linq.Expressions.LabelTarget)
-  name: While(Expression, Expression, LabelTarget, LabelTarget)
+  name: While(Expression, Expression, LabelTarget?, LabelTarget?)
   href: api/Utils.Expressions.ExpressionEx.html#Utils_Expressions_ExpressionEx_While_System_Linq_Expressions_Expression_System_Linq_Expressions_Expression_System_Linq_Expressions_LabelTarget_System_Linq_Expressions_LabelTarget_
   commentId: M:Utils.Expressions.ExpressionEx.While(System.Linq.Expressions.Expression,System.Linq.Expressions.Expression,System.Linq.Expressions.LabelTarget,System.Linq.Expressions.LabelTarget)
-  fullName: Utils.Expressions.ExpressionEx.While(System.Linq.Expressions.Expression, System.Linq.Expressions.Expression, System.Linq.Expressions.LabelTarget, System.Linq.Expressions.LabelTarget)
-  nameWithType: ExpressionEx.While(Expression, Expression, LabelTarget, LabelTarget)
+  name.vb: While(Expression, Expression, LabelTarget, LabelTarget)
+  fullName: Utils.Expressions.ExpressionEx.While(System.Linq.Expressions.Expression, System.Linq.Expressions.Expression, System.Linq.Expressions.LabelTarget?, System.Linq.Expressions.LabelTarget?)
+  fullName.vb: Utils.Expressions.ExpressionEx.While(System.Linq.Expressions.Expression, System.Linq.Expressions.Expression, System.Linq.Expressions.LabelTarget, System.Linq.Expressions.LabelTarget)
+  nameWithType: ExpressionEx.While(Expression, Expression, LabelTarget?, LabelTarget?)
+  nameWithType.vb: ExpressionEx.While(Expression, Expression, LabelTarget, LabelTarget)
 - uid: Utils.Expressions.ExpressionEx.While*
   name: While
   href: api/Utils.Expressions.ExpressionEx.html#Utils_Expressions_ExpressionEx_While_
@@ -15299,13 +15308,13 @@ references:
   nameWithType: IResolver.ResolveType(string)
   nameWithType.vb: IResolver.ResolveType(String)
 - uid: Utils.Expressions.IResolver.ResolveType(System.String,System.Type[])
-  name: ResolveType(string, Type[])
+  name: ResolveType(string, Type[]?)
   href: api/Utils.Expressions.IResolver.html#Utils_Expressions_IResolver_ResolveType_System_String_System_Type___
   commentId: M:Utils.Expressions.IResolver.ResolveType(System.String,System.Type[])
   name.vb: ResolveType(String, Type())
-  fullName: Utils.Expressions.IResolver.ResolveType(string, System.Type[])
+  fullName: Utils.Expressions.IResolver.ResolveType(string, System.Type[]?)
   fullName.vb: Utils.Expressions.IResolver.ResolveType(String, System.Type())
-  nameWithType: IResolver.ResolveType(string, Type[])
+  nameWithType: IResolver.ResolveType(string, Type[]?)
   nameWithType.vb: IResolver.ResolveType(String, Type())
 - uid: Utils.Expressions.IResolver.ResolveType*
   name: ResolveType
@@ -15331,13 +15340,13 @@ references:
   fullName: Utils.Expressions.IResolver.SelectConstructor
   nameWithType: IResolver.SelectConstructor
 - uid: Utils.Expressions.IResolver.SelectMethod(System.Collections.Generic.IEnumerable{System.Reflection.MethodInfo},System.Linq.Expressions.Expression,System.Type[],System.Linq.Expressions.Expression[])
-  name: SelectMethod(IEnumerable<MethodInfo>, Expression, Type[], Expression[])
+  name: SelectMethod(IEnumerable<MethodInfo>, Expression?, Type[]?, Expression[])
   href: api/Utils.Expressions.IResolver.html#Utils_Expressions_IResolver_SelectMethod_System_Collections_Generic_IEnumerable_System_Reflection_MethodInfo__System_Linq_Expressions_Expression_System_Type___System_Linq_Expressions_Expression___
   commentId: M:Utils.Expressions.IResolver.SelectMethod(System.Collections.Generic.IEnumerable{System.Reflection.MethodInfo},System.Linq.Expressions.Expression,System.Type[],System.Linq.Expressions.Expression[])
   name.vb: SelectMethod(IEnumerable(Of MethodInfo), Expression, Type(), Expression())
-  fullName: Utils.Expressions.IResolver.SelectMethod(System.Collections.Generic.IEnumerable<System.Reflection.MethodInfo>, System.Linq.Expressions.Expression, System.Type[], System.Linq.Expressions.Expression[])
+  fullName: Utils.Expressions.IResolver.SelectMethod(System.Collections.Generic.IEnumerable<System.Reflection.MethodInfo>, System.Linq.Expressions.Expression?, System.Type[]?, System.Linq.Expressions.Expression[])
   fullName.vb: Utils.Expressions.IResolver.SelectMethod(System.Collections.Generic.IEnumerable(Of System.Reflection.MethodInfo), System.Linq.Expressions.Expression, System.Type(), System.Linq.Expressions.Expression())
-  nameWithType: IResolver.SelectMethod(IEnumerable<MethodInfo>, Expression, Type[], Expression[])
+  nameWithType: IResolver.SelectMethod(IEnumerable<MethodInfo>, Expression?, Type[]?, Expression[])
   nameWithType.vb: IResolver.SelectMethod(IEnumerable(Of MethodInfo), Expression, Type(), Expression())
 - uid: Utils.Expressions.IResolver.SelectMethod*
   name: SelectMethod
@@ -15347,13 +15356,13 @@ references:
   fullName: Utils.Expressions.IResolver.SelectMethod
   nameWithType: IResolver.SelectMethod
 - uid: Utils.Expressions.IResolver.TryGetConstant(System.String,System.Linq.Expressions.ConstantExpression@)
-  name: TryGetConstant(string, out ConstantExpression)
+  name: TryGetConstant(string, out ConstantExpression?)
   href: api/Utils.Expressions.IResolver.html#Utils_Expressions_IResolver_TryGetConstant_System_String_System_Linq_Expressions_ConstantExpression__
   commentId: M:Utils.Expressions.IResolver.TryGetConstant(System.String,System.Linq.Expressions.ConstantExpression@)
   name.vb: TryGetConstant(String, ConstantExpression)
-  fullName: Utils.Expressions.IResolver.TryGetConstant(string, out System.Linq.Expressions.ConstantExpression)
+  fullName: Utils.Expressions.IResolver.TryGetConstant(string, out System.Linq.Expressions.ConstantExpression?)
   fullName.vb: Utils.Expressions.IResolver.TryGetConstant(String, System.Linq.Expressions.ConstantExpression)
-  nameWithType: IResolver.TryGetConstant(string, out ConstantExpression)
+  nameWithType: IResolver.TryGetConstant(string, out ConstantExpression?)
   nameWithType.vb: IResolver.TryGetConstant(String, ConstantExpression)
 - uid: Utils.Expressions.IResolver.TryGetConstant*
   name: TryGetConstant
@@ -15416,13 +15425,13 @@ references:
   fullName: Utils.Expressions.ITypeFinder.FindExtensionMethods
   nameWithType: ITypeFinder.FindExtensionMethods
 - uid: Utils.Expressions.ITypeFinder.FindType(System.String,System.Type[])
-  name: FindType(string, Type[])
+  name: FindType(string, Type[]?)
   href: api/Utils.Expressions.ITypeFinder.html#Utils_Expressions_ITypeFinder_FindType_System_String_System_Type___
   commentId: M:Utils.Expressions.ITypeFinder.FindType(System.String,System.Type[])
   name.vb: FindType(String, Type())
-  fullName: Utils.Expressions.ITypeFinder.FindType(string, System.Type[])
+  fullName: Utils.Expressions.ITypeFinder.FindType(string, System.Type[]?)
   fullName.vb: Utils.Expressions.ITypeFinder.FindType(String, System.Type())
-  nameWithType: ITypeFinder.FindType(string, Type[])
+  nameWithType: ITypeFinder.FindType(string, Type[]?)
   nameWithType.vb: ITypeFinder.FindType(String, Type())
 - uid: Utils.Expressions.ITypeFinder.FindType*
   name: FindType
@@ -15527,13 +15536,13 @@ references:
   fullName: Utils.Expressions.Parenthesis
   nameWithType: Parenthesis
 - uid: Utils.Expressions.Parenthesis.#ctor(System.String,System.String,System.String)
-  name: Parenthesis(string, string, string)
+  name: Parenthesis(string, string, string?)
   href: api/Utils.Expressions.Parenthesis.html#Utils_Expressions_Parenthesis__ctor_System_String_System_String_System_String_
   commentId: M:Utils.Expressions.Parenthesis.#ctor(System.String,System.String,System.String)
   name.vb: New(String, String, String)
-  fullName: Utils.Expressions.Parenthesis.Parenthesis(string, string, string)
+  fullName: Utils.Expressions.Parenthesis.Parenthesis(string, string, string?)
   fullName.vb: Utils.Expressions.Parenthesis.New(String, String, String)
-  nameWithType: Parenthesis.Parenthesis(string, string, string)
+  nameWithType: Parenthesis.Parenthesis(string, string, string?)
   nameWithType.vb: Parenthesis.New(String, String, String)
 - uid: Utils.Expressions.Parenthesis.#ctor*
   name: Parenthesis
@@ -15678,13 +15687,13 @@ references:
   nameWithType: ParseException.ParseException(string, int)
   nameWithType.vb: ParseException.New(String, Integer)
 - uid: Utils.Expressions.ParseException.#ctor(System.String,System.Int32,System.Exception)
-  name: ParseException(string, int, Exception)
+  name: ParseException(string, int, Exception?)
   href: api/Utils.Expressions.ParseException.html#Utils_Expressions_ParseException__ctor_System_String_System_Int32_System_Exception_
   commentId: M:Utils.Expressions.ParseException.#ctor(System.String,System.Int32,System.Exception)
   name.vb: New(String, Integer, Exception)
-  fullName: Utils.Expressions.ParseException.ParseException(string, int, System.Exception)
+  fullName: Utils.Expressions.ParseException.ParseException(string, int, System.Exception?)
   fullName.vb: Utils.Expressions.ParseException.New(String, Integer, System.Exception)
-  nameWithType: ParseException.ParseException(string, int, Exception)
+  nameWithType: ParseException.ParseException(string, int, Exception?)
   nameWithType.vb: ParseException.New(String, Integer, Exception)
 - uid: Utils.Expressions.ParseException.#ctor*
   name: ParseException
@@ -15927,13 +15936,13 @@ references:
   fullName: Utils.Expressions.Resolvers.DefaultResolver
   nameWithType: DefaultResolver
 - uid: Utils.Expressions.Resolvers.DefaultResolver.#ctor(Utils.Expressions.ITypeFinder,System.Collections.Generic.IReadOnlyDictionary{System.String,System.Object})
-  name: DefaultResolver(ITypeFinder, IReadOnlyDictionary<string, object>)
+  name: DefaultResolver(ITypeFinder, IReadOnlyDictionary<string, object>?)
   href: api/Utils.Expressions.Resolvers.DefaultResolver.html#Utils_Expressions_Resolvers_DefaultResolver__ctor_Utils_Expressions_ITypeFinder_System_Collections_Generic_IReadOnlyDictionary_System_String_System_Object__
   commentId: M:Utils.Expressions.Resolvers.DefaultResolver.#ctor(Utils.Expressions.ITypeFinder,System.Collections.Generic.IReadOnlyDictionary{System.String,System.Object})
   name.vb: New(ITypeFinder, IReadOnlyDictionary(Of String, Object))
-  fullName: Utils.Expressions.Resolvers.DefaultResolver.DefaultResolver(Utils.Expressions.ITypeFinder, System.Collections.Generic.IReadOnlyDictionary<string, object>)
+  fullName: Utils.Expressions.Resolvers.DefaultResolver.DefaultResolver(Utils.Expressions.ITypeFinder, System.Collections.Generic.IReadOnlyDictionary<string, object>?)
   fullName.vb: Utils.Expressions.Resolvers.DefaultResolver.New(Utils.Expressions.ITypeFinder, System.Collections.Generic.IReadOnlyDictionary(Of String, Object))
-  nameWithType: DefaultResolver.DefaultResolver(ITypeFinder, IReadOnlyDictionary<string, object>)
+  nameWithType: DefaultResolver.DefaultResolver(ITypeFinder, IReadOnlyDictionary<string, object>?)
   nameWithType.vb: DefaultResolver.New(ITypeFinder, IReadOnlyDictionary(Of String, Object))
 - uid: Utils.Expressions.Resolvers.DefaultResolver.#ctor*
   name: DefaultResolver
@@ -16084,13 +16093,13 @@ references:
   nameWithType: DefaultResolver.ResolveType(string)
   nameWithType.vb: DefaultResolver.ResolveType(String)
 - uid: Utils.Expressions.Resolvers.DefaultResolver.ResolveType(System.String,System.Type[])
-  name: ResolveType(string, Type[])
+  name: ResolveType(string, Type[]?)
   href: api/Utils.Expressions.Resolvers.DefaultResolver.html#Utils_Expressions_Resolvers_DefaultResolver_ResolveType_System_String_System_Type___
   commentId: M:Utils.Expressions.Resolvers.DefaultResolver.ResolveType(System.String,System.Type[])
   name.vb: ResolveType(String, Type())
-  fullName: Utils.Expressions.Resolvers.DefaultResolver.ResolveType(string, System.Type[])
+  fullName: Utils.Expressions.Resolvers.DefaultResolver.ResolveType(string, System.Type[]?)
   fullName.vb: Utils.Expressions.Resolvers.DefaultResolver.ResolveType(String, System.Type())
-  nameWithType: DefaultResolver.ResolveType(string, Type[])
+  nameWithType: DefaultResolver.ResolveType(string, Type[]?)
   nameWithType.vb: DefaultResolver.ResolveType(String, Type())
 - uid: Utils.Expressions.Resolvers.DefaultResolver.ResolveType*
   name: ResolveType
@@ -16116,13 +16125,13 @@ references:
   fullName: Utils.Expressions.Resolvers.DefaultResolver.SelectConstructor
   nameWithType: DefaultResolver.SelectConstructor
 - uid: Utils.Expressions.Resolvers.DefaultResolver.SelectMethod(System.Collections.Generic.IEnumerable{System.Reflection.MethodInfo},System.Linq.Expressions.Expression,System.Type[],System.Linq.Expressions.Expression[])
-  name: SelectMethod(IEnumerable<MethodInfo>, Expression, Type[], Expression[])
+  name: SelectMethod(IEnumerable<MethodInfo>, Expression?, Type[]?, Expression[])
   href: api/Utils.Expressions.Resolvers.DefaultResolver.html#Utils_Expressions_Resolvers_DefaultResolver_SelectMethod_System_Collections_Generic_IEnumerable_System_Reflection_MethodInfo__System_Linq_Expressions_Expression_System_Type___System_Linq_Expressions_Expression___
   commentId: M:Utils.Expressions.Resolvers.DefaultResolver.SelectMethod(System.Collections.Generic.IEnumerable{System.Reflection.MethodInfo},System.Linq.Expressions.Expression,System.Type[],System.Linq.Expressions.Expression[])
   name.vb: SelectMethod(IEnumerable(Of MethodInfo), Expression, Type(), Expression())
-  fullName: Utils.Expressions.Resolvers.DefaultResolver.SelectMethod(System.Collections.Generic.IEnumerable<System.Reflection.MethodInfo>, System.Linq.Expressions.Expression, System.Type[], System.Linq.Expressions.Expression[])
+  fullName: Utils.Expressions.Resolvers.DefaultResolver.SelectMethod(System.Collections.Generic.IEnumerable<System.Reflection.MethodInfo>, System.Linq.Expressions.Expression?, System.Type[]?, System.Linq.Expressions.Expression[])
   fullName.vb: Utils.Expressions.Resolvers.DefaultResolver.SelectMethod(System.Collections.Generic.IEnumerable(Of System.Reflection.MethodInfo), System.Linq.Expressions.Expression, System.Type(), System.Linq.Expressions.Expression())
-  nameWithType: DefaultResolver.SelectMethod(IEnumerable<MethodInfo>, Expression, Type[], Expression[])
+  nameWithType: DefaultResolver.SelectMethod(IEnumerable<MethodInfo>, Expression?, Type[]?, Expression[])
   nameWithType.vb: DefaultResolver.SelectMethod(IEnumerable(Of MethodInfo), Expression, Type(), Expression())
 - uid: Utils.Expressions.Resolvers.DefaultResolver.SelectMethod*
   name: SelectMethod
@@ -16132,13 +16141,13 @@ references:
   fullName: Utils.Expressions.Resolvers.DefaultResolver.SelectMethod
   nameWithType: DefaultResolver.SelectMethod
 - uid: Utils.Expressions.Resolvers.DefaultResolver.TryGetConstant(System.String,System.Linq.Expressions.ConstantExpression@)
-  name: TryGetConstant(string, out ConstantExpression)
+  name: TryGetConstant(string, out ConstantExpression?)
   href: api/Utils.Expressions.Resolvers.DefaultResolver.html#Utils_Expressions_Resolvers_DefaultResolver_TryGetConstant_System_String_System_Linq_Expressions_ConstantExpression__
   commentId: M:Utils.Expressions.Resolvers.DefaultResolver.TryGetConstant(System.String,System.Linq.Expressions.ConstantExpression@)
   name.vb: TryGetConstant(String, ConstantExpression)
-  fullName: Utils.Expressions.Resolvers.DefaultResolver.TryGetConstant(string, out System.Linq.Expressions.ConstantExpression)
+  fullName: Utils.Expressions.Resolvers.DefaultResolver.TryGetConstant(string, out System.Linq.Expressions.ConstantExpression?)
   fullName.vb: Utils.Expressions.Resolvers.DefaultResolver.TryGetConstant(String, System.Linq.Expressions.ConstantExpression)
-  nameWithType: DefaultResolver.TryGetConstant(string, out ConstantExpression)
+  nameWithType: DefaultResolver.TryGetConstant(string, out ConstantExpression?)
   nameWithType.vb: DefaultResolver.TryGetConstant(String, ConstantExpression)
 - uid: Utils.Expressions.Resolvers.DefaultResolver.TryGetConstant*
   name: TryGetConstant
@@ -16167,13 +16176,13 @@ references:
   fullName: Utils.Expressions.Resolvers.TypeFinder
   nameWithType: TypeFinder
 - uid: Utils.Expressions.Resolvers.TypeFinder.#ctor(Utils.Expressions.ParserOptions,System.String[],System.Reflection.Assembly[])
-  name: TypeFinder(ParserOptions, string[], Assembly[])
+  name: TypeFinder(ParserOptions, string[]?, Assembly[]?)
   href: api/Utils.Expressions.Resolvers.TypeFinder.html#Utils_Expressions_Resolvers_TypeFinder__ctor_Utils_Expressions_ParserOptions_System_String___System_Reflection_Assembly___
   commentId: M:Utils.Expressions.Resolvers.TypeFinder.#ctor(Utils.Expressions.ParserOptions,System.String[],System.Reflection.Assembly[])
   name.vb: New(ParserOptions, String(), Assembly())
-  fullName: Utils.Expressions.Resolvers.TypeFinder.TypeFinder(Utils.Expressions.ParserOptions, string[], System.Reflection.Assembly[])
+  fullName: Utils.Expressions.Resolvers.TypeFinder.TypeFinder(Utils.Expressions.ParserOptions, string[]?, System.Reflection.Assembly[]?)
   fullName.vb: Utils.Expressions.Resolvers.TypeFinder.New(Utils.Expressions.ParserOptions, String(), System.Reflection.Assembly())
-  nameWithType: TypeFinder.TypeFinder(ParserOptions, string[], Assembly[])
+  nameWithType: TypeFinder.TypeFinder(ParserOptions, string[]?, Assembly[]?)
   nameWithType.vb: TypeFinder.New(ParserOptions, String(), Assembly())
 - uid: Utils.Expressions.Resolvers.TypeFinder.#ctor*
   name: TypeFinder
@@ -16202,13 +16211,13 @@ references:
   fullName: Utils.Expressions.Resolvers.TypeFinder.FindExtensionMethods
   nameWithType: TypeFinder.FindExtensionMethods
 - uid: Utils.Expressions.Resolvers.TypeFinder.FindType(System.String,System.Type[])
-  name: FindType(string, Type[])
+  name: FindType(string, Type[]?)
   href: api/Utils.Expressions.Resolvers.TypeFinder.html#Utils_Expressions_Resolvers_TypeFinder_FindType_System_String_System_Type___
   commentId: M:Utils.Expressions.Resolvers.TypeFinder.FindType(System.String,System.Type[])
   name.vb: FindType(String, Type())
-  fullName: Utils.Expressions.Resolvers.TypeFinder.FindType(string, System.Type[])
+  fullName: Utils.Expressions.Resolvers.TypeFinder.FindType(string, System.Type[]?)
   fullName.vb: Utils.Expressions.Resolvers.TypeFinder.FindType(String, System.Type())
-  nameWithType: TypeFinder.FindType(string, Type[])
+  nameWithType: TypeFinder.FindType(string, Type[]?)
   nameWithType.vb: TypeFinder.FindType(String, Type())
 - uid: Utils.Expressions.Resolvers.TypeFinder.FindType*
   name: FindType
@@ -22650,13 +22659,13 @@ references:
   fullName: Utils.Fonts.TTF.Tables.CvarTable.TupleVariation
   nameWithType: CvarTable.TupleVariation
 - uid: Utils.Fonts.TTF.Tables.CvarTable.TupleVariation.#ctor(System.Int16[],System.Int16[],System.Int16[],System.Int32[],System.Int16[])
-  name: TupleVariation(short[], short[], short[], int[], short[])
+  name: TupleVariation(short[], short[]?, short[]?, int[]?, short[])
   href: api/Utils.Fonts.TTF.Tables.CvarTable.TupleVariation.html#Utils_Fonts_TTF_Tables_CvarTable_TupleVariation__ctor_System_Int16___System_Int16___System_Int16___System_Int32___System_Int16___
   commentId: M:Utils.Fonts.TTF.Tables.CvarTable.TupleVariation.#ctor(System.Int16[],System.Int16[],System.Int16[],System.Int32[],System.Int16[])
   name.vb: New(Short(), Short(), Short(), Integer(), Short())
-  fullName: Utils.Fonts.TTF.Tables.CvarTable.TupleVariation.TupleVariation(short[], short[], short[], int[], short[])
+  fullName: Utils.Fonts.TTF.Tables.CvarTable.TupleVariation.TupleVariation(short[], short[]?, short[]?, int[]?, short[])
   fullName.vb: Utils.Fonts.TTF.Tables.CvarTable.TupleVariation.New(Short(), Short(), Short(), Integer(), Short())
-  nameWithType: CvarTable.TupleVariation.TupleVariation(short[], short[], short[], int[], short[])
+  nameWithType: CvarTable.TupleVariation.TupleVariation(short[], short[]?, short[]?, int[]?, short[])
   nameWithType.vb: CvarTable.TupleVariation.New(Short(), Short(), Short(), Integer(), Short())
 - uid: Utils.Fonts.TTF.Tables.CvarTable.TupleVariation.#ctor*
   name: TupleVariation
@@ -24655,13 +24664,13 @@ references:
   fullName: Utils.Fonts.TTF.Tables.GlyfTable.TrueTypeFont
   nameWithType: GlyfTable.TrueTypeFont
 - uid: Utils.Fonts.TTF.Tables.GlyfTable.TryGetGlyph(System.Int32,Utils.Fonts.TTF.Tables.Glyf.GlyphBase@)
-  name: TryGetGlyph(int, out GlyphBase)
+  name: TryGetGlyph(int, out GlyphBase?)
   href: api/Utils.Fonts.TTF.Tables.GlyfTable.html#Utils_Fonts_TTF_Tables_GlyfTable_TryGetGlyph_System_Int32_Utils_Fonts_TTF_Tables_Glyf_GlyphBase__
   commentId: M:Utils.Fonts.TTF.Tables.GlyfTable.TryGetGlyph(System.Int32,Utils.Fonts.TTF.Tables.Glyf.GlyphBase@)
   name.vb: TryGetGlyph(Integer, GlyphBase)
-  fullName: Utils.Fonts.TTF.Tables.GlyfTable.TryGetGlyph(int, out Utils.Fonts.TTF.Tables.Glyf.GlyphBase)
+  fullName: Utils.Fonts.TTF.Tables.GlyfTable.TryGetGlyph(int, out Utils.Fonts.TTF.Tables.Glyf.GlyphBase?)
   fullName.vb: Utils.Fonts.TTF.Tables.GlyfTable.TryGetGlyph(Integer, Utils.Fonts.TTF.Tables.Glyf.GlyphBase)
-  nameWithType: GlyfTable.TryGetGlyph(int, out GlyphBase)
+  nameWithType: GlyfTable.TryGetGlyph(int, out GlyphBase?)
   nameWithType.vb: GlyfTable.TryGetGlyph(Integer, GlyphBase)
 - uid: Utils.Fonts.TTF.Tables.GlyfTable.TryGetGlyph*
   name: TryGetGlyph
@@ -28632,28 +28641,31 @@ references:
   nameWithType: TrueTypeFont.GetTable<T>(Tag)
   nameWithType.vb: TrueTypeFont.GetTable(Of T)(Tag)
 - uid: Utils.Fonts.TTF.TrueTypeFont.ParseFont(System.Byte[],Utils.Fonts.TTF.Parsing.TrueTypeFontParsingOptions)
-  name: ParseFont(byte[], TrueTypeFontParsingOptions)
+  name: ParseFont(byte[], TrueTypeFontParsingOptions?)
   href: api/Utils.Fonts.TTF.TrueTypeFont.html#Utils_Fonts_TTF_TrueTypeFont_ParseFont_System_Byte___Utils_Fonts_TTF_Parsing_TrueTypeFontParsingOptions_
   commentId: M:Utils.Fonts.TTF.TrueTypeFont.ParseFont(System.Byte[],Utils.Fonts.TTF.Parsing.TrueTypeFontParsingOptions)
   name.vb: ParseFont(Byte(), TrueTypeFontParsingOptions)
-  fullName: Utils.Fonts.TTF.TrueTypeFont.ParseFont(byte[], Utils.Fonts.TTF.Parsing.TrueTypeFontParsingOptions)
+  fullName: Utils.Fonts.TTF.TrueTypeFont.ParseFont(byte[], Utils.Fonts.TTF.Parsing.TrueTypeFontParsingOptions?)
   fullName.vb: Utils.Fonts.TTF.TrueTypeFont.ParseFont(Byte(), Utils.Fonts.TTF.Parsing.TrueTypeFontParsingOptions)
-  nameWithType: TrueTypeFont.ParseFont(byte[], TrueTypeFontParsingOptions)
+  nameWithType: TrueTypeFont.ParseFont(byte[], TrueTypeFontParsingOptions?)
   nameWithType.vb: TrueTypeFont.ParseFont(Byte(), TrueTypeFontParsingOptions)
 - uid: Utils.Fonts.TTF.TrueTypeFont.ParseFont(System.IO.Stream,Utils.Fonts.TTF.Parsing.TrueTypeFontParsingOptions)
-  name: ParseFont(Stream, TrueTypeFontParsingOptions)
+  name: ParseFont(Stream, TrueTypeFontParsingOptions?)
   href: api/Utils.Fonts.TTF.TrueTypeFont.html#Utils_Fonts_TTF_TrueTypeFont_ParseFont_System_IO_Stream_Utils_Fonts_TTF_Parsing_TrueTypeFontParsingOptions_
   commentId: M:Utils.Fonts.TTF.TrueTypeFont.ParseFont(System.IO.Stream,Utils.Fonts.TTF.Parsing.TrueTypeFontParsingOptions)
-  fullName: Utils.Fonts.TTF.TrueTypeFont.ParseFont(System.IO.Stream, Utils.Fonts.TTF.Parsing.TrueTypeFontParsingOptions)
-  nameWithType: TrueTypeFont.ParseFont(Stream, TrueTypeFontParsingOptions)
+  name.vb: ParseFont(Stream, TrueTypeFontParsingOptions)
+  fullName: Utils.Fonts.TTF.TrueTypeFont.ParseFont(System.IO.Stream, Utils.Fonts.TTF.Parsing.TrueTypeFontParsingOptions?)
+  fullName.vb: Utils.Fonts.TTF.TrueTypeFont.ParseFont(System.IO.Stream, Utils.Fonts.TTF.Parsing.TrueTypeFontParsingOptions)
+  nameWithType: TrueTypeFont.ParseFont(Stream, TrueTypeFontParsingOptions?)
+  nameWithType.vb: TrueTypeFont.ParseFont(Stream, TrueTypeFontParsingOptions)
 - uid: Utils.Fonts.TTF.TrueTypeFont.ParseFont(System.ReadOnlySpan{System.Byte},Utils.Fonts.TTF.Parsing.TrueTypeFontParsingOptions)
-  name: ParseFont(ReadOnlySpan<byte>, TrueTypeFontParsingOptions)
+  name: ParseFont(ReadOnlySpan<byte>, TrueTypeFontParsingOptions?)
   href: api/Utils.Fonts.TTF.TrueTypeFont.html#Utils_Fonts_TTF_TrueTypeFont_ParseFont_System_ReadOnlySpan_System_Byte__Utils_Fonts_TTF_Parsing_TrueTypeFontParsingOptions_
   commentId: M:Utils.Fonts.TTF.TrueTypeFont.ParseFont(System.ReadOnlySpan{System.Byte},Utils.Fonts.TTF.Parsing.TrueTypeFontParsingOptions)
   name.vb: ParseFont(ReadOnlySpan(Of Byte), TrueTypeFontParsingOptions)
-  fullName: Utils.Fonts.TTF.TrueTypeFont.ParseFont(System.ReadOnlySpan<byte>, Utils.Fonts.TTF.Parsing.TrueTypeFontParsingOptions)
+  fullName: Utils.Fonts.TTF.TrueTypeFont.ParseFont(System.ReadOnlySpan<byte>, Utils.Fonts.TTF.Parsing.TrueTypeFontParsingOptions?)
   fullName.vb: Utils.Fonts.TTF.TrueTypeFont.ParseFont(System.ReadOnlySpan(Of Byte), Utils.Fonts.TTF.Parsing.TrueTypeFontParsingOptions)
-  nameWithType: TrueTypeFont.ParseFont(ReadOnlySpan<byte>, TrueTypeFontParsingOptions)
+  nameWithType: TrueTypeFont.ParseFont(ReadOnlySpan<byte>, TrueTypeFontParsingOptions?)
   nameWithType.vb: TrueTypeFont.ParseFont(ReadOnlySpan(Of Byte), TrueTypeFontParsingOptions)
 - uid: Utils.Fonts.TTF.TrueTypeFont.ParseFont*
   name: ParseFont
@@ -28663,11 +28675,14 @@ references:
   fullName: Utils.Fonts.TTF.TrueTypeFont.ParseFont
   nameWithType: TrueTypeFont.ParseFont
 - uid: Utils.Fonts.TTF.TrueTypeFont.ParseFontAsync(System.IO.Stream,Utils.Fonts.TTF.Parsing.TrueTypeFontParsingOptions,System.Threading.CancellationToken)
-  name: ParseFontAsync(Stream, TrueTypeFontParsingOptions, CancellationToken)
+  name: ParseFontAsync(Stream, TrueTypeFontParsingOptions?, CancellationToken)
   href: api/Utils.Fonts.TTF.TrueTypeFont.html#Utils_Fonts_TTF_TrueTypeFont_ParseFontAsync_System_IO_Stream_Utils_Fonts_TTF_Parsing_TrueTypeFontParsingOptions_System_Threading_CancellationToken_
   commentId: M:Utils.Fonts.TTF.TrueTypeFont.ParseFontAsync(System.IO.Stream,Utils.Fonts.TTF.Parsing.TrueTypeFontParsingOptions,System.Threading.CancellationToken)
-  fullName: Utils.Fonts.TTF.TrueTypeFont.ParseFontAsync(System.IO.Stream, Utils.Fonts.TTF.Parsing.TrueTypeFontParsingOptions, System.Threading.CancellationToken)
-  nameWithType: TrueTypeFont.ParseFontAsync(Stream, TrueTypeFontParsingOptions, CancellationToken)
+  name.vb: ParseFontAsync(Stream, TrueTypeFontParsingOptions, CancellationToken)
+  fullName: Utils.Fonts.TTF.TrueTypeFont.ParseFontAsync(System.IO.Stream, Utils.Fonts.TTF.Parsing.TrueTypeFontParsingOptions?, System.Threading.CancellationToken)
+  fullName.vb: Utils.Fonts.TTF.TrueTypeFont.ParseFontAsync(System.IO.Stream, Utils.Fonts.TTF.Parsing.TrueTypeFontParsingOptions, System.Threading.CancellationToken)
+  nameWithType: TrueTypeFont.ParseFontAsync(Stream, TrueTypeFontParsingOptions?, CancellationToken)
+  nameWithType.vb: TrueTypeFont.ParseFontAsync(Stream, TrueTypeFontParsingOptions, CancellationToken)
 - uid: Utils.Fonts.TTF.TrueTypeFont.ParseFontAsync*
   name: ParseFontAsync
   href: api/Utils.Fonts.TTF.TrueTypeFont.html#Utils_Fonts_TTF_TrueTypeFont_ParseFontAsync_
@@ -28761,13 +28776,13 @@ references:
   fullName: Utils.Fonts.TTF.TrueTypeFont.TryGetTable
   nameWithType: TrueTypeFont.TryGetTable
 - uid: Utils.Fonts.TTF.TrueTypeFont.TryGetTable``1(Utils.Fonts.TTF.Tag,``0@)
-  name: TryGetTable<T>(Tag, out T)
+  name: TryGetTable<T>(Tag, out T?)
   href: api/Utils.Fonts.TTF.TrueTypeFont.html#Utils_Fonts_TTF_TrueTypeFont_TryGetTable__1_Utils_Fonts_TTF_Tag___0__
   commentId: M:Utils.Fonts.TTF.TrueTypeFont.TryGetTable``1(Utils.Fonts.TTF.Tag,``0@)
   name.vb: TryGetTable(Of T)(Tag, T)
-  fullName: Utils.Fonts.TTF.TrueTypeFont.TryGetTable<T>(Utils.Fonts.TTF.Tag, out T)
+  fullName: Utils.Fonts.TTF.TrueTypeFont.TryGetTable<T>(Utils.Fonts.TTF.Tag, out T?)
   fullName.vb: Utils.Fonts.TTF.TrueTypeFont.TryGetTable(Of T)(Utils.Fonts.TTF.Tag, T)
-  nameWithType: TrueTypeFont.TryGetTable<T>(Tag, out T)
+  nameWithType: TrueTypeFont.TryGetTable<T>(Tag, out T?)
   nameWithType.vb: TrueTypeFont.TryGetTable(Of T)(Tag, T)
 - uid: Utils.Fonts.TTF.TrueTypeFont.Type
   name: Type
@@ -28789,17 +28804,23 @@ references:
   fullName: Utils.Fonts.TTF.TrueTypeFont.WriteFont()
   nameWithType: TrueTypeFont.WriteFont()
 - uid: Utils.Fonts.TTF.TrueTypeFont.WriteFont(System.IO.Stream,Utils.Fonts.TTF.Parsing.TrueTypeFontWritingOptions)
-  name: WriteFont(Stream, TrueTypeFontWritingOptions)
+  name: WriteFont(Stream, TrueTypeFontWritingOptions?)
   href: api/Utils.Fonts.TTF.TrueTypeFont.html#Utils_Fonts_TTF_TrueTypeFont_WriteFont_System_IO_Stream_Utils_Fonts_TTF_Parsing_TrueTypeFontWritingOptions_
   commentId: M:Utils.Fonts.TTF.TrueTypeFont.WriteFont(System.IO.Stream,Utils.Fonts.TTF.Parsing.TrueTypeFontWritingOptions)
-  fullName: Utils.Fonts.TTF.TrueTypeFont.WriteFont(System.IO.Stream, Utils.Fonts.TTF.Parsing.TrueTypeFontWritingOptions)
-  nameWithType: TrueTypeFont.WriteFont(Stream, TrueTypeFontWritingOptions)
+  name.vb: WriteFont(Stream, TrueTypeFontWritingOptions)
+  fullName: Utils.Fonts.TTF.TrueTypeFont.WriteFont(System.IO.Stream, Utils.Fonts.TTF.Parsing.TrueTypeFontWritingOptions?)
+  fullName.vb: Utils.Fonts.TTF.TrueTypeFont.WriteFont(System.IO.Stream, Utils.Fonts.TTF.Parsing.TrueTypeFontWritingOptions)
+  nameWithType: TrueTypeFont.WriteFont(Stream, TrueTypeFontWritingOptions?)
+  nameWithType.vb: TrueTypeFont.WriteFont(Stream, TrueTypeFontWritingOptions)
 - uid: Utils.Fonts.TTF.TrueTypeFont.WriteFont(Utils.Fonts.TTF.Parsing.TrueTypeFontWritingOptions)
-  name: WriteFont(TrueTypeFontWritingOptions)
+  name: WriteFont(TrueTypeFontWritingOptions?)
   href: api/Utils.Fonts.TTF.TrueTypeFont.html#Utils_Fonts_TTF_TrueTypeFont_WriteFont_Utils_Fonts_TTF_Parsing_TrueTypeFontWritingOptions_
   commentId: M:Utils.Fonts.TTF.TrueTypeFont.WriteFont(Utils.Fonts.TTF.Parsing.TrueTypeFontWritingOptions)
-  fullName: Utils.Fonts.TTF.TrueTypeFont.WriteFont(Utils.Fonts.TTF.Parsing.TrueTypeFontWritingOptions)
-  nameWithType: TrueTypeFont.WriteFont(TrueTypeFontWritingOptions)
+  name.vb: WriteFont(TrueTypeFontWritingOptions)
+  fullName: Utils.Fonts.TTF.TrueTypeFont.WriteFont(Utils.Fonts.TTF.Parsing.TrueTypeFontWritingOptions?)
+  fullName.vb: Utils.Fonts.TTF.TrueTypeFont.WriteFont(Utils.Fonts.TTF.Parsing.TrueTypeFontWritingOptions)
+  nameWithType: TrueTypeFont.WriteFont(TrueTypeFontWritingOptions?)
+  nameWithType.vb: TrueTypeFont.WriteFont(TrueTypeFontWritingOptions)
 - uid: Utils.Fonts.TTF.TrueTypeFont.WriteFont*
   name: WriteFont
   href: api/Utils.Fonts.TTF.TrueTypeFont.html#Utils_Fonts_TTF_TrueTypeFont_WriteFont_
@@ -28808,11 +28829,14 @@ references:
   fullName: Utils.Fonts.TTF.TrueTypeFont.WriteFont
   nameWithType: TrueTypeFont.WriteFont
 - uid: Utils.Fonts.TTF.TrueTypeFont.WriteFontAsync(System.IO.Stream,Utils.Fonts.TTF.Parsing.TrueTypeFontWritingOptions,System.Threading.CancellationToken)
-  name: WriteFontAsync(Stream, TrueTypeFontWritingOptions, CancellationToken)
+  name: WriteFontAsync(Stream, TrueTypeFontWritingOptions?, CancellationToken)
   href: api/Utils.Fonts.TTF.TrueTypeFont.html#Utils_Fonts_TTF_TrueTypeFont_WriteFontAsync_System_IO_Stream_Utils_Fonts_TTF_Parsing_TrueTypeFontWritingOptions_System_Threading_CancellationToken_
   commentId: M:Utils.Fonts.TTF.TrueTypeFont.WriteFontAsync(System.IO.Stream,Utils.Fonts.TTF.Parsing.TrueTypeFontWritingOptions,System.Threading.CancellationToken)
-  fullName: Utils.Fonts.TTF.TrueTypeFont.WriteFontAsync(System.IO.Stream, Utils.Fonts.TTF.Parsing.TrueTypeFontWritingOptions, System.Threading.CancellationToken)
-  nameWithType: TrueTypeFont.WriteFontAsync(Stream, TrueTypeFontWritingOptions, CancellationToken)
+  name.vb: WriteFontAsync(Stream, TrueTypeFontWritingOptions, CancellationToken)
+  fullName: Utils.Fonts.TTF.TrueTypeFont.WriteFontAsync(System.IO.Stream, Utils.Fonts.TTF.Parsing.TrueTypeFontWritingOptions?, System.Threading.CancellationToken)
+  fullName.vb: Utils.Fonts.TTF.TrueTypeFont.WriteFontAsync(System.IO.Stream, Utils.Fonts.TTF.Parsing.TrueTypeFontWritingOptions, System.Threading.CancellationToken)
+  nameWithType: TrueTypeFont.WriteFontAsync(Stream, TrueTypeFontWritingOptions?, CancellationToken)
+  nameWithType.vb: TrueTypeFont.WriteFontAsync(Stream, TrueTypeFontWritingOptions, CancellationToken)
 - uid: Utils.Fonts.TTF.TrueTypeFont.WriteFontAsync*
   name: WriteFontAsync
   href: api/Utils.Fonts.TTF.TrueTypeFont.html#Utils_Fonts_TTF_TrueTypeFont_WriteFontAsync_
@@ -40533,13 +40557,13 @@ references:
   fullName: Utils.IO.StreamUtils.ReadAllText(System.IO.Stream, System.Text.Encoding)
   nameWithType: StreamUtils.ReadAllText(Stream, Encoding)
 - uid: Utils.IO.StreamUtils.ReadAllText(System.IO.Stream,System.Text.Encoding,System.Nullable{System.Int32})
-  name: ReadAllText(Stream, Encoding, int?)
+  name: ReadAllText(Stream, Encoding?, int?)
   href: api/Utils.IO.StreamUtils.html#Utils_IO_StreamUtils_ReadAllText_System_IO_Stream_System_Text_Encoding_System_Nullable_System_Int32__
   commentId: M:Utils.IO.StreamUtils.ReadAllText(System.IO.Stream,System.Text.Encoding,System.Nullable{System.Int32})
   name.vb: ReadAllText(Stream, Encoding, Integer?)
-  fullName: Utils.IO.StreamUtils.ReadAllText(System.IO.Stream, System.Text.Encoding, int?)
+  fullName: Utils.IO.StreamUtils.ReadAllText(System.IO.Stream, System.Text.Encoding?, int?)
   fullName.vb: Utils.IO.StreamUtils.ReadAllText(System.IO.Stream, System.Text.Encoding, Integer?)
-  nameWithType: StreamUtils.ReadAllText(Stream, Encoding, int?)
+  nameWithType: StreamUtils.ReadAllText(Stream, Encoding?, int?)
   nameWithType.vb: StreamUtils.ReadAllText(Stream, Encoding, Integer?)
 - uid: Utils.IO.StreamUtils.ReadAllText*
   name: ReadAllText
@@ -40590,11 +40614,14 @@ references:
   fullName: Utils.IO.StreamUtils.ReadBytes
   nameWithType: StreamUtils.ReadBytes
 - uid: Utils.IO.StreamUtils.ReadLines(System.IO.Stream,System.Text.Encoding)
-  name: ReadLines(Stream, Encoding)
+  name: ReadLines(Stream, Encoding?)
   href: api/Utils.IO.StreamUtils.html#Utils_IO_StreamUtils_ReadLines_System_IO_Stream_System_Text_Encoding_
   commentId: M:Utils.IO.StreamUtils.ReadLines(System.IO.Stream,System.Text.Encoding)
-  fullName: Utils.IO.StreamUtils.ReadLines(System.IO.Stream, System.Text.Encoding)
-  nameWithType: StreamUtils.ReadLines(Stream, Encoding)
+  name.vb: ReadLines(Stream, Encoding)
+  fullName: Utils.IO.StreamUtils.ReadLines(System.IO.Stream, System.Text.Encoding?)
+  fullName.vb: Utils.IO.StreamUtils.ReadLines(System.IO.Stream, System.Text.Encoding)
+  nameWithType: StreamUtils.ReadLines(Stream, Encoding?)
+  nameWithType.vb: StreamUtils.ReadLines(Stream, Encoding)
 - uid: Utils.IO.StreamUtils.ReadLines*
   name: ReadLines
   href: api/Utils.IO.StreamUtils.html#Utils_IO_StreamUtils_ReadLines_
@@ -40647,13 +40674,13 @@ references:
   fullName: Utils.IO.StreamUtils.ReadToMemoryStream
   nameWithType: StreamUtils.ReadToMemoryStream
 - uid: Utils.IO.StreamUtils.WriteAllText(System.IO.Stream,System.String,System.Text.Encoding)
-  name: WriteAllText(Stream, string, Encoding)
+  name: WriteAllText(Stream, string, Encoding?)
   href: api/Utils.IO.StreamUtils.html#Utils_IO_StreamUtils_WriteAllText_System_IO_Stream_System_String_System_Text_Encoding_
   commentId: M:Utils.IO.StreamUtils.WriteAllText(System.IO.Stream,System.String,System.Text.Encoding)
   name.vb: WriteAllText(Stream, String, Encoding)
-  fullName: Utils.IO.StreamUtils.WriteAllText(System.IO.Stream, string, System.Text.Encoding)
+  fullName: Utils.IO.StreamUtils.WriteAllText(System.IO.Stream, string, System.Text.Encoding?)
   fullName.vb: Utils.IO.StreamUtils.WriteAllText(System.IO.Stream, String, System.Text.Encoding)
-  nameWithType: StreamUtils.WriteAllText(Stream, string, Encoding)
+  nameWithType: StreamUtils.WriteAllText(Stream, string, Encoding?)
   nameWithType.vb: StreamUtils.WriteAllText(Stream, String, Encoding)
 - uid: Utils.IO.StreamUtils.WriteAllText*
   name: WriteAllText
@@ -44207,13 +44234,13 @@ references:
   nameWithType: MatrixImageTransformer<A, T>.Transform(IImageAccessor<A, T>)
   nameWithType.vb: MatrixImageTransformer(Of A, T).Transform(IImageAccessor(Of A, T))
 - uid: Utils.Imaging.MatrixImageTransformer`2.Transform(Utils.Imaging.IImageAccessor{`0,`1},Utils.Imaging.IImageAccessor{`0,`1})
-  name: Transform(IImageAccessor<A, T>, IImageAccessor<A, T>)
+  name: Transform(IImageAccessor<A, T>, IImageAccessor<A, T>?)
   href: api/Utils.Imaging.MatrixImageTransformer-2.html#Utils_Imaging_MatrixImageTransformer_2_Transform_Utils_Imaging_IImageAccessor__0__1__Utils_Imaging_IImageAccessor__0__1__
   commentId: M:Utils.Imaging.MatrixImageTransformer`2.Transform(Utils.Imaging.IImageAccessor{`0,`1},Utils.Imaging.IImageAccessor{`0,`1})
   name.vb: Transform(IImageAccessor(Of A, T), IImageAccessor(Of A, T))
-  fullName: Utils.Imaging.MatrixImageTransformer<A, T>.Transform(Utils.Imaging.IImageAccessor<A, T>, Utils.Imaging.IImageAccessor<A, T>)
+  fullName: Utils.Imaging.MatrixImageTransformer<A, T>.Transform(Utils.Imaging.IImageAccessor<A, T>, Utils.Imaging.IImageAccessor<A, T>?)
   fullName.vb: Utils.Imaging.MatrixImageTransformer(Of A, T).Transform(Utils.Imaging.IImageAccessor(Of A, T), Utils.Imaging.IImageAccessor(Of A, T))
-  nameWithType: MatrixImageTransformer<A, T>.Transform(IImageAccessor<A, T>, IImageAccessor<A, T>)
+  nameWithType: MatrixImageTransformer<A, T>.Transform(IImageAccessor<A, T>, IImageAccessor<A, T>?)
   nameWithType.vb: MatrixImageTransformer(Of A, T).Transform(IImageAccessor(Of A, T), IImageAccessor(Of A, T))
 - uid: Utils.Imaging.MatrixImageTransformer`2.Transform*
   name: Transform
@@ -54380,13 +54407,13 @@ references:
   fullName: Utils.Net.DNS.DNSRecordAttribute
   nameWithType: DNSRecordAttribute
 - uid: Utils.Net.DNS.DNSRecordAttribute.#ctor(Utils.Net.DNS.DNSClassId,System.UInt16,System.String)
-  name: DNSRecordAttribute(DNSClassId, ushort, string)
+  name: DNSRecordAttribute(DNSClassId, ushort, string?)
   href: api/Utils.Net.DNS.DNSRecordAttribute.html#Utils_Net_DNS_DNSRecordAttribute__ctor_Utils_Net_DNS_DNSClassId_System_UInt16_System_String_
   commentId: M:Utils.Net.DNS.DNSRecordAttribute.#ctor(Utils.Net.DNS.DNSClassId,System.UInt16,System.String)
   name.vb: New(DNSClassId, UShort, String)
-  fullName: Utils.Net.DNS.DNSRecordAttribute.DNSRecordAttribute(Utils.Net.DNS.DNSClassId, ushort, string)
+  fullName: Utils.Net.DNS.DNSRecordAttribute.DNSRecordAttribute(Utils.Net.DNS.DNSClassId, ushort, string?)
   fullName.vb: Utils.Net.DNS.DNSRecordAttribute.New(Utils.Net.DNS.DNSClassId, UShort, String)
-  nameWithType: DNSRecordAttribute.DNSRecordAttribute(DNSClassId, ushort, string)
+  nameWithType: DNSRecordAttribute.DNSRecordAttribute(DNSClassId, ushort, string?)
   nameWithType.vb: DNSRecordAttribute.New(DNSClassId, UShort, String)
 - uid: Utils.Net.DNS.DNSRecordAttribute.#ctor*
   name: DNSRecordAttribute
@@ -54813,6 +54840,22 @@ references:
   isSpec: "True"
   fullName: Utils.Net.DNS.DNSText.ParseLine
   nameWithType: DNSText.ParseLine
+- uid: Utils.Net.DNS.DNSText.ParseRecord(System.String)
+  name: ParseRecord(string)
+  href: api/Utils.Net.DNS.DNSText.html#Utils_Net_DNS_DNSText_ParseRecord_System_String_
+  commentId: M:Utils.Net.DNS.DNSText.ParseRecord(System.String)
+  name.vb: ParseRecord(String)
+  fullName: Utils.Net.DNS.DNSText.ParseRecord(string)
+  fullName.vb: Utils.Net.DNS.DNSText.ParseRecord(String)
+  nameWithType: DNSText.ParseRecord(string)
+  nameWithType.vb: DNSText.ParseRecord(String)
+- uid: Utils.Net.DNS.DNSText.ParseRecord*
+  name: ParseRecord
+  href: api/Utils.Net.DNS.DNSText.html#Utils_Net_DNS_DNSText_ParseRecord_
+  commentId: Overload:Utils.Net.DNS.DNSText.ParseRecord
+  isSpec: "True"
+  fullName: Utils.Net.DNS.DNSText.ParseRecord
+  nameWithType: DNSText.ParseRecord
 - uid: Utils.Net.DNS.DNSText.ParseString(System.String)
   name: ParseString(string)
   href: api/Utils.Net.DNS.DNSText.html#Utils_Net_DNS_DNSText_ParseString_System_String_
@@ -59373,13 +59416,13 @@ references:
   nameWithType: MailUtils.Attachment(MailMessage, string, Stream)
   nameWithType.vb: MailUtils.Attachment(MailMessage, String, Stream)
 - uid: Utils.Net.MailUtils.Attachment(System.Net.Mail.MailMessage,System.String,System.String,System.Text.Encoding)
-  name: Attachment(MailMessage, string, string, Encoding)
+  name: Attachment(MailMessage, string, string, Encoding?)
   href: api/Utils.Net.MailUtils.html#Utils_Net_MailUtils_Attachment_System_Net_Mail_MailMessage_System_String_System_String_System_Text_Encoding_
   commentId: M:Utils.Net.MailUtils.Attachment(System.Net.Mail.MailMessage,System.String,System.String,System.Text.Encoding)
   name.vb: Attachment(MailMessage, String, String, Encoding)
-  fullName: Utils.Net.MailUtils.Attachment(System.Net.Mail.MailMessage, string, string, System.Text.Encoding)
+  fullName: Utils.Net.MailUtils.Attachment(System.Net.Mail.MailMessage, string, string, System.Text.Encoding?)
   fullName.vb: Utils.Net.MailUtils.Attachment(System.Net.Mail.MailMessage, String, String, System.Text.Encoding)
-  nameWithType: MailUtils.Attachment(MailMessage, string, string, Encoding)
+  nameWithType: MailUtils.Attachment(MailMessage, string, string, Encoding?)
   nameWithType.vb: MailUtils.Attachment(MailMessage, String, String, Encoding)
 - uid: Utils.Net.MailUtils.Attachment*
   name: Attachment
@@ -59423,13 +59466,13 @@ references:
   fullName: Utils.Net.MailUtils.BCC
   nameWithType: MailUtils.BCC
 - uid: Utils.Net.MailUtils.Body(System.Net.Mail.MailMessage,System.String,System.Text.Encoding)
-  name: Body(MailMessage, string, Encoding)
+  name: Body(MailMessage, string, Encoding?)
   href: api/Utils.Net.MailUtils.html#Utils_Net_MailUtils_Body_System_Net_Mail_MailMessage_System_String_System_Text_Encoding_
   commentId: M:Utils.Net.MailUtils.Body(System.Net.Mail.MailMessage,System.String,System.Text.Encoding)
   name.vb: Body(MailMessage, String, Encoding)
-  fullName: Utils.Net.MailUtils.Body(System.Net.Mail.MailMessage, string, System.Text.Encoding)
+  fullName: Utils.Net.MailUtils.Body(System.Net.Mail.MailMessage, string, System.Text.Encoding?)
   fullName.vb: Utils.Net.MailUtils.Body(System.Net.Mail.MailMessage, String, System.Text.Encoding)
-  nameWithType: MailUtils.Body(MailMessage, string, Encoding)
+  nameWithType: MailUtils.Body(MailMessage, string, Encoding?)
   nameWithType.vb: MailUtils.Body(MailMessage, String, Encoding)
 - uid: Utils.Net.MailUtils.Body*
   name: Body
@@ -59505,13 +59548,13 @@ references:
   fullName: Utils.Net.MailUtils.ParseMailAddresses
   nameWithType: MailUtils.ParseMailAddresses
 - uid: Utils.Net.MailUtils.Subject(System.Net.Mail.MailMessage,System.String,System.Text.Encoding)
-  name: Subject(MailMessage, string, Encoding)
+  name: Subject(MailMessage, string, Encoding?)
   href: api/Utils.Net.MailUtils.html#Utils_Net_MailUtils_Subject_System_Net_Mail_MailMessage_System_String_System_Text_Encoding_
   commentId: M:Utils.Net.MailUtils.Subject(System.Net.Mail.MailMessage,System.String,System.Text.Encoding)
   name.vb: Subject(MailMessage, String, Encoding)
-  fullName: Utils.Net.MailUtils.Subject(System.Net.Mail.MailMessage, string, System.Text.Encoding)
+  fullName: Utils.Net.MailUtils.Subject(System.Net.Mail.MailMessage, string, System.Text.Encoding?)
   fullName.vb: Utils.Net.MailUtils.Subject(System.Net.Mail.MailMessage, String, System.Text.Encoding)
-  nameWithType: MailUtils.Subject(MailMessage, string, Encoding)
+  nameWithType: MailUtils.Subject(MailMessage, string, Encoding?)
   nameWithType.vb: MailUtils.Subject(MailMessage, String, Encoding)
 - uid: Utils.Net.MailUtils.Subject*
   name: Subject
@@ -65422,13 +65465,13 @@ references:
   nameWithType: DigitType.DigitType()
   nameWithType.vb: DigitType.New()
 - uid: Utils.NumberToString.DigitType.#ctor(System.Int32,System.String,System.String)
-  name: DigitType(int, string, string)
+  name: DigitType(int, string, string?)
   href: api/Utils.NumberToString.DigitType.html#Utils_NumberToString_DigitType__ctor_System_Int32_System_String_System_String_
   commentId: M:Utils.NumberToString.DigitType.#ctor(System.Int32,System.String,System.String)
   name.vb: New(Integer, String, String)
-  fullName: Utils.NumberToString.DigitType.DigitType(int, string, string)
+  fullName: Utils.NumberToString.DigitType.DigitType(int, string, string?)
   fullName.vb: Utils.NumberToString.DigitType.New(Integer, String, String)
-  nameWithType: DigitType.DigitType(int, string, string)
+  nameWithType: DigitType.DigitType(int, string, string?)
   nameWithType.vb: DigitType.New(Integer, String, String)
 - uid: Utils.NumberToString.DigitType.#ctor*
   name: DigitType
@@ -65545,13 +65588,13 @@ references:
   fullName: Utils.NumberToString.DigitType.ToString
   nameWithType: DigitType.ToString
 - uid: Utils.NumberToString.DigitType.op_Implicit(System.String[])~Utils.NumberToString.DigitType
-  name: implicit operator DigitType(string[])
+  name: implicit operator DigitType?(string[])
   href: api/Utils.NumberToString.DigitType.html#Utils_NumberToString_DigitType_op_Implicit_System_String____Utils_NumberToString_DigitType
   commentId: M:Utils.NumberToString.DigitType.op_Implicit(System.String[])~Utils.NumberToString.DigitType
   name.vb: CType(String())
-  fullName: Utils.NumberToString.DigitType.implicit operator Utils.NumberToString.DigitType(string[])
+  fullName: Utils.NumberToString.DigitType.implicit operator Utils.NumberToString.DigitType?(string[])
   fullName.vb: Utils.NumberToString.DigitType.CType(String())
-  nameWithType: DigitType.implicit operator DigitType(string[])
+  nameWithType: DigitType.implicit operator DigitType?(string[])
   nameWithType.vb: DigitType.CType(String())
 - uid: Utils.NumberToString.DigitType.op_Implicit*
   name: implicit operator
@@ -81169,13 +81212,13 @@ references:
   fullName: Utils.Objects.NumberUtils.IsNativeNumericType
   nameWithType: NumberUtils.IsNativeNumericType
 - uid: Utils.Objects.NumberUtils.IsNumeric(System.Object)
-  name: IsNumeric(object)
+  name: IsNumeric(object?)
   href: api/Utils.Objects.NumberUtils.html#Utils_Objects_NumberUtils_IsNumeric_System_Object_
   commentId: M:Utils.Objects.NumberUtils.IsNumeric(System.Object)
   name.vb: IsNumeric(Object)
-  fullName: Utils.Objects.NumberUtils.IsNumeric(object)
+  fullName: Utils.Objects.NumberUtils.IsNumeric(object?)
   fullName.vb: Utils.Objects.NumberUtils.IsNumeric(Object)
-  nameWithType: NumberUtils.IsNumeric(object)
+  nameWithType: NumberUtils.IsNumeric(object?)
   nameWithType.vb: NumberUtils.IsNumeric(Object)
 - uid: Utils.Objects.NumberUtils.IsNumeric*
   name: IsNumeric
@@ -83156,31 +83199,31 @@ references:
   fullName: Utils.Objects.Parsers.ParseOrDefault
   nameWithType: Parsers.ParseOrDefault
 - uid: Utils.Objects.Parsers.ParseOrDefault``1(System.String,System.IFormatProvider,``0)
-  name: ParseOrDefault<T>(string, IFormatProvider, T)
+  name: ParseOrDefault<T>(string, IFormatProvider?, T?)
   href: api/Utils.Objects.Parsers.html#Utils_Objects_Parsers_ParseOrDefault__1_System_String_System_IFormatProvider___0_
   commentId: M:Utils.Objects.Parsers.ParseOrDefault``1(System.String,System.IFormatProvider,``0)
   name.vb: ParseOrDefault(Of T)(String, IFormatProvider, T)
-  fullName: Utils.Objects.Parsers.ParseOrDefault<T>(string, System.IFormatProvider, T)
+  fullName: Utils.Objects.Parsers.ParseOrDefault<T>(string, System.IFormatProvider?, T?)
   fullName.vb: Utils.Objects.Parsers.ParseOrDefault(Of T)(String, System.IFormatProvider, T)
-  nameWithType: Parsers.ParseOrDefault<T>(string, IFormatProvider, T)
+  nameWithType: Parsers.ParseOrDefault<T>(string, IFormatProvider?, T?)
   nameWithType.vb: Parsers.ParseOrDefault(Of T)(String, IFormatProvider, T)
 - uid: Utils.Objects.Parsers.ParseOrDefault``1(System.String,System.IFormatProvider[],``0)
-  name: ParseOrDefault<T>(string, IFormatProvider[], T)
+  name: ParseOrDefault<T>(string, IFormatProvider[]?, T?)
   href: api/Utils.Objects.Parsers.html#Utils_Objects_Parsers_ParseOrDefault__1_System_String_System_IFormatProvider_____0_
   commentId: M:Utils.Objects.Parsers.ParseOrDefault``1(System.String,System.IFormatProvider[],``0)
   name.vb: ParseOrDefault(Of T)(String, IFormatProvider(), T)
-  fullName: Utils.Objects.Parsers.ParseOrDefault<T>(string, System.IFormatProvider[], T)
+  fullName: Utils.Objects.Parsers.ParseOrDefault<T>(string, System.IFormatProvider[]?, T?)
   fullName.vb: Utils.Objects.Parsers.ParseOrDefault(Of T)(String, System.IFormatProvider(), T)
-  nameWithType: Parsers.ParseOrDefault<T>(string, IFormatProvider[], T)
+  nameWithType: Parsers.ParseOrDefault<T>(string, IFormatProvider[]?, T?)
   nameWithType.vb: Parsers.ParseOrDefault(Of T)(String, IFormatProvider(), T)
 - uid: Utils.Objects.Parsers.ParseOrDefault``1(System.String,``0)
-  name: ParseOrDefault<T>(string, T)
+  name: ParseOrDefault<T>(string, T?)
   href: api/Utils.Objects.Parsers.html#Utils_Objects_Parsers_ParseOrDefault__1_System_String___0_
   commentId: M:Utils.Objects.Parsers.ParseOrDefault``1(System.String,``0)
   name.vb: ParseOrDefault(Of T)(String, T)
-  fullName: Utils.Objects.Parsers.ParseOrDefault<T>(string, T)
+  fullName: Utils.Objects.Parsers.ParseOrDefault<T>(string, T?)
   fullName.vb: Utils.Objects.Parsers.ParseOrDefault(Of T)(String, T)
-  nameWithType: Parsers.ParseOrDefault<T>(string, T)
+  nameWithType: Parsers.ParseOrDefault<T>(string, T?)
   nameWithType.vb: Parsers.ParseOrDefault(Of T)(String, T)
 - uid: Utils.Objects.Parsers.Parse``1(System.String)
   name: Parse<T>(string)
@@ -83219,13 +83262,13 @@ references:
   nameWithType: QuickEqualityComparer<TElement>
   nameWithType.vb: QuickEqualityComparer(Of TElement)
 - uid: Utils.Objects.QuickEqualityComparer`1.#ctor(System.Func{`0,`0,System.Boolean},System.Func{`0,System.Int32})
-  name: QuickEqualityComparer(Func<TElement, TElement, bool>, Func<TElement, int>)
+  name: QuickEqualityComparer(Func<TElement, TElement, bool>, Func<TElement, int>?)
   href: api/Utils.Objects.QuickEqualityComparer-1.html#Utils_Objects_QuickEqualityComparer_1__ctor_System_Func__0__0_System_Boolean__System_Func__0_System_Int32__
   commentId: M:Utils.Objects.QuickEqualityComparer`1.#ctor(System.Func{`0,`0,System.Boolean},System.Func{`0,System.Int32})
   name.vb: New(Func(Of TElement, TElement, Boolean), Func(Of TElement, Integer))
-  fullName: Utils.Objects.QuickEqualityComparer<TElement>.QuickEqualityComparer(System.Func<TElement, TElement, bool>, System.Func<TElement, int>)
+  fullName: Utils.Objects.QuickEqualityComparer<TElement>.QuickEqualityComparer(System.Func<TElement, TElement, bool>, System.Func<TElement, int>?)
   fullName.vb: Utils.Objects.QuickEqualityComparer(Of TElement).New(System.Func(Of TElement, TElement, Boolean), System.Func(Of TElement, Integer))
-  nameWithType: QuickEqualityComparer<TElement>.QuickEqualityComparer(Func<TElement, TElement, bool>, Func<TElement, int>)
+  nameWithType: QuickEqualityComparer<TElement>.QuickEqualityComparer(Func<TElement, TElement, bool>, Func<TElement, int>?)
   nameWithType.vb: QuickEqualityComparer(Of TElement).New(Func(Of TElement, TElement, Boolean), Func(Of TElement, Integer))
 - uid: Utils.Objects.QuickEqualityComparer`1.#ctor*
   name: QuickEqualityComparer
@@ -83521,13 +83564,13 @@ references:
   nameWithType: ReturnValue<T, E>.implicit operator T(ReturnValue<T, E>)
   nameWithType.vb: ReturnValue(Of T, E).CType(ReturnValue(Of T, E))
 - uid: Utils.Objects.ReturnValue`2.op_Implicit(Utils.Objects.ReturnValue{`0,`1})~`1
-  name: implicit operator E(ReturnValue<T, E>)
+  name: implicit operator E?(ReturnValue<T, E>)
   href: api/Utils.Objects.ReturnValue-2.html#Utils_Objects_ReturnValue_2_op_Implicit_Utils_Objects_ReturnValue__0__1____1
   commentId: M:Utils.Objects.ReturnValue`2.op_Implicit(Utils.Objects.ReturnValue{`0,`1})~`1
   name.vb: CType(ReturnValue(Of T, E))
-  fullName: Utils.Objects.ReturnValue<T, E>.implicit operator E(Utils.Objects.ReturnValue<T, E>)
+  fullName: Utils.Objects.ReturnValue<T, E>.implicit operator E?(Utils.Objects.ReturnValue<T, E>)
   fullName.vb: Utils.Objects.ReturnValue(Of T, E).CType(Utils.Objects.ReturnValue(Of T, E))
-  nameWithType: ReturnValue<T, E>.implicit operator E(ReturnValue<T, E>)
+  nameWithType: ReturnValue<T, E>.implicit operator E?(ReturnValue<T, E>)
   nameWithType.vb: ReturnValue(Of T, E).CType(ReturnValue(Of T, E))
 - uid: Utils.Objects.ReturnValue`2.op_Implicit(`0)~Utils.Objects.ReturnValue{`0,`1}
   name: implicit operator ReturnValue<T, E>(T)
@@ -99614,22 +99657,22 @@ references:
   nameWithType: RandomExtensions.RandomString(Random, int, int, ReadOnlySpan<char>)
   nameWithType.vb: RandomExtensions.RandomString(Random, Integer, Integer, ReadOnlySpan(Of Char))
 - uid: Utils.Randomization.RandomExtensions.RandomString(System.Random,System.Int32,System.Int32,System.String)
-  name: RandomString(Random, int, int, string)
+  name: RandomString(Random, int, int, string?)
   href: api/Utils.Randomization.RandomExtensions.html#Utils_Randomization_RandomExtensions_RandomString_System_Random_System_Int32_System_Int32_System_String_
   commentId: M:Utils.Randomization.RandomExtensions.RandomString(System.Random,System.Int32,System.Int32,System.String)
   name.vb: RandomString(Random, Integer, Integer, String)
-  fullName: Utils.Randomization.RandomExtensions.RandomString(System.Random, int, int, string)
+  fullName: Utils.Randomization.RandomExtensions.RandomString(System.Random, int, int, string?)
   fullName.vb: Utils.Randomization.RandomExtensions.RandomString(System.Random, Integer, Integer, String)
-  nameWithType: RandomExtensions.RandomString(Random, int, int, string)
+  nameWithType: RandomExtensions.RandomString(Random, int, int, string?)
   nameWithType.vb: RandomExtensions.RandomString(Random, Integer, Integer, String)
 - uid: Utils.Randomization.RandomExtensions.RandomString(System.Random,System.Int32,System.String)
-  name: RandomString(Random, int, string)
+  name: RandomString(Random, int, string?)
   href: api/Utils.Randomization.RandomExtensions.html#Utils_Randomization_RandomExtensions_RandomString_System_Random_System_Int32_System_String_
   commentId: M:Utils.Randomization.RandomExtensions.RandomString(System.Random,System.Int32,System.String)
   name.vb: RandomString(Random, Integer, String)
-  fullName: Utils.Randomization.RandomExtensions.RandomString(System.Random, int, string)
+  fullName: Utils.Randomization.RandomExtensions.RandomString(System.Random, int, string?)
   fullName.vb: Utils.Randomization.RandomExtensions.RandomString(System.Random, Integer, String)
-  nameWithType: RandomExtensions.RandomString(Random, int, string)
+  nameWithType: RandomExtensions.RandomString(Random, int, string?)
   nameWithType.vb: RandomExtensions.RandomString(Random, Integer, String)
 - uid: Utils.Randomization.RandomExtensions.RandomString*
   name: RandomString
@@ -103359,40 +103402,40 @@ references:
   fullName: Utils.Reflection.PropertyOrFieldInfo.Type
   nameWithType: PropertyOrFieldInfo.Type
 - uid: Utils.Reflection.PropertyOrFieldInfo.op_Implicit(System.Reflection.FieldInfo)~Utils.Reflection.PropertyOrFieldInfo
-  name: implicit operator PropertyOrFieldInfo(FieldInfo)
+  name: implicit operator PropertyOrFieldInfo?(FieldInfo?)
   href: api/Utils.Reflection.PropertyOrFieldInfo.html#Utils_Reflection_PropertyOrFieldInfo_op_Implicit_System_Reflection_FieldInfo__Utils_Reflection_PropertyOrFieldInfo
   commentId: M:Utils.Reflection.PropertyOrFieldInfo.op_Implicit(System.Reflection.FieldInfo)~Utils.Reflection.PropertyOrFieldInfo
   name.vb: CType(FieldInfo)
-  fullName: Utils.Reflection.PropertyOrFieldInfo.implicit operator Utils.Reflection.PropertyOrFieldInfo(System.Reflection.FieldInfo)
+  fullName: Utils.Reflection.PropertyOrFieldInfo.implicit operator Utils.Reflection.PropertyOrFieldInfo?(System.Reflection.FieldInfo?)
   fullName.vb: Utils.Reflection.PropertyOrFieldInfo.CType(System.Reflection.FieldInfo)
-  nameWithType: PropertyOrFieldInfo.implicit operator PropertyOrFieldInfo(FieldInfo)
+  nameWithType: PropertyOrFieldInfo.implicit operator PropertyOrFieldInfo?(FieldInfo?)
   nameWithType.vb: PropertyOrFieldInfo.CType(FieldInfo)
 - uid: Utils.Reflection.PropertyOrFieldInfo.op_Implicit(System.Reflection.PropertyInfo)~Utils.Reflection.PropertyOrFieldInfo
-  name: implicit operator PropertyOrFieldInfo(PropertyInfo)
+  name: implicit operator PropertyOrFieldInfo?(PropertyInfo?)
   href: api/Utils.Reflection.PropertyOrFieldInfo.html#Utils_Reflection_PropertyOrFieldInfo_op_Implicit_System_Reflection_PropertyInfo__Utils_Reflection_PropertyOrFieldInfo
   commentId: M:Utils.Reflection.PropertyOrFieldInfo.op_Implicit(System.Reflection.PropertyInfo)~Utils.Reflection.PropertyOrFieldInfo
   name.vb: CType(PropertyInfo)
-  fullName: Utils.Reflection.PropertyOrFieldInfo.implicit operator Utils.Reflection.PropertyOrFieldInfo(System.Reflection.PropertyInfo)
+  fullName: Utils.Reflection.PropertyOrFieldInfo.implicit operator Utils.Reflection.PropertyOrFieldInfo?(System.Reflection.PropertyInfo?)
   fullName.vb: Utils.Reflection.PropertyOrFieldInfo.CType(System.Reflection.PropertyInfo)
-  nameWithType: PropertyOrFieldInfo.implicit operator PropertyOrFieldInfo(PropertyInfo)
+  nameWithType: PropertyOrFieldInfo.implicit operator PropertyOrFieldInfo?(PropertyInfo?)
   nameWithType.vb: PropertyOrFieldInfo.CType(PropertyInfo)
 - uid: Utils.Reflection.PropertyOrFieldInfo.op_Implicit(Utils.Reflection.PropertyOrFieldInfo)~System.Reflection.FieldInfo
-  name: implicit operator FieldInfo(PropertyOrFieldInfo)
+  name: implicit operator FieldInfo?(PropertyOrFieldInfo?)
   href: api/Utils.Reflection.PropertyOrFieldInfo.html#Utils_Reflection_PropertyOrFieldInfo_op_Implicit_Utils_Reflection_PropertyOrFieldInfo__System_Reflection_FieldInfo
   commentId: M:Utils.Reflection.PropertyOrFieldInfo.op_Implicit(Utils.Reflection.PropertyOrFieldInfo)~System.Reflection.FieldInfo
   name.vb: CType(PropertyOrFieldInfo)
-  fullName: Utils.Reflection.PropertyOrFieldInfo.implicit operator System.Reflection.FieldInfo(Utils.Reflection.PropertyOrFieldInfo)
+  fullName: Utils.Reflection.PropertyOrFieldInfo.implicit operator System.Reflection.FieldInfo?(Utils.Reflection.PropertyOrFieldInfo?)
   fullName.vb: Utils.Reflection.PropertyOrFieldInfo.CType(Utils.Reflection.PropertyOrFieldInfo)
-  nameWithType: PropertyOrFieldInfo.implicit operator FieldInfo(PropertyOrFieldInfo)
+  nameWithType: PropertyOrFieldInfo.implicit operator FieldInfo?(PropertyOrFieldInfo?)
   nameWithType.vb: PropertyOrFieldInfo.CType(PropertyOrFieldInfo)
 - uid: Utils.Reflection.PropertyOrFieldInfo.op_Implicit(Utils.Reflection.PropertyOrFieldInfo)~System.Reflection.PropertyInfo
-  name: implicit operator PropertyInfo(PropertyOrFieldInfo)
+  name: implicit operator PropertyInfo?(PropertyOrFieldInfo?)
   href: api/Utils.Reflection.PropertyOrFieldInfo.html#Utils_Reflection_PropertyOrFieldInfo_op_Implicit_Utils_Reflection_PropertyOrFieldInfo__System_Reflection_PropertyInfo
   commentId: M:Utils.Reflection.PropertyOrFieldInfo.op_Implicit(Utils.Reflection.PropertyOrFieldInfo)~System.Reflection.PropertyInfo
   name.vb: CType(PropertyOrFieldInfo)
-  fullName: Utils.Reflection.PropertyOrFieldInfo.implicit operator System.Reflection.PropertyInfo(Utils.Reflection.PropertyOrFieldInfo)
+  fullName: Utils.Reflection.PropertyOrFieldInfo.implicit operator System.Reflection.PropertyInfo?(Utils.Reflection.PropertyOrFieldInfo?)
   fullName.vb: Utils.Reflection.PropertyOrFieldInfo.CType(Utils.Reflection.PropertyOrFieldInfo)
-  nameWithType: PropertyOrFieldInfo.implicit operator PropertyInfo(PropertyOrFieldInfo)
+  nameWithType: PropertyOrFieldInfo.implicit operator PropertyInfo?(PropertyOrFieldInfo?)
   nameWithType.vb: PropertyOrFieldInfo.CType(PropertyOrFieldInfo)
 - uid: Utils.Reflection.PropertyOrFieldInfo.op_Implicit*
   name: implicit operator
@@ -104550,13 +104593,13 @@ references:
   fullName: Utils.String.StringConverter
   nameWithType: StringConverter
 - uid: Utils.String.StringConverter.#ctor(System.Globalization.CultureInfo,System.Globalization.NumberFormatInfo,System.Globalization.NumberStyles,System.Globalization.DateTimeFormatInfo,System.Globalization.DateTimeStyles,System.String[],Utils.Reflection.DelegateInvoker{System.Attribute,System.String})
-  name: StringConverter(CultureInfo, NumberFormatInfo, NumberStyles, DateTimeFormatInfo, DateTimeStyles, string[], DelegateInvoker<Attribute, string>)
+  name: StringConverter(CultureInfo?, NumberFormatInfo?, NumberStyles, DateTimeFormatInfo?, DateTimeStyles, string[]?, DelegateInvoker<Attribute, string>?)
   href: api/Utils.String.StringConverter.html#Utils_String_StringConverter__ctor_System_Globalization_CultureInfo_System_Globalization_NumberFormatInfo_System_Globalization_NumberStyles_System_Globalization_DateTimeFormatInfo_System_Globalization_DateTimeStyles_System_String___Utils_Reflection_DelegateInvoker_System_Attribute_System_String__
   commentId: M:Utils.String.StringConverter.#ctor(System.Globalization.CultureInfo,System.Globalization.NumberFormatInfo,System.Globalization.NumberStyles,System.Globalization.DateTimeFormatInfo,System.Globalization.DateTimeStyles,System.String[],Utils.Reflection.DelegateInvoker{System.Attribute,System.String})
   name.vb: New(CultureInfo, NumberFormatInfo, NumberStyles, DateTimeFormatInfo, DateTimeStyles, String(), DelegateInvoker(Of Attribute, String))
-  fullName: Utils.String.StringConverter.StringConverter(System.Globalization.CultureInfo, System.Globalization.NumberFormatInfo, System.Globalization.NumberStyles, System.Globalization.DateTimeFormatInfo, System.Globalization.DateTimeStyles, string[], Utils.Reflection.DelegateInvoker<System.Attribute, string>)
+  fullName: Utils.String.StringConverter.StringConverter(System.Globalization.CultureInfo?, System.Globalization.NumberFormatInfo?, System.Globalization.NumberStyles, System.Globalization.DateTimeFormatInfo?, System.Globalization.DateTimeStyles, string[]?, Utils.Reflection.DelegateInvoker<System.Attribute, string>?)
   fullName.vb: Utils.String.StringConverter.New(System.Globalization.CultureInfo, System.Globalization.NumberFormatInfo, System.Globalization.NumberStyles, System.Globalization.DateTimeFormatInfo, System.Globalization.DateTimeStyles, String(), Utils.Reflection.DelegateInvoker(Of System.Attribute, String))
-  nameWithType: StringConverter.StringConverter(CultureInfo, NumberFormatInfo, NumberStyles, DateTimeFormatInfo, DateTimeStyles, string[], DelegateInvoker<Attribute, string>)
+  nameWithType: StringConverter.StringConverter(CultureInfo?, NumberFormatInfo?, NumberStyles, DateTimeFormatInfo?, DateTimeStyles, string[]?, DelegateInvoker<Attribute, string>?)
   nameWithType.vb: StringConverter.New(CultureInfo, NumberFormatInfo, NumberStyles, DateTimeFormatInfo, DateTimeStyles, String(), DelegateInvoker(Of Attribute, String))
 - uid: Utils.String.StringConverter.#ctor*
   name: StringConverter
@@ -104632,13 +104675,13 @@ references:
   nameWithType: StringConverter.Convert<TFrom, TTo>(TFrom)
   nameWithType.vb: StringConverter.Convert(Of TFrom, TTo)(TFrom)
 - uid: Utils.String.StringConverter.TryConvert(System.Object,System.Type,System.Type,System.Object@)
-  name: TryConvert(object, Type, Type, out object)
+  name: TryConvert(object, Type, Type, out object?)
   href: api/Utils.String.StringConverter.html#Utils_String_StringConverter_TryConvert_System_Object_System_Type_System_Type_System_Object__
   commentId: M:Utils.String.StringConverter.TryConvert(System.Object,System.Type,System.Type,System.Object@)
   name.vb: TryConvert(Object, Type, Type, Object)
-  fullName: Utils.String.StringConverter.TryConvert(object, System.Type, System.Type, out object)
+  fullName: Utils.String.StringConverter.TryConvert(object, System.Type, System.Type, out object?)
   fullName.vb: Utils.String.StringConverter.TryConvert(Object, System.Type, System.Type, Object)
-  nameWithType: StringConverter.TryConvert(object, Type, Type, out object)
+  nameWithType: StringConverter.TryConvert(object, Type, Type, out object?)
   nameWithType.vb: StringConverter.TryConvert(Object, Type, Type, Object)
 - uid: Utils.String.StringConverter.TryConvert*
   name: TryConvert
@@ -104847,13 +104890,13 @@ references:
   nameWithType: StringExtensions.IsNumber(string, CultureInfo)
   nameWithType.vb: StringExtensions.IsNumber(String, CultureInfo)
 - uid: Utils.String.StringExtensions.IsNumber(System.String,System.Globalization.NumberFormatInfo)
-  name: IsNumber(string, NumberFormatInfo)
+  name: IsNumber(string, NumberFormatInfo?)
   href: api/Utils.String.StringExtensions.html#Utils_String_StringExtensions_IsNumber_System_String_System_Globalization_NumberFormatInfo_
   commentId: M:Utils.String.StringExtensions.IsNumber(System.String,System.Globalization.NumberFormatInfo)
   name.vb: IsNumber(String, NumberFormatInfo)
-  fullName: Utils.String.StringExtensions.IsNumber(string, System.Globalization.NumberFormatInfo)
+  fullName: Utils.String.StringExtensions.IsNumber(string, System.Globalization.NumberFormatInfo?)
   fullName.vb: Utils.String.StringExtensions.IsNumber(String, System.Globalization.NumberFormatInfo)
-  nameWithType: StringExtensions.IsNumber(string, NumberFormatInfo)
+  nameWithType: StringExtensions.IsNumber(string, NumberFormatInfo?)
   nameWithType.vb: StringExtensions.IsNumber(String, NumberFormatInfo)
 - uid: Utils.String.StringExtensions.IsNumber*
   name: IsNumber
@@ -104904,31 +104947,31 @@ references:
   fullName: Utils.String.StringExtensions.Left
   nameWithType: StringExtensions.Left
 - uid: Utils.String.StringExtensions.Like(System.ReadOnlySpan{System.Char},System.String,System.Boolean,System.Globalization.CultureInfo)
-  name: Like(ReadOnlySpan<char>, string, bool, CultureInfo)
+  name: Like(ReadOnlySpan<char>, string, bool, CultureInfo?)
   href: api/Utils.String.StringExtensions.html#Utils_String_StringExtensions_Like_System_ReadOnlySpan_System_Char__System_String_System_Boolean_System_Globalization_CultureInfo_
   commentId: M:Utils.String.StringExtensions.Like(System.ReadOnlySpan{System.Char},System.String,System.Boolean,System.Globalization.CultureInfo)
   name.vb: Like(ReadOnlySpan(Of Char), String, Boolean, CultureInfo)
-  fullName: Utils.String.StringExtensions.Like(System.ReadOnlySpan<char>, string, bool, System.Globalization.CultureInfo)
+  fullName: Utils.String.StringExtensions.Like(System.ReadOnlySpan<char>, string, bool, System.Globalization.CultureInfo?)
   fullName.vb: Utils.String.StringExtensions.Like(System.ReadOnlySpan(Of Char), String, Boolean, System.Globalization.CultureInfo)
-  nameWithType: StringExtensions.Like(ReadOnlySpan<char>, string, bool, CultureInfo)
+  nameWithType: StringExtensions.Like(ReadOnlySpan<char>, string, bool, CultureInfo?)
   nameWithType.vb: StringExtensions.Like(ReadOnlySpan(Of Char), String, Boolean, CultureInfo)
 - uid: Utils.String.StringExtensions.Like(System.ReadOnlySpan{System.Char},System.String,System.Boolean,System.Globalization.TextInfo)
-  name: Like(ReadOnlySpan<char>, string, bool, TextInfo)
+  name: Like(ReadOnlySpan<char>, string, bool, TextInfo?)
   href: api/Utils.String.StringExtensions.html#Utils_String_StringExtensions_Like_System_ReadOnlySpan_System_Char__System_String_System_Boolean_System_Globalization_TextInfo_
   commentId: M:Utils.String.StringExtensions.Like(System.ReadOnlySpan{System.Char},System.String,System.Boolean,System.Globalization.TextInfo)
   name.vb: Like(ReadOnlySpan(Of Char), String, Boolean, TextInfo)
-  fullName: Utils.String.StringExtensions.Like(System.ReadOnlySpan<char>, string, bool, System.Globalization.TextInfo)
+  fullName: Utils.String.StringExtensions.Like(System.ReadOnlySpan<char>, string, bool, System.Globalization.TextInfo?)
   fullName.vb: Utils.String.StringExtensions.Like(System.ReadOnlySpan(Of Char), String, Boolean, System.Globalization.TextInfo)
-  nameWithType: StringExtensions.Like(ReadOnlySpan<char>, string, bool, TextInfo)
+  nameWithType: StringExtensions.Like(ReadOnlySpan<char>, string, bool, TextInfo?)
   nameWithType.vb: StringExtensions.Like(ReadOnlySpan(Of Char), String, Boolean, TextInfo)
 - uid: Utils.String.StringExtensions.Like(System.String,System.String,System.Boolean,System.Globalization.TextInfo)
-  name: Like(string, string, bool, TextInfo)
+  name: Like(string, string, bool, TextInfo?)
   href: api/Utils.String.StringExtensions.html#Utils_String_StringExtensions_Like_System_String_System_String_System_Boolean_System_Globalization_TextInfo_
   commentId: M:Utils.String.StringExtensions.Like(System.String,System.String,System.Boolean,System.Globalization.TextInfo)
   name.vb: Like(String, String, Boolean, TextInfo)
-  fullName: Utils.String.StringExtensions.Like(string, string, bool, System.Globalization.TextInfo)
+  fullName: Utils.String.StringExtensions.Like(string, string, bool, System.Globalization.TextInfo?)
   fullName.vb: Utils.String.StringExtensions.Like(String, String, Boolean, System.Globalization.TextInfo)
-  nameWithType: StringExtensions.Like(string, string, bool, TextInfo)
+  nameWithType: StringExtensions.Like(string, string, bool, TextInfo?)
   nameWithType.vb: StringExtensions.Like(String, String, Boolean, TextInfo)
 - uid: Utils.String.StringExtensions.Like*
   name: Like
@@ -104938,22 +104981,22 @@ references:
   fullName: Utils.String.StringExtensions.Like
   nameWithType: StringExtensions.Like
 - uid: Utils.String.StringExtensions.Mid(System.String,System.Int32)
-  name: Mid(string, int)
+  name: Mid(string?, int)
   href: api/Utils.String.StringExtensions.html#Utils_String_StringExtensions_Mid_System_String_System_Int32_
   commentId: M:Utils.String.StringExtensions.Mid(System.String,System.Int32)
   name.vb: Mid(String, Integer)
-  fullName: Utils.String.StringExtensions.Mid(string, int)
+  fullName: Utils.String.StringExtensions.Mid(string?, int)
   fullName.vb: Utils.String.StringExtensions.Mid(String, Integer)
-  nameWithType: StringExtensions.Mid(string, int)
+  nameWithType: StringExtensions.Mid(string?, int)
   nameWithType.vb: StringExtensions.Mid(String, Integer)
 - uid: Utils.String.StringExtensions.Mid(System.String,System.Int32,System.Int32)
-  name: Mid(string, int, int)
+  name: Mid(string?, int, int)
   href: api/Utils.String.StringExtensions.html#Utils_String_StringExtensions_Mid_System_String_System_Int32_System_Int32_
   commentId: M:Utils.String.StringExtensions.Mid(System.String,System.Int32,System.Int32)
   name.vb: Mid(String, Integer, Integer)
-  fullName: Utils.String.StringExtensions.Mid(string, int, int)
+  fullName: Utils.String.StringExtensions.Mid(string?, int, int)
   fullName.vb: Utils.String.StringExtensions.Mid(String, Integer, Integer)
-  nameWithType: StringExtensions.Mid(string, int, int)
+  nameWithType: StringExtensions.Mid(string?, int, int)
   nameWithType.vb: StringExtensions.Mid(String, Integer, Integer)
 - uid: Utils.String.StringExtensions.Mid*
   name: Mid
@@ -104963,13 +105006,13 @@ references:
   fullName: Utils.String.StringExtensions.Mid
   nameWithType: StringExtensions.Mid
 - uid: Utils.String.StringExtensions.PurgeString(System.String,System.Func{System.Char,System.Boolean},System.Nullable{System.Char})
-  name: PurgeString(string, Func<char, bool>, char?)
+  name: PurgeString(string?, Func<char, bool>, char?)
   href: api/Utils.String.StringExtensions.html#Utils_String_StringExtensions_PurgeString_System_String_System_Func_System_Char_System_Boolean__System_Nullable_System_Char__
   commentId: M:Utils.String.StringExtensions.PurgeString(System.String,System.Func{System.Char,System.Boolean},System.Nullable{System.Char})
   name.vb: PurgeString(String, Func(Of Char, Boolean), Char?)
-  fullName: Utils.String.StringExtensions.PurgeString(string, System.Func<char, bool>, char?)
+  fullName: Utils.String.StringExtensions.PurgeString(string?, System.Func<char, bool>, char?)
   fullName.vb: Utils.String.StringExtensions.PurgeString(String, System.Func(Of Char, Boolean), Char?)
-  nameWithType: StringExtensions.PurgeString(string, Func<char, bool>, char?)
+  nameWithType: StringExtensions.PurgeString(string?, Func<char, bool>, char?)
   nameWithType.vb: StringExtensions.PurgeString(String, Func(Of Char, Boolean), Char?)
 - uid: Utils.String.StringExtensions.PurgeString*
   name: PurgeString
@@ -105054,13 +105097,13 @@ references:
   fullName: Utils.String.StringExtensions.RemoveSuffix
   nameWithType: StringExtensions.RemoveSuffix
 - uid: Utils.String.StringExtensions.Right(System.String,System.Int32)
-  name: Right(string, int)
+  name: Right(string?, int)
   href: api/Utils.String.StringExtensions.html#Utils_String_StringExtensions_Right_System_String_System_Int32_
   commentId: M:Utils.String.StringExtensions.Right(System.String,System.Int32)
   name.vb: Right(String, Integer)
-  fullName: Utils.String.StringExtensions.Right(string, int)
+  fullName: Utils.String.StringExtensions.Right(string?, int)
   fullName.vb: Utils.String.StringExtensions.Right(String, Integer)
-  nameWithType: StringExtensions.Right(string, int)
+  nameWithType: StringExtensions.Right(string?, int)
   nameWithType.vb: StringExtensions.Right(String, Integer)
 - uid: Utils.String.StringExtensions.Right*
   name: Right
@@ -105070,13 +105113,13 @@ references:
   fullName: Utils.String.StringExtensions.Right
   nameWithType: StringExtensions.Right
 - uid: Utils.String.StringExtensions.ToDefaultIfIn(System.String,System.Collections.Generic.IEnumerable{System.String},System.String)
-  name: ToDefaultIfIn(string, IEnumerable<string>, string)
+  name: ToDefaultIfIn(string?, IEnumerable<string>, string)
   href: api/Utils.String.StringExtensions.html#Utils_String_StringExtensions_ToDefaultIfIn_System_String_System_Collections_Generic_IEnumerable_System_String__System_String_
   commentId: M:Utils.String.StringExtensions.ToDefaultIfIn(System.String,System.Collections.Generic.IEnumerable{System.String},System.String)
   name.vb: ToDefaultIfIn(String, IEnumerable(Of String), String)
-  fullName: Utils.String.StringExtensions.ToDefaultIfIn(string, System.Collections.Generic.IEnumerable<string>, string)
+  fullName: Utils.String.StringExtensions.ToDefaultIfIn(string?, System.Collections.Generic.IEnumerable<string>, string)
   fullName.vb: Utils.String.StringExtensions.ToDefaultIfIn(String, System.Collections.Generic.IEnumerable(Of String), String)
-  nameWithType: StringExtensions.ToDefaultIfIn(string, IEnumerable<string>, string)
+  nameWithType: StringExtensions.ToDefaultIfIn(string?, IEnumerable<string>, string)
   nameWithType.vb: StringExtensions.ToDefaultIfIn(String, IEnumerable(Of String), String)
 - uid: Utils.String.StringExtensions.ToDefaultIfIn*
   name: ToDefaultIfIn
@@ -105086,13 +105129,13 @@ references:
   fullName: Utils.String.StringExtensions.ToDefaultIfIn
   nameWithType: StringExtensions.ToDefaultIfIn
 - uid: Utils.String.StringExtensions.ToDefaultIfNotIn(System.String,System.Collections.Generic.IEnumerable{System.String},System.String)
-  name: ToDefaultIfNotIn(string, IEnumerable<string>, string)
+  name: ToDefaultIfNotIn(string?, IEnumerable<string>, string)
   href: api/Utils.String.StringExtensions.html#Utils_String_StringExtensions_ToDefaultIfNotIn_System_String_System_Collections_Generic_IEnumerable_System_String__System_String_
   commentId: M:Utils.String.StringExtensions.ToDefaultIfNotIn(System.String,System.Collections.Generic.IEnumerable{System.String},System.String)
   name.vb: ToDefaultIfNotIn(String, IEnumerable(Of String), String)
-  fullName: Utils.String.StringExtensions.ToDefaultIfNotIn(string, System.Collections.Generic.IEnumerable<string>, string)
+  fullName: Utils.String.StringExtensions.ToDefaultIfNotIn(string?, System.Collections.Generic.IEnumerable<string>, string)
   fullName.vb: Utils.String.StringExtensions.ToDefaultIfNotIn(String, System.Collections.Generic.IEnumerable(Of String), String)
-  nameWithType: StringExtensions.ToDefaultIfNotIn(string, IEnumerable<string>, string)
+  nameWithType: StringExtensions.ToDefaultIfNotIn(string?, IEnumerable<string>, string)
   nameWithType.vb: StringExtensions.ToDefaultIfNotIn(String, IEnumerable(Of String), String)
 - uid: Utils.String.StringExtensions.ToDefaultIfNotIn*
   name: ToDefaultIfNotIn

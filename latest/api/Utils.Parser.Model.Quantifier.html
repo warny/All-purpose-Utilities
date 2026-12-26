@@ -96,7 +96,7 @@
 
   <h1 id="Utils_Parser_Model_Quantifier" data-uid="Utils.Parser.Model.Quantifier" class="text-break">
     <span dir="auto">Class Quantifier</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L286"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L290"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -265,7 +265,7 @@ enables non-greedy matching (the <code>??</code>, <code>?</code>, <code>+?</code
 
   <h3 id="Utils_Parser_Model_Quantifier__ctor_Utils_Parser_Model_RuleContent_System_Int32_System_Nullable_System_Int32__System_Boolean_" data-uid="Utils.Parser.Model.Quantifier.#ctor(Utils.Parser.Model.RuleContent,System.Int32,System.Nullable{System.Int32},System.Boolean)">
     <span dir="auto">Quantifier(RuleContent, int, int?, bool)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L286"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L290"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>A quantified repetition: <code><em></em></code>, <code>+</code>, <code>?</code>, or <code>{n,m}</code>.
@@ -281,13 +281,17 @@ enables non-greedy matching (the <code>??</code>, <code>?</code>, <code>+?</code
   <h4 class="section">Parameters</h4>
   <dl class="parameters">
     <dt><code>Inner</code> <a class="xref" href="Utils.Parser.Model.RuleContent.html">RuleContent</a></dt>
-    <dd></dd>
+    <dd><p>The element to be repeated.</p>
+</dd>
     <dt><code>Min</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
-    <dd></dd>
+    <dd><p>Minimum number of repetitions (0 for <code>*</code> and <code>?</code>, 1 for <code>+</code>).</p>
+</dd>
     <dt><code>Max</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a>?</dt>
-    <dd></dd>
+    <dd><p>Maximum number of repetitions, or <code>null</code> for unbounded (<code>*</code>, <code>+</code>).</p>
+</dd>
     <dt><code>Greedy</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
-    <dd></dd>
+    <dd><p><code>true</code> for greedy matching (default); <code>false</code> for non-greedy.</p>
+</dd>
   </dl>
 
 
@@ -312,7 +316,8 @@ enables non-greedy matching (the <code>??</code>, <code>?</code>, <code>+?</code
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L294"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p><code>true</code> for greedy matching (default); <code>false</code> for non-greedy.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -340,10 +345,11 @@ enables non-greedy matching (the <code>??</code>, <code>?</code>, <code>+?</code
 
   <h3 id="Utils_Parser_Model_Quantifier_Inner" data-uid="Utils.Parser.Model.Quantifier.Inner">
     <span dir="auto">Inner</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L288"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L291"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>The element to be repeated.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -371,10 +377,11 @@ enables non-greedy matching (the <code>??</code>, <code>?</code>, <code>+?</code
 
   <h3 id="Utils_Parser_Model_Quantifier_Max" data-uid="Utils.Parser.Model.Quantifier.Max">
     <span dir="auto">Max</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L292"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L293"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Maximum number of repetitions, or <code>null</code> for unbounded (<code>*</code>, <code>+</code>).</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -402,10 +409,11 @@ enables non-greedy matching (the <code>??</code>, <code>?</code>, <code>+?</code
 
   <h3 id="Utils_Parser_Model_Quantifier_Min" data-uid="Utils.Parser.Model.Quantifier.Min">
     <span dir="auto">Min</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L290"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L292"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Minimum number of repetitions (0 for <code>*</code> and <code>?</code>, 1 for <code>+</code>).</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -433,7 +441,7 @@ enables non-greedy matching (the <code>??</code>, <code>?</code>, <code>+?</code
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L286" class="edit-link">Edit this page</a>
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L290" class="edit-link">Edit this page</a>
         </div>
 
 

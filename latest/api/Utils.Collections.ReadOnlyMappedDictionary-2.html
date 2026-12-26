@@ -96,7 +96,7 @@
 
   <h1 id="Utils_Collections_ReadOnlyMappedDictionary_2" data-uid="Utils.Collections.ReadOnlyMappedDictionary`2" class="text-break">
     <span dir="auto">Class ReadOnlyMappedDictionary&lt;K, V&gt;</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Collections/ReadOnlyMappedDictionary.cs/#L14"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Collections/ReadOnlyMappedDictionary.cs/#L15"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -329,8 +329,8 @@
   <a id="Utils_Collections_ReadOnlyMappedDictionary_2__ctor_" data-uid="Utils.Collections.ReadOnlyMappedDictionary`2.#ctor*" data-overload></a>
 
   <h3 id="Utils_Collections_ReadOnlyMappedDictionary_2__ctor_System_Func__0__1__System_Func_System_Collections_Generic_IEnumerable_System_Collections_Generic_KeyValuePair__0__1____System_Func_System_Int32__" data-uid="Utils.Collections.ReadOnlyMappedDictionary`2.#ctor(System.Func{`0,`1},System.Func{System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{`0,`1}}},System.Func{System.Int32})">
-    <span dir="auto">ReadOnlyMappedDictionary(Func&lt;K, V&gt;, Func&lt;IEnumerable&lt;KeyValuePair&lt;K, V&gt;&gt;&gt;, Func&lt;int&gt;)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Collections/ReadOnlyMappedDictionary.cs/#L24"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">ReadOnlyMappedDictionary(Func&lt;K, V&gt;, Func&lt;IEnumerable&lt;KeyValuePair&lt;K, V&gt;&gt;&gt;, Func&lt;int&gt;?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Collections/ReadOnlyMappedDictionary.cs/#L25"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates an accessor.</p>
@@ -338,7 +338,7 @@
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public ReadOnlyMappedDictionary(Func&lt;K, V&gt; GetValue, Func&lt;IEnumerable&lt;KeyValuePair&lt;K, V&gt;&gt;&gt; GetValues, Func&lt;int&gt; GetCount = null)</code></pre>
+    <pre><code class="lang-csharp hljs">public ReadOnlyMappedDictionary(Func&lt;K, V&gt; GetValue, Func&lt;IEnumerable&lt;KeyValuePair&lt;K, V&gt;&gt;&gt; GetValues, Func&lt;int&gt;? GetCount = null)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -369,7 +369,7 @@
 
   <h3 id="Utils_Collections_ReadOnlyMappedDictionary_2__ctor_Utils_Collections_IReadOnlyDictionaryMap__0__1__" data-uid="Utils.Collections.ReadOnlyMappedDictionary`2.#ctor(Utils.Collections.IReadOnlyDictionaryMap{`0,`1})">
     <span dir="auto">ReadOnlyMappedDictionary(IReadOnlyDictionaryMap&lt;K, V&gt;)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Collections/ReadOnlyMappedDictionary.cs/#L37"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Collections/ReadOnlyMappedDictionary.cs/#L38"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates an accessor.</p>
@@ -406,7 +406,7 @@
 
   <h3 id="Utils_Collections_ReadOnlyMappedDictionary_2_Count" data-uid="Utils.Collections.ReadOnlyMappedDictionary`2.Count">
     <span dir="auto">Count</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Collections/ReadOnlyMappedDictionary.cs/#L50"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Collections/ReadOnlyMappedDictionary.cs/#L51"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the number of elements in the collection.</p>
@@ -439,7 +439,7 @@
 
   <h3 id="Utils_Collections_ReadOnlyMappedDictionary_2_Item__0_" data-uid="Utils.Collections.ReadOnlyMappedDictionary`2.Item(`0)">
     <span dir="auto">this[K]</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Collections/ReadOnlyMappedDictionary.cs/#L43"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Collections/ReadOnlyMappedDictionary.cs/#L44"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the element that has the specified key in the read-only dictionary.</p>
@@ -487,7 +487,7 @@
 
   <h3 id="Utils_Collections_ReadOnlyMappedDictionary_2_Keys" data-uid="Utils.Collections.ReadOnlyMappedDictionary`2.Keys">
     <span dir="auto">Keys</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Collections/ReadOnlyMappedDictionary.cs/#L66"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Collections/ReadOnlyMappedDictionary.cs/#L67"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets an enumerable collection that contains the keys in the read-only dictionary.</p>
@@ -520,7 +520,7 @@
 
   <h3 id="Utils_Collections_ReadOnlyMappedDictionary_2_Values" data-uid="Utils.Collections.ReadOnlyMappedDictionary`2.Values">
     <span dir="auto">Values</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Collections/ReadOnlyMappedDictionary.cs/#L69"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Collections/ReadOnlyMappedDictionary.cs/#L70"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets an enumerable collection that contains the values in the read-only dictionary.</p>
@@ -557,7 +557,7 @@
 
   <h3 id="Utils_Collections_ReadOnlyMappedDictionary_2_ContainsKey__0_" data-uid="Utils.Collections.ReadOnlyMappedDictionary`2.ContainsKey(`0)">
     <span dir="auto">ContainsKey(K)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Collections/ReadOnlyMappedDictionary.cs/#L72"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Collections/ReadOnlyMappedDictionary.cs/#L73"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Determines whether the read-only dictionary contains an element that has the specified key.</p>
@@ -602,7 +602,7 @@
 
   <h3 id="Utils_Collections_ReadOnlyMappedDictionary_2_GetEnumerator" data-uid="Utils.Collections.ReadOnlyMappedDictionary`2.GetEnumerator">
     <span dir="auto">GetEnumerator()</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Collections/ReadOnlyMappedDictionary.cs/#L75"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Collections/ReadOnlyMappedDictionary.cs/#L76"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns an enumerator that iterates through the collection.</p>
@@ -635,7 +635,7 @@
 
   <h3 id="Utils_Collections_ReadOnlyMappedDictionary_2_TryGetValue__0__1__" data-uid="Utils.Collections.ReadOnlyMappedDictionary`2.TryGetValue(`0,`1@)">
     <span dir="auto">TryGetValue(K, out V)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Collections/ReadOnlyMappedDictionary.cs/#L78"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Collections/ReadOnlyMappedDictionary.cs/#L79"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the value that is associated with the specified key.</p>
@@ -683,7 +683,7 @@
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Collections/ReadOnlyMappedDictionary.cs/#L14" class="edit-link">Edit this page</a>
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Collections/ReadOnlyMappedDictionary.cs/#L15" class="edit-link">Edit this page</a>
         </div>
 
 

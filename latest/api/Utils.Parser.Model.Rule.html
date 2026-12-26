@@ -96,7 +96,7 @@
 
   <h1 id="Utils_Parser_Model_Rule" data-uid="Utils.Parser.Model.Rule" class="text-break">
     <span dir="auto">Class Rule</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/Rule.cs/#L115"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/Rule.cs/#L137"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -262,7 +262,7 @@ or a parser rule (lower-case name by convention).</p>
 
   <h3 id="Utils_Parser_Model_Rule__ctor_System_String_System_Int32_System_Boolean_Utils_Parser_Model_Alternation_Utils_Parser_Model_RuleOptions_System_Collections_Generic_IReadOnlyList_Utils_Parser_Model_RuleParameter__System_Collections_Generic_IReadOnlyList_Utils_Parser_Model_RuleReturn__Utils_Parser_Model_EmbeddedAction_Utils_Parser_Model_EmbeddedAction_Utils_Parser_Model_RuleKind_System_Collections_Generic_IReadOnlyList_Utils_Parser_Model_RuleLocal__Utils_Parser_Model_RuleExceptionMetadata_" data-uid="Utils.Parser.Model.Rule.#ctor(System.String,System.Int32,System.Boolean,Utils.Parser.Model.Alternation,Utils.Parser.Model.RuleOptions,System.Collections.Generic.IReadOnlyList{Utils.Parser.Model.RuleParameter},System.Collections.Generic.IReadOnlyList{Utils.Parser.Model.RuleReturn},Utils.Parser.Model.EmbeddedAction,Utils.Parser.Model.EmbeddedAction,Utils.Parser.Model.RuleKind,System.Collections.Generic.IReadOnlyList{Utils.Parser.Model.RuleLocal},Utils.Parser.Model.RuleExceptionMetadata)">
     <span dir="auto">Rule(string, int, bool, Alternation, RuleOptions?, IReadOnlyList&lt;RuleParameter&gt;?, IReadOnlyList&lt;RuleReturn&gt;?, EmbeddedAction?, EmbeddedAction?, RuleKind, IReadOnlyList&lt;RuleLocal&gt;?, RuleExceptionMetadata?)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/Rule.cs/#L115"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/Rule.cs/#L137"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>A single grammar rule — either a lexer rule (upper-case name by convention)
@@ -277,29 +277,45 @@ or a parser rule (lower-case name by convention).</p>
   <h4 class="section">Parameters</h4>
   <dl class="parameters">
     <dt><code>Name</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
-    <dd></dd>
+    <dd><p>Rule name as declared in the grammar (e.g. <code>&quot;ID&quot;</code>, <code>&quot;expr&quot;</code>).</p>
+</dd>
     <dt><code>DeclarationOrder</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
-    <dd></dd>
+    <dd><p>Zero-based position in the source file.
+Used by <a class="xref" href="Utils.Parser.Runtime.LexerEngine.html">LexerEngine</a> to break ties when two rules
+match the same length: the rule with the lower declaration order wins.</p>
+</dd>
     <dt><code>IsFragment</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
-    <dd></dd>
+    <dd><p><code>true</code> when the <code>fragment</code> keyword is present.
+Fragment rules are only usable from other lexer rules and are never emitted as tokens.</p>
+</dd>
     <dt><code>Content</code> <a class="xref" href="Utils.Parser.Model.Alternation.html">Alternation</a></dt>
-    <dd></dd>
+    <dd><p>The rule body as an <a class="xref" href="Utils.Parser.Model.Alternation.html">Alternation</a> of one or more alternatives.</p>
+</dd>
     <dt><code>Options</code> <a class="xref" href="Utils.Parser.Model.RuleOptions.html">RuleOptions</a></dt>
-    <dd></dd>
+    <dd><p>Per-rule options block, or <code>null</code> when absent.</p>
+</dd>
     <dt><code>Parameters</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Utils.Parser.Model.RuleParameter.html">RuleParameter</a>&gt;</dt>
-    <dd></dd>
+    <dd><p>Typed parameters for parameterised parser rules, or <code>null</code>.</p>
+</dd>
     <dt><code>Returns</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Utils.Parser.Model.RuleReturn.html">RuleReturn</a>&gt;</dt>
-    <dd></dd>
+    <dd><p>Typed return specifications for parser rules with <code>returns</code>, or <code>null</code>.</p>
+</dd>
     <dt><code>InitAction</code> <a class="xref" href="Utils.Parser.Model.EmbeddedAction.html">EmbeddedAction</a></dt>
-    <dd></dd>
+    <dd><p>Code executed before the rule body (<code>@init { }</code>), or <code>null</code>.</p>
+</dd>
     <dt><code>AfterAction</code> <a class="xref" href="Utils.Parser.Model.EmbeddedAction.html">EmbeddedAction</a></dt>
-    <dd></dd>
+    <dd><p>Code executed after the rule body (<code>@after { }</code>), or <code>null</code>.</p>
+</dd>
     <dt><code>Kind</code> <a class="xref" href="Utils.Parser.Model.RuleKind.html">RuleKind</a></dt>
-    <dd></dd>
+    <dd><p>Whether this is a lexer or parser rule.
+The default <a class="xref" href="Utils.Parser.Model.RuleKind.html#Utils_Parser_Model_RuleKind_Unresolved">Unresolved</a> value is valid before resolution.</p>
+</dd>
     <dt><code>Locals</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Utils.Parser.Model.RuleLocal.html">RuleLocal</a>&gt;</dt>
-    <dd></dd>
+    <dd><p>Rule-level local declarations preserved as passive metadata, or <code>null</code> when absent.</p>
+</dd>
     <dt><code>ExceptionMetadata</code> <a class="xref" href="Utils.Parser.Model.RuleExceptionMetadata.html">RuleExceptionMetadata</a></dt>
-    <dd></dd>
+    <dd><p>Rule-level exception metadata preserved as passive metadata, or <code>null</code> when absent.</p>
+</dd>
   </dl>
 
 
@@ -321,10 +337,11 @@ or a parser rule (lower-case name by convention).</p>
 
   <h3 id="Utils_Parser_Model_Rule_AfterAction" data-uid="Utils.Parser.Model.Rule.AfterAction">
     <span dir="auto">AfterAction</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/Rule.cs/#L140"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/Rule.cs/#L146"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Code executed after the rule body (<code>@after { }</code>), or <code>null</code>.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -352,10 +369,11 @@ or a parser rule (lower-case name by convention).</p>
 
   <h3 id="Utils_Parser_Model_Rule_Content" data-uid="Utils.Parser.Model.Rule.Content">
     <span dir="auto">Content</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/Rule.cs/#L130"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/Rule.cs/#L141"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>The rule body as an <a class="xref" href="Utils.Parser.Model.Alternation.html">Alternation</a> of one or more alternatives.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -383,10 +401,13 @@ or a parser rule (lower-case name by convention).</p>
 
   <h3 id="Utils_Parser_Model_Rule_DeclarationOrder" data-uid="Utils.Parser.Model.Rule.DeclarationOrder">
     <span dir="auto">DeclarationOrder</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/Rule.cs/#L123"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/Rule.cs/#L139"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Zero-based position in the source file.
+Used by <a class="xref" href="Utils.Parser.Runtime.LexerEngine.html">LexerEngine</a> to break ties when two rules
+match the same length: the rule with the lower declaration order wins.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -417,7 +438,8 @@ or a parser rule (lower-case name by convention).</p>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/Rule.cs/#L149"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Rule-level exception metadata preserved as passive metadata, or <code>null</code> when absent.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -445,10 +467,11 @@ or a parser rule (lower-case name by convention).</p>
 
   <h3 id="Utils_Parser_Model_Rule_InitAction" data-uid="Utils.Parser.Model.Rule.InitAction">
     <span dir="auto">InitAction</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/Rule.cs/#L138"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/Rule.cs/#L145"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Code executed before the rule body (<code>@init { }</code>), or <code>null</code>.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -476,10 +499,12 @@ or a parser rule (lower-case name by convention).</p>
 
   <h3 id="Utils_Parser_Model_Rule_IsFragment" data-uid="Utils.Parser.Model.Rule.IsFragment">
     <span dir="auto">IsFragment</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/Rule.cs/#L128"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/Rule.cs/#L140"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p><code>true</code> when the <code>fragment</code> keyword is present.
+Fragment rules are only usable from other lexer rules and are never emitted as tokens.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -507,10 +532,12 @@ or a parser rule (lower-case name by convention).</p>
 
   <h3 id="Utils_Parser_Model_Rule_Kind" data-uid="Utils.Parser.Model.Rule.Kind">
     <span dir="auto">Kind</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/Rule.cs/#L145"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/Rule.cs/#L147"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Whether this is a lexer or parser rule.
+The default <a class="xref" href="Utils.Parser.Model.RuleKind.html#Utils_Parser_Model_RuleKind_Unresolved">Unresolved</a> value is valid before resolution.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -570,10 +597,11 @@ or a parser rule (lower-case name by convention).</p>
 
   <h3 id="Utils_Parser_Model_Rule_Name" data-uid="Utils.Parser.Model.Rule.Name">
     <span dir="auto">Name</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/Rule.cs/#L117"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/Rule.cs/#L138"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Rule name as declared in the grammar (e.g. <code>&quot;ID&quot;</code>, <code>&quot;expr&quot;</code>).</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -601,10 +629,11 @@ or a parser rule (lower-case name by convention).</p>
 
   <h3 id="Utils_Parser_Model_Rule_Options" data-uid="Utils.Parser.Model.Rule.Options">
     <span dir="auto">Options</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/Rule.cs/#L132"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/Rule.cs/#L142"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Per-rule options block, or <code>null</code> when absent.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -696,7 +725,7 @@ or a parser rule (lower-case name by convention).</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/Rule.cs/#L115" class="edit-link">Edit this page</a>
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/Rule.cs/#L137" class="edit-link">Edit this page</a>
         </div>
 
 

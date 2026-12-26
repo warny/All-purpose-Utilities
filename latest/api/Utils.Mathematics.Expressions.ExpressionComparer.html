@@ -446,14 +446,14 @@ otherwise <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/
 
 
   <h4 class="section" id="Utils_Mathematics_Expressions_ExpressionComparer_Equals_System_Linq_Expressions_Expression_System_Linq_Expressions_Expression__remarks">Remarks</h4>
-  <div class="markdown level1 remarks"><p>ReferenceEquals(object?, object?) is checked first, before either side is simplified.
+  <div class="markdown level1 remarks"><p><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">ReferenceEquals(object, object)</a> is checked first, before either side is simplified.
 This both implements conventional null semantics (<code>null</code>/<code>null</code> is equal, exactly one
 <code>null</code> is not) and guarantees reflexivity for expression kinds the structural comparer does not
 understand: <a class="xref" href="Utils.Mathematics.Expressions.ExpressionSimplifier.html">ExpressionSimplifier</a> may rebuild an unsupported node into a new,
 no-longer-reference-equal instance, and the comparer itself does not claim structural equality for
 such kinds, so without this early check the very same source object could compare unequal to itself.
 Neither operand is ever passed to <a class="xref" href="Utils.Mathematics.Expressions.ExpressionSimplifier.html#Utils_Mathematics_Expressions_ExpressionSimplifier_Simplify_System_Linq_Expressions_Expression_">Simplify(Expression)</a> while <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.
-This top-level check is intentionally the <em>only</em> place a bare ReferenceEquals(object?, object?)
+This top-level check is intentionally the <em>only</em> place a bare <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">ReferenceEquals(object, object)</a>
 shortcut is used: at this point <code class="paramref">x</code> and <code class="paramref">y</code> are being compared with
 themselves under a single, unambiguous binding context, so &quot;same object&quot; trivially means &quot;same
 meaning&quot;. <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.linq.expressions.expression">EqualsCore(Expression, Expression, ParameterBindingContext)</a>'s internal recursion deliberately has no equivalent shortcut,

@@ -96,7 +96,7 @@
 
   <h1 id="Utils_Expressions_Resolvers_DefaultResolver" data-uid="Utils.Expressions.Resolvers.DefaultResolver" class="text-break">
     <span dir="auto">Class DefaultResolver</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L11"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L12"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -261,8 +261,8 @@ type resolution, method/constructor selection, and constant retrieval.</p>
   <a id="Utils_Expressions_Resolvers_DefaultResolver__ctor_" data-uid="Utils.Expressions.Resolvers.DefaultResolver.#ctor*" data-overload></a>
 
   <h3 id="Utils_Expressions_Resolvers_DefaultResolver__ctor_Utils_Expressions_ITypeFinder_System_Collections_Generic_IReadOnlyDictionary_System_String_System_Object__" data-uid="Utils.Expressions.Resolvers.DefaultResolver.#ctor(Utils.Expressions.ITypeFinder,System.Collections.Generic.IReadOnlyDictionary{System.String,System.Object})">
-    <span dir="auto">DefaultResolver(ITypeFinder, IReadOnlyDictionary&lt;string, object&gt;)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L49"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">DefaultResolver(ITypeFinder, IReadOnlyDictionary&lt;string, object&gt;?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L50"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Utils.Expressions.Resolvers.DefaultResolver.html">DefaultResolver</a> class with
@@ -271,7 +271,7 @@ the specified <a class="xref" href="Utils.Expressions.ITypeFinder.html">ITypeFin
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public DefaultResolver(ITypeFinder typeFinder, IReadOnlyDictionary&lt;string, object&gt; constants)</code></pre>
+    <pre><code class="lang-csharp hljs">public DefaultResolver(ITypeFinder typeFinder, IReadOnlyDictionary&lt;string, object&gt;? constants)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -304,7 +304,7 @@ an empty dictionary is used.</p>
 
   <h3 id="Utils_Expressions_Resolvers_DefaultResolver_ArrayMarkers" data-uid="Utils.Expressions.Resolvers.DefaultResolver.ArrayMarkers">
     <span dir="auto">ArrayMarkers</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L26"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L27"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Defines the opening and closing symbols for arrays, typically &quot;[&quot; and &quot;]&quot;.</p>
@@ -336,7 +336,7 @@ an empty dictionary is used.</p>
 
   <h3 id="Utils_Expressions_Resolvers_DefaultResolver_Constants" data-uid="Utils.Expressions.Resolvers.DefaultResolver.Constants">
     <span dir="auto">Constants</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L36"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L37"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a read-only dictionary of constants that can be retrieved by name.</p>
@@ -368,7 +368,7 @@ an empty dictionary is used.</p>
 
   <h3 id="Utils_Expressions_Resolvers_DefaultResolver_GenericMarkers" data-uid="Utils.Expressions.Resolvers.DefaultResolver.GenericMarkers">
     <span dir="auto">GenericMarkers</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L21"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L22"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Defines the opening and closing symbols for generic arguments, typically &quot;&lt;&quot; and &quot;&gt;&quot;.</p>
@@ -400,7 +400,7 @@ an empty dictionary is used.</p>
 
   <h3 id="Utils_Expressions_Resolvers_DefaultResolver_NullableMarkChar" data-uid="Utils.Expressions.Resolvers.DefaultResolver.NullableMarkChar">
     <span dir="auto">NullableMarkChar</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L31"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L32"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the character used to mark nullable types (e.g., &quot;int?&quot;).</p>
@@ -432,7 +432,7 @@ an empty dictionary is used.</p>
 
   <h3 id="Utils_Expressions_Resolvers_DefaultResolver_TypeFinder" data-uid="Utils.Expressions.Resolvers.DefaultResolver.TypeFinder">
     <span dir="auto">TypeFinder</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L16"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L17"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the <a class="xref" href="Utils.Expressions.ITypeFinder.html">ITypeFinder</a> used to locate types and extension methods.</p>
@@ -468,7 +468,7 @@ an empty dictionary is used.</p>
 
   <h3 id="Utils_Expressions_Resolvers_DefaultResolver_GetConstructors_System_Type_" data-uid="Utils.Expressions.Resolvers.DefaultResolver.GetConstructors(System.Type)">
     <span dir="auto">GetConstructors(Type)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L112"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L116"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Retrieves all public constructors for the specified <code class="paramref">type</code>.</p>
@@ -507,7 +507,7 @@ an empty dictionary is used.</p>
 
   <h3 id="Utils_Expressions_Resolvers_DefaultResolver_GetInstanceMethods_System_Type_System_String_" data-uid="Utils.Expressions.Resolvers.DefaultResolver.GetInstanceMethods(System.Type,System.String)">
     <span dir="auto">GetInstanceMethods(Type, string)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L124"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L128"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Retrieves all instance methods matching the given <code class="paramref">name</code> on the specified <code class="paramref">type</code>,
@@ -550,7 +550,7 @@ including extension methods discovered via <a class="xref" href="Utils.Expressio
 
   <h3 id="Utils_Expressions_Resolvers_DefaultResolver_GetInstancePropertyOrField_System_Type_System_String_" data-uid="Utils.Expressions.Resolvers.DefaultResolver.GetInstancePropertyOrField(System.Type,System.String)">
     <span dir="auto">GetInstancePropertyOrField(Type, string)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L236"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L240"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Retrieves an instance property or field on <code class="paramref">type</code> with the given <code class="paramref">name</code>.</p>
@@ -558,7 +558,7 @@ including extension methods discovered via <a class="xref" href="Utils.Expressio
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public MemberInfo GetInstancePropertyOrField(Type type, string name)</code></pre>
+    <pre><code class="lang-csharp hljs">public MemberInfo? GetInstancePropertyOrField(Type type, string name)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -593,7 +593,7 @@ or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keyword
 
   <h3 id="Utils_Expressions_Resolvers_DefaultResolver_GetStaticMethods_System_Type_System_String_" data-uid="Utils.Expressions.Resolvers.DefaultResolver.GetStaticMethods(System.Type,System.String)">
     <span dir="auto">GetStaticMethods(Type, string)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L139"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L143"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Retrieves all static methods matching the given <code class="paramref">name</code> on the specified <code class="paramref">type</code>.</p>
@@ -635,7 +635,7 @@ or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keyword
 
   <h3 id="Utils_Expressions_Resolvers_DefaultResolver_GetStaticPropertyOrField_System_Type_System_String_" data-uid="Utils.Expressions.Resolvers.DefaultResolver.GetStaticPropertyOrField(System.Type,System.String)">
     <span dir="auto">GetStaticPropertyOrField(Type, string)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L221"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L225"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Retrieves a static property or field on <code class="paramref">type</code> with the given <code class="paramref">name</code>.</p>
@@ -643,7 +643,7 @@ or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keyword
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public MemberInfo GetStaticPropertyOrField(Type type, string name)</code></pre>
+    <pre><code class="lang-csharp hljs">public MemberInfo? GetStaticPropertyOrField(Type type, string name)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -678,7 +678,7 @@ or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keyword
 
   <h3 id="Utils_Expressions_Resolvers_DefaultResolver_ResolveType_System_String_" data-uid="Utils.Expressions.Resolvers.DefaultResolver.ResolveType(System.String)">
     <span dir="auto">ResolveType(string)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L57"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L58"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Attempts to resolve a type by its name.</p>
@@ -686,7 +686,7 @@ or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keyword
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public Type ResolveType(string name)</code></pre>
+    <pre><code class="lang-csharp hljs">public Type? ResolveType(string name)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -716,8 +716,8 @@ or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keyword
   <a id="Utils_Expressions_Resolvers_DefaultResolver_ResolveType_" data-uid="Utils.Expressions.Resolvers.DefaultResolver.ResolveType*" data-overload></a>
 
   <h3 id="Utils_Expressions_Resolvers_DefaultResolver_ResolveType_System_String_System_Type___" data-uid="Utils.Expressions.Resolvers.DefaultResolver.ResolveType(System.String,System.Type[])">
-    <span dir="auto">ResolveType(string, Type[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L60"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">ResolveType(string, Type[]?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L61"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Attempts to resolve a generic type by its name, using the provided generic parameters.</p>
@@ -725,7 +725,7 @@ or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keyword
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public Type ResolveType(string name, Type[] genericParameters)</code></pre>
+    <pre><code class="lang-csharp hljs">public Type? ResolveType(string name, Type[]? genericParameters)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -759,7 +759,7 @@ or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keyword
 
   <h3 id="Utils_Expressions_Resolvers_DefaultResolver_SelectConstructor_System_Collections_Generic_IEnumerable_System_Reflection_ConstructorInfo__System_Linq_Expressions_Expression___" data-uid="Utils.Expressions.Resolvers.DefaultResolver.SelectConstructor(System.Collections.Generic.IEnumerable{System.Reflection.ConstructorInfo},System.Linq.Expressions.Expression[])">
     <span dir="auto">SelectConstructor(IEnumerable&lt;ConstructorInfo&gt;, Expression[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L158"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L162"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Selects the most suitable constructor from the provided <code class="paramref">constructors</code>
@@ -803,8 +803,8 @@ or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keyword
   <a id="Utils_Expressions_Resolvers_DefaultResolver_SelectMethod_" data-uid="Utils.Expressions.Resolvers.DefaultResolver.SelectMethod*" data-overload></a>
 
   <h3 id="Utils_Expressions_Resolvers_DefaultResolver_SelectMethod_System_Collections_Generic_IEnumerable_System_Reflection_MethodInfo__System_Linq_Expressions_Expression_System_Type___System_Linq_Expressions_Expression___" data-uid="Utils.Expressions.Resolvers.DefaultResolver.SelectMethod(System.Collections.Generic.IEnumerable{System.Reflection.MethodInfo},System.Linq.Expressions.Expression,System.Type[],System.Linq.Expressions.Expression[])">
-    <span dir="auto">SelectMethod(IEnumerable&lt;MethodInfo&gt;, Expression, Type[], Expression[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L189"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">SelectMethod(IEnumerable&lt;MethodInfo&gt;, Expression?, Type[]?, Expression[])</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L193"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Selects the most suitable method from the provided <code class="paramref">methods</code>,
@@ -814,7 +814,7 @@ Determines a &quot;distance&quot; score to pick the best match, then returns the
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public (MethodInfo Method, Expression[] Parameters)? SelectMethod(IEnumerable&lt;MethodInfo&gt; methods, Expression obj, Type[] genericParameters, Expression[] arguments)</code></pre>
+    <pre><code class="lang-csharp hljs">public (MethodInfo Method, Expression[] Parameters)? SelectMethod(IEnumerable&lt;MethodInfo&gt; methods, Expression? obj, Type[]? genericParameters, Expression[] arguments)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -855,8 +855,8 @@ or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keyword
   <a id="Utils_Expressions_Resolvers_DefaultResolver_TryGetConstant_" data-uid="Utils.Expressions.Resolvers.DefaultResolver.TryGetConstant*" data-overload></a>
 
   <h3 id="Utils_Expressions_Resolvers_DefaultResolver_TryGetConstant_System_String_System_Linq_Expressions_ConstantExpression__" data-uid="Utils.Expressions.Resolvers.DefaultResolver.TryGetConstant(System.String,System.Linq.Expressions.ConstantExpression@)">
-    <span dir="auto">TryGetConstant(string, out ConstantExpression)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L250"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">TryGetConstant(string, out ConstantExpression?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L254"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Attempts to retrieve a named constant from the internal <a class="xref" href="Utils.Expressions.Resolvers.DefaultResolver.html#Utils_Expressions_Resolvers_DefaultResolver_Constants">Constants</a> dictionary.</p>
@@ -864,7 +864,7 @@ or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keyword
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public bool TryGetConstant(string name, out ConstantExpression constantExpression)</code></pre>
+    <pre><code class="lang-csharp hljs">public bool TryGetConstant(string name, out ConstantExpression? constantExpression)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -898,7 +898,7 @@ or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keyword
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L11" class="edit-link">Edit this page</a>
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Expressions/Resolvers/DefaultResolver.cs/#L12" class="edit-link">Edit this page</a>
         </div>
 
 

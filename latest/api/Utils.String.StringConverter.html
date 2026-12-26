@@ -260,7 +260,7 @@
   <a id="Utils_String_StringConverter__ctor_" data-uid="Utils.String.StringConverter.#ctor*" data-overload></a>
 
   <h3 id="Utils_String_StringConverter__ctor_System_Globalization_CultureInfo_System_Globalization_NumberFormatInfo_System_Globalization_NumberStyles_System_Globalization_DateTimeFormatInfo_System_Globalization_DateTimeStyles_System_String___Utils_Reflection_DelegateInvoker_System_Attribute_System_String__" data-uid="Utils.String.StringConverter.#ctor(System.Globalization.CultureInfo,System.Globalization.NumberFormatInfo,System.Globalization.NumberStyles,System.Globalization.DateTimeFormatInfo,System.Globalization.DateTimeStyles,System.String[],Utils.Reflection.DelegateInvoker{System.Attribute,System.String})">
-    <span dir="auto">StringConverter(CultureInfo, NumberFormatInfo, NumberStyles, DateTimeFormatInfo, DateTimeStyles, string[], DelegateInvoker&lt;Attribute, string&gt;)</span>
+    <span dir="auto">StringConverter(CultureInfo?, NumberFormatInfo?, NumberStyles, DateTimeFormatInfo?, DateTimeStyles, string[]?, DelegateInvoker&lt;Attribute, string&gt;?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/String/StringConverter.cs/#L53"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -269,7 +269,7 @@
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public StringConverter(CultureInfo defaultFormatProvider = null, NumberFormatInfo numberFormatProvider = null, NumberStyles numberStyles = NumberStyles.Integer | NumberStyles.AllowDecimalPoint | NumberStyles.AllowThousands, DateTimeFormatInfo dateTimeFormatProvider = null, DateTimeStyles dateTimeStyles = DateTimeStyles.AllowWhiteSpaces, string[] dateTimeStringFormats = null, DelegateInvoker&lt;Attribute, string&gt; enumAdditionalValuesSelectors = null)</code></pre>
+    <pre><code class="lang-csharp hljs">public StringConverter(CultureInfo? defaultFormatProvider = null, NumberFormatInfo? numberFormatProvider = null, NumberStyles numberStyles = NumberStyles.Integer | NumberStyles.AllowDecimalPoint | NumberStyles.AllowThousands, DateTimeFormatInfo? dateTimeFormatProvider = null, DateTimeStyles dateTimeStyles = DateTimeStyles.AllowWhiteSpaces, string[]? dateTimeStringFormats = null, DelegateInvoker&lt;Attribute, string&gt;? enumAdditionalValuesSelectors = null)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -540,7 +540,7 @@
   <a id="Utils_String_StringConverter_TryConvert_" data-uid="Utils.String.StringConverter.TryConvert*" data-overload></a>
 
   <h3 id="Utils_String_StringConverter_TryConvert_System_Object_System_Type_System_Type_System_Object__" data-uid="Utils.String.StringConverter.TryConvert(System.Object,System.Type,System.Type,System.Object@)">
-    <span dir="auto">TryConvert(object, Type, Type, out object)</span>
+    <span dir="auto">TryConvert(object, Type, Type, out object?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/String/StringConverter.cs/#L155"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -549,7 +549,7 @@
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public bool TryConvert(object value, Type from, Type to, out object result)</code></pre>
+    <pre><code class="lang-csharp hljs">public bool TryConvert(object value, Type from, Type to, out object? result)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>

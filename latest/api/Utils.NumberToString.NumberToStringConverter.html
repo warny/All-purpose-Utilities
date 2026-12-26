@@ -2794,7 +2794,7 @@ Applied in order of ascending specificity between raw adjustment and finalizatio
 
   <h3 id="Utils_NumberToString_NumberToStringConverter_Convert_System_DateOnly_System_String___" data-uid="Utils.NumberToString.NumberToStringConverter.Convert(System.DateOnly,System.String[])">
     <span dir="auto">Convert(DateOnly, params string[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3721"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3722"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.dateonly">DateOnly</a> date to its spoken form
@@ -2842,7 +2842,7 @@ Month names are read from <a class="xref" href="https://learn.microsoft.com/dotn
 
   <h3 id="Utils_NumberToString_NumberToStringConverter_Convert_System_DateTime_System_Boolean_System_String___" data-uid="Utils.NumberToString.NumberToStringConverter.Convert(System.DateTime,System.Boolean,System.String[])">
     <span dir="auto">Convert(DateTime, bool, params string[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3798"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3799"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.datetime">DateTime</a> to its spoken form, optionally replacing the hour
@@ -2857,10 +2857,12 @@ fragment of its time portion for a configured special hour (e.g. &quot;midnight&
   <h4 class="section">Parameters</h4>
   <dl class="parameters">
     <dt><code>dateTime</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.datetime">DateTime</a></dt>
-    <dd></dd>
+    <dd><p>The date and time to convert.</p>
+</dd>
     <dt><code>replaceSpecialHours</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
-    <dd><p>Forwarded to the time portion exactly as <a class="xref" href="Utils.NumberToString.INumberToStringConverter.html#Utils_NumberToString_INumberToStringConverter_Convert_System_TimeOnly_System_Boolean_System_String___">Convert(TimeOnly, bool, params string[])</a>
-describes.</p>
+    <dd><p>Forwarded to the time portion exactly as <a class="xref" href="Utils.NumberToString.INumberToStringConverter.html#Utils_NumberToString_INumberToStringConverter_Convert_System_TimeOnly_System_Boolean_System_String___">Convert(TimeOnly, bool, params string[])</a></p>
+<param name="variants">Optional grammatical variant selections applied to the conversion.
+describes.
 </dd>
     <dt><code>variants</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a>[]</dt>
     <dd></dd>
@@ -2897,7 +2899,7 @@ to <a class="xref" href="Utils.NumberToString.INumberToStringConverter.html#Util
 
   <h3 id="Utils_NumberToString_NumberToStringConverter_Convert_System_DateTime_System_String___" data-uid="Utils.NumberToString.NumberToStringConverter.Convert(System.DateTime,System.String[])">
     <span dir="auto">Convert(DateTime, params string[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3794"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3795"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.datetime">DateTime</a> to its spoken form by combining
@@ -3719,7 +3721,7 @@ When no parameters are supplied, the first declared value of each dimension is u
 
   <h3 id="Utils_NumberToString_NumberToStringConverter_Convert_System_TimeOnly_System_Boolean_System_String___" data-uid="Utils.NumberToString.NumberToStringConverter.Convert(System.TimeOnly,System.Boolean,System.String[])">
     <span dir="auto">Convert(TimeOnly, bool, params string[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3503"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3504"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.timeonly">TimeOnly</a> time-of-day to its spoken form, optionally replacing
@@ -3735,11 +3737,13 @@ Requires <code>&lt;TimeUnits&gt;</code> in the XML configuration.</p>
   <h4 class="section">Parameters</h4>
   <dl class="parameters">
     <dt><code>time</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.timeonly">TimeOnly</a></dt>
-    <dd></dd>
+    <dd><p>The time to convert.</p>
+</dd>
     <dt><code>replaceSpecialHours</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
-    <dd><p>When <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a> — the behavior of <a class="xref" href="Utils.NumberToString.INumberToStringConverter.html#Utils_NumberToString_INumberToStringConverter_Convert_System_TimeOnly_System_String___">Convert(TimeOnly, params string[])</a>
+    <dd><p>When <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a> — the behavior of <a class="xref" href="Utils.NumberToString.INumberToStringConverter.html#Utils_NumberToString_INumberToStringConverter_Convert_System_TimeOnly_System_String___">Convert(TimeOnly, params string[])</a></p>
+<param name="variants">Optional grammatical variant selections applied to the conversion.
 — a configured special-hour word replaces the numeral hour fragment for a matching
-hour. When <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>, the hour is always rendered as a numeral.</p>
+hour. When <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>, the hour is always rendered as a numeral.
 </dd>
     <dt><code>variants</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a>[]</dt>
     <dd></dd>
@@ -3778,7 +3782,7 @@ directly to honor <code class="paramref">replaceSpecialHours</code>.</p>
 
   <h3 id="Utils_NumberToString_NumberToStringConverter_Convert_System_TimeOnly_System_String___" data-uid="Utils.NumberToString.NumberToStringConverter.Convert(System.TimeOnly,System.String[])">
     <span dir="auto">Convert(TimeOnly, params string[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3499"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3500"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.timeonly">TimeOnly</a> time-of-day to its spoken form
@@ -3839,7 +3843,7 @@ deep inside variant handling (<code>variants</code> is iterated without a null c
 
   <h3 id="Utils_NumberToString_NumberToStringConverter_Convert_System_TimeSpan_System_String___" data-uid="Utils.NumberToString.NumberToStringConverter.Convert(System.TimeSpan,System.String[])">
     <span dir="auto">Convert(TimeSpan, params string[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3451"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3452"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.timespan">TimeSpan</a> duration to its spoken form
@@ -3876,7 +3880,7 @@ Requires <code>&lt;TimeUnits&gt;</code> in the XML configuration.</p>
   <div class="markdown level1 remarks"><p><b>Precision:</b> only whole hours, minutes, and seconds are represented.
 Milliseconds and sub-millisecond ticks are silently discarded.
 A duration whose entire magnitude is sub-second (e.g. 500 ms) is rendered as
-Zero because no second component is emitted.</p>
+<a class="xref" href="Utils.NumberToString.NumberToStringConverter.html#Utils_NumberToString_NumberToStringConverter_Zero">Zero</a> because no second component is emitted.</p>
 </div>
 
   <h4 class="section">Exceptions</h4>
@@ -3934,7 +3938,7 @@ Zero because no second component is emitted.</p>
 
   <h3 id="Utils_NumberToString_NumberToStringConverter_ConvertClockTime_System_DateTime_System_String___" data-uid="Utils.NumberToString.NumberToStringConverter.ConvertClockTime(System.DateTime,System.String[])">
     <span dir="auto">ConvertClockTime(DateTime, params string[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3816"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3817"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a date and time using configured idiomatic clock-position rules.</p>
@@ -3973,7 +3977,7 @@ Zero because no second component is emitted.</p>
 
   <h3 id="Utils_NumberToString_NumberToStringConverter_ConvertClockTime_System_DateTime_Utils_NumberToString_ClockTimeConversionOptions_System_Collections_Generic_IEnumerable_System_String__" data-uid="Utils.NumberToString.NumberToStringConverter.ConvertClockTime(System.DateTime,Utils.NumberToString.ClockTimeConversionOptions,System.Collections.Generic.IEnumerable{System.String})">
     <span dir="auto">ConvertClockTime(DateTime, ClockTimeConversionOptions, IEnumerable&lt;string&gt;)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3820"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3821"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a date and time using explicit call options and variants.</p>
@@ -4014,7 +4018,7 @@ Zero because no second component is emitted.</p>
 
   <h3 id="Utils_NumberToString_NumberToStringConverter_ConvertClockTime_System_TimeOnly_System_String___" data-uid="Utils.NumberToString.NumberToStringConverter.ConvertClockTime(System.TimeOnly,System.String[])">
     <span dir="auto">ConvertClockTime(TimeOnly, params string[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3512"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3513"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a time of day using configured idiomatic clock-position rules.</p>
@@ -4053,7 +4057,7 @@ Zero because no second component is emitted.</p>
 
   <h3 id="Utils_NumberToString_NumberToStringConverter_ConvertClockTime_System_TimeOnly_Utils_NumberToString_ClockTimeConversionOptions_System_Collections_Generic_IEnumerable_System_String__" data-uid="Utils.NumberToString.NumberToStringConverter.ConvertClockTime(System.TimeOnly,Utils.NumberToString.ClockTimeConversionOptions,System.Collections.Generic.IEnumerable{System.String})">
     <span dir="auto">ConvertClockTime(TimeOnly, ClockTimeConversionOptions, IEnumerable&lt;string&gt;)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3516"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3517"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a time of day using explicit call options and variants.</p>
@@ -4094,7 +4098,7 @@ Zero because no second component is emitted.</p>
 
   <h3 id="Utils_NumberToString_NumberToStringConverter_ConvertCurrency_System_Decimal_Utils_NumberToString_CurrencyDefinition_" data-uid="Utils.NumberToString.NumberToStringConverter.ConvertCurrency(System.Decimal,Utils.NumberToString.CurrencyDefinition)">
     <span dir="auto">ConvertCurrency(decimal, CurrencyDefinition)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L2838"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L2839"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a decimal currency amount to words using the supplied currency definition.
@@ -4144,7 +4148,7 @@ implementations that support currency conversion should override this.</p>
 
   <h3 id="Utils_NumberToString_NumberToStringConverter_ConvertCurrency_System_Decimal_Utils_NumberToString_CurrencyDefinition_System_String___" data-uid="Utils.NumberToString.NumberToStringConverter.ConvertCurrency(System.Decimal,Utils.NumberToString.CurrencyDefinition,System.String[])">
     <span dir="auto">ConvertCurrency(decimal, CurrencyDefinition, params string[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L2842"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L2843"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a decimal currency amount to words using the supplied currency definition,
@@ -4199,7 +4203,7 @@ The default implementation ignores variant parameters and delegates to
 
   <h3 id="Utils_NumberToString_NumberToStringConverter_ConvertFraction_System_Int32_System_Int32_System_String___" data-uid="Utils.NumberToString.NumberToStringConverter.ConvertFraction(System.Int32,System.Int32,System.String[])">
     <span dir="auto">ConvertFraction(int, int, params string[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3209"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3210"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts the fraction <code class="paramref">numerator</code>/<code class="paramref">denominator</code> to its
@@ -4245,7 +4249,7 @@ string representation. Delegates to <a class="xref" href="Utils.NumberToString.I
 
   <h3 id="Utils_NumberToString_NumberToStringConverter_ConvertFraction_System_Int64_System_Int64_System_String___" data-uid="Utils.NumberToString.NumberToStringConverter.ConvertFraction(System.Int64,System.Int64,System.String[])">
     <span dir="auto">ConvertFraction(long, long, params string[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3213"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3214"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts the fraction <code class="paramref">numerator</code>/<code class="paramref">denominator</code> to its
@@ -4291,7 +4295,7 @@ string representation. Delegates to <a class="xref" href="Utils.NumberToString.I
 
   <h3 id="Utils_NumberToString_NumberToStringConverter_ConvertFraction_System_Numerics_BigInteger_System_Numerics_BigInteger_System_String___" data-uid="Utils.NumberToString.NumberToStringConverter.ConvertFraction(System.Numerics.BigInteger,System.Numerics.BigInteger,System.String[])">
     <span dir="auto">ConvertFraction(BigInteger, BigInteger, params string[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3191"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3192"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts the fraction <code class="paramref">numerator</code>/<code class="paramref">denominator</code> to its
@@ -4334,7 +4338,7 @@ with <code>/</code>; language-specific implementations may use named fraction fo
 
   <h3 id="Utils_NumberToString_NumberToStringConverter_ConvertGroup_System_Int32_System_Int64_" data-uid="Utils.NumberToString.NumberToStringConverter.ConvertGroup(System.Int32,System.Int64)">
     <span dir="auto">ConvertGroup(int, long)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L2402"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L2403"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a group of digits to its string representation based on its group number, with the
@@ -4374,7 +4378,7 @@ default <a class="xref" href="Utils.NumberToString.NumberToStringConverter.html#
 
   <h3 id="Utils_NumberToString_NumberToStringConverter_ConvertMultiplicative_System_Int32_System_String___" data-uid="Utils.NumberToString.NumberToStringConverter.ConvertMultiplicative(System.Int32,System.String[])">
     <span dir="auto">ConvertMultiplicative(int, params string[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3221"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3222"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a multiplier to its spoken form (e.g. 2 → &quot;twice&quot;, 3 → &quot;trois fois&quot;).
@@ -4415,7 +4419,7 @@ to the cardinal. Throws <a class="xref" href="https://learn.microsoft.com/dotnet
 
   <h3 id="Utils_NumberToString_NumberToStringConverter_ConvertOrdinal_System_Int32_" data-uid="Utils.NumberToString.NumberToStringConverter.ConvertOrdinal(System.Int32)">
     <span dir="auto">ConvertOrdinal(int)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L2669"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L2670"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a positive integer into its ordinal string representation
@@ -4463,7 +4467,7 @@ implementations that support ordinal conversion should override this.</p>
 
   <h3 id="Utils_NumberToString_NumberToStringConverter_ConvertOrdinal_System_Int32_System_String___" data-uid="Utils.NumberToString.NumberToStringConverter.ConvertOrdinal(System.Int32,System.String[])">
     <span dir="auto">ConvertOrdinal(int, params string[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L2672"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L2673"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a positive integer into its ordinal string representation,
@@ -4513,7 +4517,7 @@ The default implementation ignores variants and delegates to <a class="xref" hre
 
   <h3 id="Utils_NumberToString_NumberToStringConverter_ConvertOrdinal_System_Int64_" data-uid="Utils.NumberToString.NumberToStringConverter.ConvertOrdinal(System.Int64)">
     <span dir="auto">ConvertOrdinal(long)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L2675"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L2676"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a 64-bit integer into its ordinal string representation.
@@ -4564,7 +4568,7 @@ Implementations that natively support large ordinals should override this.</p>
 
   <h3 id="Utils_NumberToString_NumberToStringConverter_ConvertOrdinal_System_Int64_System_String___" data-uid="Utils.NumberToString.NumberToStringConverter.ConvertOrdinal(System.Int64,System.String[])">
     <span dir="auto">ConvertOrdinal(long, params string[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L2678"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L2679"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a 64-bit integer into its ordinal string representation,
@@ -4619,7 +4623,7 @@ Implementations that natively support large ordinals should override this.</p>
 
   <h3 id="Utils_NumberToString_NumberToStringConverter_ConvertOrdinal_System_Numerics_BigInteger_" data-uid="Utils.NumberToString.NumberToStringConverter.ConvertOrdinal(System.Numerics.BigInteger)">
     <span dir="auto">ConvertOrdinal(BigInteger)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L2816"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L2817"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts an arbitrarily large integer into its ordinal string representation.
@@ -4669,7 +4673,7 @@ cast; values outside the <code>long</code> range throw <a class="xref" href="htt
 
   <h3 id="Utils_NumberToString_NumberToStringConverter_ConvertOrdinal_System_Numerics_BigInteger_System_String___" data-uid="Utils.NumberToString.NumberToStringConverter.ConvertOrdinal(System.Numerics.BigInteger,System.String[])">
     <span dir="auto">ConvertOrdinal(BigInteger, params string[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L2827"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L2828"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts an arbitrarily large integer into its ordinal string representation,
@@ -4723,7 +4727,7 @@ cast; values outside the <code>long</code> range throw <a class="xref" href="htt
 
   <h3 id="Utils_NumberToString_NumberToStringConverter_ConvertYear_System_Int32_" data-uid="Utils.NumberToString.NumberToStringConverter.ConvertYear(System.Int32)">
     <span dir="auto">ConvertYear(int)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3145"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3146"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a year number into its spoken string representation.
@@ -4765,7 +4769,7 @@ For all other years or unconfigured languages, falls back to <a class="xref" hre
 
   <h3 id="Utils_NumberToString_NumberToStringConverter_ConvertYear_System_Int32_System_String___" data-uid="Utils.NumberToString.NumberToStringConverter.ConvertYear(System.Int32,System.String[])">
     <span dir="auto">ConvertYear(int, params string[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3148"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/NumberToStringConverter.cs/#L3149"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a year number into its spoken string representation,

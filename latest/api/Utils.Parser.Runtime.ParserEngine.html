@@ -435,7 +435,7 @@ engine and are reset by every parse. Each concurrent parse must use a separate <
 
   <h3 id="Utils_Parser_Runtime_ParserEngine_Parse_System_Collections_Generic_IEnumerable_Utils_Parser_Runtime_Token__Utils_Parser_Model_Rule_Utils_Parser_Diagnostics_DiagnosticBag_" data-uid="Utils.Parser.Runtime.ParserEngine.Parse(System.Collections.Generic.IEnumerable{Utils.Parser.Runtime.Token},Utils.Parser.Model.Rule,Utils.Parser.Diagnostics.DiagnosticBag)">
     <span dir="auto">Parse(IEnumerable&lt;Token&gt;, Rule?, DiagnosticBag?)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParserEngine.cs/#L353"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParserEngine.cs/#L354"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Parses <code class="paramref">tokens</code> starting from <code class="paramref">startRule</code>
@@ -459,7 +459,8 @@ throwing an exception.</p>
     <dd><p>Override for the start rule, or <code>null</code> to use the definition's root.</p>
 </dd>
     <dt><code>diagnostics</code> <a class="xref" href="Utils.Parser.Diagnostics.DiagnosticBag.html">DiagnosticBag</a></dt>
-    <dd></dd>
+    <dd><p>Optional collector that receives the diagnostics produced by the operation.</p>
+</dd>
   </dl>
 
   <h4 class="section">Returns</h4>

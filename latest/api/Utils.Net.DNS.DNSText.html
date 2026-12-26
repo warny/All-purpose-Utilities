@@ -96,7 +96,7 @@
 
   <h1 id="Utils_Net_DNS_DNSText" data-uid="Utils.Net.DNS.DNSText" class="text-break">
     <span dir="auto">Class DNSText</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L19"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L20"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -264,7 +264,7 @@ representation commonly used in zone files.</p>
 
   <h3 id="Utils_Net_DNS_DNSText_Default" data-uid="Utils.Net.DNS.DNSText.Default">
     <span dir="auto">Default</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L43"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L44"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a default instance of <a class="xref" href="Utils.Net.DNS.DNSText.html">DNSText</a> for convenience.</p>
@@ -300,7 +300,7 @@ representation commonly used in zone files.</p>
 
   <h3 id="Utils_Net_DNS_DNSText_Parse_System_IO_TextReader_" data-uid="Utils.Net.DNS.DNSText.Parse(System.IO.TextReader)">
     <span dir="auto">Parse(TextReader)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L155"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L173"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Parses records from a <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.textreader">TextReader</a>.</p>
@@ -339,7 +339,7 @@ representation commonly used in zone files.</p>
 
   <h3 id="Utils_Net_DNS_DNSText_ParseFile_System_String_" data-uid="Utils.Net.DNS.DNSText.ParseFile(System.String)">
     <span dir="auto">ParseFile(string)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L271"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L289"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Parses all records contained in a text file.</p>
@@ -378,7 +378,7 @@ representation commonly used in zone files.</p>
 
   <h3 id="Utils_Net_DNS_DNSText_ParseLine_System_String_" data-uid="Utils.Net.DNS.DNSText.ParseLine(System.String)">
     <span dir="auto">ParseLine(string)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L89"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L93"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Parses a single line of text into a <a class="xref" href="Utils.Net.DNS.DNSResponseRecord.html">DNSResponseRecord</a>.</p>
@@ -386,7 +386,7 @@ representation commonly used in zone files.</p>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static DNSResponseRecord ParseLine(string line)</code></pre>
+    <pre><code class="lang-csharp hljs">public static DNSResponseRecord? ParseLine(string line)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -399,7 +399,8 @@ representation commonly used in zone files.</p>
   <h4 class="section">Returns</h4>
   <dl class="parameters">
     <dt><a class="xref" href="Utils.Net.DNS.DNSResponseRecord.html">DNSResponseRecord</a></dt>
-    <dd><p>The parsed record or <code>null</code> if the line is empty or a comment.</p>
+    <dd><p>The parsed record, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> if the line is empty, a comment or malformed.
+Use <a class="xref" href="Utils.Net.DNS.DNSText.html#Utils_Net_DNS_DNSText_ParseRecord_System_String_">ParseRecord(string)</a> to know why no record was produced.</p>
 </dd>
   </dl>
 
@@ -413,11 +414,53 @@ representation commonly used in zone files.</p>
 
 
 
+  <a id="Utils_Net_DNS_DNSText_ParseRecord_" data-uid="Utils.Net.DNS.DNSText.ParseRecord*" data-overload></a>
+
+  <h3 id="Utils_Net_DNS_DNSText_ParseRecord_System_String_" data-uid="Utils.Net.DNS.DNSText.ParseRecord(System.String)">
+    <span dir="auto">ParseRecord(string)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L105"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Parses a single line of text into a <a class="xref" href="Utils.Net.DNS.DNSResponseRecord.html">DNSResponseRecord</a> and explains why when the line holds no valid record.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static ReturnValue&lt;DNSResponseRecord&gt; ParseRecord(string line)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>line</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The textual line.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Utils.Objects.ReturnValue-1.html">ReturnValue</a>&lt;<a class="xref" href="Utils.Net.DNS.DNSResponseRecord.html">DNSResponseRecord</a>&gt;</dt>
+    <dd><p>The parsed record, or an error message if the line is empty, a comment or malformed.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Utils_Net_DNS_DNSText_ParseRecord_System_String__remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>An unknown record type or record data that cannot be converted still throws, as <a class="xref" href="Utils.Net.DNS.DNSText.html#Utils_Net_DNS_DNSText_ParseLine_System_String_">ParseLine(string)</a> does.</p>
+</div>
+
+
+
+
   <a id="Utils_Net_DNS_DNSText_ParseString_" data-uid="Utils.Net.DNS.DNSText.ParseString*" data-overload></a>
 
   <h3 id="Utils_Net_DNS_DNSText_ParseString_System_String_" data-uid="Utils.Net.DNS.DNSText.ParseString(System.String)">
     <span dir="auto">ParseString(string)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L282"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L300"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Parses all records contained in a string.</p>
@@ -456,7 +499,7 @@ representation commonly used in zone files.</p>
 
   <h3 id="Utils_Net_DNS_DNSText_ParseText_System_String_" data-uid="Utils.Net.DNS.DNSText.ParseText(System.String)">
     <span dir="auto">ParseText(string)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L147"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L165"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Parses records from a string containing the zone file content.</p>
@@ -495,7 +538,7 @@ representation commonly used in zone files.</p>
 
   <h3 id="Utils_Net_DNS_DNSText_ParseTextReader_System_IO_TextReader_" data-uid="Utils.Net.DNS.DNSText.ParseTextReader(System.IO.TextReader)">
     <span dir="auto">ParseTextReader(TextReader)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L289"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L307"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Parses all records from a text reader.</p>
@@ -534,7 +577,7 @@ representation commonly used in zone files.</p>
 
   <h3 id="Utils_Net_DNS_DNSText_Read_System_IO_TextReader_" data-uid="Utils.Net.DNS.DNSText.Read(System.IO.TextReader)">
     <span dir="auto">Read(TextReader)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L225"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L243"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Parses DNS data from the supplied input.</p>
@@ -572,7 +615,7 @@ representation commonly used in zone files.</p>
 
   <h3 id="Utils_Net_DNS_DNSText_Read_System_String_" data-uid="Utils.Net.DNS.DNSText.Read(System.String)">
     <span dir="auto">Read(string)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L216"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L234"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Parses DNS data from the supplied input.</p>
@@ -610,7 +653,7 @@ representation commonly used in zone files.</p>
 
   <h3 id="Utils_Net_DNS_DNSText_ToText_Utils_Net_DNS_DNSResponseRecord_" data-uid="Utils.Net.DNS.DNSText.ToText(Utils.Net.DNS.DNSResponseRecord)">
     <span dir="auto">ToText(DNSResponseRecord)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L51"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L52"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a <a class="xref" href="Utils.Net.DNS.DNSResponseRecord.html">DNSResponseRecord</a> into a textual line as used in
@@ -650,7 +693,7 @@ standard zone files.</p>
 
   <h3 id="Utils_Net_DNS_DNSText_Write_Utils_Net_DNS_DNSHeader_" data-uid="Utils.Net.DNS.DNSText.Write(Utils.Net.DNS.DNSHeader)">
     <span dir="auto">Write(DNSHeader)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L337"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L355"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Serializes the provided DNS header into the target transport representation.</p>
@@ -689,7 +732,7 @@ standard zone files.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L19" class="edit-link">Edit this page</a>
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Net/Net/DNS/DNSText.cs/#L20" class="edit-link">Edit this page</a>
         </div>
 
 

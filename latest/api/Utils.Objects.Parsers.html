@@ -250,7 +250,7 @@
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static object Parse(string value, Type type)</code></pre>
+    <pre><code class="lang-csharp hljs">public static object? Parse(string value, Type type)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -292,7 +292,7 @@
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static object Parse(string value, Type type, IEnumerable&lt;IFormatProvider&gt; formatsProviders)</code></pre>
+    <pre><code class="lang-csharp hljs">public static object? Parse(string value, Type type, IEnumerable&lt;IFormatProvider&gt; formatsProviders)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -337,7 +337,7 @@
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static object Parse(string value, Type type, params IFormatProvider[] formatsProviders)</code></pre>
+    <pre><code class="lang-csharp hljs">public static object? Parse(string value, Type type, params IFormatProvider[] formatsProviders)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -514,7 +514,7 @@
   <a id="Utils_Objects_Parsers_ParseOrDefault_" data-uid="Utils.Objects.Parsers.ParseOrDefault*" data-overload></a>
 
   <h3 id="Utils_Objects_Parsers_ParseOrDefault__1_System_String___0_" data-uid="Utils.Objects.Parsers.ParseOrDefault``1(System.String,``0)">
-    <span dir="auto">ParseOrDefault&lt;T&gt;(string, T)</span>
+    <span dir="auto">ParseOrDefault&lt;T&gt;(string, T?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/Parsers.cs/#L370"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -523,7 +523,7 @@
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static T ParseOrDefault&lt;T&gt;(string value, T defaultValue = default)</code></pre>
+    <pre><code class="lang-csharp hljs">public static T ParseOrDefault&lt;T&gt;(string value, T? defaultValue = default)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -562,7 +562,7 @@
   <a id="Utils_Objects_Parsers_ParseOrDefault_" data-uid="Utils.Objects.Parsers.ParseOrDefault*" data-overload></a>
 
   <h3 id="Utils_Objects_Parsers_ParseOrDefault__1_System_String_System_IFormatProvider___0_" data-uid="Utils.Objects.Parsers.ParseOrDefault``1(System.String,System.IFormatProvider,``0)">
-    <span dir="auto">ParseOrDefault&lt;T&gt;(string, IFormatProvider, T)</span>
+    <span dir="auto">ParseOrDefault&lt;T&gt;(string, IFormatProvider?, T?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/Parsers.cs/#L384"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -571,7 +571,7 @@
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static T ParseOrDefault&lt;T&gt;(string value, IFormatProvider formatProvider = null, T defaultValue = default)</code></pre>
+    <pre><code class="lang-csharp hljs">public static T ParseOrDefault&lt;T&gt;(string value, IFormatProvider? formatProvider = null, T? defaultValue = default)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -613,7 +613,7 @@
   <a id="Utils_Objects_Parsers_ParseOrDefault_" data-uid="Utils.Objects.Parsers.ParseOrDefault*" data-overload></a>
 
   <h3 id="Utils_Objects_Parsers_ParseOrDefault__1_System_String_System_IFormatProvider_____0_" data-uid="Utils.Objects.Parsers.ParseOrDefault``1(System.String,System.IFormatProvider[],``0)">
-    <span dir="auto">ParseOrDefault&lt;T&gt;(string, IFormatProvider[], T)</span>
+    <span dir="auto">ParseOrDefault&lt;T&gt;(string, IFormatProvider[]?, T?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/Parsers.cs/#L395"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -622,7 +622,7 @@
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static T ParseOrDefault&lt;T&gt;(string value, IFormatProvider[] formatsProviders = null, T defaultValue = default)</code></pre>
+    <pre><code class="lang-csharp hljs">public static T ParseOrDefault&lt;T&gt;(string value, IFormatProvider[]? formatsProviders = null, T? defaultValue = default)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -631,7 +631,7 @@
     <dd><p>The string value to parse.</p>
 </dd>
     <dt><code>formatsProviders</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.iformatprovider">IFormatProvider</a>[]</dt>
-    <dd><p>An array of format providers to use for parsing.</p>
+    <dd><p>An array of format providers to use for parsing, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> to use the current culture.</p>
 </dd>
     <dt><code>defaultValue</code> <span class="xref">T</span></dt>
     <dd><p>The default value to return if parsing fails.</p>

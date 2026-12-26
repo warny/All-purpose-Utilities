@@ -96,7 +96,7 @@
 
   <h1 id="Utils_Parser_Runtime_ParseNode" data-uid="Utils.Parser.Runtime.ParseNode" class="text-break">
     <span dir="auto">Class ParseNode</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L12"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L15"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -271,7 +271,7 @@ rule that produced it.</p>
 
   <h3 id="Utils_Parser_Runtime_ParseNode__ctor_Utils_Parser_Source_SourceSpan_System_String_Utils_Parser_Model_Rule_" data-uid="Utils.Parser.Runtime.ParseNode.#ctor(Utils.Parser.Source.SourceSpan,System.String,Utils.Parser.Model.Rule)">
     <span dir="auto">ParseNode(SourceSpan, string, Rule)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L12"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L15"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Abstract base for all nodes in a parse tree produced by <a class="xref" href="Utils.Parser.Runtime.ParserEngine.html">ParserEngine</a>.
@@ -287,11 +287,14 @@ rule that produced it.</p>
   <h4 class="section">Parameters</h4>
   <dl class="parameters">
     <dt><code>Span</code> <a class="xref" href="Utils.Parser.Source.SourceSpan.html">SourceSpan</a></dt>
-    <dd></dd>
+    <dd><p>Source range covered by this node.</p>
+</dd>
     <dt><code>ModeName</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
-    <dd></dd>
+    <dd><p>Name of the active lexer mode when this node was produced.</p>
+</dd>
     <dt><code>Rule</code> <a class="xref" href="Utils.Parser.Model.Rule.html">Rule</a></dt>
-    <dd></dd>
+    <dd><p>Grammar rule that produced this node.</p>
+</dd>
   </dl>
 
 
@@ -313,10 +316,11 @@ rule that produced it.</p>
 
   <h3 id="Utils_Parser_Runtime_ParseNode_ModeName" data-uid="Utils.Parser.Runtime.ParseNode.ModeName">
     <span dir="auto">ModeName</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L16"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L17"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Name of the active lexer mode when this node was produced.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -347,7 +351,8 @@ rule that produced it.</p>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L18"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Grammar rule that produced this node.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -375,10 +380,11 @@ rule that produced it.</p>
 
   <h3 id="Utils_Parser_Runtime_ParseNode_Span" data-uid="Utils.Parser.Runtime.ParseNode.Span">
     <span dir="auto">Span</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L14"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L16"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Source range covered by this node.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -406,7 +412,7 @@ rule that produced it.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L12" class="edit-link">Edit this page</a>
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L15" class="edit-link">Edit this page</a>
         </div>
 
 

@@ -298,12 +298,12 @@
 
   <h2 id="Utils_VirtualMachine_InstructionBudgetExceededException_remarks">Remarks</h2>
   <div class="markdown level0 remarks"><p>Derives from <a class="xref" href="Utils.VirtualMachine.VmLimitExceededException.html">VmLimitExceededException</a> with
-VmLimitExceededException.LimitKind always equal to
+<a class="xref" href="Utils.VirtualMachine.VmLimitException.html#Utils_VirtualMachine_VmLimitException_LimitKind">LimitKind</a> always equal to
 <a class="xref" href="Utils.VirtualMachine.VmLimitKind.html#Utils_VirtualMachine_VmLimitKind_InstructionCount">InstructionCount</a>. The <a class="xref" href="Utils.VirtualMachine.InstructionBudgetExceededException.html#Utils_VirtualMachine_InstructionBudgetExceededException_Budget">Budget</a> property is a convenience
-alias for VmLimitExceededException.Limit.</p>
+alias for <a class="xref" href="Utils.VirtualMachine.VmLimitException.html#Utils_VirtualMachine_VmLimitException_Limit">Limit</a>.</p>
 <p>
 When a budget is unknown (legacy message-only constructors), <a class="xref" href="Utils.VirtualMachine.InstructionBudgetExceededException.html#Utils_VirtualMachine_InstructionBudgetExceededException_Budget">Budget</a> and
-VmLimitExceededException.AttemptedValue are both zero; callers should check
+<a class="xref" href="Utils.VirtualMachine.VmLimitException.html#Utils_VirtualMachine_VmLimitException_AttemptedValue">AttemptedValue</a> are both zero; callers should check
 the message text instead of relying on these fields.
 </p>
 <p>Existing callers catching <a class="xref" href="Utils.VirtualMachine.InstructionBudgetExceededException.html">InstructionBudgetExceededException</a> specifically
@@ -323,7 +323,7 @@ continue to work regardless of which constructor was used.</p>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new instance with no budget information.
-<a class="xref" href="Utils.VirtualMachine.InstructionBudgetExceededException.html#Utils_VirtualMachine_InstructionBudgetExceededException_Budget">Budget</a> is zero; VmLimitExceededException.LimitKind is
+<a class="xref" href="Utils.VirtualMachine.InstructionBudgetExceededException.html#Utils_VirtualMachine_InstructionBudgetExceededException_Budget">Budget</a> is zero; <a class="xref" href="Utils.VirtualMachine.VmLimitException.html#Utils_VirtualMachine_VmLimitException_LimitKind">LimitKind</a> is
 <a class="xref" href="Utils.VirtualMachine.VmLimitKind.html#Utils_VirtualMachine_VmLimitKind_InstructionCount">InstructionCount</a>.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
@@ -385,7 +385,7 @@ continue to work regardless of which constructor was used.</p>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new instance with a specified error message and no budget information.
-<a class="xref" href="Utils.VirtualMachine.InstructionBudgetExceededException.html#Utils_VirtualMachine_InstructionBudgetExceededException_Budget">Budget</a> is zero; VmLimitExceededException.LimitKind is
+<a class="xref" href="Utils.VirtualMachine.InstructionBudgetExceededException.html#Utils_VirtualMachine_InstructionBudgetExceededException_Budget">Budget</a> is zero; <a class="xref" href="Utils.VirtualMachine.VmLimitException.html#Utils_VirtualMachine_VmLimitException_LimitKind">LimitKind</a> is
 <a class="xref" href="Utils.VirtualMachine.VmLimitKind.html#Utils_VirtualMachine_VmLimitKind_InstructionCount">InstructionCount</a>.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
@@ -420,7 +420,7 @@ continue to work regardless of which constructor was used.</p>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new instance with a specified error message and inner exception.
-<a class="xref" href="Utils.VirtualMachine.InstructionBudgetExceededException.html#Utils_VirtualMachine_InstructionBudgetExceededException_Budget">Budget</a> is zero; VmLimitExceededException.LimitKind is
+<a class="xref" href="Utils.VirtualMachine.InstructionBudgetExceededException.html#Utils_VirtualMachine_InstructionBudgetExceededException_Budget">Budget</a> is zero; <a class="xref" href="Utils.VirtualMachine.VmLimitException.html#Utils_VirtualMachine_VmLimitException_LimitKind">LimitKind</a> is
 <a class="xref" href="Utils.VirtualMachine.VmLimitKind.html#Utils_VirtualMachine_VmLimitKind_InstructionCount">InstructionCount</a>.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
@@ -462,7 +462,7 @@ continue to work regardless of which constructor was used.</p>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the instruction budget that was exceeded, or zero when the budget is not known
-(message-only constructors). Alias for VmLimitExceededException.Limit.</p>
+(message-only constructors). Alias for <a class="xref" href="Utils.VirtualMachine.VmLimitException.html#Utils_VirtualMachine_VmLimitException_Limit">Limit</a>.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 

@@ -96,7 +96,7 @@
 
   <h1 id="Utils_Parser_Model_EmbeddedAction" data-uid="Utils.Parser.Model.EmbeddedAction" class="text-break">
     <span dir="auto">Class EmbeddedAction</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L207"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L211"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -265,7 +265,7 @@ later resolution without re-parsing the action text.</p>
 
   <h3 id="Utils_Parser_Model_EmbeddedAction__ctor_System_String_Utils_Parser_Model_ActionContext_Utils_Parser_Model_ActionPosition_System_Collections_Generic_IReadOnlyList_Utils_Parser_Model_LabelRef__" data-uid="Utils.Parser.Model.EmbeddedAction.#ctor(System.String,Utils.Parser.Model.ActionContext,Utils.Parser.Model.ActionPosition,System.Collections.Generic.IReadOnlyList{Utils.Parser.Model.LabelRef})">
     <span dir="auto">EmbeddedAction(string, ActionContext, ActionPosition, IReadOnlyList&lt;LabelRef&gt;)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L207"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L211"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>An opaque action block embedded in the grammar, captured with its context.
@@ -281,13 +281,17 @@ later resolution without re-parsing the action text.</p>
   <h4 class="section">Parameters</h4>
   <dl class="parameters">
     <dt><code>RawCode</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
-    <dd></dd>
+    <dd><p>Raw action source code (without surrounding braces).</p>
+</dd>
     <dt><code>Context</code> <a class="xref" href="Utils.Parser.Model.ActionContext.html">ActionContext</a></dt>
-    <dd></dd>
+    <dd><p>Context in which the action was declared.</p>
+</dd>
     <dt><code>Position</code> <a class="xref" href="Utils.Parser.Model.ActionPosition.html">ActionPosition</a></dt>
-    <dd></dd>
+    <dd><p>Position of the action relative to its surrounding element.</p>
+</dd>
     <dt><code>Labels</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Utils.Parser.Model.LabelRef.html">LabelRef</a>&gt;</dt>
-    <dd></dd>
+    <dd><p>Label references extracted from <a class="xref" href="Utils.Parser.Model.EmbeddedAction.html#Utils_Parser_Model_EmbeddedAction_RawCode">RawCode</a>.</p>
+</dd>
   </dl>
 
 
@@ -309,10 +313,11 @@ later resolution without re-parsing the action text.</p>
 
   <h3 id="Utils_Parser_Model_EmbeddedAction_Context" data-uid="Utils.Parser.Model.EmbeddedAction.Context">
     <span dir="auto">Context</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L211"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L213"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Context in which the action was declared.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -372,10 +377,11 @@ later resolution without re-parsing the action text.</p>
 
   <h3 id="Utils_Parser_Model_EmbeddedAction_Position" data-uid="Utils.Parser.Model.EmbeddedAction.Position">
     <span dir="auto">Position</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L213"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L214"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Position of the action relative to its surrounding element.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -403,10 +409,11 @@ later resolution without re-parsing the action text.</p>
 
   <h3 id="Utils_Parser_Model_EmbeddedAction_RawCode" data-uid="Utils.Parser.Model.EmbeddedAction.RawCode">
     <span dir="auto">RawCode</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L209"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L212"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Raw action source code (without surrounding braces).</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -434,7 +441,7 @@ later resolution without re-parsing the action text.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L207" class="edit-link">Edit this page</a>
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L211" class="edit-link">Edit this page</a>
         </div>
 
 

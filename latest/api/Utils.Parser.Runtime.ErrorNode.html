@@ -96,7 +96,7 @@
 
   <h1 id="Utils_Parser_Runtime_ErrorNode" data-uid="Utils.Parser.Runtime.ErrorNode" class="text-break">
     <span dir="auto">Class ErrorNode</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L114"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L118"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -275,7 +275,7 @@ so that partial results remain accessible.
 
   <h3 id="Utils_Parser_Runtime_ErrorNode__ctor_Utils_Parser_Source_SourceSpan_System_String_System_String_Utils_Parser_Model_Rule_" data-uid="Utils.Parser.Runtime.ErrorNode.#ctor(Utils.Parser.Source.SourceSpan,System.String,System.String,Utils.Parser.Model.Rule)">
     <span dir="auto">ErrorNode(SourceSpan, string, string, Rule?)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L114"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L118"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>A synthetic node inserted when parsing fails at a given position.
@@ -292,13 +292,17 @@ so that partial results remain accessible.
   <h4 class="section">Parameters</h4>
   <dl class="parameters">
     <dt><code>Span</code> <a class="xref" href="Utils.Parser.Source.SourceSpan.html">SourceSpan</a></dt>
-    <dd></dd>
+    <dd><param name="Span">Source range covered by this node.
+</dd>
     <dt><code>ModeName</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
-    <dd></dd>
+    <dd><param name="ModeName">Name of the active lexer mode when this node was produced.
+</dd>
     <dt><code>Message</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
-    <dd></dd>
+    <dd><p>Human-readable description of the parse failure.</p>
+</dd>
     <dt><code>AttemptedRule</code> <a class="xref" href="Utils.Parser.Model.Rule.html">Rule</a></dt>
-    <dd></dd>
+    <dd><p>The rule that was being attempted when parsing failed, or <code>null</code>.</p>
+</dd>
   </dl>
 
 
@@ -323,7 +327,8 @@ so that partial results remain accessible.
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L122"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>The rule that was being attempted when parsing failed, or <code>null</code>.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -351,10 +356,11 @@ so that partial results remain accessible.
 
   <h3 id="Utils_Parser_Runtime_ErrorNode_Message" data-uid="Utils.Parser.Runtime.ErrorNode.Message">
     <span dir="auto">Message</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L120"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L121"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Human-readable description of the parse failure.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -382,7 +388,7 @@ so that partial results remain accessible.
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L114" class="edit-link">Edit this page</a>
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L118" class="edit-link">Edit this page</a>
         </div>
 
 

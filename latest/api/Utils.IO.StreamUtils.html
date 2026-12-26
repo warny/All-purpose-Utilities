@@ -287,7 +287,7 @@ Byte-order-mark detection remains enabled.</p>
   <a id="Utils_IO_StreamUtils_ReadAllText_" data-uid="Utils.IO.StreamUtils.ReadAllText*" data-overload></a>
 
   <h3 id="Utils_IO_StreamUtils_ReadAllText_System_IO_Stream_System_Text_Encoding_System_Nullable_System_Int32__" data-uid="Utils.IO.StreamUtils.ReadAllText(System.IO.Stream,System.Text.Encoding,System.Nullable{System.Int32})">
-    <span dir="auto">ReadAllText(Stream, Encoding, int?)</span>
+    <span dir="auto">ReadAllText(Stream, Encoding?, int?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.IO/IO/StreamUtils.cs/#L205"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -298,7 +298,7 @@ The source stream is left open.</p>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static string ReadAllText(this Stream s, Encoding encoding, int? maxBytes)</code></pre>
+    <pre><code class="lang-csharp hljs">public static string ReadAllText(this Stream s, Encoding? encoding, int? maxBytes)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -532,7 +532,7 @@ when <code class="paramref">raiseException</code> is <a href="https://learn.micr
   <a id="Utils_IO_StreamUtils_ReadLines_" data-uid="Utils.IO.StreamUtils.ReadLines*" data-overload></a>
 
   <h3 id="Utils_IO_StreamUtils_ReadLines_System_IO_Stream_System_Text_Encoding_" data-uid="Utils.IO.StreamUtils.ReadLines(System.IO.Stream,System.Text.Encoding)">
-    <span dir="auto">ReadLines(Stream, Encoding)</span>
+    <span dir="auto">ReadLines(Stream, Encoding?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.IO/IO/StreamUtils.cs/#L273"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -542,7 +542,7 @@ Each line is returned as an element in the resulting sequence.</p>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static IEnumerable&lt;string&gt; ReadLines(this Stream s, Encoding encoding = null)</code></pre>
+    <pre><code class="lang-csharp hljs">public static IEnumerable&lt;string&gt; ReadLines(this Stream s, Encoding? encoding = null)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -763,7 +763,7 @@ an <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.invalidop
   <a id="Utils_IO_StreamUtils_WriteAllText_" data-uid="Utils.IO.StreamUtils.WriteAllText*" data-overload></a>
 
   <h3 id="Utils_IO_StreamUtils_WriteAllText_System_IO_Stream_System_String_System_Text_Encoding_" data-uid="Utils.IO.StreamUtils.WriteAllText(System.IO.Stream,System.String,System.Text.Encoding)">
-    <span dir="auto">WriteAllText(Stream, string, Encoding)</span>
+    <span dir="auto">WriteAllText(Stream, string, Encoding?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.IO/IO/StreamUtils.cs/#L249"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -772,7 +772,7 @@ an <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.invalidop
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static void WriteAllText(this Stream s, string text, Encoding encoding = null)</code></pre>
+    <pre><code class="lang-csharp hljs">public static void WriteAllText(this Stream s, string text, Encoding? encoding = null)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>

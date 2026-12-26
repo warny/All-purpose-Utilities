@@ -96,7 +96,7 @@
 
   <h1 id="Utils_Range_SingleRanges" data-uid="Utils.Range.SingleRanges" class="text-break">
     <span dir="auto">Class SingleRanges</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L103"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L105"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -109,7 +109,8 @@
   <div class="markdown conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public class SingleRanges : Ranges&lt;float&gt;, IFormattable, IEquatable&lt;Ranges&lt;float&gt;&gt;, ISubtractionOperators&lt;Ranges&lt;float&gt;, Ranges&lt;float&gt;, Ranges&lt;float&gt;&gt;, IEqualityOperators&lt;Ranges&lt;float&gt;, Ranges&lt;float&gt;, bool&gt;</code></pre>
+    <pre><code class="lang-csharp hljs">[SuppressMessage(&quot;Usage&quot;, &quot;CA2260:Use correct type parameter&quot;, Justification = &quot;False positive: the generic math interfaces are implemented by Ranges&lt;T&gt; with itself as TSelf; this class only closes T.&quot;)]
+public class SingleRanges : Ranges&lt;float&gt;, IFormattable, IEquatable&lt;Ranges&lt;float&gt;&gt;, ISubtractionOperators&lt;Ranges&lt;float&gt;, Ranges&lt;float&gt;, Ranges&lt;float&gt;&gt;, IEqualityOperators&lt;Ranges&lt;float&gt;, Ranges&lt;float&gt;, bool&gt;</code></pre>
   </div>
 
 
@@ -331,7 +332,7 @@
 
   <h3 id="Utils_Range_SingleRanges__ctor" data-uid="Utils.Range.SingleRanges.#ctor">
     <span dir="auto">SingleRanges()</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L108"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L111"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Utils.Range.SingleRanges.html">SingleRanges</a> class with no ranges.</p>
@@ -358,7 +359,7 @@
 
   <h3 id="Utils_Range_SingleRanges__ctor_System_Collections_Generic_IEnumerable_Utils_Range_IRange_System_Single___" data-uid="Utils.Range.SingleRanges.#ctor(System.Collections.Generic.IEnumerable{Utils.Range.IRange{System.Single}})">
     <span dir="auto">SingleRanges(IEnumerable&lt;IRange&lt;float&gt;&gt;)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L126"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L129"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Utils.Range.SingleRanges.html">SingleRanges</a> class with interface-based ranges.</p>
@@ -391,7 +392,7 @@
 
   <h3 id="Utils_Range_SingleRanges__ctor_System_Collections_Generic_IEnumerable_Utils_Range_Range_System_Single___" data-uid="Utils.Range.SingleRanges.#ctor(System.Collections.Generic.IEnumerable{Utils.Range.Range{System.Single}})">
     <span dir="auto">SingleRanges(IEnumerable&lt;Range&lt;float&gt;&gt;)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L132"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L135"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Utils.Range.SingleRanges.html">SingleRanges</a> class with ranges supplied as an enumerable collection.</p>
@@ -424,7 +425,7 @@
 
   <h3 id="Utils_Range_SingleRanges__ctor_Utils_Range_Range_System_Single____" data-uid="Utils.Range.SingleRanges.#ctor(Utils.Range.Range{System.Single}[])">
     <span dir="auto">SingleRanges(params Range&lt;float&gt;[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L120"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L123"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Utils.Range.SingleRanges.html">SingleRanges</a> class with the provided ranges.</p>
@@ -457,7 +458,7 @@
 
   <h3 id="Utils_Range_SingleRanges__ctor_Utils_Range_Ranges_System_Single__" data-uid="Utils.Range.SingleRanges.#ctor(Utils.Range.Ranges{System.Single})">
     <span dir="auto">SingleRanges(Ranges&lt;float&gt;)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L114"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L117"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Utils.Range.SingleRanges.html">SingleRanges</a> class by copying existing ranges.</p>
@@ -494,7 +495,7 @@
 
   <h3 id="Utils_Range_SingleRanges_Add_System_String_" data-uid="Utils.Range.SingleRanges.Add(System.String)">
     <span dir="auto">Add(string)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L177"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L180"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Adds ranges to the collection by parsing them from a string using the current culture.</p>
@@ -527,7 +528,7 @@
 
   <h3 id="Utils_Range_SingleRanges_Add_System_String_System_Globalization_CultureInfo_" data-uid="Utils.Range.SingleRanges.Add(System.String,System.Globalization.CultureInfo)">
     <span dir="auto">Add(string, CultureInfo)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L184"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L187"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Adds ranges to the collection by parsing them from a string using a specified culture.</p>
@@ -563,7 +564,7 @@
 
   <h3 id="Utils_Range_SingleRanges_Add_System_String_System_Globalization_NumberFormatInfo_" data-uid="Utils.Range.SingleRanges.Add(System.String,System.Globalization.NumberFormatInfo)">
     <span dir="auto">Add(string, NumberFormatInfo)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L191"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L194"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Adds ranges to the collection by parsing them from a string using a specified number format.</p>
@@ -599,7 +600,7 @@
 
   <h3 id="Utils_Range_SingleRanges_InnerParse_System_String_System_Globalization_NumberFormatInfo_" data-uid="Utils.Range.SingleRanges.InnerParse(System.String,System.Globalization.NumberFormatInfo)">
     <span dir="auto">InnerParse(string, NumberFormatInfo)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L163"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L166"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Helper method to parse ranges from a string using specified number format information.</p>
@@ -641,7 +642,7 @@
 
   <h3 id="Utils_Range_SingleRanges_Parse_System_String_" data-uid="Utils.Range.SingleRanges.Parse(System.String)">
     <span dir="auto">Parse(string)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L139"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L142"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Parses a string representation of ranges into a SingleRanges object using the current culture.</p>
@@ -680,7 +681,7 @@
 
   <h3 id="Utils_Range_SingleRanges_Parse_System_String_System_Globalization_CultureInfo_" data-uid="Utils.Range.SingleRanges.Parse(System.String,System.Globalization.CultureInfo)">
     <span dir="auto">Parse(string, CultureInfo)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L147"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L150"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Parses a string representation of ranges into a SingleRanges object using a specified culture.</p>
@@ -722,7 +723,7 @@
 
   <h3 id="Utils_Range_SingleRanges_Parse_System_String_System_Globalization_NumberFormatInfo_" data-uid="Utils.Range.SingleRanges.Parse(System.String,System.Globalization.NumberFormatInfo)">
     <span dir="auto">Parse(string, NumberFormatInfo)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L155"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L158"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Parses a string representation of ranges into a SingleRanges object using a specified number format.</p>
@@ -764,7 +765,7 @@
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L103" class="edit-link">Edit this page</a>
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Range/Ranges.Specifics.cs/#L105" class="edit-link">Edit this page</a>
         </div>
 
 

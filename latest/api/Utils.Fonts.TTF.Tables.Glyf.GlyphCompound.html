@@ -278,7 +278,7 @@ components, each with its own transformation.</p>
 
   <h3 id="Utils_Fonts_TTF_Tables_Glyf_GlyphCompound__ctor" data-uid="Utils.Fonts.TTF.Tables.Glyf.GlyphCompound.#ctor">
     <span dir="auto">GlyphCompound()</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphCompound.cs/#L181"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphCompound.cs/#L180"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Utils.Fonts.TTF.Tables.Glyf.GlyphCompound.html">GlyphCompound</a> class.</p>
@@ -309,7 +309,7 @@ components, each with its own transformation.</p>
 
   <h3 id="Utils_Fonts_TTF_Tables_Glyf_GlyphCompound_ComponentsCount" data-uid="Utils.Fonts.TTF.Tables.Glyf.GlyphCompound.ComponentsCount">
     <span dir="auto">ComponentsCount</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphCompound.cs/#L164"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphCompound.cs/#L163"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the number of components in this compound glyph.</p>
@@ -341,12 +341,12 @@ components, each with its own transformation.</p>
 
   <h3 id="Utils_Fonts_TTF_Tables_Glyf_GlyphCompound_Contours" data-uid="Utils.Fonts.TTF.Tables.Glyf.GlyphCompound.Contours">
     <span dir="auto">Contours</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphCompound.cs/#L500"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphCompound.cs/#L499"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the contours of the glyph.
 Each contour is a sequence of <a class="xref" href="Utils.Fonts.TTF.TTFPoint.html">TTFPoint</a> objects.
-By default, this property is not initialized.</p>
+It is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for a glyph without outline data, such as a space.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -381,7 +381,7 @@ component graph.</p>
 
   <h3 id="Utils_Fonts_TTF_Tables_Glyf_GlyphCompound_Instructions" data-uid="Utils.Fonts.TTF.Tables.Glyf.GlyphCompound.Instructions">
     <span dir="auto">Instructions</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphCompound.cs/#L159"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphCompound.cs/#L158"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the instruction bytes for the compound glyph. A defensive copy is not needed on every
@@ -447,7 +447,7 @@ By default, a glyph is not compound.</p>
 
   <h3 id="Utils_Fonts_TTF_Tables_Glyf_GlyphCompound_Length" data-uid="Utils.Fonts.TTF.Tables.Glyf.GlyphCompound.Length">
     <span dir="auto">Length</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphCompound.cs/#L342"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphCompound.cs/#L341"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the length (in bytes) of the compound-glyph-specific data (components plus any
@@ -491,7 +491,7 @@ trailing instructions), on top of the 10-byte header written by <a class="xref" 
 
   <h3 id="Utils_Fonts_TTF_Tables_Glyf_GlyphCompound_GetGlyphIndex_System_Int32_" data-uid="Utils.Fonts.TTF.Tables.Glyf.GlyphCompound.GetGlyphIndex(System.Int32)">
     <span dir="auto">GetGlyphIndex(int)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphCompound.cs/#L176"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphCompound.cs/#L175"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the glyph index of the component at the specified index.</p>
@@ -535,7 +535,7 @@ a 2.0 breaking change, tracked in <code>eng/api-breaking-changes/2.0.0.json</cod
 
   <h3 id="Utils_Fonts_TTF_Tables_Glyf_GlyphCompound_ReadData_Utils_IO_Serialization_Reader_" data-uid="Utils.Fonts.TTF.Tables.Glyf.GlyphCompound.ReadData(Utils.IO.Serialization.Reader)">
     <span dir="auto">ReadData(Reader)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphCompound.cs/#L184"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphCompound.cs/#L183"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads additional glyph-specific data from the provided reader.
@@ -569,7 +569,7 @@ The default implementation does nothing; derived classes may override this.</p>
 
   <h3 id="Utils_Fonts_TTF_Tables_Glyf_GlyphCompound_WriteData_Utils_IO_Serialization_Writer_" data-uid="Utils.Fonts.TTF.Tables.Glyf.GlyphCompound.WriteData(Utils.IO.Serialization.Writer)">
     <span dir="auto">WriteData(Writer)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphCompound.cs/#L375"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphCompound.cs/#L374"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes the basic glyph data to the provided writer.</p>

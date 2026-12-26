@@ -495,7 +495,7 @@ Implementations that pre-date variant support may leave this at its default (emp
 
   <h3 id="Utils_NumberToString_INumberToStringConverter_Convert_System_DateOnly_System_String___" data-uid="Utils.NumberToString.INumberToStringConverter.Convert(System.DateOnly,System.String[])">
     <span dir="auto">Convert(DateOnly, params string[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/INumberToStringConverter.cs/#L553"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/INumberToStringConverter.cs/#L555"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.dateonly">DateOnly</a> date to its spoken form
@@ -543,7 +543,7 @@ Month names are read from <a class="xref" href="https://learn.microsoft.com/dotn
 
   <h3 id="Utils_NumberToString_INumberToStringConverter_Convert_System_DateTime_System_Boolean_System_String___" data-uid="Utils.NumberToString.INumberToStringConverter.Convert(System.DateTime,System.Boolean,System.String[])">
     <span dir="auto">Convert(DateTime, bool, params string[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/INumberToStringConverter.cs/#L583"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/INumberToStringConverter.cs/#L587"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.datetime">DateTime</a> to its spoken form, optionally replacing the hour
@@ -558,10 +558,12 @@ fragment of its time portion for a configured special hour (e.g. &quot;midnight&
   <h4 class="section">Parameters</h4>
   <dl class="parameters">
     <dt><code>dateTime</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.datetime">DateTime</a></dt>
-    <dd></dd>
+    <dd><p>The date and time to convert.</p>
+</dd>
     <dt><code>replaceSpecialHours</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
-    <dd><p>Forwarded to the time portion exactly as <a class="xref" href="Utils.NumberToString.INumberToStringConverter.html#Utils_NumberToString_INumberToStringConverter_Convert_System_TimeOnly_System_Boolean_System_String___">Convert(TimeOnly, bool, params string[])</a>
-describes.</p>
+    <dd><p>Forwarded to the time portion exactly as <a class="xref" href="Utils.NumberToString.INumberToStringConverter.html#Utils_NumberToString_INumberToStringConverter_Convert_System_TimeOnly_System_Boolean_System_String___">Convert(TimeOnly, bool, params string[])</a></p>
+<param name="variants">Optional grammatical variant selections applied to the conversion.
+describes.
 </dd>
     <dt><code>variants</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a>[]</dt>
     <dd></dd>
@@ -598,7 +600,7 @@ to <a class="xref" href="Utils.NumberToString.INumberToStringConverter.html#Util
 
   <h3 id="Utils_NumberToString_INumberToStringConverter_Convert_System_DateTime_System_String___" data-uid="Utils.NumberToString.INumberToStringConverter.Convert(System.DateTime,System.String[])">
     <span dir="auto">Convert(DateTime, params string[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/INumberToStringConverter.cs/#L566"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/INumberToStringConverter.cs/#L568"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.datetime">DateTime</a> to its spoken form by combining
@@ -1449,7 +1451,7 @@ Unrecognised dimensions or values fall back to the default silently.</p>
 
   <h3 id="Utils_NumberToString_INumberToStringConverter_Convert_System_TimeOnly_System_Boolean_System_String___" data-uid="Utils.NumberToString.INumberToStringConverter.Convert(System.TimeOnly,System.Boolean,System.String[])">
     <span dir="auto">Convert(TimeOnly, bool, params string[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/INumberToStringConverter.cs/#L535"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/INumberToStringConverter.cs/#L537"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.timeonly">TimeOnly</a> time-of-day to its spoken form, optionally replacing
@@ -1465,11 +1467,13 @@ Requires <code>&lt;TimeUnits&gt;</code> in the XML configuration.</p>
   <h4 class="section">Parameters</h4>
   <dl class="parameters">
     <dt><code>time</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.timeonly">TimeOnly</a></dt>
-    <dd></dd>
+    <dd><p>The time to convert.</p>
+</dd>
     <dt><code>replaceSpecialHours</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
-    <dd><p>When <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a> — the behavior of <a class="xref" href="Utils.NumberToString.INumberToStringConverter.html#Utils_NumberToString_INumberToStringConverter_Convert_System_TimeOnly_System_String___">Convert(TimeOnly, params string[])</a>
+    <dd><p>When <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a> — the behavior of <a class="xref" href="Utils.NumberToString.INumberToStringConverter.html#Utils_NumberToString_INumberToStringConverter_Convert_System_TimeOnly_System_String___">Convert(TimeOnly, params string[])</a></p>
+<param name="variants">Optional grammatical variant selections applied to the conversion.
 — a configured special-hour word replaces the numeral hour fragment for a matching
-hour. When <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>, the hour is always rendered as a numeral.</p>
+hour. When <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>, the hour is always rendered as a numeral.
 </dd>
     <dt><code>variants</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a>[]</dt>
     <dd></dd>
@@ -1606,7 +1610,7 @@ Requires <code>&lt;TimeUnits&gt;</code> in the XML configuration.</p>
   <div class="markdown level1 remarks"><p><b>Precision:</b> only whole hours, minutes, and seconds are represented.
 Milliseconds and sub-millisecond ticks are silently discarded.
 A duration whose entire magnitude is sub-second (e.g. 500 ms) is rendered as
-Zero because no second component is emitted.</p>
+<a class="xref" href="Utils.NumberToString.NumberToStringConverter.html#Utils_NumberToString_NumberToStringConverter_Zero">Zero</a> because no second component is emitted.</p>
 </div>
 
   <h4 class="section">Exceptions</h4>
@@ -1712,7 +1716,7 @@ variant support should override this.</p>
 
   <h3 id="Utils_NumberToString_INumberToStringConverter_ConvertClockTime_System_DateTime_System_String___" data-uid="Utils.NumberToString.INumberToStringConverter.ConvertClockTime(System.DateTime,System.String[])">
     <span dir="auto">ConvertClockTime(DateTime, params string[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/INumberToStringConverter.cs/#L587"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/INumberToStringConverter.cs/#L591"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a date and time using configured idiomatic clock-position rules.</p>
@@ -1751,7 +1755,7 @@ variant support should override this.</p>
 
   <h3 id="Utils_NumberToString_INumberToStringConverter_ConvertClockTime_System_DateTime_Utils_NumberToString_ClockTimeConversionOptions_System_Collections_Generic_IEnumerable_System_String__" data-uid="Utils.NumberToString.INumberToStringConverter.ConvertClockTime(System.DateTime,Utils.NumberToString.ClockTimeConversionOptions,System.Collections.Generic.IEnumerable{System.String})">
     <span dir="auto">ConvertClockTime(DateTime, ClockTimeConversionOptions, IEnumerable&lt;string&gt;)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/INumberToStringConverter.cs/#L591"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/INumberToStringConverter.cs/#L595"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a date and time using explicit call options and variants.</p>
@@ -1792,7 +1796,7 @@ variant support should override this.</p>
 
   <h3 id="Utils_NumberToString_INumberToStringConverter_ConvertClockTime_System_TimeOnly_System_String___" data-uid="Utils.NumberToString.INumberToStringConverter.ConvertClockTime(System.TimeOnly,System.String[])">
     <span dir="auto">ConvertClockTime(TimeOnly, params string[])</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/INumberToStringConverter.cs/#L539"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/INumberToStringConverter.cs/#L541"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a time of day using configured idiomatic clock-position rules.</p>
@@ -1831,7 +1835,7 @@ variant support should override this.</p>
 
   <h3 id="Utils_NumberToString_INumberToStringConverter_ConvertClockTime_System_TimeOnly_Utils_NumberToString_ClockTimeConversionOptions_System_Collections_Generic_IEnumerable_System_String__" data-uid="Utils.NumberToString.INumberToStringConverter.ConvertClockTime(System.TimeOnly,Utils.NumberToString.ClockTimeConversionOptions,System.Collections.Generic.IEnumerable{System.String})">
     <span dir="auto">ConvertClockTime(TimeOnly, ClockTimeConversionOptions, IEnumerable&lt;string&gt;)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/INumberToStringConverter.cs/#L543"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.NumberToString/INumberToStringConverter.cs/#L545"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Converts a time of day using explicit call options and variants.</p>

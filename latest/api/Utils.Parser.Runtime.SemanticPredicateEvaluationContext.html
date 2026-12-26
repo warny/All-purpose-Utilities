@@ -96,7 +96,7 @@
 
   <h1 id="Utils_Parser_Runtime_SemanticPredicateEvaluationContext" data-uid="Utils.Parser.Runtime.SemanticPredicateEvaluationContext" class="text-break">
     <span dir="auto">Class SemanticPredicateEvaluationContext</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/SemanticPredicateEvaluationContext.cs/#L8"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/SemanticPredicateEvaluationContext.cs/#L14"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -258,7 +258,7 @@
 
   <h3 id="Utils_Parser_Runtime_SemanticPredicateEvaluationContext__ctor_Utils_Parser_Model_Rule_Utils_Parser_Model_RuleContent_System_String_System_Int32_System_Int32_System_Int32_" data-uid="Utils.Parser.Runtime.SemanticPredicateEvaluationContext.#ctor(Utils.Parser.Model.Rule,Utils.Parser.Model.RuleContent,System.String,System.Int32,System.Int32,System.Int32)">
     <span dir="auto">SemanticPredicateEvaluationContext(Rule, RuleContent, string, int, int, int)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/SemanticPredicateEvaluationContext.cs/#L8"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/SemanticPredicateEvaluationContext.cs/#L14"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Carries immutable information required to evaluate a semantic predicate.</p>
@@ -272,17 +272,23 @@
   <h4 class="section">Parameters</h4>
   <dl class="parameters">
     <dt><code>Rule</code> <a class="xref" href="Utils.Parser.Model.Rule.html">Rule</a></dt>
-    <dd></dd>
+    <dd><p>Parser rule currently being evaluated.</p>
+</dd>
     <dt><code>Predicate</code> <a class="xref" href="Utils.Parser.Model.RuleContent.html">RuleContent</a></dt>
-    <dd></dd>
+    <dd><p>Predicate element from grammar content.</p>
+</dd>
     <dt><code>PredicateCode</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
-    <dd></dd>
+    <dd><p>Raw predicate source code.</p>
+</dd>
     <dt><code>InputPosition</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
-    <dd></dd>
+    <dd><p>Current token index in the parse context.</p>
+</dd>
     <dt><code>AlternativeIndex</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
-    <dd></dd>
+    <dd><p>Alternative index where the predicate appears, or <code>-1</code> when unknown.</p>
+</dd>
     <dt><code>ElementIndex</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
-    <dd></dd>
+    <dd><p>Element index inside the alternative, or <code>-1</code> when unknown.</p>
+</dd>
   </dl>
 
 
@@ -304,10 +310,11 @@
 
   <h3 id="Utils_Parser_Runtime_SemanticPredicateEvaluationContext_AlternativeIndex" data-uid="Utils.Parser.Runtime.SemanticPredicateEvaluationContext.AlternativeIndex">
     <span dir="auto">AlternativeIndex</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/SemanticPredicateEvaluationContext.cs/#L28"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/SemanticPredicateEvaluationContext.cs/#L19"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Alternative index where the predicate appears, or <code>-1</code> when unknown.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -335,10 +342,11 @@
 
   <h3 id="Utils_Parser_Runtime_SemanticPredicateEvaluationContext_ElementIndex" data-uid="Utils.Parser.Runtime.SemanticPredicateEvaluationContext.ElementIndex">
     <span dir="auto">ElementIndex</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/SemanticPredicateEvaluationContext.cs/#L32"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/SemanticPredicateEvaluationContext.cs/#L20"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Element index inside the alternative, or <code>-1</code> when unknown.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -366,10 +374,11 @@
 
   <h3 id="Utils_Parser_Runtime_SemanticPredicateEvaluationContext_InputPosition" data-uid="Utils.Parser.Runtime.SemanticPredicateEvaluationContext.InputPosition">
     <span dir="auto">InputPosition</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/SemanticPredicateEvaluationContext.cs/#L24"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/SemanticPredicateEvaluationContext.cs/#L18"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Current token index in the parse context.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -400,7 +409,8 @@
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/SemanticPredicateEvaluationContext.cs/#L16"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Predicate element from grammar content.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -428,10 +438,11 @@
 
   <h3 id="Utils_Parser_Runtime_SemanticPredicateEvaluationContext_PredicateCode" data-uid="Utils.Parser.Runtime.SemanticPredicateEvaluationContext.PredicateCode">
     <span dir="auto">PredicateCode</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/SemanticPredicateEvaluationContext.cs/#L20"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/SemanticPredicateEvaluationContext.cs/#L17"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Raw predicate source code.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -459,10 +470,11 @@
 
   <h3 id="Utils_Parser_Runtime_SemanticPredicateEvaluationContext_Rule" data-uid="Utils.Parser.Runtime.SemanticPredicateEvaluationContext.Rule">
     <span dir="auto">Rule</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/SemanticPredicateEvaluationContext.cs/#L12"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/SemanticPredicateEvaluationContext.cs/#L15"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Parser rule currently being evaluated.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -490,7 +502,7 @@
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/SemanticPredicateEvaluationContext.cs/#L8" class="edit-link">Edit this page</a>
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/SemanticPredicateEvaluationContext.cs/#L14" class="edit-link">Edit this page</a>
         </div>
 
 

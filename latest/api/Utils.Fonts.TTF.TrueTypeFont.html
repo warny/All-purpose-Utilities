@@ -96,7 +96,7 @@
 
   <h1 id="Utils_Fonts_TTF_TrueTypeFont" data-uid="Utils.Fonts.TTF.TrueTypeFont" class="text-break">
     <span dir="auto">Class TrueTypeFont</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/TrueTypeFont.cs/#L24"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/TrueTypeFont.cs/#L25"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -365,7 +365,7 @@
 
   <h3 id="Utils_Fonts_TTF_TrueTypeFont_Diagnostics" data-uid="Utils.Fonts.TTF.TrueTypeFont.Diagnostics">
     <span dir="auto">Diagnostics</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/TrueTypeFont.cs/#L132"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/TrueTypeFont.cs/#L133"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the diagnostics recorded while parsing this font. Always empty for a font that was
@@ -560,7 +560,7 @@ constructed programmatically rather than parsed, and always empty in
 
   <h3 id="Utils_Fonts_TTF_TrueTypeFont_Type" data-uid="Utils.Fonts.TTF.TrueTypeFont.Type">
     <span dir="auto">Type</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/TrueTypeFont.cs/#L125"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/TrueTypeFont.cs/#L126"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the type value read from the font file.</p>
@@ -718,7 +718,7 @@ constructed programmatically rather than parsed, and always empty in
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public IGlyph GetGlyph(char c)</code></pre>
+    <pre><code class="lang-csharp hljs">public IGlyph? GetGlyph(char c)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -841,7 +841,7 @@ If a kern table is present, its value is returned; otherwise, 0 is returned.</p>
   <a id="Utils_Fonts_TTF_TrueTypeFont_ParseFont_" data-uid="Utils.Fonts.TTF.TrueTypeFont.ParseFont*" data-overload></a>
 
   <h3 id="Utils_Fonts_TTF_TrueTypeFont_ParseFont_System_Byte___Utils_Fonts_TTF_Parsing_TrueTypeFontParsingOptions_" data-uid="Utils.Fonts.TTF.TrueTypeFont.ParseFont(System.Byte[],Utils.Fonts.TTF.Parsing.TrueTypeFontParsingOptions)">
-    <span dir="auto">ParseFont(byte[], TrueTypeFontParsingOptions)</span>
+    <span dir="auto">ParseFont(byte[], TrueTypeFontParsingOptions?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/TrueTypeFont.cs/#L228"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -850,7 +850,7 @@ If a kern table is present, its value is returned; otherwise, 0 is returned.</p>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static TrueTypeFont ParseFont(byte[] bytes, TrueTypeFontParsingOptions options = null)</code></pre>
+    <pre><code class="lang-csharp hljs">public static TrueTypeFont ParseFont(byte[] bytes, TrueTypeFontParsingOptions? options = null)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -883,7 +883,7 @@ If a kern table is present, its value is returned; otherwise, 0 is returned.</p>
   <a id="Utils_Fonts_TTF_TrueTypeFont_ParseFont_" data-uid="Utils.Fonts.TTF.TrueTypeFont.ParseFont*" data-overload></a>
 
   <h3 id="Utils_Fonts_TTF_TrueTypeFont_ParseFont_System_IO_Stream_Utils_Fonts_TTF_Parsing_TrueTypeFontParsingOptions_" data-uid="Utils.Fonts.TTF.TrueTypeFont.ParseFont(System.IO.Stream,Utils.Fonts.TTF.Parsing.TrueTypeFontParsingOptions)">
-    <span dir="auto">ParseFont(Stream, TrueTypeFontParsingOptions)</span>
+    <span dir="auto">ParseFont(Stream, TrueTypeFontParsingOptions?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/TrueTypeFont.cs/#L253"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -892,7 +892,7 @@ If a kern table is present, its value is returned; otherwise, 0 is returned.</p>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static TrueTypeFont ParseFont(Stream s, TrueTypeFontParsingOptions options = null)</code></pre>
+    <pre><code class="lang-csharp hljs">public static TrueTypeFont ParseFont(Stream s, TrueTypeFontParsingOptions? options = null)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -936,7 +936,7 @@ buffer that is always disposed before this method returns (regardless of
   <a id="Utils_Fonts_TTF_TrueTypeFont_ParseFont_" data-uid="Utils.Fonts.TTF.TrueTypeFont.ParseFont*" data-overload></a>
 
   <h3 id="Utils_Fonts_TTF_TrueTypeFont_ParseFont_System_ReadOnlySpan_System_Byte__Utils_Fonts_TTF_Parsing_TrueTypeFontParsingOptions_" data-uid="Utils.Fonts.TTF.TrueTypeFont.ParseFont(System.ReadOnlySpan{System.Byte},Utils.Fonts.TTF.Parsing.TrueTypeFontParsingOptions)">
-    <span dir="auto">ParseFont(ReadOnlySpan&lt;byte&gt;, TrueTypeFontParsingOptions)</span>
+    <span dir="auto">ParseFont(ReadOnlySpan&lt;byte&gt;, TrueTypeFontParsingOptions?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/TrueTypeFont.cs/#L207"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -945,7 +945,7 @@ buffer that is always disposed before this method returns (regardless of
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static TrueTypeFont ParseFont(ReadOnlySpan&lt;byte&gt; bytes, TrueTypeFontParsingOptions options = null)</code></pre>
+    <pre><code class="lang-csharp hljs">public static TrueTypeFont ParseFont(ReadOnlySpan&lt;byte&gt; bytes, TrueTypeFontParsingOptions? options = null)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -978,7 +978,7 @@ buffer that is always disposed before this method returns (regardless of
   <a id="Utils_Fonts_TTF_TrueTypeFont_ParseFontAsync_" data-uid="Utils.Fonts.TTF.TrueTypeFont.ParseFontAsync*" data-overload></a>
 
   <h3 id="Utils_Fonts_TTF_TrueTypeFont_ParseFontAsync_System_IO_Stream_Utils_Fonts_TTF_Parsing_TrueTypeFontParsingOptions_System_Threading_CancellationToken_" data-uid="Utils.Fonts.TTF.TrueTypeFont.ParseFontAsync(System.IO.Stream,Utils.Fonts.TTF.Parsing.TrueTypeFontParsingOptions,System.Threading.CancellationToken)">
-    <span dir="auto">ParseFontAsync(Stream, TrueTypeFontParsingOptions, CancellationToken)</span>
+    <span dir="auto">ParseFontAsync(Stream, TrueTypeFontParsingOptions?, CancellationToken)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/TrueTypeFont.cs/#L296"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -988,7 +988,7 @@ a non-seekable source into a bounded temporary buffer.</p>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static ValueTask&lt;TrueTypeFont&gt; ParseFontAsync(Stream s, TrueTypeFontParsingOptions options = null, CancellationToken cancellationToken = default)</code></pre>
+    <pre><code class="lang-csharp hljs">public static ValueTask&lt;TrueTypeFont&gt; ParseFontAsync(Stream s, TrueTypeFontParsingOptions? options = null, CancellationToken cancellationToken = default)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -1090,7 +1090,7 @@ a non-seekable source into a bounded temporary buffer.</p>
   <a id="Utils_Fonts_TTF_TrueTypeFont_TryGetTable_" data-uid="Utils.Fonts.TTF.TrueTypeFont.TryGetTable*" data-overload></a>
 
   <h3 id="Utils_Fonts_TTF_TrueTypeFont_TryGetTable__1_Utils_Fonts_TTF_Tag___0__" data-uid="Utils.Fonts.TTF.TrueTypeFont.TryGetTable``1(Utils.Fonts.TTF.Tag,``0@)">
-    <span dir="auto">TryGetTable&lt;T&gt;(Tag, out T)</span>
+    <span dir="auto">TryGetTable&lt;T&gt;(Tag, out T?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/TrueTypeFont.cs/#L931"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -1099,7 +1099,7 @@ a non-seekable source into a bounded temporary buffer.</p>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public virtual bool TryGetTable&lt;T&gt;(Tag tag, out T table) where T : TrueTypeTable</code></pre>
+    <pre><code class="lang-csharp hljs">public virtual bool TryGetTable&lt;T&gt;(Tag tag, out T? table) where T : TrueTypeTable</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -1171,7 +1171,7 @@ a non-seekable source into a bounded temporary buffer.</p>
   <a id="Utils_Fonts_TTF_TrueTypeFont_WriteFont_" data-uid="Utils.Fonts.TTF.TrueTypeFont.WriteFont*" data-overload></a>
 
   <h3 id="Utils_Fonts_TTF_TrueTypeFont_WriteFont_System_IO_Stream_Utils_Fonts_TTF_Parsing_TrueTypeFontWritingOptions_" data-uid="Utils.Fonts.TTF.TrueTypeFont.WriteFont(System.IO.Stream,Utils.Fonts.TTF.Parsing.TrueTypeFontWritingOptions)">
-    <span dir="auto">WriteFont(Stream, TrueTypeFontWritingOptions)</span>
+    <span dir="auto">WriteFont(Stream, TrueTypeFontWritingOptions?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/TrueTypeFont.cs/#L706"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -1180,7 +1180,7 @@ a non-seekable source into a bounded temporary buffer.</p>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public virtual void WriteFont(Stream destination, TrueTypeFontWritingOptions options = null)</code></pre>
+    <pre><code class="lang-csharp hljs">public virtual void WriteFont(Stream destination, TrueTypeFontWritingOptions? options = null)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -1201,7 +1201,7 @@ a non-seekable source into a bounded temporary buffer.</p>
 
 
   <h4 class="section" id="Utils_Fonts_TTF_TrueTypeFont_WriteFont_System_IO_Stream_Utils_Fonts_TTF_Parsing_TrueTypeFontWritingOptions__remarks">Remarks</h4>
-  <div class="markdown level1 remarks"><p>Implemented as a thin wrapper over <a class="xref" href="Utils.Fonts.TTF.TrueTypeFont.html#Utils_Fonts_TTF_TrueTypeFont_WriteFont_Utils_Fonts_TTF_Parsing_TrueTypeFontWritingOptions_">WriteFont(TrueTypeFontWritingOptions)</a>: the
+  <div class="markdown level1 remarks"><p>Implemented as a thin wrapper over <a class="xref" href="Utils.Fonts.TTF.TrueTypeFont.html#Utils_Fonts_TTF_TrueTypeFont_WriteFont_Utils_Fonts_TTF_Parsing_TrueTypeFontWritingOptions_">WriteFont(TrueTypeFontWritingOptions?)</a>: the
 whole font is still assembled in memory first (so that a validation failure never leaves a
 partial font in the in-memory buffer), then copied to <code class="paramref">destination</code> in one
 write. If <code class="paramref">destination</code> itself fails partway through that write (an I/O
@@ -1215,7 +1215,7 @@ atomicity for the in-memory layout, not for the destination stream.</p>
   <a id="Utils_Fonts_TTF_TrueTypeFont_WriteFont_" data-uid="Utils.Fonts.TTF.TrueTypeFont.WriteFont*" data-overload></a>
 
   <h3 id="Utils_Fonts_TTF_TrueTypeFont_WriteFont_Utils_Fonts_TTF_Parsing_TrueTypeFontWritingOptions_" data-uid="Utils.Fonts.TTF.TrueTypeFont.WriteFont(Utils.Fonts.TTF.Parsing.TrueTypeFontWritingOptions)">
-    <span dir="auto">WriteFont(TrueTypeFontWritingOptions)</span>
+    <span dir="auto">WriteFont(TrueTypeFontWritingOptions?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/TrueTypeFont.cs/#L638"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -1224,7 +1224,7 @@ atomicity for the in-memory layout, not for the destination stream.</p>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public virtual byte[] WriteFont(TrueTypeFontWritingOptions options)</code></pre>
+    <pre><code class="lang-csharp hljs">public virtual byte[] WriteFont(TrueTypeFontWritingOptions? options)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -1254,7 +1254,7 @@ atomicity for the in-memory layout, not for the destination stream.</p>
   <a id="Utils_Fonts_TTF_TrueTypeFont_WriteFontAsync_" data-uid="Utils.Fonts.TTF.TrueTypeFont.WriteFontAsync*" data-overload></a>
 
   <h3 id="Utils_Fonts_TTF_TrueTypeFont_WriteFontAsync_System_IO_Stream_Utils_Fonts_TTF_Parsing_TrueTypeFontWritingOptions_System_Threading_CancellationToken_" data-uid="Utils.Fonts.TTF.TrueTypeFont.WriteFontAsync(System.IO.Stream,Utils.Fonts.TTF.Parsing.TrueTypeFontWritingOptions,System.Threading.CancellationToken)">
-    <span dir="auto">WriteFontAsync(Stream, TrueTypeFontWritingOptions, CancellationToken)</span>
+    <span dir="auto">WriteFontAsync(Stream, TrueTypeFontWritingOptions?, CancellationToken)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/TrueTypeFont.cs/#L721"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -1263,7 +1263,7 @@ atomicity for the in-memory layout, not for the destination stream.</p>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public virtual ValueTask WriteFontAsync(Stream destination, TrueTypeFontWritingOptions options = null, CancellationToken cancellationToken = default)</code></pre>
+    <pre><code class="lang-csharp hljs">public virtual ValueTask WriteFontAsync(Stream destination, TrueTypeFontWritingOptions? options = null, CancellationToken cancellationToken = default)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -1299,7 +1299,7 @@ atomicity for the in-memory layout, not for the destination stream.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/TrueTypeFont.cs/#L24" class="edit-link">Edit this page</a>
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/TrueTypeFont.cs/#L25" class="edit-link">Edit this page</a>
         </div>
 
 

@@ -96,7 +96,7 @@
 
   <h1 id="Utils_Parser_Runtime_ParserNode" data-uid="Utils.Parser.Runtime.ParserNode" class="text-break">
     <span dir="auto">Class ParserNode</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L38"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L42"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -275,7 +275,7 @@
 
   <h3 id="Utils_Parser_Runtime_ParserNode__ctor_Utils_Parser_Source_SourceSpan_System_String_Utils_Parser_Model_Rule_System_Collections_Generic_IReadOnlyList_Utils_Parser_Runtime_ParseNode__" data-uid="Utils.Parser.Runtime.ParserNode.#ctor(Utils.Parser.Source.SourceSpan,System.String,Utils.Parser.Model.Rule,System.Collections.Generic.IReadOnlyList{Utils.Parser.Runtime.ParseNode})">
     <span dir="auto">ParserNode(SourceSpan, string, Rule, IReadOnlyList&lt;ParseNode&gt;)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L38"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L42"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>An interior node produced by a parser rule, containing zero or more child nodes.</p>
@@ -289,13 +289,17 @@
   <h4 class="section">Parameters</h4>
   <dl class="parameters">
     <dt><code>Span</code> <a class="xref" href="Utils.Parser.Source.SourceSpan.html">SourceSpan</a></dt>
-    <dd></dd>
+    <dd><param name="Span">Source range covered by this node.
+</dd>
     <dt><code>ModeName</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
-    <dd></dd>
+    <dd><param name="ModeName">Name of the active lexer mode when this node was produced.
+</dd>
     <dt><code>Rule</code> <a class="xref" href="Utils.Parser.Model.Rule.html">Rule</a></dt>
-    <dd></dd>
+    <dd><param name="Rule">Grammar rule that produced this node.
+</dd>
     <dt><code>Children</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Utils.Parser.Runtime.ParseNode.html">ParseNode</a>&gt;</dt>
-    <dd></dd>
+    <dd><p>Ordered list of child nodes matched by this rule's alternative.</p>
+</dd>
   </dl>
 
 
@@ -425,7 +429,7 @@
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L38" class="edit-link">Edit this page</a>
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Runtime/ParseNode.cs/#L42" class="edit-link">Edit this page</a>
         </div>
 
 

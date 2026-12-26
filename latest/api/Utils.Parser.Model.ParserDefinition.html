@@ -96,7 +96,7 @@
 
   <h1 id="Utils_Parser_Model_ParserDefinition" data-uid="Utils.Parser.Model.ParserDefinition" class="text-break">
     <span dir="auto">Class ParserDefinition</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/ParserDefinition.cs/#L22"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/ParserDefinition.cs/#L36"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -315,7 +315,7 @@ A <a class="xref" href="Utils.Parser.Model.ParserDefinition.html">ParserDefiniti
 
   <h3 id="Utils_Parser_Model_ParserDefinition__ctor_System_String_Utils_Parser_Model_GrammarType_Utils_Parser_Model_GrammarOptions_System_Collections_Generic_IReadOnlyList_Utils_Parser_Model_GrammarAction__System_Collections_Generic_IReadOnlyList_Utils_Parser_Model_GrammarImport__System_Collections_Generic_IReadOnlyList_Utils_Parser_Model_LexerMode__System_Collections_Generic_IReadOnlySet_System_String__System_Collections_Generic_IReadOnlySet_System_String__System_Collections_Generic_IReadOnlyList_Utils_Parser_Model_GrammarExtensionBinding__System_Collections_Generic_IReadOnlyList_Utils_Parser_Model_Rule__Utils_Parser_Model_Rule_" data-uid="Utils.Parser.Model.ParserDefinition.#ctor(System.String,Utils.Parser.Model.GrammarType,Utils.Parser.Model.GrammarOptions,System.Collections.Generic.IReadOnlyList{Utils.Parser.Model.GrammarAction},System.Collections.Generic.IReadOnlyList{Utils.Parser.Model.GrammarImport},System.Collections.Generic.IReadOnlyList{Utils.Parser.Model.LexerMode},System.Collections.Generic.IReadOnlySet{System.String},System.Collections.Generic.IReadOnlySet{System.String},System.Collections.Generic.IReadOnlyList{Utils.Parser.Model.GrammarExtensionBinding},System.Collections.Generic.IReadOnlyList{Utils.Parser.Model.Rule},Utils.Parser.Model.Rule)">
     <span dir="auto">ParserDefinition(string, GrammarType, GrammarOptions?, IReadOnlyList&lt;GrammarAction&gt;, IReadOnlyList&lt;GrammarImport&gt;, IReadOnlyList&lt;LexerMode&gt;, IReadOnlySet&lt;string&gt;?, IReadOnlySet&lt;string&gt;?, IReadOnlyList&lt;GrammarExtensionBinding&gt;?, IReadOnlyList&lt;Rule&gt;, Rule?)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/ParserDefinition.cs/#L22"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/ParserDefinition.cs/#L36"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Complete, immutable description of a grammar produced either by loading a <code>.g4</code>
@@ -337,27 +337,39 @@ A <a class="xref" href="Utils.Parser.Model.ParserDefinition.html">ParserDefiniti
   <h4 class="section">Parameters</h4>
   <dl class="parameters">
     <dt><code>Name</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
-    <dd></dd>
+    <dd><p>Grammar name as declared in the source (e.g. <code>&quot;Exp&quot;</code>).</p>
+</dd>
     <dt><code>Type</code> <a class="xref" href="Utils.Parser.Model.GrammarType.html">GrammarType</a></dt>
-    <dd></dd>
+    <dd><p>Grammar kind: combined, lexer-only, or parser-only.</p>
+</dd>
     <dt><code>Options</code> <a class="xref" href="Utils.Parser.Model.GrammarOptions.html">GrammarOptions</a></dt>
-    <dd></dd>
+    <dd><p>Options block, or <code>null</code> when absent.</p>
+</dd>
     <dt><code>Actions</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Utils.Parser.Model.GrammarAction.html">GrammarAction</a>&gt;</dt>
-    <dd></dd>
+    <dd><p>Top-level action blocks (<code>@header</code>, <code>@members</code>, etc.).</p>
+</dd>
     <dt><code>Imports</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Utils.Parser.Model.GrammarImport.html">GrammarImport</a>&gt;</dt>
-    <dd></dd>
+    <dd><p>Grammar import directives.</p>
+</dd>
     <dt><code>Modes</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Utils.Parser.Model.LexerMode.html">LexerMode</a>&gt;</dt>
-    <dd></dd>
+    <dd><p>All lexer modes, with <code>DEFAULT_MODE</code> always at index 0.
+Each mode holds an ordered list of lexer rules.</p>
+</dd>
     <dt><code>DeclaredTokens</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlyset-1">IReadOnlySet</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a>&gt;</dt>
-    <dd></dd>
+    <dd><p>Token names declared in optional <code>tokens { ... }</code> blocks.</p>
+</dd>
     <dt><code>DeclaredChannels</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlyset-1">IReadOnlySet</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a>&gt;</dt>
-    <dd></dd>
+    <dd><p>Channel names declared in optional <code>channels { ... }</code> blocks.</p>
+</dd>
     <dt><code>ExtensionBindings</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Utils.Parser.Model.GrammarExtensionBinding.html">GrammarExtensionBinding</a>&gt;</dt>
-    <dd></dd>
+    <dd><p>Grammar-superClass extension bindings discovered during compilation.</p>
+</dd>
     <dt><code>ParserRules</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Utils.Parser.Model.Rule.html">Rule</a>&gt;</dt>
-    <dd></dd>
+    <dd><p>Parser rules in declaration order.</p>
+</dd>
     <dt><code>RootRule</code> <a class="xref" href="Utils.Parser.Model.Rule.html">Rule</a></dt>
-    <dd></dd>
+    <dd><p>Entry-point rule (first parser rule), or <code>null</code> for lexer-only grammars.</p>
+</dd>
   </dl>
 
 
@@ -700,10 +712,11 @@ Populated by <code>RuleResolver.Resolve</code>.</p>
 
   <h3 id="Utils_Parser_Model_ParserDefinition_Name" data-uid="Utils.Parser.Model.ParserDefinition.Name">
     <span dir="auto">Name</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/ParserDefinition.cs/#L24"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/ParserDefinition.cs/#L37"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Grammar name as declared in the source (e.g. <code>&quot;Exp&quot;</code>).</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -731,10 +744,11 @@ Populated by <code>RuleResolver.Resolve</code>.</p>
 
   <h3 id="Utils_Parser_Model_ParserDefinition_Options" data-uid="Utils.Parser.Model.ParserDefinition.Options">
     <span dir="auto">Options</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/ParserDefinition.cs/#L28"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/ParserDefinition.cs/#L39"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Options block, or <code>null</code> when absent.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -797,7 +811,8 @@ Populated by <code>RuleResolver.Resolve</code>.</p>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/ParserDefinition.cs/#L47"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Entry-point rule (first parser rule), or <code>null</code> for lexer-only grammars.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -825,10 +840,11 @@ Populated by <code>RuleResolver.Resolve</code>.</p>
 
   <h3 id="Utils_Parser_Model_ParserDefinition_Type" data-uid="Utils.Parser.Model.ParserDefinition.Type">
     <span dir="auto">Type</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/ParserDefinition.cs/#L26"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/ParserDefinition.cs/#L38"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Grammar kind: combined, lexer-only, or parser-only.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -856,7 +872,7 @@ Populated by <code>RuleResolver.Resolve</code>.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/ParserDefinition.cs/#L22" class="edit-link">Edit this page</a>
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/ParserDefinition.cs/#L36" class="edit-link">Edit this page</a>
         </div>
 
 

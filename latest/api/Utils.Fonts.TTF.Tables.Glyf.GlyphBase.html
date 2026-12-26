@@ -262,7 +262,7 @@
 
   <h3 id="Utils_Fonts_TTF_Tables_Glyf_GlyphBase__ctor" data-uid="Utils.Fonts.TTF.Tables.Glyf.GlyphBase.#ctor">
     <span dir="auto">GlyphBase()</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphBase.cs/#L85"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphBase.cs/#L84"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Utils.Fonts.TTF.Tables.Glyf.GlyphBase.html">GlyphBase</a> class.
@@ -299,12 +299,12 @@ Protected internal to allow instantiation by derived classes.</p>
 
   <div class="markdown level1 summary"><p>Gets the contours of the glyph.
 Each contour is a sequence of <a class="xref" href="Utils.Fonts.TTF.TTFPoint.html">TTFPoint</a> objects.
-By default, this property is not initialized.</p>
+It is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for a glyph without outline data, such as a space.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public virtual IEnumerable&lt;IEnumerable&lt;TTFPoint&gt;&gt; Contours { get; }</code></pre>
+    <pre><code class="lang-csharp hljs">public virtual IEnumerable&lt;IEnumerable&lt;TTFPoint&gt;&gt;? Contours { get; }</code></pre>
   </div>
 
 
@@ -361,7 +361,7 @@ By default, a glyph is not compound.</p>
 
   <h3 id="Utils_Fonts_TTF_Tables_Glyf_GlyphBase_Length" data-uid="Utils.Fonts.TTF.Tables.Glyf.GlyphBase.Length">
     <span dir="auto">Length</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphBase.cs/#L103"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphBase.cs/#L101"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the length (in bytes) of the glyph data.
@@ -565,7 +565,7 @@ value would silently wrap to a smaller or negative length, corrupting 'glyf' lay
 
   <h3 id="Utils_Fonts_TTF_Tables_Glyf_GlyphBase_CreateGlyf_Utils_IO_Serialization_Reader_Utils_Fonts_TTF_Tables_GlyfTable_" data-uid="Utils.Fonts.TTF.Tables.Glyf.GlyphBase.CreateGlyf(Utils.IO.Serialization.Reader,Utils.Fonts.TTF.Tables.GlyfTable)">
     <span dir="auto">CreateGlyf(Reader, GlyfTable)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphBase.cs/#L116"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphBase.cs/#L114"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a new glyph from the provided data.</p>
@@ -613,7 +613,7 @@ value would silently wrap to a smaller or negative length, corrupting 'glyf' lay
 
   <h3 id="Utils_Fonts_TTF_Tables_Glyf_GlyphBase_ReadData_Utils_IO_Serialization_Reader_" data-uid="Utils.Fonts.TTF.Tables.Glyf.GlyphBase.ReadData(Utils.IO.Serialization.Reader)">
     <span dir="auto">ReadData(Reader)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphBase.cs/#L145"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphBase.cs/#L143"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads additional glyph-specific data from the provided reader.
@@ -647,7 +647,7 @@ The default implementation does nothing; derived classes may override this.</p>
 
   <h3 id="Utils_Fonts_TTF_Tables_Glyf_GlyphBase_Render_Utils_Fonts_IGraphicConverter_" data-uid="Utils.Fonts.TTF.Tables.Glyf.GlyphBase.Render(Utils.Fonts.IGraphicConverter)">
     <span dir="auto">Render(IGraphicConverter)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphBase.cs/#L164"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphBase.cs/#L162"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Renders the glyph using the specified graphic converter.</p>
@@ -680,7 +680,7 @@ The default implementation does nothing; derived classes may override this.</p>
 
   <h3 id="Utils_Fonts_TTF_Tables_Glyf_GlyphBase_WriteData_Utils_IO_Serialization_Writer_" data-uid="Utils.Fonts.TTF.Tables.Glyf.GlyphBase.WriteData(Utils.IO.Serialization.Writer)">
     <span dir="auto">WriteData(Writer)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphBase.cs/#L151"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/Glyf/GlyphBase.cs/#L149"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes the basic glyph data to the provided writer.</p>

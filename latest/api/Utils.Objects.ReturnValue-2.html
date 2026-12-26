@@ -96,7 +96,7 @@
 
   <h1 id="Utils_Objects_ReturnValue_2" data-uid="Utils.Objects.ReturnValue`2" class="text-break">
     <span dir="auto">Class ReturnValue&lt;T, E&gt;</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L10"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L11"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -262,7 +262,7 @@
 
   <h3 id="Utils_Objects_ReturnValue_2__ctor__0_" data-uid="Utils.Objects.ReturnValue`2.#ctor(`0)">
     <span dir="auto">ReturnValue(T)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L37"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L40"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a successful <a class="xref" href="Utils.Objects.ReturnValue-2.html">ReturnValue&lt;T, E&gt;</a> instance that carries a value.</p>
@@ -295,7 +295,7 @@
 
   <h3 id="Utils_Objects_ReturnValue_2__ctor__1_" data-uid="Utils.Objects.ReturnValue`2.#ctor(`1)">
     <span dir="auto">ReturnValue(E)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L47"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L50"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes an error <a class="xref" href="Utils.Objects.ReturnValue-2.html">ReturnValue&lt;T, E&gt;</a> instance that carries an error object.</p>
@@ -332,7 +332,7 @@
 
   <h3 id="Utils_Objects_ReturnValue_2_Error" data-uid="Utils.Objects.ReturnValue`2.Error">
     <span dir="auto">Error</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L31"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L34"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the error associated with the operation when <a class="xref" href="Utils.Objects.ReturnValue-2.html#Utils_Objects_ReturnValue_2_IsError">IsError</a> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a>.</p>
@@ -340,7 +340,7 @@
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public E Error { get; }</code></pre>
+    <pre><code class="lang-csharp hljs">public E? Error { get; }</code></pre>
   </div>
 
 
@@ -364,7 +364,7 @@
 
   <h3 id="Utils_Objects_ReturnValue_2_IsError" data-uid="Utils.Objects.ReturnValue`2.IsError">
     <span dir="auto">IsError</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L21"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L23"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a value indicating whether the operation captured an error.</p>
@@ -372,7 +372,8 @@
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public bool IsError { get; }</code></pre>
+    <pre><code class="lang-csharp hljs">[MemberNotNullWhen(true, &quot;Error&quot;)]
+public bool IsError { get; }</code></pre>
   </div>
 
 
@@ -396,7 +397,7 @@
 
   <h3 id="Utils_Objects_ReturnValue_2_IsSuccess" data-uid="Utils.Objects.ReturnValue`2.IsSuccess">
     <span dir="auto">IsSuccess</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L16"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L17"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a value indicating whether the operation was successful.</p>
@@ -404,7 +405,8 @@
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public bool IsSuccess { get; }</code></pre>
+    <pre><code class="lang-csharp hljs">[MemberNotNullWhen(false, &quot;Error&quot;)]
+public bool IsSuccess { get; }</code></pre>
   </div>
 
 
@@ -428,7 +430,7 @@
 
   <h3 id="Utils_Objects_ReturnValue_2_Value" data-uid="Utils.Objects.ReturnValue`2.Value">
     <span dir="auto">Value</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L26"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L29"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the value returned by the operation.</p>
@@ -464,7 +466,7 @@
 
   <h3 id="Utils_Objects_ReturnValue_2_Do_System_Action__0__System_Action__1__" data-uid="Utils.Objects.ReturnValue`2.Do(System.Action{`0},System.Action{`1})">
     <span dir="auto">Do(Action&lt;T&gt;, Action&lt;E&gt;)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L58"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L61"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Executes the appropriate callback depending on whether the instance represents success or failure.</p>
@@ -500,7 +502,7 @@
 
   <h3 id="Utils_Objects_ReturnValue_2_Equals_System_Object_" data-uid="Utils.Objects.ReturnValue`2.Equals(System.Object)">
     <span dir="auto">Equals(object?)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L92"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L95"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Determines whether the specified object is equal to the current object.</p>
@@ -539,7 +541,7 @@
 
   <h3 id="Utils_Objects_ReturnValue_2_GetHashCode" data-uid="Utils.Objects.ReturnValue`2.GetHashCode">
     <span dir="auto">GetHashCode()</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L96"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L99"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Serves as the default hash function.</p>
@@ -572,7 +574,7 @@
 
   <h3 id="Utils_Objects_ReturnValue_2_ToString" data-uid="Utils.Objects.ReturnValue`2.ToString">
     <span dir="auto">ToString()</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L89"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L92"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a string that represents the current object.</p>
@@ -609,7 +611,7 @@
 
   <h3 id="Utils_Objects_ReturnValue_2_op_Implicit__0__Utils_Objects_ReturnValue__0__1_" data-uid="Utils.Objects.ReturnValue`2.op_Implicit(`0)~Utils.Objects.ReturnValue{`0,`1}">
     <span dir="auto">implicit operator ReturnValue&lt;T, E&gt;(T)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L72"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L75"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a successful <a class="xref" href="Utils.Objects.ReturnValue-2.html">ReturnValue&lt;T, E&gt;</a> from a value.</p>
@@ -647,7 +649,7 @@
 
   <h3 id="Utils_Objects_ReturnValue_2_op_Implicit_Utils_Objects_ReturnValue__0__1____0" data-uid="Utils.Objects.ReturnValue`2.op_Implicit(Utils.Objects.ReturnValue{`0,`1})~`0">
     <span dir="auto">implicit operator T(ReturnValue&lt;T, E&gt;)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L79"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L82"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Extracts the value stored inside a <a class="xref" href="Utils.Objects.ReturnValue-2.html">ReturnValue&lt;T, E&gt;</a>.</p>
@@ -685,8 +687,8 @@
   <a id="Utils_Objects_ReturnValue_2_op_Implicit_" data-uid="Utils.Objects.ReturnValue`2.op_Implicit*" data-overload></a>
 
   <h3 id="Utils_Objects_ReturnValue_2_op_Implicit_Utils_Objects_ReturnValue__0__1____1" data-uid="Utils.Objects.ReturnValue`2.op_Implicit(Utils.Objects.ReturnValue{`0,`1})~`1">
-    <span dir="auto">implicit operator E(ReturnValue&lt;T, E&gt;)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L86"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">implicit operator E?(ReturnValue&lt;T, E&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L89"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Extracts the error stored inside a <a class="xref" href="Utils.Objects.ReturnValue-2.html">ReturnValue&lt;T, E&gt;</a>.</p>
@@ -694,7 +696,7 @@
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static implicit operator E(ReturnValue&lt;T, E&gt; rv)</code></pre>
+    <pre><code class="lang-csharp hljs">public static implicit operator E?(ReturnValue&lt;T, E&gt; rv)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -725,7 +727,7 @@
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L10" class="edit-link">Edit this page</a>
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Objects/ReturnValue.cs/#L11" class="edit-link">Edit this page</a>
         </div>
 
 

@@ -326,7 +326,7 @@
   <a id="Utils_Collections_DictionaryMap_2__ctor_" data-uid="Utils.Collections.DictionaryMap`2.#ctor*" data-overload></a>
 
   <h3 id="Utils_Collections_DictionaryMap_2__ctor_System_Func_System_Collections_Generic_KeyValuePair__0__1__System_Boolean__System_Action__0__1__System_Func__0__1__System_Action__0__1__System_Func__0_System_Boolean__System_Func_System_Collections_Generic_IEnumerable_System_Collections_Generic_KeyValuePair__0__1____System_Func_System_Int32__System_Action_System_Func_System_Collections_Generic_IEnumerable__0___System_Func_System_Collections_Generic_IEnumerable__1___" data-uid="Utils.Collections.DictionaryMap`2.#ctor(System.Func{System.Collections.Generic.KeyValuePair{`0,`1},System.Boolean},System.Action{`0,`1},System.Func{`0,`1},System.Action{`0,`1},System.Func{`0,System.Boolean},System.Func{System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{`0,`1}}},System.Func{System.Int32},System.Action,System.Func{System.Collections.Generic.IEnumerable{`0}},System.Func{System.Collections.Generic.IEnumerable{`1}})">
-    <span dir="auto">DictionaryMap(Func&lt;KeyValuePair&lt;K, V&gt;, bool&gt;, Action&lt;K, V&gt;, Func&lt;K, V&gt;, Action&lt;K, V&gt;, Func&lt;K, bool&gt;, Func&lt;IEnumerable&lt;KeyValuePair&lt;K, V&gt;&gt;&gt;, Func&lt;int&gt;, Action, Func&lt;IEnumerable&lt;K&gt;&gt;, Func&lt;IEnumerable&lt;V&gt;&gt;)</span>
+    <span dir="auto">DictionaryMap(Func&lt;KeyValuePair&lt;K, V&gt;, bool&gt;, Action&lt;K, V&gt;, Func&lt;K, V&gt;, Action&lt;K, V&gt;, Func&lt;K, bool&gt;, Func&lt;IEnumerable&lt;KeyValuePair&lt;K, V&gt;&gt;&gt;, Func&lt;int&gt;, Action, Func&lt;IEnumerable&lt;K&gt;&gt;?, Func&lt;IEnumerable&lt;V&gt;&gt;?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Collections/MappedDictionary.cs/#L229"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -335,7 +335,7 @@
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public DictionaryMap(Func&lt;KeyValuePair&lt;K, V&gt;, bool&gt; containsKeyValue, Action&lt;K, V&gt; addValue, Func&lt;K, V&gt; getValue, Action&lt;K, V&gt; setValue, Func&lt;K, bool&gt; removeValue, Func&lt;IEnumerable&lt;KeyValuePair&lt;K, V&gt;&gt;&gt; getItems, Func&lt;int&gt; getCount, Action clear, Func&lt;IEnumerable&lt;K&gt;&gt; getKeys = null, Func&lt;IEnumerable&lt;V&gt;&gt; getValues = null)</code></pre>
+    <pre><code class="lang-csharp hljs">public DictionaryMap(Func&lt;KeyValuePair&lt;K, V&gt;, bool&gt; containsKeyValue, Action&lt;K, V&gt; addValue, Func&lt;K, V&gt; getValue, Action&lt;K, V&gt; setValue, Func&lt;K, bool&gt; removeValue, Func&lt;IEnumerable&lt;KeyValuePair&lt;K, V&gt;&gt;&gt; getItems, Func&lt;int&gt; getCount, Action clear, Func&lt;IEnumerable&lt;K&gt;&gt;? getKeys = null, Func&lt;IEnumerable&lt;V&gt;&gt;? getValues = null)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>

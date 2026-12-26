@@ -243,7 +243,7 @@
   <h2 id="Utils_Dates_DateFormulaExpression_remarks">Remarks</h2>
   <div class="markdown level0 remarks"><p>
 A <a class="xref" href="Utils.Dates.DateFormulaExpression.html">DateFormulaExpression</a> is produced from a culture-specific formula string
-(e.g., French <code>"FS+3O"</code> or English <code>"EW+3O"</code>) by <a class="xref" href="Utils.Dates.DateFormulaExpression.html#Utils_Dates_DateFormulaExpression_Parse_System_String_System_Globalization_CultureInfo_">Parse(string, CultureInfo)</a>.
+(e.g., French <code>"FS+3O"</code> or English <code>"EW+3O"</code>) by <a class="xref" href="Utils.Dates.DateFormulaExpression.html#Utils_Dates_DateFormulaExpression_Parse_System_String_System_Globalization_CultureInfo_">Parse(string, CultureInfo?)</a>.
 All tokens are converted to culture-neutral enum values at parse time, so the same expression
 can be serialised into any supported culture's formula syntax.
 </p>
@@ -251,7 +251,7 @@ can be serialised into any supported culture's formula syntax.
 Call <a class="xref" href="Utils.Dates.DateFormulaExpression.html#Utils_Dates_DateFormulaExpression_ToString_System_Globalization_CultureInfo_">ToString(CultureInfo)</a> with <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.globalization.cultureinfo.invariantculture">InvariantCulture</a> to obtain a
 stable English-token representation suitable for database persistence (the invariant culture
 falls back to the English token set).
-Call <a class="xref" href="Utils.Dates.DateFormulaExpression.html#Utils_Dates_DateFormulaExpression_Compile_System_Globalization_CultureInfo_Utils_Dates_ICalendarProvider_">Compile(CultureInfo, ICalendarProvider?)</a> to produce an executable delegate.
+Call <a class="xref" href="Utils.Dates.DateFormulaExpression.html#Utils_Dates_DateFormulaExpression_Compile_System_Globalization_CultureInfo_Utils_Dates_ICalendarProvider_">Compile(CultureInfo?, ICalendarProvider?)</a> to produce an executable delegate.
 </p>
 </div>
 
@@ -398,7 +398,7 @@ Suitable for use as a dictionary or hash-set key comparer.</p>
   <a id="Utils_Dates_DateFormulaExpression_Compile_" data-uid="Utils.Dates.DateFormulaExpression.Compile*" data-overload></a>
 
   <h3 id="Utils_Dates_DateFormulaExpression_Compile_System_Globalization_CultureInfo_Utils_Dates_ICalendarProvider_" data-uid="Utils.Dates.DateFormulaExpression.Compile(System.Globalization.CultureInfo,Utils.Dates.ICalendarProvider)">
-    <span dir="auto">Compile(CultureInfo, ICalendarProvider?)</span>
+    <span dir="auto">Compile(CultureInfo?, ICalendarProvider?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Dates/DateFormulaExpression.cs/#L310"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -407,7 +407,7 @@ Suitable for use as a dictionary or hash-set key comparer.</p>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public Func&lt;DateTime, DateTime&gt; Compile(CultureInfo culture = null, ICalendarProvider? calendarProvider = null)</code></pre>
+    <pre><code class="lang-csharp hljs">public Func&lt;DateTime, DateTime&gt; Compile(CultureInfo? culture = null, ICalendarProvider? calendarProvider = null)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -549,7 +549,7 @@ Suitable for use as a dictionary or hash-set key comparer.</p>
   <a id="Utils_Dates_DateFormulaExpression_Parse_" data-uid="Utils.Dates.DateFormulaExpression.Parse*" data-overload></a>
 
   <h3 id="Utils_Dates_DateFormulaExpression_Parse_System_String_System_Globalization_CultureInfo_" data-uid="Utils.Dates.DateFormulaExpression.Parse(System.String,System.Globalization.CultureInfo)">
-    <span dir="auto">Parse(string, CultureInfo)</span>
+    <span dir="auto">Parse(string, CultureInfo?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Dates/DateFormulaExpression.cs/#L136"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -558,7 +558,7 @@ Suitable for use as a dictionary or hash-set key comparer.</p>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static DateFormulaExpression Parse(string formula, CultureInfo culture = null)</code></pre>
+    <pre><code class="lang-csharp hljs">public static DateFormulaExpression Parse(string formula, CultureInfo? culture = null)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -588,7 +588,7 @@ Suitable for use as a dictionary or hash-set key comparer.</p>
   <a id="Utils_Dates_DateFormulaExpression_Parse_" data-uid="Utils.Dates.DateFormulaExpression.Parse*" data-overload></a>
 
   <h3 id="Utils_Dates_DateFormulaExpression_Parse_System_String_Utils_Dates_IDateFormulaLanguageProvider_System_Globalization_CultureInfo_" data-uid="Utils.Dates.DateFormulaExpression.Parse(System.String,Utils.Dates.IDateFormulaLanguageProvider,System.Globalization.CultureInfo)">
-    <span dir="auto">Parse(string, IDateFormulaLanguageProvider, CultureInfo)</span>
+    <span dir="auto">Parse(string, IDateFormulaLanguageProvider, CultureInfo?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Dates/DateFormulaExpression.cs/#L142"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -597,7 +597,7 @@ Suitable for use as a dictionary or hash-set key comparer.</p>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static DateFormulaExpression Parse(string formula, IDateFormulaLanguageProvider provider, CultureInfo culture = null)</code></pre>
+    <pre><code class="lang-csharp hljs">public static DateFormulaExpression Parse(string formula, IDateFormulaLanguageProvider provider, CultureInfo? culture = null)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -629,7 +629,7 @@ Suitable for use as a dictionary or hash-set key comparer.</p>
   <a id="Utils_Dates_DateFormulaExpression_ToExpression_" data-uid="Utils.Dates.DateFormulaExpression.ToExpression*" data-overload></a>
 
   <h3 id="Utils_Dates_DateFormulaExpression_ToExpression_System_Globalization_CultureInfo_Utils_Dates_ICalendarProvider_" data-uid="Utils.Dates.DateFormulaExpression.ToExpression(System.Globalization.CultureInfo,Utils.Dates.ICalendarProvider)">
-    <span dir="auto">ToExpression(CultureInfo, ICalendarProvider?)</span>
+    <span dir="auto">ToExpression(CultureInfo?, ICalendarProvider?)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Dates/DateFormulaExpression.cs/#L242"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -638,7 +638,7 @@ Suitable for use as a dictionary or hash-set key comparer.</p>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public Expression&lt;Func&lt;DateTime, DateTime&gt;&gt; ToExpression(CultureInfo culture = null, ICalendarProvider? calendarProvider = null)</code></pre>
+    <pre><code class="lang-csharp hljs">public Expression&lt;Func&lt;DateTime, DateTime&gt;&gt; ToExpression(CultureInfo? culture = null, ICalendarProvider? calendarProvider = null)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>

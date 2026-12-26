@@ -106,7 +106,7 @@
 
   <div class="markdown summary"><p>Writes base-encoded characters and produces binary output to an underlying <a class="xref" href="Utils.IO.BaseEncoding.BaseDecoderStream.html#Utils_IO_BaseEncoding_BaseDecoderStream_Stream">Stream</a>.
 By default the decoder operates in strict mode: characters outside the alphabet, misplaced
-padding and incomplete symbol groups are rejected. Pass <code class="paramref">strict</code> = false
+padding and incomplete symbol groups are rejected. Pass <code>strict</code> = false
 to revert to the original permissive behaviour.</p>
 <p>
 <b>Streaming, non-transactional output:</b> <a class="xref" href="Utils.IO.BaseEncoding.BaseDecoderStream.html">BaseDecoderStream</a> is a classical
@@ -472,7 +472,7 @@ and commit it only after <a class="xref" href="Utils.IO.BaseEncoding.BaseDecoder
 
   <h3 id="Utils_IO_BaseEncoding_BaseDecoderStream__ctor_System_IO_Stream_Utils_IO_BaseEncoding_IBaseDescriptor_System_Boolean_" data-uid="Utils.IO.BaseEncoding.BaseDecoderStream.#ctor(System.IO.Stream,Utils.IO.BaseEncoding.IBaseDescriptor,System.Boolean)">
     <span dir="auto">BaseDecoderStream(Stream, IBaseDescriptor, bool)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.IO/IO/BaseEncoding/BaseDecoderStream.cs/#L61"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.IO/IO/BaseEncoding/BaseDecoderStream.cs/#L62"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Utils.IO.BaseEncoding.BaseDecoderStream.html">BaseDecoderStream</a> class.</p>
@@ -548,7 +548,7 @@ When <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/built
 
   <h3 id="Utils_IO_BaseEncoding_BaseDecoderStream_Encoding" data-uid="Utils.IO.BaseEncoding.BaseDecoderStream.Encoding">
     <span dir="auto">Encoding</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.IO/IO/BaseEncoding/BaseDecoderStream.cs/#L41"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.IO/IO/BaseEncoding/BaseDecoderStream.cs/#L42"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>When overridden in a derived class, returns the character encoding in which the output is written.</p>
@@ -573,6 +573,9 @@ When <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/built
 
 
 
+  <h4 class="section" id="Utils_IO_BaseEncoding_BaseDecoderStream_Encoding_remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>The input is made of characters that are never encoded, so this is <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.text.encoding.unicode">Unicode</a>, as for <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stringwriter">StringWriter</a>.</p>
+</div>
 
 
 
@@ -617,7 +620,7 @@ When <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/built
 
   <h3 id="Utils_IO_BaseEncoding_BaseDecoderStream_Close" data-uid="Utils.IO.BaseEncoding.BaseDecoderStream.Close">
     <span dir="auto">Close()</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.IO/IO/BaseEncoding/BaseDecoderStream.cs/#L149"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.IO/IO/BaseEncoding/BaseDecoderStream.cs/#L150"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Performs terminal validation (final quantum completeness, trailing-bit and padding-count
@@ -659,7 +662,7 @@ or the padding count does not match the expected value.</p>
 
   <h3 id="Utils_IO_BaseEncoding_BaseDecoderStream_Flush" data-uid="Utils.IO.BaseEncoding.BaseDecoderStream.Flush">
     <span dir="auto">Flush()</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.IO/IO/BaseEncoding/BaseDecoderStream.cs/#L212"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.IO/IO/BaseEncoding/BaseDecoderStream.cs/#L213"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Clears all buffers for the current writer and causes any buffered data to be written to the underlying device.</p>
@@ -686,7 +689,7 @@ or the padding count does not match the expected value.</p>
 
   <h3 id="Utils_IO_BaseEncoding_BaseDecoderStream_Write_System_Char_" data-uid="Utils.IO.BaseEncoding.BaseDecoderStream.Write(System.Char)">
     <span dir="auto">Write(char)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.IO/IO/BaseEncoding/BaseDecoderStream.cs/#L85"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.IO/IO/BaseEncoding/BaseDecoderStream.cs/#L86"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes a single base character to the decoder. Whenever enough characters have accumulated to

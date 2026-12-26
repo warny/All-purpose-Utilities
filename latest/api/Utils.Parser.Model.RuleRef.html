@@ -96,7 +96,7 @@
 
   <h1 id="Utils_Parser_Model_RuleRef" data-uid="Utils.Parser.Model.RuleRef" class="text-break">
     <span dir="auto">Class RuleRef</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L75"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L82"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -267,7 +267,7 @@ and do not populate invocation-frame parameters.</p>
 
   <h3 id="Utils_Parser_Model_RuleRef__ctor_System_String_Utils_Parser_Model_RuleLabel_System_String_" data-uid="Utils.Parser.Model.RuleRef.#ctor(System.String,Utils.Parser.Model.RuleLabel,System.String)">
     <span dir="auto">RuleRef(string, RuleLabel?, string?)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L75"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L82"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>A reference to another rule, either lexer or parser depending on context.
@@ -285,11 +285,16 @@ and do not populate invocation-frame parameters.</p>
   <h4 class="section">Parameters</h4>
   <dl class="parameters">
     <dt><code>RuleName</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
-    <dd></dd>
+    <dd><p>Name of the referenced rule.</p>
+</dd>
     <dt><code>Label</code> <a class="xref" href="Utils.Parser.Model.RuleLabel.html">RuleLabel</a></dt>
-    <dd></dd>
+    <dd><p>Optional label assignment, or <code>null</code> when unlabeled.</p>
+</dd>
     <dt><code>RawArguments</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
-    <dd></dd>
+    <dd><p>Raw argument text preserved from a <code>callee[...]</code> call-site argument clause, or <code>null</code> when absent.
+The outer brackets are excluded. This text is not evaluated and is not passed to child rule frames.
+Use <code>SetNextRuleParameter(...)</code> for explicit parameter seeding.</p>
+</dd>
   </dl>
 
 
@@ -311,10 +316,11 @@ and do not populate invocation-frame parameters.</p>
 
   <h3 id="Utils_Parser_Model_RuleRef_Label" data-uid="Utils.Parser.Model.RuleRef.Label">
     <span dir="auto">Label</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L79"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L84"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Optional label assignment, or <code>null</code> when unlabeled.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -412,7 +418,10 @@ Metadata only: no implicit variable, typed field, or automatic binding is genera
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L85"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Raw argument text preserved from a <code>callee[...]</code> call-site argument clause, or <code>null</code> when absent.
+The outer brackets are excluded. This text is not evaluated and is not passed to child rule frames.
+Use <code>SetNextRuleParameter(...)</code> for explicit parameter seeding.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -440,10 +449,11 @@ Metadata only: no implicit variable, typed field, or automatic binding is genera
 
   <h3 id="Utils_Parser_Model_RuleRef_RuleName" data-uid="Utils.Parser.Model.RuleRef.RuleName">
     <span dir="auto">RuleName</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L77"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L83"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 summary"><p>Name of the referenced rule.</p>
+</div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
@@ -471,7 +481,7 @@ Metadata only: no implicit variable, typed field, or automatic binding is genera
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L75" class="edit-link">Edit this page</a>
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/Model/RuleContent.cs/#L82" class="edit-link">Edit this page</a>
         </div>
 
 

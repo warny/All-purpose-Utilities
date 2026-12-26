@@ -252,7 +252,7 @@ deltas to apply when a font instance falls inside that region.</p>
   <a id="Utils_Fonts_TTF_Tables_CvarTable_TupleVariation__ctor_" data-uid="Utils.Fonts.TTF.Tables.CvarTable.TupleVariation.#ctor*" data-overload></a>
 
   <h3 id="Utils_Fonts_TTF_Tables_CvarTable_TupleVariation__ctor_System_Int16___System_Int16___System_Int16___System_Int32___System_Int16___" data-uid="Utils.Fonts.TTF.Tables.CvarTable.TupleVariation.#ctor(System.Int16[],System.Int16[],System.Int16[],System.Int32[],System.Int16[])">
-    <span dir="auto">TupleVariation(short[], short[], short[], int[], short[])</span>
+    <span dir="auto">TupleVariation(short[], short[]?, short[]?, int[]?, short[])</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Fonts/TTF/Tables/CvarTable.cs/#L108"><i class="bi bi-code-slash"></i></a>
   </h3>
 
@@ -261,7 +261,7 @@ deltas to apply when a font instance falls inside that region.</p>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public TupleVariation(short[] peakCoords, short[] intermedStartCoords, short[] intermedEndCoords, int[] pointNumbers, short[] deltas)</code></pre>
+    <pre><code class="lang-csharp hljs">public TupleVariation(short[] peakCoords, short[]? intermedStartCoords, short[]? intermedEndCoords, int[]? pointNumbers, short[] deltas)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
@@ -345,7 +345,7 @@ a non-intermediate region. Length must equal <a class="xref" href="Utils.Fonts.T
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public short[] IntermedEndCoords { get; init; }</code></pre>
+    <pre><code class="lang-csharp hljs">public short[]? IntermedEndCoords { get; init; }</code></pre>
   </div>
 
 
@@ -378,7 +378,7 @@ a non-intermediate (peak-only) region. Length must equal <a class="xref" href="U
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public short[] IntermedStartCoords { get; init; }</code></pre>
+    <pre><code class="lang-csharp hljs">public short[]? IntermedStartCoords { get; init; }</code></pre>
   </div>
 
 
@@ -446,7 +446,7 @@ to indicate that deltas apply to <em>all</em> CVT entries (in order).</p>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public int[] PointNumbers { get; set; }</code></pre>
+    <pre><code class="lang-csharp hljs">public int[]? PointNumbers { get; set; }</code></pre>
   </div>
 
 
