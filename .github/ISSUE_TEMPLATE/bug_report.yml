@@ -1,0 +1,71 @@
+name: Bug report
+description: Report a wrong result, an exception, or a hang in an omy.Utils package.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Remove passwords, tokens, and personal data from everything you paste: this report is public.
+  - type: input
+    id: package
+    attributes:
+      label: Package and version
+      placeholder: omy.Utils.Net 2.0.0
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: .NET version, operating system, and current culture if the bug concerns text, numbers, or dates.
+      placeholder: |
+        .NET 9.0.4
+        Windows 11
+        fr-FR
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: What was the program doing when the bug occurred? Which input or data triggers it? Does it occur every time?
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+      placeholder: |
+        Expected: ...
+        Actual: ...
+    validations:
+      required: true
+  - type: textarea
+    id: stacktrace
+    attributes:
+      label: Exception and stack trace
+      description: >-
+        Paste the complete output of `exception.ToString()`: type, message, stack trace, and inner exceptions.
+        For a hang, paste the stack of the blocked thread. If there is no exception, write "No exception".
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: construction
+    attributes:
+      label: How the object is built
+      description: If possible, show the code that creates and configures the object concerned (constructor, options, configuration).
+      render: csharp
+  - type: textarea
+    id: calls
+    attributes:
+      label: Calls that lead to the bug
+      description: If possible, list the calls made on this object, in order, up to the one that fails, with their arguments.
+      render: csharp
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal program that reproduces the bug
+      description: Optional, but it is what helps the most.
+      render: csharp

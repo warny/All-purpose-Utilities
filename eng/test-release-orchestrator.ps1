@@ -33,6 +33,7 @@ if ($packagedScript -notmatch 'get-packaged-validation-plan\.ps1' -or $packagedS
     throw 'Packaged validation does not consume the tested tier plan or guard per-consumer vulnerability audits.'
 }
 
+& (Join-Path $PSScriptRoot 'update-dependency-inventory.ps1') -Check
 & (Join-Path $PSScriptRoot 'test-validation-scope.ps1')
 & (Join-Path $PSScriptRoot 'test-packaged-validation-plan.ps1')
 & (Join-Path $PSScriptRoot 'test-workflow-timeouts.ps1')

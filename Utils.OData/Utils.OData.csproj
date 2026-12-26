@@ -26,14 +26,8 @@
         <Copyright>Olivier MARTY 2025</Copyright>
         <Authors>Olivier MARTY</Authors>
         <Company>Olivier MARTY</Company>
-        <!--
-            Item 20: pre-release semantic version. While the major version is 0 the public API
-            may change between minor versions; consumers should pin an exact version. Compatibility
-            guarantees begin at 1.0.0. See PackageReleaseNotes and README for the policy.
-        -->
         <Version>$(ProductTrainVersion)</Version>
-        <PackageReleaseNotes>Pre-release (0.x): the public API is not yet stable and may change between minor versions. The package targets net9.0 only. Pin an exact version until 1.0.0.</PackageReleaseNotes>
-        <Description>HTTP client helpers, LINQ provider, and metadata utilities for consuming OData services. Targets net9.0. Pre-release: pin an exact version until 1.0.0.</Description>
+        <Description>HTTP client helpers, LINQ provider, and metadata utilities for consuming OData services. Targets net9.0.</Description>
         <PackageTags>omy;utilities;odata;http;linq;edmx</PackageTags>
         <RepositoryUrl>https://github.com/warny/All-purpose-Utilities</RepositoryUrl>
         <RepositoryType>git</RepositoryType>

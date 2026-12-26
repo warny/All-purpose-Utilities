@@ -463,7 +463,7 @@ Contenu :
 - [x] Contrat de support de `2.0.0-rc.1` défini (validation produit restante)
 - [x] Imports générés finalisés ou explicitement exclus
 - [x] Parité runtime/générateur validée
-- [ ] Diagnostics des fonctionnalités partielles validés
+- [x] Diagnostics des fonctionnalités partielles validés
 - [x] Fonctionnalités expérimentales désactivées par défaut
 
 ## Qualité
@@ -490,7 +490,7 @@ Contenu :
 - [ ] Audit parser actualisé
 - [x] Modèle de confiance documenté
 - [x] Tests de profondeur et volumétrie réussis
-- [ ] Tests de chemins d’import réussis
+- [x] Tests de chemins d’import réussis
 
 ## Produit
 
@@ -498,16 +498,16 @@ Contenu :
 - [x] Matrice de compatibilité publiée
 - [x] Changelog publié
 - [x] Notes de migration publiées
-- [ ] Politique SemVer publiée
-- [ ] Politique de support publiée
+- [x] Politique SemVer publiée
+- [x] Politique de support publiée
 
 ## Exploitation
 
-- [ ] Diagnostics indexés
-- [ ] Template de bug disponible
-- [ ] Procédure de retrait d’une release
-- [ ] Procédure de patch rapide
-- [ ] SBOM générée
+- [x] Diagnostics indexés
+- [x] Template de bug disponible
+- [x] Procédure de retrait d’une release
+- [x] Procédure de patch rapide
+- [ ] SBOM générée (inventaire réduit publié : `docs/releasing/DependencyInventory.md`)
 - [ ] Provenance des packages conservée
 
 ---

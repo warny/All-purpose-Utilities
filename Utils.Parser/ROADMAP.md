@@ -930,6 +930,8 @@ The runtime project compiler now consumes a deterministic, Roslyn-free graph and
 
 The generator-emission phase is complete for the shared plan subset: an emission-only projection carries the plan’s selected rules and modes without rebuilding the graph, per-file parsing remains reusable, graph changes recompute project composition, and `APU0107` follows certain effective targets. Qualified alias calls and broader ANTLR delegate-grammar semantics remain future work.
 
+`FileSystemGrammarSourceResolver` only reads the root directory and the allowed directories (by default, the directory of the program), subdirectories included; `CreateUnrestricted` is the explicit way to remove this restriction.
+
 ## Packaged product train acceptance
 
 **Status: in progress.**

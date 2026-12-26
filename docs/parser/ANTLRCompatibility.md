@@ -52,8 +52,8 @@ These features work as in standard ANTLR4.
 | `grammar Name;` / `lexer grammar Name;` / `parser grammar Name;` | Combined, lexer-only, and parser-only grammars are all supported. |
 | Literal matching `'text'` | Exact string match in lexer and parser rules. |
 | Character ranges `'a'..'z'` | Range match in lexer rules. |
-| Character classes `[a-zA-Z_0-9]` | Set match, including Unicode ranges. |
-| Negated character classes `[^...]` | Inverted set match. |
+| Character classes `[a-zA-Z_0-9]` | Set match, including Unicode ranges. **Known defect**: the source generator accepts them, but `Antlr4GrammarConverter` currently refuses them with a parse error; write `('a'..'z')`. |
+| Negated character classes `[^...]` | Inverted set match. Same known defect as character classes. |
 | Wildcard `.` | Matches any single character (lexer) or any single token (parser). |
 | Quantifiers `*`, `+`, `?`, `{n,m}` | All quantifier forms are supported. |
 | Alternation `a \| b \| c` | Alternatives are tried in declaration order. |
