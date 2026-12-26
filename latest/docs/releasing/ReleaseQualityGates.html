@@ -95,6 +95,7 @@ can be restored by one MSBuild invocation.</p>
 <h2 id="failure-policy">Failure policy</h2>
 <p>Undeclared or ambiguous projects, duplicate IDs, graph cycles, divergent versions, permissive internal dependency versions, unexpected archive contents, missing symbols/readmes/licenses, API breaks without a manifest acceptance, expired warning/dependency exceptions, SourceLink retrieval failures, content-level reproducibility differences, vulnerable product dependencies, and manifest hash differences are blocking.</p>
 <p>Warning exceptions are project-and-code specific in <code>eng/release-warning-exceptions.json</code>; dependency exceptions require scope, reason, tracking issue, and expiry in <code>eng/dependency-exceptions.json</code>. No wildcard exception is allowed.</p>
+<p>The remote SourceLink check downloads every source file. When all its errors are temporary refusals of the source host (HTTP 429, 502, 503 or 504), it is retried up to three times after 30, 60 and 90 seconds. A missing document or a wrong checksum fails at once.</p>
 <h2 id="ci-validation-tiers">CI validation tiers</h2>
 <table>
 <thead>
