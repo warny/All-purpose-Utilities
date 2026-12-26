@@ -67,6 +67,41 @@ public class EndOfInputTests
     }
 
     /// <summary>
+    /// Verifies that a quantified <c>EOF</c> gives one node, as a plain one, and is not reported as a repetition without progress.
+    /// </summary>
+    /// <param name="rule">Content of the root rule.</param>
+    [TestMethod]
+    [DataRow("A EOF")]
+    [DataRow("A EOF?")]
+    [DataRow("A EOF*")]
+    [DataRow("A EOF+")]
+    [DataRow("A (EOF)?")]
+    [DataRow("(A | EOF)*")]
+    [DataRow("(A (';' | EOF))+")]
+    public void QuantifiedEndOfInput_GivesOneNode(string rule)
+    {
+        ParserDefinition definition = Antlr4GrammarConverter.Parse($"grammar G; s : {rule} ; A : 'a' ;");
+        var diagnostics = new DiagnosticBag();
+
+        ParseNode tree = new ParserEngine(definition).Parse(new LexerEngine(definition).Tokenize(new StringReader("a")), diagnostics: diagnostics);
+
+        Assert.AreEqual(1, CountEndNodes(tree));
+        Assert.IsFalse(diagnostics.Any(static diagnostic => diagnostic.Code == ParserDiagnostics.NonProgressiveQuantifierStopped.Code));
+    }
+
+    /// <summary>
+    /// Counts the nodes of the end of the input.
+    /// </summary>
+    /// <param name="node">Root of the tree.</param>
+    /// <returns>The number of nodes.</returns>
+    private static int CountEndNodes(ParseNode node) => node switch
+    {
+        LexerNode leaf => leaf.Rule.Name == "EOF" ? 1 : 0,
+        ParserNode parent => parent.Children.Sum(CountEndNodes),
+        _ => 0,
+    };
+
+    /// <summary>
     /// Verifies that a lexer rule can end with the end of the input.
     /// </summary>
     [TestMethod]

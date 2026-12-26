@@ -1501,6 +1501,14 @@ public sealed class ParserEngine
                 break;
             }
 
+            // The end of the input is a real match without progress: it is kept, once, and nothing can follow it.
+            if (context.Position <= previousPosition && HasContent(node))
+            {
+                children.Add(node);
+                count = Math.Max(count + 1, quant.Min);
+                break;
+            }
+
             // Guard against zero-length matches.
             if (context.Position <= previousPosition)
             {
