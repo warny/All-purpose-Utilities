@@ -1348,7 +1348,7 @@ public class LanguageType
     /// Gets or sets the base culture identifier to inherit defaults from.
     /// </summary>
     [XmlAttribute("baseOn")]
-    public string BaseOn { get; set; } = null!;
+    public string? BaseOn { get; set; }
 
     /// <summary>
     /// Gets or sets the number of digits grouped together when formatting.
@@ -1368,43 +1368,43 @@ public class LanguageType
     /// Gets or sets the separator used between groups.
     /// </summary>
     [XmlAttribute("separator")]
-    public string Separator { get; set; } = null!;
+    public string? Separator { get; set; }
 
     /// <summary>
     /// Gets or sets the textual separator used between digit groups.
     /// </summary>
     [XmlAttribute("groupSeparator")]
-    public string GroupSeparator { get; set; } = null!;
+    public string? GroupSeparator { get; set; }
 
     /// <summary>
     /// Gets or sets the literal used to represent zero.
     /// </summary>
     [XmlAttribute("zero")]
-    public string Zero { get; set; } = null!;
+    public string? Zero { get; set; }
 
     /// <summary>
     /// Gets or sets the literal prefix applied to negative numbers.
     /// </summary>
     [XmlAttribute("minus")]
-    public string Minus { get; set; } = null!;
+    public string? Minus { get; set; }
 
     /// <summary>
     /// Gets or sets the string inserted before fractional parts.
     /// </summary>
     [XmlAttribute("decimalSeparator")]
-    public string DecimalSeparator { get; set; } = null!;
+    public string? DecimalSeparator { get; set; }
 
     /// <summary>
     /// Gets or sets the connector used when pronouncing fractions (e.g., "sur").
     /// </summary>
     [XmlAttribute("fractionSeparator")]
-    public string FractionSeparator { get; set; } = null!;
+    public string? FractionSeparator { get; set; }
 
     /// <summary>
     /// Gets or sets the maximum supported number as a string representation.
     /// </summary>
     [XmlAttribute("maxNumber")]
-    public string MaxNumber { get; set; } = null!;
+    public string? MaxNumber { get; set; }
 
     /// <summary>
     /// Gets or sets the largest number of decimal digits that <c>LanguageDefault</c> may read digit by digit when no
@@ -1412,7 +1412,7 @@ public class LanguageType
     /// fallback). <see langword="null"/> when absent: unlimited, or inherited through <c>baseOn</c>.
     /// </summary>
     [XmlAttribute("decimalDigitByDigitMaxDigits")]
-    public string DecimalDigitByDigitMaxDigits { get; set; } = null!;
+    public string? DecimalDigitByDigitMaxDigits { get; set; }
 
     /// <summary>
     /// Gets or sets the connector joining a non-zero integer part to a named decimal fraction in
@@ -1420,14 +1420,14 @@ public class LanguageType
     /// that mode then supports a zero integer part only.
     /// </summary>
     [XmlAttribute("mixedFractionSeparator")]
-    public string MixedFractionSeparator { get; set; } = null!;
+    public string? MixedFractionSeparator { get; set; }
 
     /// <summary>
     /// Gets or sets the group definitions used when splitting large numbers (the default tables,
     /// declared by the <c>&lt;Groups&gt;</c> element without <c>onScale</c>).
     /// </summary>
     [XmlElement(ElementName = "Groups")]
-    public GroupsListType Groups { get; set; } = null!;
+    public GroupsListType? Groups { get; set; }
 
     /// <summary>
     /// Gets or sets the tables declared by <c>&lt;Groups onScale="…"&gt;</c> elements, rendering the
@@ -1447,51 +1447,51 @@ public class LanguageType
     /// Gets or sets the special-case number mappings for the language.
     /// </summary>
     [XmlElement(ElementName = "Exceptions")]
-    public NumberListType Exceptions { get; set; } = null!;
+    public NumberListType? Exceptions { get; set; }
 
     /// <summary>
     /// Gets or sets the scale definition for large numbers.
     /// </summary>
     [XmlElement(ElementName = "NumberScale")]
-    public NumberScaleType NumberScale { get; set; } = null!;
+    public NumberScaleType? NumberScale { get; set; }
 
     /// <summary>
     /// Gets or sets the post-processing replacement rules.
     /// </summary>
     [XmlElement(ElementName = "Replacements")]
-    public ReplacementsListType Replacements { get; set; } = null!;
+    public ReplacementsListType? Replacements { get; set; }
 
     /// <summary>
     /// Gets or sets the optional language-specific finalizer type name.
     /// The value can be either the full type name or the short type name.
     /// </summary>
     [XmlElement(ElementName = "LanguageSpecifics")]
-    public string LanguageSpecificsTypeName { get; set; } = null!;
+    public string? LanguageSpecificsTypeName { get; set; }
 
     /// <summary>
     /// Gets or sets the fraction configuration applied to decimal values.
     /// </summary>
     [XmlElement(ElementName = "Fractions")]
-    public FractionListType Fractions { get; set; } = null!;
+    public FractionListType? Fractions { get; set; }
 
     /// <summary>
     /// Gets or sets the forms of the pronounced decimal digits that differ from the default (NTS-30A).
     /// </summary>
     [XmlElement(ElementName = "DecimalDigits")]
-    public DecimalDigitListType DecimalDigits { get; set; } = null!;
+    public DecimalDigitListType? DecimalDigits { get; set; }
 
     /// <summary>
     /// Gets or sets the ordinal configuration for this language.
     /// </summary>
     [XmlElement(ElementName = "Ordinals")]
-    public OrdinalsType Ordinals { get; set; } = null!;
+    public OrdinalsType? Ordinals { get; set; }
 
     /// <summary>
     /// Gets or sets the morphological variant configuration for this language.
     /// Declares the available dimensions and the replacement rules for each combination.
     /// </summary>
     [XmlElement(ElementName = "Variants")]
-    public VariantsType Variants { get; set; } = null!;
+    public VariantsType? Variants { get; set; }
 
     /// <summary>
     /// Gets or sets the year-format configuration used by <see cref="NumberToStringConverter.ConvertYear(int)"/>.
@@ -1793,13 +1793,13 @@ public class NumberScaleType
     /// Gets or sets the literal inserted when a group value is zero.
     /// </summary>
     [XmlAttribute("voidGroup")]
-    public string VoidGroup { get; set; } = null!;
+    public string? VoidGroup { get; set; }
 
     /// <summary>
     /// Gets or sets the separator used between prefix segments.
     /// </summary>
     [XmlAttribute("groupSeparator")]
-    public string GroupSeparator { get; set; } = null!;
+    public string? GroupSeparator { get; set; }
 
     /// <summary>
     /// Gets or sets the junction inserted between the last prefix group and the suffix, or <see langword="null"/>
@@ -1840,37 +1840,37 @@ public class NumberScaleType
     /// Gets or sets the static names applied to the first scale levels.
     /// </summary>
     [XmlElement(ElementName = "StaticNames")]
-    public StaticNamesType StaticNames { get; set; } = null!;
+    public StaticNamesType? StaticNames { get; set; }
 
     /// <summary>
     /// Gets or sets the prefixes used for the 10^0 scale.
     /// </summary>
     [XmlElement(ElementName = "Scale0Prefixes")]
-    public DigitListType Scale0Prefixes { get; set; } = null!;
+    public DigitListType? Scale0Prefixes { get; set; }
 
     /// <summary>
     /// Gets or sets the prefixes used for unit multipliers.
     /// </summary>
     [XmlElement(ElementName = "UnitsPrefixes")]
-    public DigitListType UnitsPrefixes { get; set; } = null!;
+    public DigitListType? UnitsPrefixes { get; set; }
 
     /// <summary>
     /// Gets or sets the prefixes used for tens multipliers.
     /// </summary>
     [XmlElement(ElementName = "TensPrefixes")]
-    public DigitListType TensPrefixes { get; set; } = null!;
+    public DigitListType? TensPrefixes { get; set; }
 
     /// <summary>
     /// Gets or sets the prefixes used for hundreds multipliers.
     /// </summary>
     [XmlElement(ElementName = "HundredsPrefixes")]
-    public DigitListType HundredsPrefixes { get; set; } = null!;
+    public DigitListType? HundredsPrefixes { get; set; }
 
     /// <summary>
     /// Gets or sets the suffix table associated with scale prefixes.
     /// </summary>
     [XmlElement(ElementName = "Suffixes")]
-    public SuffixesType Suffixes { get; set; } = null!;
+    public SuffixesType? Suffixes { get; set; }
 
     /// <summary>
     /// Gets or sets the per-scale lexical forms and selectors (see <see cref="ScaleFormEntry"/>).

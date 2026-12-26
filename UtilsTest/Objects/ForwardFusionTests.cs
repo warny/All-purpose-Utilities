@@ -29,9 +29,8 @@ namespace UtilsTest.Objects
             var fusion = new ForwardFusion<int, int>(list1, list2);
             var result = fusion.ToArray();
 
-            var comparer = new EnumerableEqualityComparer<(int Left, int Right)>((i1, i2) => i1.Left == i2.Left && i1.Right == i2.Right);
 
-            Assert.IsTrue(comparer.Equals(expected, result));
+            CollectionAssert.AreEqual(expected, result);
 
         }
 
@@ -50,9 +49,8 @@ namespace UtilsTest.Objects
             var fusion = new ForwardFusion<int, int>(list1, list2);
             var result = fusion.ToArray();
 
-            var comparer = new EnumerableEqualityComparer<(int Left, int Right)>((i1, i2) => i1.Left == i2.Left && i1.Right == i2.Right);
 
-            Assert.IsTrue(comparer.Equals(expected, result));
+            CollectionAssert.AreEqual(expected, result);
 
         }
 
@@ -71,9 +69,8 @@ namespace UtilsTest.Objects
             var fusion = new ForwardFusion<int, int>(list1, list2);
             var result = fusion.ToArray();
 
-            var comparer = new EnumerableEqualityComparer<(int Left, int Right)>((i1, i2) => i1.Left == i2.Left && i1.Right == i2.Right);
 
-            Assert.IsTrue(comparer.Equals(expected, result));
+            CollectionAssert.AreEqual(expected, result);
         }
 
         [TestMethod]
@@ -92,9 +89,8 @@ namespace UtilsTest.Objects
             var fusion = new ForwardFusion<int, int>(list1, list2);
             var result = fusion.ToArray();
 
-            var comparer = new EnumerableEqualityComparer<(int Left, int Right)>((i1, i2) => i1.Left == i2.Left && i1.Right == i2.Right);
 
-            Assert.IsTrue(comparer.Equals(expected, result));
+            CollectionAssert.AreEqual(expected, result);
         }
 
         [TestMethod]
@@ -113,9 +109,8 @@ namespace UtilsTest.Objects
             var fusion = new ForwardFusion<int, int>(list1, list2);
             var result = fusion.ToArray();
 
-            var comparer = new EnumerableEqualityComparer<(int Left, int Right)>((i1, i2) => i1.Left == i2.Left && i1.Right == i2.Right);
 
-            Assert.IsTrue(comparer.Equals(expected, result));
+            CollectionAssert.AreEqual(expected, result);
         }
 
         [TestMethod]
@@ -137,9 +132,8 @@ namespace UtilsTest.Objects
             var fusion = new ForwardFusion<int, int>(list1, list2, itemComparer);
             var result = fusion.ToArray();
 
-            var comparer = new EnumerableEqualityComparer<(int Left, int Right)>((i1, i2) => i1.Left == i2.Left && i1.Right == i2.Right);
 
-            Assert.IsTrue(comparer.Equals(expected, result));
+            CollectionAssert.AreEqual(expected, result);
 
         }
 
@@ -161,9 +155,8 @@ namespace UtilsTest.Objects
             var fusion = new ForwardFusion<int, int>(list1, list2, (l, r) => l.CompareTo(r));
             var result = fusion.ToArray();
 
-            var comparer = new EnumerableEqualityComparer<(int Left, int Right)>((i1, i2) => i1.Left == i2.Left && i1.Right == i2.Right);
 
-            Assert.IsTrue(comparer.Equals(expected, result));
+            CollectionAssert.AreEqual(expected, result);
 
         }
 
@@ -181,9 +174,8 @@ namespace UtilsTest.Objects
             var fusion = new ForwardFusion<int, int>(list1, list2);
             var result = fusion.ToArray();
 
-            var comparer = new EnumerableEqualityComparer<(int Left, int Right)>((i1, i2) => i1.Left == i2.Left && i1.Right == i2.Right);
 
-            Assert.IsTrue(comparer.Equals(expected, result));
+            CollectionAssert.AreEqual(expected, result);
         }
 
         [TestMethod]
@@ -202,9 +194,8 @@ namespace UtilsTest.Objects
             var fusion = new ForwardFusion<int, int>(list1, list2);
             var result = fusion.ToArray();
 
-            var comparer = new EnumerableEqualityComparer<(int Left, int Right)>((i1, i2) => i1.Left == i2.Left && i1.Right == i2.Right);
 
-            Assert.IsTrue(comparer.Equals(expected, result));
+            CollectionAssert.AreEqual(expected, result);
         }
 
         [TestMethod]
@@ -221,9 +212,8 @@ namespace UtilsTest.Objects
             var fusion = new ForwardFusion<int, int>(list1, list2);
             var result = fusion.ToArray();
 
-            var comparer = new EnumerableEqualityComparer<(int Left, int Right)>((i1, i2) => i1.Left == i2.Left && i1.Right == i2.Right);
 
-            Assert.IsTrue(comparer.Equals(expected, result));
+            CollectionAssert.AreEqual(expected, result);
         }
 
         [TestMethod]
@@ -242,9 +232,8 @@ namespace UtilsTest.Objects
             var fusion = new ForwardFusion<int, int>(list1, list2, JoinType.FullOuterJoin);
             var result = fusion.ToArray();
 
-            var comparer = new EnumerableEqualityComparer<(int Left, int Right)>((i1, i2) => i1.Left == i2.Left && i1.Right == i2.Right);
 
-            Assert.IsTrue(comparer.Equals(expected, result));
+            CollectionAssert.AreEqual(expected, result);
         }
 
         [TestMethod]
@@ -263,9 +252,8 @@ namespace UtilsTest.Objects
             var fusion = new ForwardFusion<int, int>(list1, list2, (l, r) => l - r);
             var result = fusion.ToArray();
 
-            var comparer = new EnumerableEqualityComparer<(int Left, int Right)>((i1, i2) => i1.Left == i2.Left && i1.Right == i2.Right);
 
-            Assert.IsTrue(comparer.Equals(expected, result));
+            CollectionAssert.AreEqual(expected, result);
         }
     }
 }

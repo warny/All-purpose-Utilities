@@ -38,7 +38,8 @@ public class BaseDecoderStream : TextWriter
     private readonly bool strict;
 
     /// <inheritdoc />
-    public override Encoding Encoding { get; } = null!;
+    /// <remarks>The input is made of characters that are never encoded, so this is <see cref="Encoding.Unicode"/>, as for <see cref="StringWriter"/>.</remarks>
+    public override Encoding Encoding => Encoding.Unicode;
 
     private int currentValue;
     private int dataLength;

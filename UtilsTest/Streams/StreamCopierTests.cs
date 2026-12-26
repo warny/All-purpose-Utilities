@@ -34,10 +34,9 @@ public class StreamCopierTests
         byte[] test1 = target1.ToArray();
         byte[] test2 = target2.ToArray();
 
-        var comparer = EnumerableEqualityComparer<byte>.Default;
 
-        Assert.IsTrue(comparer.Equals(reference, test1));
-        Assert.IsTrue(comparer.Equals(reference, test2));
+        CollectionAssert.AreEqual(reference, test1);
+        CollectionAssert.AreEqual(reference, test2);
     }
 
     // ---- item 11: agregation des erreurs, toutes les cibles sont tentees ----

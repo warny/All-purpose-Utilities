@@ -358,7 +358,7 @@ public sealed class SmtpServer : IDisposable
     /// </summary>
     /// <param name="line">Line received from the client.</param>
     /// <param name="cancellationToken">Token observed while the line or command is being handled.</param>
-    /// <returns>Responses to send, or <see langword="null"/> if the line was not handled.</returns>
+    /// <returns>Responses to send; empty if the line was not handled or needs no response.</returns>
     private async Task<IEnumerable<ServerResponse>> HandleSpecialLinesAsync(string line, CancellationToken cancellationToken)
     {
         IEnumerable<ServerResponse>? responses = await HandleAuthLoginAsync(line, cancellationToken).ConfigureAwait(false);
@@ -367,7 +367,7 @@ public sealed class SmtpServer : IDisposable
             return responses;
         }
         responses = await HandleDataLinesAsync(line, cancellationToken).ConfigureAwait(false);
-        return responses!;
+        return responses ?? [];
     }
 
     /// <summary>

@@ -1,5 +1,5 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Collections;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -49,10 +49,11 @@ internal static class ParserExtensions
     /// <param name="setNullable">
     /// Indicates whether to convert the type into a nullable variant.
     /// </param>
-    /// <returns>A nullable <see cref="Type"/> if requested, or the original type.</returns>
-    public static Type ToNullableIf(this Type type, bool setNullable)
+    /// <returns>A nullable <see cref="Type"/> if requested, or the original type; <see langword="null"/> if <paramref name="type"/> is <see langword="null"/>.</returns>
+    [return: NotNullIfNotNull(nameof(type))]
+    public static Type? ToNullableIf(this Type? type, bool setNullable)
     {
-        if (type == null) return type!;
+        if (type is null) return null;
         if (!setNullable) return type;
         return typeof(Nullable<>).MakeGenericType(type);
     }

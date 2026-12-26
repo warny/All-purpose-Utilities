@@ -20,8 +20,7 @@ public class StreamValidatorTests
         validator.Write(data, 0, data.Length);
         Assert.AreEqual(0, target.Length);
         validator.Validate();
-        var comparer = EnumerableEqualityComparer<byte>.Default;
-        Assert.IsTrue(comparer.Equals(data, target.ToArray()));
+        CollectionAssert.AreEqual(data, target.ToArray());
     }
 
     [TestMethod]
@@ -47,8 +46,7 @@ public class StreamValidatorTests
         validator.Write(data2, 0, data2.Length);
         validator.Validate();
         var expected = new byte[] { 1, 2, 3, 4 };
-        var comparer = EnumerableEqualityComparer<byte>.Default;
-        Assert.IsTrue(comparer.Equals(expected, target.ToArray()));
+        CollectionAssert.AreEqual(expected, target.ToArray());
     }
 
     // ---- item 5: limite de taille + arithmetique ----

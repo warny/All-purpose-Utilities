@@ -68,7 +68,7 @@ public class DefaultResolver : IResolver
         {
             var baseName = name[..^1];
             var result = ResolveType(baseName);
-            return typeof(Nullable<>).MakeGenericType(result!);
+            return result is null ? null : typeof(Nullable<>).MakeGenericType(result);
         }
 
         // Handle array syntax (e.g., "int[]" or "int[,,]")
@@ -77,12 +77,13 @@ public class DefaultResolver : IResolver
             var arrayStartIndex = name.LastIndexOf(ArrayMarkers.Start);
             var elementTypeName = name[..arrayStartIndex];
             var result = ResolveType(elementTypeName);
+            if (result is null) return null;
             var arrayMarker = name[arrayStartIndex..];
             var rank = arrayMarker.Count(c => c == ',') + 1;
 
             return rank == 1
-                ? result!.MakeArrayType()
-                : result!.MakeArrayType(rank);
+                ? result.MakeArrayType()
+                : result.MakeArrayType(rank);
         }
 
         // Handle generics (e.g., "List<T>")
@@ -94,10 +95,12 @@ public class DefaultResolver : IResolver
             var genericStartIndex = name.LastIndexOf(GenericMarkers.Start);
             var genericMarker = name[genericStartIndex..];
             var trimmed = genericMarker.Trim(' ', '<', '>');
-            var splitted = trimmed.SplitCommaSeparatedList(',', [GenericMarkers, ArrayMarkers]);
+            var splitted = trimmed.SplitCommaSeparatedList(',', [GenericMarkers, ArrayMarkers]).ToArray();
             genericParameters = splitted
-                .Select(n => ResolveType(n)!)
+                .Select(ResolveType)
+                .OfType<Type>()
                 .ToArray();
+            if (genericParameters.Length != splitted.Length) return null;
         }
 
         // Try to locate the type

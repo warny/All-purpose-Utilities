@@ -12,22 +12,22 @@ namespace Utils.OData.Metadatas;
 public class Edmx
 {
     [XmlElement("DataServices", Namespace = "http://docs.oasis-open.org/odata/ns/edmx")]
-    public DataServices[] DataServices { get; set; } = null!;
+    public DataServices[]? DataServices { get; set; }
 }
 
 public class DataServices
 {
     [XmlElement("Schema", Namespace = "http://docs.oasis-open.org/odata/ns/edm")]
-    public Schema[] Schemas { get; set; } = null!;
+    public Schema[]? Schemas { get; set; }
 }
 
 public class Schema
 {
     [XmlElement("EntityType", Namespace = "http://docs.oasis-open.org/odata/ns/edm")]
-    public EntityType[] EntityTypes { get; set; } = null!;
+    public EntityType[]? EntityTypes { get; set; }
 
     [XmlElement("Annotations", Namespace = "http://docs.oasis-open.org/odata/ns/edm")]
-    public AnnotationsSet[] AnnotationsSets { get; set; } = null!;
+    public AnnotationsSet[]? AnnotationsSets { get; set; }
 }
 
 [DebuggerDisplay("EntityType : {Name}")]
@@ -37,16 +37,16 @@ public class EntityType
     public string Name { get; set; } = null!;
 
     [XmlElement("Key", Namespace = "http://docs.oasis-open.org/odata/ns/edm")]
-    public Key Key { get; set; } = null!;
+    public Key? Key { get; set; }
 
     [XmlElement("Property", Namespace = "http://docs.oasis-open.org/odata/ns/edm")]
-    public Property[] Properties { get; set; } = null!;
+    public Property[]? Properties { get; set; }
 
 }
 public class Key
 {
     [XmlElement("PropertyRef", Namespace = "http://docs.oasis-open.org/odata/ns/edm")]
-    public PropertyRef[] PropertyRefs { get; set; } = null!;
+    public PropertyRef[]? PropertyRefs { get; set; }
 }
 
 [DebuggerDisplay("Key : {Name}")]
@@ -81,13 +81,13 @@ public class Property
     public bool IsNullable => !string.Equals(NullableFacet, "false", StringComparison.OrdinalIgnoreCase);
 
     [XmlElement("Annotation", Namespace = "http://docs.oasis-open.org/odata/ns/edm")]
-    public Annotation[] Annotations { get; set; } = null!;
+    public Annotation[]? Annotations { get; set; }
 }
 
 public class AnnotationsSet
 {
     [XmlElement("Annotation", Namespace = "http://docs.oasis-open.org/odata/ns/edm")]
-    public Annotation[] Annotations { get; set; } = null!;
+    public Annotation[]? Annotations { get; set; }
 }
 
 [DebuggerDisplay("Keys : {Term} {String} {Bool}")]
@@ -97,13 +97,13 @@ public class Annotation
     public string Term { get; set; } = null!;
 
     [XmlAttribute("String", Namespace = "http://docs.oasis-open.org/odata/ns/edm")]
-    public string String { get; set; } = null!;
+    public string? String { get; set; }
 
     [XmlAttribute("Bool", Namespace = "http://docs.oasis-open.org/odata/ns/edm")]
     public bool Bool { get; set; }
 
     [XmlElement("EnumMember", Namespace = "http://docs.oasis-open.org/odata/ns/edm")]
-    public EnumMember[] EnumMembers { get; set; } = null!;
+    public EnumMember[]? EnumMembers { get; set; }
 }
 
 [DebuggerDisplay("EnumMember : {Value}")]

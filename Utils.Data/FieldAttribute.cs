@@ -12,7 +12,7 @@ public class FieldAttribute : Attribute
     /// <summary>
     /// Gets or sets the name of the field in the data record.
     /// </summary>
-    public string Name { get; set; } = null!;
+    public string? Name { get; set; }
     /// <summary>
     /// Gets or sets the index of the field in the data record.
     /// </summary>

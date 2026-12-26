@@ -49,4 +49,17 @@ public class CachedLoaderTests
         Assert.AreEqual("4", cache[4]);
         Assert.AreEqual(1, calls);
     }
+
+    /// <summary>
+    /// Verifies that a failed load is reported every time and leaves nothing in the cache.
+    /// </summary>
+    [TestMethod]
+    public void WithLoader_FailedLoad_IsNotCached()
+    {
+        var cache = new CachedLoader<int, string>((int key, out string value) => { value = null; return false; });
+
+        Assert.IsFalse(cache.TryGetValue(4, out _));
+        Assert.IsFalse(cache.TryGetValue(4, out _));
+        Assert.AreEqual(0, cache.Count);
+    }
 }

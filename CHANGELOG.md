@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed — `omy.Utils`, `omy.Utils.Net`, `omy.Utils.IO` (defects found while removing the build warnings)
+- `DNSElementsComparer`: a difference in a member declared before an array was forgotten when the arrays were equal, so
+  `DNSHeader.MergeRecordsFrom` could drop a distinct record; `GetHashCode` threw for a record holding an array or an unset member.
+- `DNSFactory` built from types or assemblies had no lookup table, so every lookup threw; a combined factory now also gives `DNSTypes`.
+- `CachedLoader`: without a loader, or after a failed load, a missing key is reported as not found every time and nothing is cached.
+- `DefaultResolver.ResolveType` returns `null` for `Unknown?`, `Unknown[]` and `List<Unknown>` instead of throwing.
+- `Parsers.ParseOrDefault` with a null provider array uses the current culture; `QueryValues.Add` works on a detached instance.
+- `BaseDecoderStream.Encoding` is UTF-16, as for `StringWriter`, instead of `null`.
+
+### Added — `omy.Utils.Net` (`DNSText.ParseRecord`)
+- Parses one line and returns a `ReturnValue` that holds the record or the reason why there is none; `ParseLine` still returns `null`.
+
+### Changed — nullable annotations
+- Members that could already be `null` are declared nullable (e.g. `FieldAttribute.Name`, `GlyphBase.Contours`, `IFont.GetGlyph`,
+  `UriBuilderEx.Username`, the optional sections of `LanguageType`): callers may get new nullable warnings.
+
 ### Added — `omy.Utils.Mathematics` (`ExpressionIntegration<T>`: products and quotients)
 - A product or quotient is integrated as one flat chain (`[Flatten]` rule): the factors that do not read the variable leave the integral
   and the powers of the variable are gathered, whatever the parentheses and the order. `a * x`, `x * x`, `(a * x) / b`, `a / x`, `1 / (2 * x)` and

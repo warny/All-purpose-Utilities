@@ -1,6 +1,11 @@
 # Expression simplifier roadmap
 
-## Status reconciliation — 2026-11-17
+## Status reconciliation — 2026-11-17, checked on 2026-12-26
+
+- [x] S1–S4, ETC R0–R4, S-06, S5 P1–P17, P18 A/B/C, P19d, Flatten and C3a–C3d, missions M1, M2, M2b, M3 and M4: merged in `master`.
+- [x] O0, correctness audit of `ExpressionOptimiser` (#718).
+- [ ] O1–O5, benchmark-driven optimizer: not started.
+- [ ] C2, declarative additive pair rules: design only (`docs/expressions/SimplifierFlatten.md` §46.3).
 
 This section is the **current planning summary**; dated implementation notes below remain historical records and must not be read as a fresh backlog.
 
@@ -8,15 +13,15 @@ This section is the **current planning summary**; dated implementation notes bel
 | --- | --- | --- |
 | S1–S4 | **Completed** | Structural equality and hashing, reconstruction fidelity, symbolic safety contract and canonical keys; ETC later extended the supported families. |
 | ETC R0, R1a, R1a-Security, R1b, R1c, R2, R3, R4, closure | **Completed for the ETC engine** | See the ETC roadmap and PRs #669–#678, #675–#677. Parser hardening S-06 is **not** part of that closure. |
-| Parser hardening S-06 (ETC-16, ETC-18) | **ETC-16 resolved, ETC-18 bounded (PR #710, not merged at writing)** | `Utils.Parser` per-operation `ParserResourceLimits`, stack guards, controlled `ParserResourceLimitException`; allocation constant reduced about 38 % but still about 21 KB per parsed character. `docs/parser/ParserResourceSafety.md`, `Utils.Parser/ROADMAP.md` Phase 9. |
+| Parser hardening S-06 (ETC-16, ETC-18) | **ETC-16 resolved, ETC-18 bounded (PR #710, merged)** | `Utils.Parser` per-operation `ParserResourceLimits`, stack guards, controlled `ParserResourceLimitException`; allocation constant reduced about 38 % but still about 21 KB per parsed character. `docs/parser/ParserResourceSafety.md`, `Utils.Parser/ROADMAP.md` Phase 9. |
 | S5 P1–P17 | **Completed / experiments explicitly rejected where documented** | Includes P16 and P17; do not re-open rejected performance experiments without new evidence. |
 | P18 Architecture A, A-10, B, C1/C2/C2b | **Implemented** | PRs #681–#687; default-policy compatibility constraints remain binding. |
 | P19d comparer memo | **Implemented; follow-up experiment rejected** | PRs #688–#690 and the regression tests; do not count as an unstarted PR. |
-| Flatten infrastructure, batch additive processing, C3a–C3d | **Implemented in the PR series / verify integration and final validation** | PRs #691–#703. PR existence alone does not prove a merge; validate the actual target SHA and CI before marking integration complete. |
+| Flatten infrastructure, batch additive processing, C3a–C3d | **Completed (merged)** | PRs #691–#703 (#695 is not a pull request), all in the history of `master`. |
 | Two subsequent trigonometric/division-chain fixes | **Merged** | PR #705 (`ed3ea136`): S5A-01 trigonometric NRE and linear quotient chains, with S5, differential corpora and BDN validation (`docs/expressions/SimplifierFlatten.md` §15). |
 | Grouped quotient chains (`subdivR`, `subdivB`, mixed signs, distinct denominators, `float`) | **Fixed for the restricted family** (2026-11-18, branch `fix/expression-grouped-quotient-chains`) | `IsGroupedLinearQuotientChain` + one canonicalization, first-pass structure identical to the historical result; see `docs/expressions/SimplifierFlatten.md` §16 for the admitted family and the chains that keep the level by level cost. |
-| Remaining simplifier issues | **Open or requires re-audit** | Grouped quotient chains outside the restricted family of §16 (repeated or shared terms, two constants, other quotient shapes, integral/decimal); S5A-05/06/09/10 convergence (S5A-04 exception timing fixed on 2026-11-18, see "S5A-04 — deferred arithmetic exceptions" below), residual domain/determinism entries. Avoid assuming a finding is unresolved solely because the original audit used future tense. |
-| Execution optimizer O0–O5 | **O0 correctness audit done** (branch `fix/expression-optimiser-safety`, 2026-11-20); O1–O5 open | The effect/operator/exception correctness review (A10-C) is recorded in `docs/expressions/ExpressionOptimiser.md`; compiled-runtime benchmarks (O1) and benchmark-driven lowering (O2–O5) remain a separate stream. |
+| Remaining simplifier issues | **Superseded** by the consolidated status of the deep audit (§11b and "Status after the consolidation") | Historical list: grouped quotient chains outside the restricted family of §16 (repeated or shared terms, two constants, other quotient shapes, integral/decimal); S5A-05/06/09/10 convergence (S5A-04 exception timing fixed on 2026-11-18, see "S5A-04 — deferred arithmetic exceptions" below), residual domain/determinism entries. Avoid assuming a finding is unresolved solely because the original audit used future tense. |
+| Execution optimizer O0–O5 | **O0 completed (PR #718, merged)**; O1–O5 open | The effect/operator/exception correctness review (A10-C) is recorded in `docs/expressions/ExpressionOptimiser.md`; compiled-runtime benchmarks (O1) and benchmark-driven lowering (O2–O5) remain a separate stream. |
 
 **Closure accounting.** Do not count ETC R1–R4, P18 A/B, C1–C3, P19d or Flatten infrastructure as new PRs without revalidating an actual missing requirement. Audit remaining work by concrete reproducible gaps; count the optimizer separately. The previously suggested 6–9 PR total was a provisional estimate, **not** a verified remaining-PR count.
 

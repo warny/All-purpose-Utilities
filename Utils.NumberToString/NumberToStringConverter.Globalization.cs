@@ -1148,29 +1148,29 @@ namespace Utils.NumberToString
         private static LanguageType BuildResolvedLanguage(LanguageDefinition definition) => new()
         {
             Cultures = definition.Cultures.ToList(),
-            BaseOn = null!,
+            BaseOn = null,
             GroupSize = definition.GroupSize.GetValueOrDefault(3),
             GroupPattern = definition.GroupPattern,
-            Separator = definition.Separator!,
-            GroupSeparator = definition.GroupSeparator!,
-            Zero = definition.Zero!,
-            Minus = definition.Minus!,
-            DecimalSeparator = definition.DecimalSeparator!,
-            FractionSeparator = definition.FractionSeparator!,
-            MaxNumber = definition.MaxNumber!,
-            DecimalDigitByDigitMaxDigits = definition.DecimalDigitByDigitMaxDigits!,
-            MixedFractionSeparator = definition.MixedFractionSeparator!,
-            Groups = definition.Groups!,
+            Separator = definition.Separator,
+            GroupSeparator = definition.GroupSeparator,
+            Zero = definition.Zero,
+            Minus = definition.Minus,
+            DecimalSeparator = definition.DecimalSeparator,
+            FractionSeparator = definition.FractionSeparator,
+            MaxNumber = definition.MaxNumber,
+            DecimalDigitByDigitMaxDigits = definition.DecimalDigitByDigitMaxDigits,
+            MixedFractionSeparator = definition.MixedFractionSeparator,
+            Groups = definition.Groups,
             ScaleScopedGroups = definition.ScaleScopedGroups,
             MultiplierPosition = definition.MultiplierPosition,
-            Exceptions = definition.Exceptions!,
-            NumberScale = BuildNumberScale(definition.NumberScale)!,
-            Replacements = definition.Replacements!,
-            LanguageSpecificsTypeName = definition.LanguageSpecificsTypeName!,
-            Fractions = definition.Fractions!,
-            DecimalDigits = definition.DecimalDigits!,
-            Ordinals = definition.Ordinals!,
-            Variants = definition.Variants!,
+            Exceptions = definition.Exceptions,
+            NumberScale = BuildNumberScale(definition.NumberScale),
+            Replacements = definition.Replacements,
+            LanguageSpecificsTypeName = definition.LanguageSpecificsTypeName,
+            Fractions = definition.Fractions,
+            DecimalDigits = definition.DecimalDigits,
+            Ordinals = definition.Ordinals,
+            Variants = definition.Variants,
             YearFormat = definition.YearFormat,
             Triggers = definition.Triggers,
             Multiplicatives = definition.Multiplicatives,
@@ -1201,20 +1201,20 @@ namespace Utils.NumberToString
             return new NumberScaleType
             {
                 FirstLetterUpperCase = definition.FirstLetterUpperCase.GetValueOrDefault(false),
-                VoidGroup = definition.VoidGroup!,
-                GroupSeparator = definition.GroupSeparator!,
+                VoidGroup = definition.VoidGroup,
+                GroupSeparator = definition.GroupSeparator,
                 SuffixSeparator = definition.SuffixSeparator,
                 MultiplierSeparator = definition.MultiplierSeparator,
                 StartIndex = definition.StartIndex.GetValueOrDefault(0),
                 PairedScalesFrom = definition.PairedScalesFrom.GetValueOrDefault(0),
-                StaticNames = definition.StaticNames!,
-                Scale0Prefixes = definition.Scale0Prefixes!,
-                UnitsPrefixes = definition.UnitsPrefixes!,
-                TensPrefixes = definition.TensPrefixes!,
-                HundredsPrefixes = definition.HundredsPrefixes!,
+                StaticNames = definition.StaticNames,
+                Scale0Prefixes = definition.Scale0Prefixes,
+                UnitsPrefixes = definition.UnitsPrefixes,
+                TensPrefixes = definition.TensPrefixes,
+                HundredsPrefixes = definition.HundredsPrefixes,
                 ScaleForms = definition.ScaleForms,
                 GeneratedScaleForms = definition.GeneratedScaleForms,
-                Suffixes = definition.Suffixes!,
+                Suffixes = definition.Suffixes,
             };
         }
 
@@ -1443,11 +1443,14 @@ namespace Utils.NumberToString
         /// <returns>A configured <see cref="NumberToStringConverter"/> instance.</returns>
         private static NumberToStringConverter ReadConverter(LanguageType language, string languageIdentifier)
         {
-            var confScale = language.NumberScale;
+            // ValidateResolvedLanguage has already checked or completed these sections.
+            var confScale = language.NumberScale!;
+            var confStaticNames = confScale.StaticNames!;
+            var confGroups = language.Groups!;
 
-            ValidateStaticScaleIndices(confScale.StaticNames.Scales, languageIdentifier);
+            ValidateStaticScaleIndices(confStaticNames.Scales, languageIdentifier);
             var scale = new NumberScale(
-                confScale.StaticNames.Scales.OrderBy(n => n.Value).Select(n => n.StringValue).ToArray(),
+                confStaticNames.Scales.OrderBy(n => n.Value).Select(n => n.StringValue).ToArray(),
                 confScale.Suffixes?.Values?.ToArray() ?? Array.Empty<string>(),
                 confScale.StartIndex,
                 confScale.VoidGroup,
@@ -1494,7 +1497,7 @@ namespace Utils.NumberToString
                         throw new InvalidOperationException($"[{languageIdentifier}] NumberScale cannot name group {groupIndex} required by MaxNumber {configuredMaximum.Value}.");
             }
 
-            IEnumerable<NumberToStringConverter.ReplacementRule> ParseReplacements(ReplacementsListType list)
+            IEnumerable<NumberToStringConverter.ReplacementRule> ParseReplacements(ReplacementsListType? list)
             {
                 if (list?.Replacements == null) return [];
                 var rules = new List<NumberToStringConverter.ReplacementRule>();
@@ -1588,7 +1591,7 @@ namespace Utils.NumberToString
                 }
             }
 
-            static IReadOnlyList<NumberToStringConverter.VariantDimension> ParseVariantDimensions(VariantsType variants) =>
+            static IReadOnlyList<NumberToStringConverter.VariantDimension> ParseVariantDimensions(VariantsType? variants) =>
                 variants?.Dimensions?
                     .Select(d => new NumberToStringConverter.VariantDimension(
                         d.Name,
@@ -1612,7 +1615,7 @@ namespace Utils.NumberToString
             string NormalizeDimName(string raw) =>
                 nameNormalizer.TryGetValue(raw, out var canonical) ? canonical : raw;
 
-            IReadOnlyList<NumberToStringConverter.VariantRule> ParseVariantRules(VariantsType variants)
+            IReadOnlyList<NumberToStringConverter.VariantRule> ParseVariantRules(VariantsType? variants)
             {
                 var result = new List<NumberToStringConverter.VariantRule>();
 
@@ -2032,12 +2035,12 @@ namespace Utils.NumberToString
             {
                 Group = language.GroupSize,
                 GroupPattern = ParseGroupPattern(language.GroupPattern, languageIdentifier),
-                Separator = language.Separator,
-                GroupSeparator = language.GroupSeparator,
+                Separator = language.Separator ?? " ",
+                GroupSeparator = language.GroupSeparator ?? "",
                 Zero = language.Zero,
                 Minus = language.Minus,
-                DecimalSeparator = language.DecimalSeparator,
-                Groups = language.Groups.Groups.ToDictionary(g => g.Level, g => (DigitListType)g),
+                DecimalSeparator = language.DecimalSeparator ?? ",",
+                Groups = confGroups.Groups.ToDictionary(g => g.Level, g => (DigitListType)g),
                 ScaleScopedGroups = (language.ScaleScopedGroups ?? [])
                     .Select(g => new ScaleScopedGroups(g.OnScale!, g.Groups.ToDictionary(group => group.Level, group => (DigitListType)group)))
                     .ToList(),
@@ -2281,7 +2284,7 @@ namespace Utils.NumberToString
         /// </summary>
         /// <param name="typeName">The configured type name.</param>
         /// <returns>The resolved instance, or a no-op implementation when the type cannot be resolved.</returns>
-        private static INumberToStringLanguageSpecifics ResolveLanguageSpecifics(string typeName)
+        private static INumberToStringLanguageSpecifics ResolveLanguageSpecifics(string? typeName)
         {
             if (string.IsNullOrWhiteSpace(typeName))
             {

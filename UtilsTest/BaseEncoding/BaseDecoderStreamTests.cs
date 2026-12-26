@@ -533,5 +533,16 @@ public class BaseDecoderStreamTests
         Assert.ThrowsExactly<FormatException>(() => decoder.Close());
         CollectionAssert.AreEqual(expectedBeforeClose, stream.ToArray(), "neither the pre-existing prefix nor the emitted byte must be truncated or restored.");
     }
+
+    /// <summary>
+    /// Verifies that the writer reports the encoding of its character input instead of null.
+    /// </summary>
+    [TestMethod]
+    public void Encoding_IsUtf16()
+    {
+        using var decoder = new BaseDecoderStream(new MemoryStream(), Bases.Base16);
+
+        Assert.AreEqual(System.Text.Encoding.Unicode, decoder.Encoding);
+    }
 }
 
