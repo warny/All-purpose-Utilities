@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Drawing;
 using System.Linq;
@@ -8,6 +9,7 @@ using Utils.Mathematics.LinearAlgebra;
 namespace UtilsTest.Fonts;
 
 [TestClass]
+[SupportedOSPlatform("windows")]
 public class PathesTests
 {
     /// <summary>

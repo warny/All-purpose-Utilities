@@ -36,7 +36,7 @@ public class X25 : DNSResponseDetail
     /// Example: "311061700956".
     /// </summary>
     [DNSField]
-    public string PSDN { get; set; }
+    public string PSDN { get; set; } = null!;
 
     /// <summary>
     /// Returns the PSDN address as a string, or an empty string if <see cref="PSDN"/> is null.

@@ -1,4 +1,5 @@
-﻿using System.Linq.Expressions;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Linq.Expressions;
 using System.Reflection;
 using Utils.String;
 
@@ -46,7 +47,7 @@ public class DefaultResolver : IResolver
     /// A read-only dictionary of constant names and values. If <see langword="null"/>,
     /// an empty dictionary is used.
     /// </param>
-    public DefaultResolver(ITypeFinder typeFinder, IReadOnlyDictionary<string, object> constants)
+    public DefaultResolver(ITypeFinder typeFinder, IReadOnlyDictionary<string, object>? constants)
     {
         constants ??= new Dictionary<string, object>();
         TypeFinder = typeFinder;
@@ -54,10 +55,10 @@ public class DefaultResolver : IResolver
     }
 
     /// <inheritdoc/>
-    public Type ResolveType(string name) => ResolveType(name, null);
+    public Type? ResolveType(string name) => ResolveType(name, null);
 
     /// <inheritdoc/>
-    public Type ResolveType(string name, Type[] genericParameters)
+    public Type? ResolveType(string name, Type[]? genericParameters)
     {
         name = name.Trim();
         if (string.IsNullOrEmpty(name)) return null;
@@ -67,7 +68,7 @@ public class DefaultResolver : IResolver
         {
             var baseName = name[..^1];
             var result = ResolveType(baseName);
-            return typeof(Nullable<>).MakeGenericType(result);
+            return result is null ? null : typeof(Nullable<>).MakeGenericType(result);
         }
 
         // Handle array syntax (e.g., "int[]" or "int[,,]")
@@ -76,6 +77,7 @@ public class DefaultResolver : IResolver
             var arrayStartIndex = name.LastIndexOf(ArrayMarkers.Start);
             var elementTypeName = name[..arrayStartIndex];
             var result = ResolveType(elementTypeName);
+            if (result is null) return null;
             var arrayMarker = name[arrayStartIndex..];
             var rank = arrayMarker.Count(c => c == ',') + 1;
 
@@ -93,10 +95,12 @@ public class DefaultResolver : IResolver
             var genericStartIndex = name.LastIndexOf(GenericMarkers.Start);
             var genericMarker = name[genericStartIndex..];
             var trimmed = genericMarker.Trim(' ', '<', '>');
-            var splitted = trimmed.SplitCommaSeparatedList(',', [GenericMarkers, ArrayMarkers]);
+            var splitted = trimmed.SplitCommaSeparatedList(',', [GenericMarkers, ArrayMarkers]).ToArray();
             genericParameters = splitted
                 .Select(ResolveType)
+                .OfType<Type>()
                 .ToArray();
+            if (genericParameters.Length != splitted.Length) return null;
         }
 
         // Try to locate the type
@@ -188,8 +192,8 @@ public class DefaultResolver : IResolver
     /// </returns>
     public (MethodInfo Method, Expression[] Parameters)? SelectMethod(
         IEnumerable<MethodInfo> methods,
-        Expression obj,
-        Type[] genericParameters,
+        Expression? obj,
+        Type[]? genericParameters,
         Expression[] arguments)
     {
         var argumentTypes = arguments.Select(a => a.Type).ToArray();
@@ -201,7 +205,7 @@ public class DefaultResolver : IResolver
                          : m.MakeGenericMethod(genericParameters))
             .Where(m => m is not null)
             // Evaluate distance
-            .Select(m => new DistanceValue<MethodInfo>(m.CompareParametersAndTypes(obj, argumentTypes), m))
+            .Select(m => new DistanceValue<MethodInfo>(m!.CompareParametersAndTypes(obj, argumentTypes), m!))
             .Where(dv => dv.Distance >= 0)
             .OrderBy(dv => dv.Distance)
             .Select(dv => (dv.Value, dv.Value.AdjustParameters(obj, arguments)))
@@ -218,10 +222,10 @@ public class DefaultResolver : IResolver
     /// A <see cref="MemberInfo"/> representing a public static property or field,
     /// or <see langword="null"/> if none is found.
     /// </returns>
-    public MemberInfo GetStaticPropertyOrField(Type type, string name)
+    public MemberInfo? GetStaticPropertyOrField(Type type, string name)
     {
-        return (MemberInfo)type.GetProperty(name, BindingFlags.Public | BindingFlags.Static)
-               ?? (MemberInfo)type.GetField(name, BindingFlags.Public | BindingFlags.Static);
+        return (MemberInfo?)type.GetProperty(name, BindingFlags.Public | BindingFlags.Static)
+               ?? (MemberInfo?)type.GetField(name, BindingFlags.Public | BindingFlags.Static);
     }
 
     /// <summary>
@@ -233,10 +237,10 @@ public class DefaultResolver : IResolver
     /// A <see cref="MemberInfo"/> representing a public instance property or field,
     /// or <see langword="null"/> if none is found.
     /// </returns>
-    public MemberInfo GetInstancePropertyOrField(Type type, string name)
+    public MemberInfo? GetInstancePropertyOrField(Type type, string name)
     {
-        return (MemberInfo)type.GetProperty(name, BindingFlags.Public | BindingFlags.Instance)
-               ?? (MemberInfo)type.GetField(name, BindingFlags.Public | BindingFlags.Instance);
+        return (MemberInfo?)type.GetProperty(name, BindingFlags.Public | BindingFlags.Instance)
+               ?? (MemberInfo?)type.GetField(name, BindingFlags.Public | BindingFlags.Instance);
     }
 
     /// <summary>
@@ -247,7 +251,7 @@ public class DefaultResolver : IResolver
     /// When this method returns, contains a <see cref="ConstantExpression"/> of the constant value if found.
     /// </param>
     /// <returns><see langword="true"/> if the constant was found; otherwise <see langword="false"/>.</returns>
-    public bool TryGetConstant(string name, out ConstantExpression constantExpression)
+    public bool TryGetConstant(string name, [NotNullWhen(true)] out ConstantExpression? constantExpression)
     {
         if (Constants.TryGetValue(name, out var value))
         {

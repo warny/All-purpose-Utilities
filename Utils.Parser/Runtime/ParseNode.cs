@@ -9,40 +9,40 @@ namespace Utils.Parser.Runtime;
 /// Every node records the source span it covers, the active lexer mode, and the grammar
 /// rule that produced it.
 /// </summary>
+/// <param name="Span">Source range covered by this node.</param>
+/// <param name="ModeName">Name of the active lexer mode when this node was produced.</param>
+/// <param name="Rule">Grammar rule that produced this node.</param>
 public abstract record ParseNode(
-    /// <summary>Source range covered by this node.</summary>
     SourceSpan Span,
-    /// <summary>Name of the active lexer mode when this node was produced.</summary>
     string ModeName,
-    /// <summary>Grammar rule that produced this node.</summary>
     Rule Rule
 );
 
 /// <summary>
 /// A leaf node corresponding to a single token produced by the lexer.
 /// </summary>
+/// <param name="Span"><inheritdoc cref="ParseNode" path="/param[@name='Span']"/></param>
+/// <param name="ModeName"><inheritdoc cref="ParseNode" path="/param[@name='ModeName']"/></param>
+/// <param name="Rule"><inheritdoc cref="ParseNode" path="/param[@name='Rule']"/></param>
+/// <param name="Token">The token matched by the lexer.</param>
 public record LexerNode(
-    /// <inheritdoc/>
     SourceSpan Span,
-    /// <inheritdoc/>
     string ModeName,
-    /// <inheritdoc/>
     Rule Rule,
-    /// <summary>The token matched by the lexer.</summary>
     Token Token
 ) : ParseNode(Span, ModeName, Rule);
 
 /// <summary>
 /// An interior node produced by a parser rule, containing zero or more child nodes.
 /// </summary>
+/// <param name="Span"><inheritdoc cref="ParseNode" path="/param[@name='Span']"/></param>
+/// <param name="ModeName"><inheritdoc cref="ParseNode" path="/param[@name='ModeName']"/></param>
+/// <param name="Rule"><inheritdoc cref="ParseNode" path="/param[@name='Rule']"/></param>
+/// <param name="Children">Ordered list of child nodes matched by this rule's alternative.</param>
 public record ParserNode(
-    /// <inheritdoc/>
     SourceSpan Span,
-    /// <inheritdoc/>
     string ModeName,
-    /// <inheritdoc/>
     Rule Rule,
-    /// <summary>Ordered list of child nodes matched by this rule's alternative.</summary>
     IReadOnlyList<ParseNode> Children
 ) : ParseNode(Span, ModeName, Rule)
 {
@@ -94,14 +94,14 @@ public record ParserNode(
 /// <see cref="ParseTreeNavigator.Children(string)"/>) looks <em>through</em> these wrappers
 /// to expose the inner named rule nodes directly.
 /// </remarks>
+/// <param name="Span"><inheritdoc cref="ParseNode" path="/param[@name='Span']"/></param>
+/// <param name="ModeName"><inheritdoc cref="ParseNode" path="/param[@name='ModeName']"/></param>
+/// <param name="Rule"><inheritdoc cref="ParseNode" path="/param[@name='Rule']"/></param>
+/// <param name="Children">One child per matched repetition of the quantifier body.</param>
 public record QuantifierNode(
-    /// <inheritdoc/>
     SourceSpan Span,
-    /// <inheritdoc/>
     string ModeName,
-    /// <inheritdoc/>
     Rule Rule,
-    /// <summary>One child per matched repetition of the quantifier body.</summary>
     IReadOnlyList<ParseNode> Children
 ) : ParserNode(Span, ModeName, Rule, Children);
 
@@ -111,13 +111,13 @@ public record QuantifierNode(
 /// so that partial results remain accessible.
 /// <see cref="ParseNode.Rule"/> holds the rule that was being attempted when the failure occurred.
 /// </summary>
+/// <param name="Span"><inheritdoc cref="ParseNode" path="/param[@name='Span']"/></param>
+/// <param name="ModeName"><inheritdoc cref="ParseNode" path="/param[@name='ModeName']"/></param>
+/// <param name="Message">Human-readable description of the parse failure.</param>
+/// <param name="AttemptedRule">The rule that was being attempted when parsing failed, or <c>null</c>.</param>
 public record ErrorNode(
-    /// <inheritdoc/>
     SourceSpan Span,
-    /// <inheritdoc/>
     string ModeName,
-    /// <summary>Human-readable description of the parse failure.</summary>
     string Message,
-    /// <summary>The rule that was being attempted when parsing failed, or <c>null</c>.</summary>
     Rule? AttemptedRule = null
 ) : ParseNode(Span, ModeName, AttemptedRule!);

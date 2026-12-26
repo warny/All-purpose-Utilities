@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -56,7 +57,7 @@ namespace Utils.Drawing
         /// </summary>
         public double EndAngle { get; }
 
-        private Polylines polylines;
+        private Polylines? polylines;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="Circle"/> class representing an
@@ -101,6 +102,7 @@ namespace Utils.Drawing
         /// <summary>
         /// Generates the polyline approximation of the ellipse if it has not been created yet.
         /// </summary>
+        [MemberNotNull(nameof(polylines))]
         private void ComputeLines()
         {
             polylines ??= new Polylines(ComputePoints().ToArray());

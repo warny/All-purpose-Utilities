@@ -48,7 +48,7 @@ namespace Utils.Net.DNS.RFC1183
         /// and optional subaddress), usage requiring a subaddress is not fully covered.
         /// </remarks>
         [DNSField]
-        public string PhoneNumber { get; set; }
+        public string PhoneNumber { get; set; } = null!;
 
         /// <summary>
         /// Returns the phone number as a string. Note that any subaddress is not

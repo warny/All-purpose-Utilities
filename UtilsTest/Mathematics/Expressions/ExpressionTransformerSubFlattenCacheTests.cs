@@ -25,7 +25,7 @@ public class ExpressionTransformerSubFlattenCacheTests
 
     /// <summary>
     /// The base of the probes: copies every node, and lets a test run code inside the additive rule (<see cref="InsideSum"/>) and
-    /// see every multiplicative chain a rule receives (<see cref="Products"/>).
+    /// see every multiplicative chain a rule receives (<c>Products</c>).
     /// </summary>
     private abstract class Probe : ExpressionTransformer
     {

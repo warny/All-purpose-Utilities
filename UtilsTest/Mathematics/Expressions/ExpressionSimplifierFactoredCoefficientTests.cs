@@ -422,7 +422,9 @@ public class ExpressionSimplifierFactoredCoefficientTests
         ParameterExpression[] f = Enumerable.Range(1, 7).Select(i => Expression.Parameter(typeof(double), "f" + i)).ToArray();
         Expression Nested(int depth, Expression tail) => Enumerable.Range(0, depth).Reverse().Aggregate(tail, (acc, i) => M(f[i], acc));
 
+#pragma warning disable MSTEST0032 // Pins the value of a constant on purpose.
         Assert.AreEqual(4, ExpressionSimplifier.CoefficientExtractionDepth);
+#pragma warning restore MSTEST0032
         for (int depth = 1; depth <= 7; depth++)
         {
             Expression source = Add(M(K(2), Nested(depth, Add(K(1), X))), M(K(2), Nested(depth, Add(K(1), Y))));

@@ -5,7 +5,7 @@ using Utils.Dates;
 namespace UtilsTest.Dates;
 
 /// <summary>
-/// Tests for <see cref="DateUtils.EndOf"/> with <see cref="PeriodTypeEnum.Week"/>.
+/// Tests for <see cref="DateUtils.EndOf(DateTime, PeriodTypeEnum)"/> with <see cref="PeriodTypeEnum.Week"/>.
 /// Covers the bug fixed by #53: when the date fell on the first day of the configured
 /// week, the previous formula returned end-of-current-day instead of end-of-week.
 /// </summary>
@@ -26,7 +26,7 @@ public class DateUtilsEndOfWeekTests
     // Core invariant: EndOf(Week) must always equal StartOf(Week) + 7 days - 1 tick
     // ------------------------------------------------------------------
 
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(2024, 1, 1,  (int)DayOfWeek.Monday)]   // Monday, firstDay=Monday (first day IS first day of week)
     [DataRow(2024, 1, 2,  (int)DayOfWeek.Monday)]   // Tuesday
     [DataRow(2024, 1, 3,  (int)DayOfWeek.Monday)]   // Wednesday
@@ -97,7 +97,7 @@ public class DateUtilsEndOfWeekTests
     // EndOf(Week) and StartOf(Week) must be consistent (same containing week)
     // ------------------------------------------------------------------
 
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(2024, 4, 15, (int)DayOfWeek.Monday)]
     [DataRow(2024, 4, 16, (int)DayOfWeek.Monday)]
     [DataRow(2024, 4, 21, (int)DayOfWeek.Monday)]
@@ -120,7 +120,7 @@ public class DateUtilsEndOfWeekTests
 // ------------------------------------------------------------------ #56 DateTime.Kind preservation
 
 /// <summary>
-/// Verifies that <see cref="DateUtils.StartOf"/> and <see cref="DateUtils.EndOf"/> preserve
+/// Verifies that <see cref="DateUtils.StartOf(DateTime, PeriodTypeEnum)"/> and <see cref="DateUtils.EndOf(DateTime, PeriodTypeEnum)"/> preserve
 /// <see cref="DateTime.Kind"/> for every period type (#56).
 /// </summary>
 [TestClass]

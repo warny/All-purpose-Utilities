@@ -150,12 +150,12 @@ public class RRSIG : DNSResponseDetail
     /// this SIG record. It identifies the DNSKEY record used to verify the signature.
     /// </summary>
     [DNSField(FieldsSizeOptions.PrefixedSize1B)]
-    public string SignerName { get; set; }
+    public string SignerName { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the Signature field, a variable-length byte array containing the digital signature
     /// that authenticates the RRset.
     /// </summary>
     [DNSField]
-    public byte[] Signature { get; set; }
+    public byte[] Signature { get; set; } = null!;
 }

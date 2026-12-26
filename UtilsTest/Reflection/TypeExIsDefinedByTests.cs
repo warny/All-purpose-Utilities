@@ -39,7 +39,7 @@ public class TypeExIsDefinedByTests
     private interface IUnrelated { }
 
     /// <summary>
-    /// A <see cref="TypeDelegator"/> that forwards every member to <paramref name="delegatingType"/> except
+    /// A <see cref="TypeDelegator"/> that forwards every member to <c>delegatingType</c> except
     /// <see cref="GetInterfaces"/>, which returns a caller-supplied (possibly malformed) array instead of the
     /// delegating type's real interfaces. Used only to characterize <c>IsDefinedBy</c>'s behavior against a
     /// custom <see cref="Type"/> implementation, since ordinary CLR types never return null or contain null
@@ -268,7 +268,7 @@ public class TypeExIsDefinedByTests
 
     /// <summary>
     /// A null element in the non-generic branch's interfaces array does NOT throw — <c>i == baseType</c>
-    /// simply evaluates to false for a null <paramref name="i"/>, unlike the generic branch's
+    /// simply evaluates to false for a null <c>i</c>, unlike the generic branch's
     /// <c>i.IsGenericType</c> property access.
     /// </summary>
     [TestMethod]

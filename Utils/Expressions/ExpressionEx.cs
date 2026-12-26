@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Collections;
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -76,7 +77,7 @@ public static class ExpressionEx
     /// <param name="outType">Target type of the conversion.</param>
     /// <param name="builder">Receives the conversion expression when successful.</param>
     /// <returns><see langword="true"/> when a conversion was located.</returns>
-    public static bool TryGetConverterMethod(Expression source, Type outType, out Expression builder)
+    public static bool TryGetConverterMethod(Expression source, Type outType, [NotNullWhen(true)] out Expression? builder)
         => TryGetConverterMethod(source, outType, BindingFlags.Public, out builder);
 
     /// <summary>
@@ -87,7 +88,7 @@ public static class ExpressionEx
     /// <param name="builder">Receives the conversion expression when successful.</param>
     /// <param name="bindingFlags">Binding flags controlling which members are considered.</param>
     /// <returns><see langword="true"/> when a conversion was located.</returns>
-    public static bool TryGetConverterMethod(Expression source, Type outType, BindingFlags bindingFlags, out Expression builder)
+    public static bool TryGetConverterMethod(Expression source, Type outType, BindingFlags bindingFlags, [NotNullWhen(true)] out Expression? builder)
     {
         bindingFlags &= BindingFlags.Public | BindingFlags.NonPublic;
 
@@ -164,7 +165,7 @@ public static class ExpressionEx
     /// <param name="breakLoop">Optional label used to exit the loop early.</param>
     /// <param name="continueLoop">Optional label used to jump to the next iteration.</param>
     /// <returns>An <see cref="Expression"/> representing the loop.</returns>
-    public static Expression ForEach(ParameterExpression iterator, ParameterExpression enumerable, Expression iteration, LabelTarget breakLoop = null, LabelTarget continueLoop = null)
+    public static Expression ForEach(ParameterExpression iterator, ParameterExpression enumerable, Expression iteration, LabelTarget? breakLoop = null, LabelTarget? continueLoop = null)
     {
         breakLoop ??= Expression.Label("__break__");
         continueLoop ??= Expression.Label("__continue__");
@@ -226,7 +227,7 @@ public static class ExpressionEx
         Expression iteration,
         LabelTarget breakLoop,
         LabelTarget continueLoop,
-        out Expression loopExpression)
+        [NotNullWhen(true)] out Expression? loopExpression)
     {
         var source = Expression.Variable(enumerable.Type, "__source__");
         var index = Expression.Variable(typeof(int), "__index__");
@@ -264,7 +265,7 @@ public static class ExpressionEx
     /// <param name="lengthExpression">Resolved length/count expression.</param>
     /// <param name="currentItemExpression">Resolved indexed item expression.</param>
     /// <returns><see langword="true"/> when index-based access is supported.</returns>
-    private static bool TryGetIndexBasedAccess(Expression source, Expression index, out Expression lengthExpression, out Expression currentItemExpression)
+    private static bool TryGetIndexBasedAccess(Expression source, Expression index, [NotNullWhen(true)] out Expression? lengthExpression, [NotNullWhen(true)] out Expression? currentItemExpression)
     {
         if (source.Type.IsArray)
         {
@@ -303,7 +304,7 @@ public static class ExpressionEx
     /// <param name="index">Integer index expression.</param>
     /// <param name="access">Indexed access expression.</param>
     /// <returns><see langword="true"/> when an indexer is available.</returns>
-    private static bool TryGetIndexerAccess(Expression source, Expression index, out Expression access)
+    private static bool TryGetIndexerAccess(Expression source, Expression index, [NotNullWhen(true)] out Expression? access)
     {
         var indexer = source.Type.GetDefaultMembers()
             .OfType<PropertyInfo>()
@@ -334,7 +335,7 @@ public static class ExpressionEx
     /// <param name="breakLoop">Optional label used to exit the loop early.</param>
     /// <param name="continueLoop">Optional label used to jump to the next iteration.</param>
     /// <returns>An <see cref="Expression"/> representing the loop.</returns>
-    public static Expression For(ParameterExpression iterator, Expression init, Expression test, Expression[] next, Expression iteration, LabelTarget breakLoop = null, LabelTarget continueLoop = null)
+    public static Expression For(ParameterExpression iterator, Expression init, Expression test, Expression[] next, Expression iteration, LabelTarget? breakLoop = null, LabelTarget? continueLoop = null)
     {
         breakLoop ??= Expression.Label("__break__");
         continueLoop ??= Expression.Label("__continue__");
@@ -369,7 +370,7 @@ public static class ExpressionEx
     /// <param name="breakLoop">Optional label used to exit the loop early.</param>
     /// <param name="continueLoop">Optional label used to jump to the next iteration.</param>
     /// <returns>An <see cref="Expression"/> representing the loop.</returns>
-    public static Expression While(Expression test, Expression iteration, LabelTarget breakLoop = null, LabelTarget continueLoop = null)
+    public static Expression While(Expression test, Expression iteration, LabelTarget? breakLoop = null, LabelTarget? continueLoop = null)
     {
         breakLoop ??= Expression.Label("__break__");
         continueLoop ??= Expression.Label("__continue__");
@@ -391,7 +392,7 @@ public static class ExpressionEx
     /// <param name="breakLoop">Optional label used to exit the loop early.</param>
     /// <param name="continueLoop">Optional label used to jump to the next iteration.</param>
     /// <returns>An <see cref="Expression"/> representing the loop.</returns>
-    public static Expression Do(Expression test, Expression iteration, LabelTarget breakLoop = null, LabelTarget continueLoop = null)
+    public static Expression Do(Expression test, Expression iteration, LabelTarget? breakLoop = null, LabelTarget? continueLoop = null)
     {
         breakLoop ??= Expression.Label("__break__");
         continueLoop ??= Expression.Label("__continue__");
@@ -590,7 +591,7 @@ public static class ExpressionEx
     /// <param name="converter">Receives the resulting conversion expression when successful.</param>
     /// <param name="bindingFlags">Binding flags controlling which members are considered.</param>
     /// <returns><see langword="true"/> when a suitable conversion expression can be created.</returns>
-    public static bool TryGetConverter(Expression expressionLeft, Expression expressionRight, out Expression converter, BindingFlags bindingFlags = BindingFlags.Public)
+    public static bool TryGetConverter(Expression expressionLeft, Expression expressionRight, [NotNullWhen(true)] out Expression? converter, BindingFlags bindingFlags = BindingFlags.Public)
     {
         return TryGetConverter(expressionLeft.Type, expressionRight, out converter, bindingFlags);
     }
@@ -602,7 +603,7 @@ public static class ExpressionEx
     /// <param name="converter">Receives the resulting conversion expression when successful.</param>
     /// <param name="bindingFlags">Binding flags controlling which members are considered.</param>
     /// <returns><see langword="true"/> when a suitable conversion expression can be created.</returns>
-    public static bool TryGetConverter((Type targetType, Expression expressionRight)[] expressions, out Expression converter, BindingFlags bindingFlags = BindingFlags.Public)
+    public static bool TryGetConverter((Type targetType, Expression expressionRight)[] expressions, [NotNullWhen(true)] out Expression? converter, BindingFlags bindingFlags = BindingFlags.Public)
     {
         foreach (var expression in expressions)
         {
@@ -620,7 +621,7 @@ public static class ExpressionEx
     /// <param name="converter">Receives the resulting conversion expression when successful.</param>
     /// <param name="bindingFlags">Binding flags controlling which members are considered.</param>
     /// <returns><see langword="true"/> when a suitable conversion expression can be created.</returns>
-    public static bool TryGetConverter(Type targetType, Expression expressionRight, out Expression converter, BindingFlags bindingFlags = BindingFlags.Public)
+    public static bool TryGetConverter(Type targetType, Expression expressionRight, [NotNullWhen(true)] out Expression? converter, BindingFlags bindingFlags = BindingFlags.Public)
     {
         // si le type est le même, on renvoie l'expression telle quelle
         if (targetType == expressionRight.Type) { converter = expressionRight; return true; }
@@ -628,7 +629,7 @@ public static class ExpressionEx
         if (targetType.IsAssignableFrom(expressionRight.Type)) { converter = Expression.Convert(expressionRight, targetType); return true; }
 
         //on recherche si le type a une méthode qui converti dans le type donné
-        MethodInfo methodInfo = null;
+        MethodInfo? methodInfo = null;
         foreach (var method in expressionRight.Type.GetMethods(bindingFlags | BindingFlags.Instance))
         {
             if (!targetType.IsAssignableFrom(method.ReturnType)) continue;
@@ -647,8 +648,8 @@ public static class ExpressionEx
         // on recherche les constructeurs
         // si on trouve le constructeur qui a le type exact, on l'utilise
         // sinon, on prend en constructeur dont le type est compatible
-        ConstructorInfo constructorInfo = null;
-        Type parameterType = null;
+        ConstructorInfo? constructorInfo = null;
+        Type? parameterType = null;
         foreach (var constructor in targetType.GetConstructors(bindingFlags | BindingFlags.Instance))
         {
             var parameters = constructor.GetParameters();
@@ -660,7 +661,7 @@ public static class ExpressionEx
         }
         if (constructorInfo != null)
         {
-            converter = Expression.New(constructorInfo, Expression.Convert(expressionRight, parameterType));
+            converter = Expression.New(constructorInfo, Expression.Convert(expressionRight, parameterType!));
             return true;
         }
 
@@ -681,7 +682,7 @@ public static class ExpressionEx
         }
         if (methodInfo != null)
         {
-            if (parameterType != expressionRight.Type) expressionRight = Expression.Convert(expressionRight, parameterType);
+            if (parameterType != expressionRight.Type) expressionRight = Expression.Convert(expressionRight, parameterType!);
             converter = Expression.Call(null, methodInfo, expressionRight);
             if (converter.Type != targetType) converter = Expression.Convert(converter, targetType);
             return true;
@@ -710,8 +711,9 @@ public static class ExpressionEx
         return Copy(lambda.Body, replacements, labels);
     }
 
-    private static Expression Copy(
-        Expression expression,
+    [return: NotNullIfNotNull(nameof(expression))]
+    private static Expression? Copy(
+        Expression? expression,
         IReadOnlyDictionary<ParameterExpression, Expression> replacements,
         IDictionary<LabelTarget, LabelTarget> labels
     )
@@ -723,7 +725,7 @@ public static class ExpressionEx
             ConstantExpression ce => Expression.Constant(ce.Value, ce.Type),
             NewArrayExpression nae when nae.NodeType == ExpressionType.NewArrayInit => Expression.NewArrayInit(nae.Type, nae.Expressions.Select(a => Copy(a, replacements, labels))),
             NewArrayExpression nae when nae.NodeType == ExpressionType.NewArrayBounds => Expression.NewArrayBounds(nae.Type, nae.Expressions.Select(a => Copy(a, replacements, labels))),
-            NewExpression ne => Expression.New(ne.Constructor, ne.Arguments.Select(a => Copy(a, replacements, labels))),
+            NewExpression ne => Expression.New(ne.Constructor!, ne.Arguments.Select(a => Copy(a, replacements, labels))),
 
             UnaryExpression ue when ue.NodeType == ExpressionType.Unbox => Expression.Unbox(Copy(ue.Operand, replacements, labels), ue.Type),
             UnaryExpression ue when ue.NodeType == ExpressionType.Convert => Expression.Convert(Copy(ue.Operand, replacements, labels), ue.Type),
@@ -739,7 +741,7 @@ public static class ExpressionEx
 
             MemberExpression me when me.Member is PropertyInfo m => Expression.Property(Copy(me.Expression, replacements, labels), m),
             MemberExpression me when me.Member is FieldInfo m => Expression.Field(Copy(me.Expression, replacements, labels), m),
-            IndexExpression ie => Expression.Property(Copy(ie.Object, replacements, labels), ie.Indexer, ie.Arguments.Select(a => Copy(a, replacements, labels))),
+            IndexExpression ie => Expression.Property(Copy(ie.Object!, replacements, labels), ie.Indexer!, ie.Arguments.Select(a => Copy(a, replacements, labels))),
             MethodCallExpression mce => Expression.Call(mce.Method, mce.Arguments.Select(a => Copy(a, replacements, labels))),
 
             LabelExpression le => Copy(le, replacements, labels),
@@ -793,8 +795,9 @@ public static class ExpressionEx
         return Expression.Label(newTarget);
     }
 
-    private static LabelTarget Copy(
-        LabelTarget target,
+    [return: NotNullIfNotNull(nameof(target))]
+    private static LabelTarget? Copy(
+        LabelTarget? target,
         IDictionary<LabelTarget, LabelTarget> labels
     )
     {

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -342,7 +343,7 @@ public class Reader : IReader, IStreamMapping<Reader>
     /// <param name="type">Type to find a reader for.</param>
     /// <param name="reader">Found reader delegate if any.</param>
     /// <returns><see langword="true"/> if a reader was found.</returns>
-    private bool TryFindReaderFor(Type type, out Delegate reader)
+    private bool TryFindReaderFor(Type type, [NotNullWhen(true)] out Delegate? reader)
     {
         if (readers.TryGetValue(type, out reader)) return true;
         Type[] broaderRegistrations = readers.Keys.Where(registeredType => registeredType.IsAssignableFrom(type)).ToArray();
@@ -382,14 +383,14 @@ public class Reader : IReader, IStreamMapping<Reader>
 
         foreach (var propertyOrField in contract.Members)
         {
-            Delegate fieldReader;
+            Delegate? fieldReader;
             if (propertyOrField.CodecType is not null || propertyOrField.FramingType is not null || HasReadableCodec(propertyOrField.ValueType))
                 fieldReader = CreateConfiguredReaderDelegate(propertyOrField.ValueType, propertyOrField.CodecType, propertyOrField.FramingType);
             else if (!TryFindReaderFor(propertyOrField.ValueType, out fieldReader))
                 fieldReader = GetOrCreateReader(propertyOrField.ValueType);
 
             // Generate the call to the reader delegate
-            var readerMethod = fieldReader.GetType().GetMethod("Invoke");
+            var readerMethod = fieldReader.GetType().GetMethod("Invoke")!;
 
             var readCall = Expression.Call(
                 Expression.Constant(fieldReader),

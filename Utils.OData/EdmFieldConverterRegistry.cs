@@ -134,7 +134,7 @@ internal static class EdmFieldConverterRegistry
     }
 
     /// <summary>
-    /// Converts a JSON node to <see cref="byte[]"/>.
+    /// Converts a JSON node to <c>byte[]</c>.
     /// Accepts Base64-encoded strings as a fallback (standard OData binary encoding).
     /// </summary>
     private static object ConvertBinary(JsonNode? node)
@@ -240,7 +240,6 @@ internal static class EdmFieldConverterRegistry
             return DBNull.Value;
 
         // Edm.TimeOfDay lexical form: HH:MM:SS[.fractionalSeconds]
-        ReadOnlySpan<char> formats = default;
         string[] fmts = ["HH:mm:ss", "HH:mm:ss.f", "HH:mm:ss.ff", "HH:mm:ss.fff",
                          "HH:mm:ss.ffff", "HH:mm:ss.fffff", "HH:mm:ss.ffffff", "HH:mm:ss.fffffff"];
         if (TimeOnly.TryParseExact(raw, fmts, CultureInfo.InvariantCulture, DateTimeStyles.None, out TimeOnly time))

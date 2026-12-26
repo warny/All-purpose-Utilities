@@ -90,7 +90,7 @@ public class CmapTable : TrueTypeTable, IEnumerable<CMap.CMapFormatBase>
     }
 
     private SortedDictionary<CmapSubtable, CMap.CMapFormatBase> subtables;
-    private IReadOnlyList<CMap.CMapFormatBase> cachedCMaps;
+    private IReadOnlyList<CMap.CMapFormatBase>? cachedCMaps;
 
     /// <summary>
     /// Gets the cmap subtables, in priority order (Microsoft Unicode first, see
@@ -107,7 +107,7 @@ public class CmapTable : TrueTypeTable, IEnumerable<CMap.CMapFormatBase>
     /// <param name="platformID">The platform ID.</param>
     /// <param name="platformSpecificID">The platform-specific ID.</param>
     /// <returns>The corresponding cmap format subtable if found; otherwise, null.</returns>
-    public virtual CMap.CMapFormatBase GetCMap(ushort platformID, ushort platformSpecificID)
+    public virtual CMap.CMapFormatBase? GetCMap(ushort platformID, ushort platformSpecificID)
         => subtables.GetValueOrDefault(new CmapSubtable(platformID, platformSpecificID));
 
     /// <summary>
@@ -270,7 +270,7 @@ public class CmapTable : TrueTypeTable, IEnumerable<CMap.CMapFormatBase>
     /// -- always throws, matching this table's previous unconditional behavior for callers that
     /// never opted into a parsing context.
     /// </summary>
-    private static void ReportOrReject(FontParsingContext context, FontDiagnosticCode code, string message)
+    private static void ReportOrReject(FontParsingContext? context, FontDiagnosticCode code, string message)
     {
         if (context is null)
         {

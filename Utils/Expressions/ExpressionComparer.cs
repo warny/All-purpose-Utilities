@@ -194,14 +194,14 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     /// otherwise <see langword="false"/>.
     /// </returns>
     /// <remarks>
-    /// <see cref="ReferenceEquals(object?, object?)"/> is checked first, before either side is simplified.
+    /// <see cref="object.ReferenceEquals(object?, object?)"/> is checked first, before either side is simplified.
     /// This both implements conventional null semantics (<c>null</c>/<c>null</c> is equal, exactly one
     /// <c>null</c> is not) and guarantees reflexivity for expression kinds the structural comparer does not
     /// understand: <see cref="ExpressionSimplifier"/> may rebuild an unsupported node into a new,
     /// no-longer-reference-equal instance, and the comparer itself does not claim structural equality for
     /// such kinds, so without this early check the very same source object could compare unequal to itself.
     /// Neither operand is ever passed to <see cref="ExpressionSimplifier.Simplify"/> while <see langword="null"/>.
-    /// This top-level check is intentionally the <em>only</em> place a bare <see cref="ReferenceEquals(object?, object?)"/>
+    /// This top-level check is intentionally the <em>only</em> place a bare <see cref="object.ReferenceEquals(object?, object?)"/>
     /// shortcut is used: at this point <paramref name="x"/> and <paramref name="y"/> are being compared with
     /// themselves under a single, unambiguous binding context, so "same object" trivially means "same
     /// meaning". <see cref="EqualsCore"/>'s internal recursion deliberately has no equivalent shortcut,
@@ -313,7 +313,7 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     /// <summary>
     /// Performs the top-level, pre-simplification checks <see cref="Equals(Expression?, Expression?)"/>
     /// itself applies before ever calling <see cref="ExpressionSimplifier.Simplify(Expression)"/>: the
-    /// <see cref="ReferenceEquals(object?, object?)"/>/null shortcut and the root-<see cref="LambdaExpression"/>
+    /// <see cref="object.ReferenceEquals(object?, object?)"/>/null shortcut and the root-<see cref="LambdaExpression"/>
     /// metadata check.
     /// </summary>
     /// <param name="x">The first expression to compare, as originally supplied (not yet simplified).</param>
@@ -450,7 +450,7 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     /// <returns><see langword="true"/> if the two sub-expressions are structurally equivalent.</returns>
     /// <remarks>
     /// <see cref="ParameterExpression"/> is resolved through <paramref name="context"/>, never by a generic
-    /// <see cref="ReferenceEquals(object?, object?)"/> shortcut: the very same <see cref="ParameterExpression"/>
+    /// <see cref="object.ReferenceEquals(object?, object?)"/> shortcut: the very same <see cref="ParameterExpression"/>
     /// instance can be declared at different positions in two lambdas being compared (for example
     /// <c>(p, q) => p</c> versus <c>(q, p) => p</c>), and only its binding position, not object identity,
     /// determines which argument it means on each side. This is also why <em>no other</em> node kind here
@@ -1084,7 +1084,7 @@ public class ExpressionComparer : IEqualityComparer<Expression>
     /// <summary>
     /// Structurally compares two expressions exactly like <see cref="Equals(Expression?, Expression?)"/>,
     /// EXCEPT that neither operand is ever passed through <see cref="ExpressionSimplifier.Simplify(Expression)"/>
-    /// first, and no top-level <see cref="ReferenceEquals(object?, object?)"/> shortcut is applied.
+    /// first, and no top-level <see cref="object.ReferenceEquals(object?, object?)"/> shortcut is applied.
     /// </summary>
     /// <remarks>
     /// This is the "raw, already-simplified expression" helper the S4 structural canonicalization key

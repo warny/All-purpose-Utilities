@@ -168,11 +168,11 @@ public class ParserDiagnosticsTests
         Assert.IsTrue(diagnostics.Any(d => d.Code == ParserDiagnostics.TrailingTokensAfterParse.Code));
     }
 
-    [TestMethod]
     /// <summary>
     /// Verifies that backtracking diagnostics remain orchestration-oriented and do not
     /// escalate to parse-failure diagnostics when the final parse succeeds.
     /// </summary>
+    [TestMethod]
     public void ParserEngine_BacktrackingDiagnostic_RemainsOrchestrationOnly_OnSuccessfulParse()
     {
         var diagnostics = new DiagnosticBag();
@@ -205,11 +205,11 @@ public class ParserDiagnosticsTests
         Assert.IsFalse(diagnostics.Any(d => d.Code == ParserDiagnostics.ParseFailure.Code));
     }
 
-    [TestMethod]
     /// <summary>
     /// Verifies that branch-equivalence orchestration remains non-authoritative for
     /// parser failure semantics on a successful parse.
     /// </summary>
+    [TestMethod]
     public void ParserEngine_BranchEquivalenceObservations_DoNotCreateParseFailure_OnSuccessfulParse()
     {
         var scheduler = new AlternativeScheduler();
@@ -258,11 +258,11 @@ public class ParserDiagnosticsTests
 
 
 
-    [TestMethod]
     /// <summary>
     /// Verifies that semantic-predicate compatibility diagnostics remain deterministic
     /// and observable independently from final parse success.
     /// </summary>
+    [TestMethod]
     public void SemanticPredicateCompatibilityDiagnostic_IsDeterministic_AndIndependentFromParseSuccess()
     {
         var diagnostics = new DiagnosticBag();
@@ -278,11 +278,11 @@ public class ParserDiagnosticsTests
         Assert.IsTrue(diagnostics.Any(d => d.Code == ParserDiagnostics.SemanticPredicateNotEnforced.Code));
     }
 
-    [TestMethod]
     /// <summary>
     /// Verifies that unsupported-feature compatibility diagnostics remain observable
     /// independently of final parse success.
     /// </summary>
+    [TestMethod]
     public void UnsupportedFeatureDiagnostic_SurvivesIndependently_FromRuntimeParseOutcome()
     {
         var diagnostics = new DiagnosticBag();

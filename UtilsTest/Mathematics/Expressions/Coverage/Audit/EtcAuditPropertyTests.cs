@@ -707,7 +707,7 @@ public class EtcAuditPropertyTests
             .OfType<System.Diagnostics.DebuggableAttribute>().All(attribute => !attribute.IsJITOptimizerDisabled);
 
     /// <summary>
-    /// The attribution mechanism behind <see cref="TailCalledTypeReaders"/>: reading <c>Type</c> on a framework block or
+    /// The attribution mechanism behind <c>TailCalledTypeReaders</c>: reading <c>Type</c> on a framework block or
     /// conditional whose last child or branch is an extension node reaches the extension's getter with the reading method as
     /// its immediate caller (the framework getter's frame is gone).
     /// </summary>

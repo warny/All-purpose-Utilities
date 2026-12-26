@@ -84,8 +84,7 @@ namespace Utils.Net.DNS
         /// This property is not directly part of the DNS wire format; rather, it determines
         /// <see cref="RequestType"/> internally when the record is serialized.
         /// </remarks>
-        public string Type { get; set; }
-
+        public string Type { get; set; } = null!;
         /// <inheritdoc />
         /// <summary>
         /// Returns a string containing the record type, domain name, and DNS class.

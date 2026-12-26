@@ -28,7 +28,7 @@ namespace UtilsTest.Objects
             }
         }
 
-        [DataTestMethod]
+        [TestMethod]
         [DataRow("mixed case", "alpha      :       2A => 2026-07-19 mixed case {Mixed Case} omega")]
         [DataRow(null, "alpha      :       2A => 2026-07-19  {} omega")]
         public void StringFormatFromIDataRecordTest(string? nullableText, string expected)

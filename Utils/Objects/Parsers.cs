@@ -10,8 +10,8 @@ namespace Utils.Objects;
 public static class Parsers
 {
     // Delegate definitions for different parsing methods
-    private delegate bool TryParseDelegate(string s, IFormatProvider formatProvider, out object value);
-    private delegate object ParseDelegate(string s, IFormatProvider formatProvider);
+    private delegate bool TryParseDelegate(string s, IFormatProvider formatProvider, out object? value);
+    private delegate object? ParseDelegate(string s, IFormatProvider formatProvider);
     private delegate object ConstructorDelegate(string s);
 
     // Cached Type references
@@ -24,9 +24,9 @@ public static class Parsers
     private class ParseMethods
     {
         public bool CanParse { get; }
-        public TryParseDelegate TryParse { get; }
-        public ParseDelegate Parse { get; }
-        public ConstructorDelegate Constructor { get; }
+        public TryParseDelegate? TryParse { get; }
+        public ParseDelegate? Parse { get; }
+        public ConstructorDelegate? Constructor { get; }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ParseMethods"/> class by building the parsing methods for the specified type.
@@ -48,7 +48,7 @@ public static class Parsers
             CanParse = TryParse != null || Parse != null || Constructor != null;
         }
 
-        public ParseMethods(TryParseDelegate tryParse, ParseDelegate parse, ConstructorDelegate constructor)
+        public ParseMethods(TryParseDelegate? tryParse, ParseDelegate? parse, ConstructorDelegate? constructor)
         {
             TryParse = tryParse;
             Parse = parse;
@@ -59,7 +59,7 @@ public static class Parsers
         /// <summary>
         /// Builds a constructor delegate for types that have a constructor accepting a string parameter.
         /// </summary>
-        private static ConstructorDelegate BuildConstructor(Type type)
+        private static ConstructorDelegate? BuildConstructor(Type type)
         {
             var constructorInfo = type.GetConstructor([typeOfString]);
             if (constructorInfo != null)
@@ -81,10 +81,10 @@ public static class Parsers
         /// <summary>
         /// Builds a TryParse delegate for the specified type.
         /// </summary>
-        private static TryParseDelegate BuildTryParse(Type type)
+        private static TryParseDelegate? BuildTryParse(Type type)
         {
             type.Arg().MustNotBeNull();
-            MethodInfo numberTryParseMethod = type.GetMethod("TryParse", BindingFlags.Public | BindingFlags.Static, null, new Type[] { typeOfString, typeof(NumberStyles), typeOfIFormatProvider, type.MakeByRefType() }, null);
+            MethodInfo? numberTryParseMethod = type.GetMethod("TryParse", BindingFlags.Public | BindingFlags.Static, null, new Type[] { typeOfString, typeof(NumberStyles), typeOfIFormatProvider, type.MakeByRefType() }, null);
             if (numberTryParseMethod is not null)
             {
                 var strParameter = Expression.Parameter(typeOfString, "s");
@@ -110,7 +110,7 @@ public static class Parsers
                 );
                 return lambda.Compile();
             }
-            MethodInfo tryParseMethod = type.GetMethod("TryParse", BindingFlags.Public | BindingFlags.Static, null, new Type[] { typeOfString, typeOfIFormatProvider, type.MakeByRefType() }, null);
+            MethodInfo? tryParseMethod = type.GetMethod("TryParse", BindingFlags.Public | BindingFlags.Static, null, new Type[] { typeOfString, typeOfIFormatProvider, type.MakeByRefType() }, null);
             if (tryParseMethod is not null)
             {
                 var strParameter = Expression.Parameter(typeOfString, "s");
@@ -167,9 +167,9 @@ public static class Parsers
         /// <summary>
         /// Builds a Parse delegate for the specified type.
         /// </summary>
-        private ParseDelegate BuildParse(Type type)
+        private ParseDelegate? BuildParse(Type type)
         {
-            MethodInfo parseMethod = type.GetMethod("Parse", BindingFlags.Public | BindingFlags.Static, null,
+            MethodInfo? parseMethod = type.GetMethod("Parse", BindingFlags.Public | BindingFlags.Static, null,
                 [typeOfString, typeOfIFormatProvider], null)
                 ?? type.GetMethod("Parse", BindingFlags.Public | BindingFlags.Static, null,
                 [typeOfString], null);
@@ -199,7 +199,7 @@ public static class Parsers
     {
         // Adding default parser for DateTime
         parsers.Add(typeof(DateTime), new ParseMethods(
-            new TryParseDelegate((string s, IFormatProvider formatProvider, out object value) =>
+            new TryParseDelegate((string s, IFormatProvider formatProvider, out object? value) =>
             {
                 var result = DateTime.TryParse(s, formatProvider, DateTimeStyles.None, out DateTime datetime);
                 value = datetime;
@@ -260,7 +260,7 @@ public static class Parsers
     /// <typeparam name="T">The type to parse the value to.</typeparam>
     /// <param name="value">The string value to parse.</param>
     /// <returns>The parsed value of type <typeparamref name="T"/>.</returns>
-    public static T Parse<T>(string value) => (T)Parse(value, typeof(T));
+    public static T Parse<T>(string value) => (T)Parse(value, typeof(T))!;
 
     /// <summary>
     /// Parses a string value to a specified type using multiple format providers.
@@ -269,7 +269,7 @@ public static class Parsers
     /// <param name="value">The string value to parse.</param>
     /// <param name="formatsProviders">An enumerable of format providers to use for parsing.</param>
     /// <returns>The parsed value of type <typeparamref name="T"/>.</returns>
-    public static T Parse<T>(string value, IEnumerable<IFormatProvider> formatsProviders) => (T)Parse(value, typeof(T), formatsProviders);
+    public static T Parse<T>(string value, IEnumerable<IFormatProvider> formatsProviders) => (T)Parse(value, typeof(T), formatsProviders)!;
 
     /// <summary>
     /// Parses a string value to a specified type using multiple format providers.
@@ -278,7 +278,7 @@ public static class Parsers
     /// <param name="value">The string value to parse.</param>
     /// <param name="formatsProviders">An array of format providers to use for parsing.</param>
     /// <returns>The parsed value of type <typeparamref name="T"/>.</returns>
-    public static T Parse<T>(string value, params IFormatProvider[] formatsProviders) => (T)Parse(value, typeof(T), formatsProviders);
+    public static T Parse<T>(string value, params IFormatProvider[] formatsProviders) => (T)Parse(value, typeof(T), formatsProviders)!;
 
     /// <summary>
     /// Converts a string value to the specified type using the current culture.
@@ -286,7 +286,7 @@ public static class Parsers
     /// <param name="value">The string value to convert.</param>
     /// <param name="type">The target type.</param>
     /// <returns>The converted value as an object of the specified type.</returns>
-    public static object Parse(string value, Type type) => Parse(value, type, CultureInfo.CurrentCulture);
+    public static object? Parse(string value, Type type) => Parse(value, type, CultureInfo.CurrentCulture);
 
     /// <summary>
     /// Converts a string value to the specified type using multiple format providers.
@@ -295,7 +295,7 @@ public static class Parsers
     /// <param name="type">The target type.</param>
     /// <param name="formatsProviders">An array of format providers to use for conversion.</param>
     /// <returns>The converted value as an object of the specified type.</returns>
-    public static object Parse(string value, Type type, params IFormatProvider[] formatsProviders) => Parse(value, type, (IEnumerable<IFormatProvider>)formatsProviders);
+    public static object? Parse(string value, Type type, params IFormatProvider[] formatsProviders) => Parse(value, type, (IEnumerable<IFormatProvider>)formatsProviders);
 
     /// <summary>
     /// Converts a string value to the specified type using multiple format providers.
@@ -304,7 +304,7 @@ public static class Parsers
     /// <param name="type">The target type.</param>
     /// <param name="formatsProviders">An enumerable of format providers to use for conversion.</param>
     /// <returns>The converted value as an object of the specified type.</returns>
-    public static object Parse(string value, Type type, IEnumerable<IFormatProvider> formatsProviders)
+    public static object? Parse(string value, Type type, IEnumerable<IFormatProvider> formatsProviders)
     {
         if (type.IsEnum)
         {
@@ -367,10 +367,10 @@ public static class Parsers
     /// <param name="value">The string value to parse.</param>
     /// <param name="defaultValue">The default value to return if parsing fails.</param>
     /// <returns>The parsed value of type <typeparamref name="T"/> or the default value if parsing fails.</returns>
-    public static T ParseOrDefault<T>(string value, T defaultValue = default)
+    public static T ParseOrDefault<T>(string value, T? defaultValue = default)
     {
         var result = Parse(value, typeof(T));
-        return (T)(result ?? defaultValue);
+        return (T)(result ?? defaultValue)!;
     }
 
     /// <summary>
@@ -381,20 +381,20 @@ public static class Parsers
     /// <param name="formatProvider">The format provider to use for parsing.</param>
     /// <param name="defaultValue">The default value to return if parsing fails.</param>
     /// <returns>The parsed value of type <typeparamref name="T"/> or the default value if parsing fails.</returns>
-    public static T ParseOrDefault<T>(string value, IFormatProvider formatProvider = null, T defaultValue = default)
-        => ParseOrDefault(value, new[] { formatProvider }, defaultValue);
+    public static T ParseOrDefault<T>(string value, IFormatProvider? formatProvider = null, T? defaultValue = default)
+        => ParseOrDefault(value, new[] { formatProvider! }, defaultValue);
 
     /// <summary>
     /// Parses a string value to a specified type using multiple format providers, returning a default value if parsing fails.
     /// </summary>
     /// <typeparam name="T">The type to parse the value to.</typeparam>
     /// <param name="value">The string value to parse.</param>
-    /// <param name="formatsProviders">An array of format providers to use for parsing.</param>
+    /// <param name="formatsProviders">An array of format providers to use for parsing, or <see langword="null"/> to use the current culture.</param>
     /// <param name="defaultValue">The default value to return if parsing fails.</param>
     /// <returns>The parsed value of type <typeparamref name="T"/> or the default value if parsing fails.</returns>
-    public static T ParseOrDefault<T>(string value, IFormatProvider[] formatsProviders = null, T defaultValue = default)
+    public static T ParseOrDefault<T>(string value, IFormatProvider[]? formatsProviders = null, T? defaultValue = default)
     {
-        var result = Parse(value, typeof(T), formatsProviders);
-        return (T)(result ?? defaultValue);
+        var result = Parse(value, typeof(T), formatsProviders ?? [CultureInfo.CurrentCulture]);
+        return (T)(result ?? defaultValue)!;
     }
 }

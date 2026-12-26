@@ -15,13 +15,11 @@ namespace Utils.Fonts.TTF.Hinting
         /// <summary>
         /// Gets or sets the array of glyph points to be processed by the hinting instructions.
         /// </summary>
-        public TTFPoint[] GlyphPoints { get; set; }
-
+        public TTFPoint[] GlyphPoints { get; set; } = null!;
         /// <summary>
         /// Gets or sets the control values (from the CVT table) used during hinting.
         /// </summary>
-        public short[] ControlValues { get; set; }
-
+        public short[] ControlValues { get; set; } = null!;
         /// <summary>
         /// General-purpose registers (exemple : 16 registres).
         /// </summary>

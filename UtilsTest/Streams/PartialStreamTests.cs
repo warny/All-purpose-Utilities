@@ -47,9 +47,8 @@ public class PartialStreamTests
         byte[] buffer = new byte[10];
         int read = ps.Read(buffer, 0, buffer.Length);
 
-        var comparer = EnumerableEqualityComparer<byte>.Default;
         Assert.AreEqual(10, read);
-        Assert.AreEqual(data.AsSpan(50, 10).ToArray(), buffer, comparer);
+        CollectionAssert.AreEqual(data.AsSpan(50, 10).ToArray(), buffer);
         Assert.AreEqual(0, baseStream.Position);
     }
 
@@ -68,8 +67,7 @@ public class PartialStreamTests
         Assert.AreEqual(0, baseStream.Position);
         var expected = new byte[20];
         System.Array.Copy(toWrite, 0, expected, 5, 10);
-        var comparer = EnumerableEqualityComparer<byte>.Default;
-        Assert.AreEqual(expected, baseStream.ToArray(), comparer);
+        CollectionAssert.AreEqual(expected, baseStream.ToArray());
     }
 
     [TestMethod]

@@ -65,5 +65,5 @@ public class OPT : DNSResponseDetail
     /// The format of this data depends on the OPTION-CODE.
     /// </summary>
     [DNSField(FieldsSizeOptions.PrefixedSize2B)]
-    public byte[] OptionsData { get; set; }
+    public byte[] OptionsData { get; set; } = null!;
 }

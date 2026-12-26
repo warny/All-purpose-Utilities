@@ -19,31 +19,31 @@ namespace Utils.Parser.Model;
 /// After construction, call <c>RuleResolver.Resolve(definition)</c> to populate
 /// <see cref="AllRules"/> and validate rule references.
 /// </summary>
+/// <param name="Name">Grammar name as declared in the source (e.g. <c>"Exp"</c>).</param>
+/// <param name="Type">Grammar kind: combined, lexer-only, or parser-only.</param>
+/// <param name="Options">Options block, or <c>null</c> when absent.</param>
+/// <param name="Actions">Top-level action blocks (<c>@header</c>, <c>@members</c>, etc.).</param>
+/// <param name="Imports">Grammar import directives.</param>
+/// <param name="Modes">
+/// All lexer modes, with <c>DEFAULT_MODE</c> always at index 0.
+/// Each mode holds an ordered list of lexer rules.
+/// </param>
+/// <param name="DeclaredTokens">Token names declared in optional <c>tokens { ... }</c> blocks.</param>
+/// <param name="DeclaredChannels">Channel names declared in optional <c>channels { ... }</c> blocks.</param>
+/// <param name="ExtensionBindings">Grammar-superClass extension bindings discovered during compilation.</param>
+/// <param name="ParserRules">Parser rules in declaration order.</param>
+/// <param name="RootRule">Entry-point rule (first parser rule), or <c>null</c> for lexer-only grammars.</param>
 public record ParserDefinition(
-    /// <summary>Grammar name as declared in the source (e.g. <c>"Exp"</c>).</summary>
     string Name,
-    /// <summary>Grammar kind: combined, lexer-only, or parser-only.</summary>
     GrammarType Type,
-    /// <summary>Options block, or <c>null</c> when absent.</summary>
     GrammarOptions? Options,
-    /// <summary>Top-level action blocks (<c>@header</c>, <c>@members</c>, etc.).</summary>
     IReadOnlyList<GrammarAction> Actions,
-    /// <summary>Grammar import directives.</summary>
     IReadOnlyList<GrammarImport> Imports,
-    /// <summary>
-    /// All lexer modes, with <c>DEFAULT_MODE</c> always at index 0.
-    /// Each mode holds an ordered list of lexer rules.
-    /// </summary>
     IReadOnlyList<LexerMode> Modes,
-    /// <summary>Token names declared in optional <c>tokens { ... }</c> blocks.</summary>
     IReadOnlySet<string>? DeclaredTokens,
-    /// <summary>Channel names declared in optional <c>channels { ... }</c> blocks.</summary>
     IReadOnlySet<string>? DeclaredChannels,
-    /// <summary>Grammar-superClass extension bindings discovered during compilation.</summary>
     IReadOnlyList<GrammarExtensionBinding>? ExtensionBindings,
-    /// <summary>Parser rules in declaration order.</summary>
     IReadOnlyList<Rule> ParserRules,
-    /// <summary>Entry-point rule (first parser rule), or <c>null</c> for lexer-only grammars.</summary>
     Rule? RootRule
 )
 {

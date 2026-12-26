@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Utils.Objects;
 
@@ -13,11 +14,13 @@ public class ReturnValue<T, E>
     /// <summary>
     /// Gets a value indicating whether the operation was successful.
     /// </summary>
+    [MemberNotNullWhen(false, nameof(Error))]
     public bool IsSuccess => this.Error is null;
 
     /// <summary>
     /// Gets a value indicating whether the operation captured an error.
     /// </summary>
+    [MemberNotNullWhen(true, nameof(Error))]
     public bool IsError => this.Error is not null;
 
     /// <summary>
@@ -28,7 +31,7 @@ public class ReturnValue<T, E>
     /// <summary>
     /// Gets the error associated with the operation when <see cref="IsError"/> is <see langword="true"/>.
     /// </summary>
-    public E Error { get; }
+    public E? Error { get; }
 
     /// <summary>
     /// Initializes a successful <see cref="ReturnValue{T, E}"/> instance that carries a value.
@@ -46,7 +49,7 @@ public class ReturnValue<T, E>
     /// <param name="error">The error produced by the operation.</param>
     public ReturnValue(E error)
     {
-        Value = default;
+        Value = default!;
         Error = error;
     }
 
@@ -62,7 +65,7 @@ public class ReturnValue<T, E>
         if (IsSuccess)
             onSuccess(Value);
         else
-            onError(Error);
+            onError(Error!);
     }
 
     /// <summary>
@@ -83,7 +86,7 @@ public class ReturnValue<T, E>
     /// </summary>
     /// <param name="rv">The <see cref="ReturnValue{T, E}"/> to extract the error from.</param>
     /// <returns>The contained error.</returns>
-    public static implicit operator E(ReturnValue<T, E> rv) => rv.Error;
+    public static implicit operator E?(ReturnValue<T, E> rv) => rv.Error;
 
     /// <inheritdoc />
     public override string ToString() => this.Error?.ToString() ?? this.Value?.ToString() ?? string.Empty;

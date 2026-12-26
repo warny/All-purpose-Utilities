@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 
 namespace Utils.Range;
@@ -6,6 +7,7 @@ namespace Utils.Range;
 /// <summary>
 /// Represents a collection of ranges for double values, with parsing support from string representations.
 /// </summary>
+[SuppressMessage("Usage", "CA2260:Use correct type parameter", Justification = "False positive: the generic math interfaces are implemented by Ranges<T> with itself as TSelf; this class only closes T.")]
 public class DoubleRanges : Ranges<double>
 {
     /// <summary>
@@ -100,6 +102,7 @@ public class DoubleRanges : Ranges<double>
 /// <summary>
 /// Represents a collection of ranges for float values, with parsing support from string representations.
 /// </summary>
+[SuppressMessage("Usage", "CA2260:Use correct type parameter", Justification = "False positive: the generic math interfaces are implemented by Ranges<T> with itself as TSelf; this class only closes T.")]
 public class SingleRanges : Ranges<float>
 {
     /// <summary>
@@ -194,6 +197,7 @@ public class SingleRanges : Ranges<float>
 /// <summary>
 /// Represents a collection of ranges for DateTime values, with parsing support from string representations.
 /// </summary>
+[SuppressMessage("Usage", "CA2260:Use correct type parameter", Justification = "False positive: the generic math interfaces are implemented by Ranges<T> with itself as TSelf; this class only closes T.")]
 public class DateTimeRanges : Ranges<DateTime>
 {
     private static readonly IReadOnlyDictionary<char, string> DateFormatPatterns = new Dictionary<char, string>

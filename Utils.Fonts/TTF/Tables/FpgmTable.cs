@@ -14,8 +14,7 @@ namespace Utils.Fonts.TTF.Tables
         /// <summary>
         /// Gets or sets the raw bytecode instructions for the font program.
         /// </summary>
-        public byte[] Instructions { get; set; }
-
+        public byte[] Instructions { get; set; } = null!;
         /// <summary>
         /// Initializes a new instance of the <see cref="FpgmTable"/> class.
         /// </summary>

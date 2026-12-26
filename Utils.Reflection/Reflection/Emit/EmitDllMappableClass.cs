@@ -81,7 +81,7 @@ public static class EmitDllMappableClass
                 () => CompileMappingType(key.Item1, key.Item2),
                 LazyThreadSafetyMode.ExecutionAndPublication));
 
-        return Activator.CreateInstance(lazyEmittedType.Value);
+        return Activator.CreateInstance(lazyEmittedType.Value)!;
     }
 
     /// <summary>
@@ -158,7 +158,7 @@ public static class EmitDllMappableClass
         csCode.AppendLine("}");
 
         Assembly assembly = Compile(type, csCode);
-        Type emittedType = assembly.GetTypes().FirstOrDefault(t => t.Name == className);
+        Type? emittedType = assembly.GetTypes().FirstOrDefault(t => t.Name == className);
 
         if (emittedType is null)
         {
@@ -175,6 +175,7 @@ public static class EmitDllMappableClass
     /// </summary>
     /// <param name="csCode">StringBuilder to append generated code</param>
     /// <param name="methodInfo">MethodInfo of the interface method</param>
+    /// <param name="callingConvention">Unmanaged calling convention applied to the generated delegate.</param>
     /// <returns>The name of the generated delegate class</returns>
     private static string WriteDelegateClass(this StringBuilder csCode, MethodInfo methodInfo, CallingConvention callingConvention)
     {
@@ -247,7 +248,7 @@ public static class EmitDllMappableClass
             // For declarations, include the parameter type
             if (declaration)
             {
-                csCode.Append(parameter.ParameterType.FullName.TrimEnd('&')).Append(" ");
+                csCode.Append(parameter.ParameterType.FullName!.TrimEnd('&')).Append(" ");
             }
 
             csCode.Append(parameter.Name); // Always append the parameter name

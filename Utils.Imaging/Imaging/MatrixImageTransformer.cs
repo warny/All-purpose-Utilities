@@ -72,7 +72,7 @@ namespace Utils.Imaging
         /// Thrown when <paramref name="mask"/> is not null and its dimensions differ from <paramref name="accessor"/>.
         /// </exception>
         /// <exception cref="OverflowException">Thrown when the image is too large for the work buffer.</exception>
-        public void Transform(IImageAccessor<A, T> accessor, IImageAccessor<A, T> mask)
+        public void Transform(IImageAccessor<A, T> accessor, IImageAccessor<A, T>? mask)
         {
             if (accessor is null) throw new ArgumentNullException(nameof(accessor));
 

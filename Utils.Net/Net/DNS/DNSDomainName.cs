@@ -46,7 +46,7 @@ public readonly struct DNSDomainName :
     /// <summary>
     /// Gets the remaining parent domain (the portion following the first period), or <c>null</c> if there is none.
     /// </summary>
-    public string ParentDomain { get; }
+    public string? ParentDomain { get; }
 
     /// <summary>
     /// Implicitly converts a <see cref="DNSDomainName"/> to its <see cref="string"/> representation.

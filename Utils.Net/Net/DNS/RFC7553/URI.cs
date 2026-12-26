@@ -44,5 +44,5 @@ public class URI : DNSResponseDetail
     /// may handle this as leftover RDATA.
     /// </summary>
     [DNSField]
-    public string Target { get; set; }
+    public string Target { get; set; } = null!;
 }

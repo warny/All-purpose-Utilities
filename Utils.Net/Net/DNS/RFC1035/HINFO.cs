@@ -43,7 +43,7 @@ public class HINFO : DNSResponseDetail
     /// field, but you may split it into two fields if desired (CPU and OS).
     /// </summary>
     [DNSField]
-    public string Info { get; set; }
+    public string Info { get; set; } = null!;
 
     /// <summary>
     /// Returns the entire stored text in <see cref="Info"/>.

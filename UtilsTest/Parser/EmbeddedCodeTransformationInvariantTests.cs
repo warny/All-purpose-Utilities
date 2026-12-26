@@ -171,7 +171,7 @@ public sealed class EmbeddedCodeTransformationInvariantTests
     /// <summary>
     /// Ensures predicate expressions and explicit-return predicate blocks are both injected from transformed code only.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("true /* TRANSFORMED_SEMANTIC_PREDICATE_01 */", "return true /* TRANSFORMED_SEMANTIC_PREDICATE_01 */;")]
     [DataRow("return true; /* TRANSFORMED_SEMANTIC_PREDICATE_01 */", "return true; /* TRANSFORMED_SEMANTIC_PREDICATE_01 */")]
     public void Emit_WhenParserPredicateIsTransformed_EmitsExpectedPredicateBody(string transformedPredicate, string expectedSource)
@@ -238,7 +238,7 @@ public sealed class EmbeddedCodeTransformationInvariantTests
     /// <summary>
     /// Ensures null transformer results are rejected before generated C# emission can complete.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
     public void Emit_WhenTransformerReturnsInvalidResult_StopsEmissionBeforeCompletingGeneration(bool nullResult)
@@ -310,7 +310,7 @@ public sealed class EmbeddedCodeTransformationInvariantTests
     /// <summary>
     /// Verifies runtime transformer errors block compilation.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(ParserEmbeddedCodeLocation.SemanticPredicate)]
     [DataRow(ParserEmbeddedCodeLocation.InlineAction)]
     public void PrepareRuntimeEmbeddedCode_WhenTransformerReportsError_DoesNotCompile(ParserEmbeddedCodeLocation location)
@@ -330,7 +330,7 @@ public sealed class EmbeddedCodeTransformationInvariantTests
     /// <summary>
     /// Verifies runtime transformer exceptions block compilation for predicates and actions.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(ParserEmbeddedCodeLocation.SemanticPredicate)]
     [DataRow(ParserEmbeddedCodeLocation.InlineAction)]
     public void PrepareRuntimeEmbeddedCode_WhenTransformerThrows_DoesNotCompile(ParserEmbeddedCodeLocation location)
@@ -351,7 +351,7 @@ public sealed class EmbeddedCodeTransformationInvariantTests
     /// <summary>
     /// Verifies runtime null transformer results and null code block compilation.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(ParserEmbeddedCodeLocation.SemanticPredicate, true)]
     [DataRow(ParserEmbeddedCodeLocation.SemanticPredicate, false)]
     [DataRow(ParserEmbeddedCodeLocation.InlineAction, true)]

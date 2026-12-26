@@ -145,13 +145,13 @@ namespace Utils.Collections
 
             if (typeOfElement.IsArray)
                 return (IComparer<T>)Activator.CreateInstance(
-                    typeof(EnumerableComparer<>).MakeGenericType(typeOfElement.GetElementType()));
+                    typeof(EnumerableComparer<>).MakeGenericType(typeOfElement.GetElementType()!))!;
 
             if (typeof(IComparable<T>).IsAssignableFrom(typeOfElement))
-                return new QuickComparer<T>((x, y) => ((IComparable<T>)x).CompareTo(y));
+                return new QuickComparer<T>((x, y) => ((IComparable<T>)x!).CompareTo(y));
 
             if (typeof(IComparable).IsAssignableFrom(typeOfElement))
-                return new QuickComparer<T>((x, y) => ((IComparable)x).CompareTo(y));
+                return new QuickComparer<T>((x, y) => ((IComparable)x!).CompareTo(y));
 
             throw new NotSupportedException($"The type {typeof(T).Name} doesn't support comparison.");
         }

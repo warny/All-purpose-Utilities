@@ -12,8 +12,8 @@ public readonly struct OneOf<T1, T2> :
         IEqualityOperators<OneOf<T1, T2>, OneOf<T1, T2>, bool>
 {
     private readonly int _h;
-    private readonly T1 _o1;
-    private readonly T2 _o2;
+    private readonly T1? _o1;
+    private readonly T2? _o2;
 
     /// <summary>
     /// Initializes a new instance that stores a value of type <typeparamref name="T1"/>.
@@ -46,14 +46,14 @@ public readonly struct OneOf<T1, T2> :
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T1"/>.</returns>
-    public static implicit operator T1(OneOf<T1, T2> oo) => oo._o1;
+    public static implicit operator T1(OneOf<T1, T2> oo) => oo._o1!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T2"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T2"/>.</returns>
-    public static implicit operator T2(OneOf<T1, T2> oo) => oo._o2;
+    public static implicit operator T2(OneOf<T1, T2> oo) => oo._o2!;
 
     /// <summary>
     /// Executes one of the provided actions depending on the stored value type.
@@ -67,8 +67,8 @@ public readonly struct OneOf<T1, T2> :
     {
         switch (_h)
         {
-            case 1: action1?.Invoke(_o1); break;
-            case 2: action2?.Invoke(_o2); break;
+            case 1: action1?.Invoke(_o1!); break;
+            case 2: action2?.Invoke(_o2!); break;
         }
     }
 
@@ -86,9 +86,9 @@ public readonly struct OneOf<T1, T2> :
     {
         return _h switch
         {
-            1 => func1 is null ? default : func1(_o1),
-            2 => func2 is null ? default : func2(_o2),
-            _ => default,
+            1 => func1 is null ? default! : func1(_o1!),
+            2 => func2 is null ? default! : func2(_o2!),
+            _ => default!,
         };
     }
 
@@ -100,8 +100,8 @@ public readonly struct OneOf<T1, T2> :
     {
         return _h switch
         {
-            1 => _o1.ToString(),
-            2 => _o2.ToString(),
+            1 => _o1!.ToString()!,
+            2 => _o2!.ToString()!,
             _ => string.Empty,
         };
     }
@@ -115,8 +115,8 @@ public readonly struct OneOf<T1, T2> :
     {
         return _h switch
         {
-            1 => _o1.Equals(obj),
-            2 => _o2.Equals(obj),
+            1 => _o1!.Equals(obj),
+            2 => _o2!.Equals(obj),
             _ => false,
         };
     }
@@ -129,8 +129,8 @@ public readonly struct OneOf<T1, T2> :
     {
         return _h switch
         {
-            1 => _o1.GetHashCode(),
-            2 => _o2.GetHashCode(),
+            1 => _o1!.GetHashCode(),
+            2 => _o2!.GetHashCode(),
             _ => 0,
         };
     }
@@ -161,9 +161,9 @@ public readonly struct OneOf<T1, T2, T3> :
         IEqualityOperators<OneOf<T1, T2, T3>, OneOf<T1, T2, T3>, bool>
 {
     private readonly int _h;
-    private readonly T1 _o1;
-    private readonly T2 _o2;
-    private readonly T3 _o3;
+    private readonly T1? _o1;
+    private readonly T2? _o2;
+    private readonly T3? _o3;
 
     /// <summary>
     /// Initializes a new instance that stores a value of type <typeparamref name="T1"/>.
@@ -209,21 +209,21 @@ public readonly struct OneOf<T1, T2, T3> :
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T1"/>.</returns>
-    public static implicit operator T1(OneOf<T1, T2, T3> oo) => oo._o1;
+    public static implicit operator T1(OneOf<T1, T2, T3> oo) => oo._o1!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T2"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T2"/>.</returns>
-    public static implicit operator T2(OneOf<T1, T2, T3> oo) => oo._o2;
+    public static implicit operator T2(OneOf<T1, T2, T3> oo) => oo._o2!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T3"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T3"/>.</returns>
-    public static implicit operator T3(OneOf<T1, T2, T3> oo) => oo._o3;
+    public static implicit operator T3(OneOf<T1, T2, T3> oo) => oo._o3!;
 
     /// <summary>
     /// Executes one of the provided actions depending on the stored value type.
@@ -239,9 +239,9 @@ public readonly struct OneOf<T1, T2, T3> :
     {
         switch (_h)
         {
-            case 1: action1?.Invoke(_o1); break;
-            case 2: action2?.Invoke(_o2); break;
-            case 3: action3?.Invoke(_o3); break;
+            case 1: action1?.Invoke(_o1!); break;
+            case 2: action2?.Invoke(_o2!); break;
+            case 3: action3?.Invoke(_o3!); break;
         }
     }
 
@@ -261,10 +261,10 @@ public readonly struct OneOf<T1, T2, T3> :
     {
         return _h switch
         {
-            1 => func1 is null ? default : func1(_o1),
-            2 => func2 is null ? default : func2(_o2),
-            3 => func3 is null ? default : func3(_o3),
-            _ => default,
+            1 => func1 is null ? default! : func1(_o1!),
+            2 => func2 is null ? default! : func2(_o2!),
+            3 => func3 is null ? default! : func3(_o3!),
+            _ => default!,
         };
     }
 
@@ -276,9 +276,9 @@ public readonly struct OneOf<T1, T2, T3> :
     {
         return _h switch
         {
-            1 => _o1.ToString(),
-            2 => _o2.ToString(),
-            3 => _o3.ToString(),
+            1 => _o1!.ToString()!,
+            2 => _o2!.ToString()!,
+            3 => _o3!.ToString()!,
             _ => string.Empty,
         };
     }
@@ -292,9 +292,9 @@ public readonly struct OneOf<T1, T2, T3> :
     {
         return _h switch
         {
-            1 => _o1.Equals(obj),
-            2 => _o2.Equals(obj),
-            3 => _o3.Equals(obj),
+            1 => _o1!.Equals(obj),
+            2 => _o2!.Equals(obj),
+            3 => _o3!.Equals(obj),
             _ => false,
         };
     }
@@ -307,9 +307,9 @@ public readonly struct OneOf<T1, T2, T3> :
     {
         return _h switch
         {
-            1 => _o1.GetHashCode(),
-            2 => _o2.GetHashCode(),
-            3 => _o3.GetHashCode(),
+            1 => _o1!.GetHashCode(),
+            2 => _o2!.GetHashCode(),
+            3 => _o3!.GetHashCode(),
             _ => 0,
         };
     }
@@ -341,10 +341,10 @@ public readonly struct OneOf<T1, T2, T3, T4> :
         IEqualityOperators<OneOf<T1, T2, T3, T4>, OneOf<T1, T2, T3, T4>, bool>
 {
     private readonly int _h;
-    private readonly T1 _o1;
-    private readonly T2 _o2;
-    private readonly T3 _o3;
-    private readonly T4 _o4;
+    private readonly T1? _o1;
+    private readonly T2? _o2;
+    private readonly T3? _o3;
+    private readonly T4? _o4;
 
     /// <summary>
     /// Initializes a new instance that stores a value of type <typeparamref name="T1"/>.
@@ -403,28 +403,28 @@ public readonly struct OneOf<T1, T2, T3, T4> :
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T1"/>.</returns>
-    public static implicit operator T1(OneOf<T1, T2, T3, T4> oo) => oo._o1;
+    public static implicit operator T1(OneOf<T1, T2, T3, T4> oo) => oo._o1!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T2"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T2"/>.</returns>
-    public static implicit operator T2(OneOf<T1, T2, T3, T4> oo) => oo._o2;
+    public static implicit operator T2(OneOf<T1, T2, T3, T4> oo) => oo._o2!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T3"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T3"/>.</returns>
-    public static implicit operator T3(OneOf<T1, T2, T3, T4> oo) => oo._o3;
+    public static implicit operator T3(OneOf<T1, T2, T3, T4> oo) => oo._o3!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T4"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T4"/>.</returns>
-    public static implicit operator T4(OneOf<T1, T2, T3, T4> oo) => oo._o4;
+    public static implicit operator T4(OneOf<T1, T2, T3, T4> oo) => oo._o4!;
 
     /// <summary>
     /// Executes one of the provided actions depending on the stored value type.
@@ -442,10 +442,10 @@ public readonly struct OneOf<T1, T2, T3, T4> :
     {
         switch (_h)
         {
-            case 1: action1?.Invoke(_o1); break;
-            case 2: action2?.Invoke(_o2); break;
-            case 3: action3?.Invoke(_o3); break;
-            case 4: action4?.Invoke(_o4); break;
+            case 1: action1?.Invoke(_o1!); break;
+            case 2: action2?.Invoke(_o2!); break;
+            case 3: action3?.Invoke(_o3!); break;
+            case 4: action4?.Invoke(_o4!); break;
         }
     }
 
@@ -467,11 +467,11 @@ public readonly struct OneOf<T1, T2, T3, T4> :
     {
         return _h switch
         {
-            1 => func1 is null ? default : func1(_o1),
-            2 => func2 is null ? default : func2(_o2),
-            3 => func3 is null ? default : func3(_o3),
-            4 => func4 is null ? default : func4(_o4),
-            _ => default,
+            1 => func1 is null ? default! : func1(_o1!),
+            2 => func2 is null ? default! : func2(_o2!),
+            3 => func3 is null ? default! : func3(_o3!),
+            4 => func4 is null ? default! : func4(_o4!),
+            _ => default!,
         };
     }
 
@@ -483,10 +483,10 @@ public readonly struct OneOf<T1, T2, T3, T4> :
     {
         return _h switch
         {
-            1 => _o1.ToString(),
-            2 => _o2.ToString(),
-            3 => _o3.ToString(),
-            4 => _o4.ToString(),
+            1 => _o1!.ToString()!,
+            2 => _o2!.ToString()!,
+            3 => _o3!.ToString()!,
+            4 => _o4!.ToString()!,
             _ => string.Empty,
         };
     }
@@ -500,10 +500,10 @@ public readonly struct OneOf<T1, T2, T3, T4> :
     {
         return _h switch
         {
-            1 => _o1.Equals(obj),
-            2 => _o2.Equals(obj),
-            3 => _o3.Equals(obj),
-            4 => _o4.Equals(obj),
+            1 => _o1!.Equals(obj),
+            2 => _o2!.Equals(obj),
+            3 => _o3!.Equals(obj),
+            4 => _o4!.Equals(obj),
             _ => false,
         };
     }
@@ -516,10 +516,10 @@ public readonly struct OneOf<T1, T2, T3, T4> :
     {
         return _h switch
         {
-            1 => _o1.GetHashCode(),
-            2 => _o2.GetHashCode(),
-            3 => _o3.GetHashCode(),
-            4 => _o4.GetHashCode(),
+            1 => _o1!.GetHashCode(),
+            2 => _o2!.GetHashCode(),
+            3 => _o3!.GetHashCode(),
+            4 => _o4!.GetHashCode(),
             _ => 0,
         };
     }
@@ -552,11 +552,11 @@ public readonly struct OneOf<T1, T2, T3, T4, T5> :
         IEqualityOperators<OneOf<T1, T2, T3, T4, T5>, OneOf<T1, T2, T3, T4, T5>, bool>
 {
     private readonly int _h;
-    private readonly T1 _o1;
-    private readonly T2 _o2;
-    private readonly T3 _o3;
-    private readonly T4 _o4;
-    private readonly T5 _o5;
+    private readonly T1? _o1;
+    private readonly T2? _o2;
+    private readonly T3? _o3;
+    private readonly T4? _o4;
+    private readonly T5? _o5;
 
     /// <summary>
     /// Initializes a new instance that stores a value of type <typeparamref name="T1"/>.
@@ -628,35 +628,35 @@ public readonly struct OneOf<T1, T2, T3, T4, T5> :
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T1"/>.</returns>
-    public static implicit operator T1(OneOf<T1, T2, T3, T4, T5> oo) => oo._o1;
+    public static implicit operator T1(OneOf<T1, T2, T3, T4, T5> oo) => oo._o1!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T2"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T2"/>.</returns>
-    public static implicit operator T2(OneOf<T1, T2, T3, T4, T5> oo) => oo._o2;
+    public static implicit operator T2(OneOf<T1, T2, T3, T4, T5> oo) => oo._o2!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T3"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T3"/>.</returns>
-    public static implicit operator T3(OneOf<T1, T2, T3, T4, T5> oo) => oo._o3;
+    public static implicit operator T3(OneOf<T1, T2, T3, T4, T5> oo) => oo._o3!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T4"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T4"/>.</returns>
-    public static implicit operator T4(OneOf<T1, T2, T3, T4, T5> oo) => oo._o4;
+    public static implicit operator T4(OneOf<T1, T2, T3, T4, T5> oo) => oo._o4!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T5"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T5"/>.</returns>
-    public static implicit operator T5(OneOf<T1, T2, T3, T4, T5> oo) => oo._o5;
+    public static implicit operator T5(OneOf<T1, T2, T3, T4, T5> oo) => oo._o5!;
 
     /// <summary>
     /// Executes one of the provided actions depending on the stored value type.
@@ -676,11 +676,11 @@ public readonly struct OneOf<T1, T2, T3, T4, T5> :
     {
         switch (_h)
         {
-            case 1: action1?.Invoke(_o1); break;
-            case 2: action2?.Invoke(_o2); break;
-            case 3: action3?.Invoke(_o3); break;
-            case 4: action4?.Invoke(_o4); break;
-            case 5: action5?.Invoke(_o5); break;
+            case 1: action1?.Invoke(_o1!); break;
+            case 2: action2?.Invoke(_o2!); break;
+            case 3: action3?.Invoke(_o3!); break;
+            case 4: action4?.Invoke(_o4!); break;
+            case 5: action5?.Invoke(_o5!); break;
         }
     }
 
@@ -704,12 +704,12 @@ public readonly struct OneOf<T1, T2, T3, T4, T5> :
     {
         return _h switch
         {
-            1 => func1 is null ? default : func1(_o1),
-            2 => func2 is null ? default : func2(_o2),
-            3 => func3 is null ? default : func3(_o3),
-            4 => func4 is null ? default : func4(_o4),
-            5 => func5 is null ? default : func5(_o5),
-            _ => default,
+            1 => func1 is null ? default! : func1(_o1!),
+            2 => func2 is null ? default! : func2(_o2!),
+            3 => func3 is null ? default! : func3(_o3!),
+            4 => func4 is null ? default! : func4(_o4!),
+            5 => func5 is null ? default! : func5(_o5!),
+            _ => default!,
         };
     }
 
@@ -721,11 +721,11 @@ public readonly struct OneOf<T1, T2, T3, T4, T5> :
     {
         return _h switch
         {
-            1 => _o1.ToString(),
-            2 => _o2.ToString(),
-            3 => _o3.ToString(),
-            4 => _o4.ToString(),
-            5 => _o5.ToString(),
+            1 => _o1!.ToString()!,
+            2 => _o2!.ToString()!,
+            3 => _o3!.ToString()!,
+            4 => _o4!.ToString()!,
+            5 => _o5!.ToString()!,
             _ => string.Empty,
         };
     }
@@ -739,11 +739,11 @@ public readonly struct OneOf<T1, T2, T3, T4, T5> :
     {
         return _h switch
         {
-            1 => _o1.Equals(obj),
-            2 => _o2.Equals(obj),
-            3 => _o3.Equals(obj),
-            4 => _o4.Equals(obj),
-            5 => _o5.Equals(obj),
+            1 => _o1!.Equals(obj),
+            2 => _o2!.Equals(obj),
+            3 => _o3!.Equals(obj),
+            4 => _o4!.Equals(obj),
+            5 => _o5!.Equals(obj),
             _ => false,
         };
     }
@@ -756,11 +756,11 @@ public readonly struct OneOf<T1, T2, T3, T4, T5> :
     {
         return _h switch
         {
-            1 => _o1.GetHashCode(),
-            2 => _o2.GetHashCode(),
-            3 => _o3.GetHashCode(),
-            4 => _o4.GetHashCode(),
-            5 => _o5.GetHashCode(),
+            1 => _o1!.GetHashCode(),
+            2 => _o2!.GetHashCode(),
+            3 => _o3!.GetHashCode(),
+            4 => _o4!.GetHashCode(),
+            5 => _o5!.GetHashCode(),
             _ => 0,
         };
     }
@@ -793,12 +793,12 @@ public readonly struct OneOf<T1, T2, T3, T4, T5, T6> :
         IEqualityOperators<OneOf<T1, T2, T3, T4, T5, T6>, OneOf<T1, T2, T3, T4, T5, T6>, bool>
 {
     private readonly int _h;
-    private readonly T1 _o1;
-    private readonly T2 _o2;
-    private readonly T3 _o3;
-    private readonly T4 _o4;
-    private readonly T5 _o5;
-    private readonly T6 _o6;
+    private readonly T1? _o1;
+    private readonly T2? _o2;
+    private readonly T3? _o3;
+    private readonly T4? _o4;
+    private readonly T5? _o5;
+    private readonly T6? _o6;
 
     /// <summary>
     /// Initializes a new instance that stores a value of type <typeparamref name="T1"/>.
@@ -883,42 +883,42 @@ public readonly struct OneOf<T1, T2, T3, T4, T5, T6> :
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T1"/>.</returns>
-    public static implicit operator T1(OneOf<T1, T2, T3, T4, T5, T6> oo) => oo._o1;
+    public static implicit operator T1(OneOf<T1, T2, T3, T4, T5, T6> oo) => oo._o1!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T2"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T2"/>.</returns>
-    public static implicit operator T2(OneOf<T1, T2, T3, T4, T5, T6> oo) => oo._o2;
+    public static implicit operator T2(OneOf<T1, T2, T3, T4, T5, T6> oo) => oo._o2!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T3"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T3"/>.</returns>
-    public static implicit operator T3(OneOf<T1, T2, T3, T4, T5, T6> oo) => oo._o3;
+    public static implicit operator T3(OneOf<T1, T2, T3, T4, T5, T6> oo) => oo._o3!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T4"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T4"/>.</returns>
-    public static implicit operator T4(OneOf<T1, T2, T3, T4, T5, T6> oo) => oo._o4;
+    public static implicit operator T4(OneOf<T1, T2, T3, T4, T5, T6> oo) => oo._o4!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T5"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T5"/>.</returns>
-    public static implicit operator T5(OneOf<T1, T2, T3, T4, T5, T6> oo) => oo._o5;
+    public static implicit operator T5(OneOf<T1, T2, T3, T4, T5, T6> oo) => oo._o5!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T6"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T6"/>.</returns>
-    public static implicit operator T6(OneOf<T1, T2, T3, T4, T5, T6> oo) => oo._o6;
+    public static implicit operator T6(OneOf<T1, T2, T3, T4, T5, T6> oo) => oo._o6!;
 
     /// <summary>
     /// Executes one of the provided actions depending on the stored value type.
@@ -940,12 +940,12 @@ public readonly struct OneOf<T1, T2, T3, T4, T5, T6> :
     {
         switch (_h)
         {
-            case 1: action1?.Invoke(_o1); break;
-            case 2: action2?.Invoke(_o2); break;
-            case 3: action3?.Invoke(_o3); break;
-            case 4: action4?.Invoke(_o4); break;
-            case 5: action5?.Invoke(_o5); break;
-            case 6: action6?.Invoke(_o6); break;
+            case 1: action1?.Invoke(_o1!); break;
+            case 2: action2?.Invoke(_o2!); break;
+            case 3: action3?.Invoke(_o3!); break;
+            case 4: action4?.Invoke(_o4!); break;
+            case 5: action5?.Invoke(_o5!); break;
+            case 6: action6?.Invoke(_o6!); break;
         }
     }
 
@@ -969,13 +969,13 @@ public readonly struct OneOf<T1, T2, T3, T4, T5, T6> :
             Func<T6, T> func6
     )
     {
-        if (_h == 1) return func1 is null ? default : func1(_o1);
-        else if (_h == 2) return func2 is null ? default : func2(_o2);
-        else if (_h == 3) return func3 is null ? default : func3(_o3);
-        else if (_h == 4) return func4 is null ? default : func4(_o4);
-        else if (_h == 5) return func5 is null ? default : func5(_o5);
-        else if (_h == 6) return func6 is null ? default : func6(_o6);
-        return default;
+        if (_h == 1) return func1 is null ? default! : func1(_o1!);
+        else if (_h == 2) return func2 is null ? default! : func2(_o2!);
+        else if (_h == 3) return func3 is null ? default! : func3(_o3!);
+        else if (_h == 4) return func4 is null ? default! : func4(_o4!);
+        else if (_h == 5) return func5 is null ? default! : func5(_o5!);
+        else if (_h == 6) return func6 is null ? default! : func6(_o6!);
+        return default!;
     }
 
     /// <summary>
@@ -984,12 +984,12 @@ public readonly struct OneOf<T1, T2, T3, T4, T5, T6> :
     /// <returns>The result of calling <see cref="object.ToString"/> on the stored value, or <see cref="string.Empty"/> when no value is stored.</returns>
     public readonly override string ToString()
     {
-        if (_h == 1) return _o1.ToString();
-        else if (_h == 2) return _o2.ToString();
-        else if (_h == 3) return _o3.ToString();
-        else if (_h == 4) return _o4.ToString();
-        else if (_h == 5) return _o5.ToString();
-        else if (_h == 6) return _o6.ToString();
+        if (_h == 1) return _o1!.ToString()!;
+        else if (_h == 2) return _o2!.ToString()!;
+        else if (_h == 3) return _o3!.ToString()!;
+        else if (_h == 4) return _o4!.ToString()!;
+        else if (_h == 5) return _o5!.ToString()!;
+        else if (_h == 6) return _o6!.ToString()!;
         return string.Empty;
     }
 
@@ -1000,12 +1000,12 @@ public readonly struct OneOf<T1, T2, T3, T4, T5, T6> :
     /// <returns><see langword="true"/> when the stored value equals <paramref name="obj"/>; otherwise, <see langword="false"/>.</returns>
     public readonly override bool Equals(object? obj)
     {
-        if (_h == 1) return _o1.Equals(obj);
-        else if (_h == 2) return _o2.Equals(obj);
-        else if (_h == 3) return _o3.Equals(obj);
-        else if (_h == 4) return _o4.Equals(obj);
-        else if (_h == 5) return _o5.Equals(obj);
-        else if (_h == 6) return _o6.Equals(obj);
+        if (_h == 1) return _o1!.Equals(obj);
+        else if (_h == 2) return _o2!.Equals(obj);
+        else if (_h == 3) return _o3!.Equals(obj);
+        else if (_h == 4) return _o4!.Equals(obj);
+        else if (_h == 5) return _o5!.Equals(obj);
+        else if (_h == 6) return _o6!.Equals(obj);
         return false;
     }
 
@@ -1015,12 +1015,12 @@ public readonly struct OneOf<T1, T2, T3, T4, T5, T6> :
     /// <returns>The hash code of the stored value, or <c>0</c> when no value is stored.</returns>
     public readonly override int GetHashCode()
     {
-        if (_h == 1) return _o1.GetHashCode();
-        else if (_h == 2) return _o2.GetHashCode();
-        else if (_h == 3) return _o3.GetHashCode();
-        else if (_h == 4) return _o4.GetHashCode();
-        else if (_h == 5) return _o5.GetHashCode();
-        else if (_h == 6) return _o6.GetHashCode();
+        if (_h == 1) return _o1!.GetHashCode();
+        else if (_h == 2) return _o2!.GetHashCode();
+        else if (_h == 3) return _o3!.GetHashCode();
+        else if (_h == 4) return _o4!.GetHashCode();
+        else if (_h == 5) return _o5!.GetHashCode();
+        else if (_h == 6) return _o6!.GetHashCode();
         return 0;
     }
     /// <summary>
@@ -1055,13 +1055,13 @@ public readonly struct OneOf<T1, T2, T3, T4, T5, T6, T7> :
 {
     private readonly int _h;
 
-    private readonly T1 _o1;
-    private readonly T2 _o2;
-    private readonly T3 _o3;
-    private readonly T4 _o4;
-    private readonly T5 _o5;
-    private readonly T6 _o6;
-    private readonly T7 _o7;
+    private readonly T1? _o1;
+    private readonly T2? _o2;
+    private readonly T3? _o3;
+    private readonly T4? _o4;
+    private readonly T5? _o5;
+    private readonly T6? _o6;
+    private readonly T7? _o7;
 
 
     /// <summary>
@@ -1160,49 +1160,49 @@ public readonly struct OneOf<T1, T2, T3, T4, T5, T6, T7> :
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T1"/>.</returns>
-    public static implicit operator T1(OneOf<T1, T2, T3, T4, T5, T6, T7> oo) => oo._o1;
+    public static implicit operator T1(OneOf<T1, T2, T3, T4, T5, T6, T7> oo) => oo._o1!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T2"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T2"/>.</returns>
-    public static implicit operator T2(OneOf<T1, T2, T3, T4, T5, T6, T7> oo) => oo._o2;
+    public static implicit operator T2(OneOf<T1, T2, T3, T4, T5, T6, T7> oo) => oo._o2!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T3"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T3"/>.</returns>
-    public static implicit operator T3(OneOf<T1, T2, T3, T4, T5, T6, T7> oo) => oo._o3;
+    public static implicit operator T3(OneOf<T1, T2, T3, T4, T5, T6, T7> oo) => oo._o3!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T4"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T4"/>.</returns>
-    public static implicit operator T4(OneOf<T1, T2, T3, T4, T5, T6, T7> oo) => oo._o4;
+    public static implicit operator T4(OneOf<T1, T2, T3, T4, T5, T6, T7> oo) => oo._o4!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T5"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T5"/>.</returns>
-    public static implicit operator T5(OneOf<T1, T2, T3, T4, T5, T6, T7> oo) => oo._o5;
+    public static implicit operator T5(OneOf<T1, T2, T3, T4, T5, T6, T7> oo) => oo._o5!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T6"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T6"/>.</returns>
-    public static implicit operator T6(OneOf<T1, T2, T3, T4, T5, T6, T7> oo) => oo._o6;
+    public static implicit operator T6(OneOf<T1, T2, T3, T4, T5, T6, T7> oo) => oo._o6!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T7"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T7"/>.</returns>
-    public static implicit operator T7(OneOf<T1, T2, T3, T4, T5, T6, T7> oo) => oo._o7;
+    public static implicit operator T7(OneOf<T1, T2, T3, T4, T5, T6, T7> oo) => oo._o7!;
 
     /// <summary>
     /// Executes one of the provided actions depending on the stored value type.
@@ -1226,13 +1226,13 @@ public readonly struct OneOf<T1, T2, T3, T4, T5, T6, T7> :
     {
         switch (_h)
         {
-            case 1: action1?.Invoke(_o1); break;
-            case 2: action2?.Invoke(_o2); break;
-            case 3: action3?.Invoke(_o3); break;
-            case 4: action4?.Invoke(_o4); break;
-            case 5: action5?.Invoke(_o5); break;
-            case 6: action6?.Invoke(_o6); break;
-            case 7: action7?.Invoke(_o7); break;
+            case 1: action1?.Invoke(_o1!); break;
+            case 2: action2?.Invoke(_o2!); break;
+            case 3: action3?.Invoke(_o3!); break;
+            case 4: action4?.Invoke(_o4!); break;
+            case 5: action5?.Invoke(_o5!); break;
+            case 6: action6?.Invoke(_o6!); break;
+            case 7: action7?.Invoke(_o7!); break;
         }
     }
 
@@ -1260,14 +1260,14 @@ public readonly struct OneOf<T1, T2, T3, T4, T5, T6, T7> :
     {
         return _h switch
         {
-            1 => func1 is null ? default : func1(_o1),
-            2 => func2 is null ? default : func2(_o2),
-            3 => func3 is null ? default : func3(_o3),
-            4 => func4 is null ? default : func4(_o4),
-            5 => func5 is null ? default : func5(_o5),
-            6 => func6 is null ? default : func6(_o6),
-            7 => func7 is null ? default : func7(_o7),
-            _ => default,
+            1 => func1 is null ? default! : func1(_o1!),
+            2 => func2 is null ? default! : func2(_o2!),
+            3 => func3 is null ? default! : func3(_o3!),
+            4 => func4 is null ? default! : func4(_o4!),
+            5 => func5 is null ? default! : func5(_o5!),
+            6 => func6 is null ? default! : func6(_o6!),
+            7 => func7 is null ? default! : func7(_o7!),
+            _ => default!,
         };
     }
 
@@ -1279,13 +1279,13 @@ public readonly struct OneOf<T1, T2, T3, T4, T5, T6, T7> :
     {
         return _h switch
         {
-            1 => _o1.ToString(),
-            2 => _o2.ToString(),
-            3 => _o3.ToString(),
-            4 => _o4.ToString(),
-            5 => _o5.ToString(),
-            6 => _o6.ToString(),
-            7 => _o7.ToString(),
+            1 => _o1!.ToString()!,
+            2 => _o2!.ToString()!,
+            3 => _o3!.ToString()!,
+            4 => _o4!.ToString()!,
+            5 => _o5!.ToString()!,
+            6 => _o6!.ToString()!,
+            7 => _o7!.ToString()!,
             _ => string.Empty,
         };
     }
@@ -1299,13 +1299,13 @@ public readonly struct OneOf<T1, T2, T3, T4, T5, T6, T7> :
     {
         return _h switch
         {
-            1 => _o1.Equals(obj),
-            2 => _o2.Equals(obj),
-            3 => _o3.Equals(obj),
-            4 => _o4.Equals(obj),
-            5 => _o5.Equals(obj),
-            6 => _o6.Equals(obj),
-            7 => _o7.Equals(obj),
+            1 => _o1!.Equals(obj),
+            2 => _o2!.Equals(obj),
+            3 => _o3!.Equals(obj),
+            4 => _o4!.Equals(obj),
+            5 => _o5!.Equals(obj),
+            6 => _o6!.Equals(obj),
+            7 => _o7!.Equals(obj),
             _ => false,
         };
     }
@@ -1318,13 +1318,13 @@ public readonly struct OneOf<T1, T2, T3, T4, T5, T6, T7> :
     {
         return _h switch
         {
-            1 => _o1.GetHashCode(),
-            2 => _o2.GetHashCode(),
-            3 => _o3.GetHashCode(),
-            4 => _o4.GetHashCode(),
-            5 => _o5.GetHashCode(),
-            6 => _o6.GetHashCode(),
-            7 => _o7.GetHashCode(),
+            1 => _o1!.GetHashCode(),
+            2 => _o2!.GetHashCode(),
+            3 => _o3!.GetHashCode(),
+            4 => _o4!.GetHashCode(),
+            5 => _o5!.GetHashCode(),
+            6 => _o6!.GetHashCode(),
+            7 => _o7!.GetHashCode(),
             _ => 0,
         };
     }
@@ -1360,14 +1360,14 @@ public readonly struct OneOf<T1, T2, T3, T4, T5, T6, T7, T8> :
 {
     private readonly int _h;
 
-    private readonly T1 _o1;
-    private readonly T2 _o2;
-    private readonly T3 _o3;
-    private readonly T4 _o4;
-    private readonly T5 _o5;
-    private readonly T6 _o6;
-    private readonly T7 _o7;
-    private readonly T8 _o8;
+    private readonly T1? _o1;
+    private readonly T2? _o2;
+    private readonly T3? _o3;
+    private readonly T4? _o4;
+    private readonly T5? _o5;
+    private readonly T6? _o6;
+    private readonly T7? _o7;
+    private readonly T8? _o8;
 
 
     /// <summary>
@@ -1479,56 +1479,56 @@ public readonly struct OneOf<T1, T2, T3, T4, T5, T6, T7, T8> :
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T1"/>.</returns>
-    public static implicit operator T1(OneOf<T1, T2, T3, T4, T5, T6, T7, T8> oo) => oo._o1;
+    public static implicit operator T1(OneOf<T1, T2, T3, T4, T5, T6, T7, T8> oo) => oo._o1!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T2"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T2"/>.</returns>
-    public static implicit operator T2(OneOf<T1, T2, T3, T4, T5, T6, T7, T8> oo) => oo._o2;
+    public static implicit operator T2(OneOf<T1, T2, T3, T4, T5, T6, T7, T8> oo) => oo._o2!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T3"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T3"/>.</returns>
-    public static implicit operator T3(OneOf<T1, T2, T3, T4, T5, T6, T7, T8> oo) => oo._o3;
+    public static implicit operator T3(OneOf<T1, T2, T3, T4, T5, T6, T7, T8> oo) => oo._o3!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T4"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T4"/>.</returns>
-    public static implicit operator T4(OneOf<T1, T2, T3, T4, T5, T6, T7, T8> oo) => oo._o4;
+    public static implicit operator T4(OneOf<T1, T2, T3, T4, T5, T6, T7, T8> oo) => oo._o4!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T5"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T5"/>.</returns>
-    public static implicit operator T5(OneOf<T1, T2, T3, T4, T5, T6, T7, T8> oo) => oo._o5;
+    public static implicit operator T5(OneOf<T1, T2, T3, T4, T5, T6, T7, T8> oo) => oo._o5!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T6"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T6"/>.</returns>
-    public static implicit operator T6(OneOf<T1, T2, T3, T4, T5, T6, T7, T8> oo) => oo._o6;
+    public static implicit operator T6(OneOf<T1, T2, T3, T4, T5, T6, T7, T8> oo) => oo._o6!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T7"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T7"/>.</returns>
-    public static implicit operator T7(OneOf<T1, T2, T3, T4, T5, T6, T7, T8> oo) => oo._o7;
+    public static implicit operator T7(OneOf<T1, T2, T3, T4, T5, T6, T7, T8> oo) => oo._o7!;
 
     /// <summary>
     /// Retrieves the stored <typeparamref name="T8"/> value.
     /// </summary>
     /// <param name="oo">The union to convert.</param>
     /// <returns>The stored value when it is of type <typeparamref name="T8"/>.</returns>
-    public static implicit operator T8(OneOf<T1, T2, T3, T4, T5, T6, T7, T8> oo) => oo._o8;
+    public static implicit operator T8(OneOf<T1, T2, T3, T4, T5, T6, T7, T8> oo) => oo._o8!;
 
     /// <summary>
     /// Executes one of the provided actions depending on the stored value type.
@@ -1554,14 +1554,14 @@ public readonly struct OneOf<T1, T2, T3, T4, T5, T6, T7, T8> :
     {
         switch (_h)
         {
-            case 1: action1?.Invoke(_o1); break;
-            case 2: action2?.Invoke(_o2); break;
-            case 3: action3?.Invoke(_o3); break;
-            case 4: action4?.Invoke(_o4); break;
-            case 5: action5?.Invoke(_o5); break;
-            case 6: action6?.Invoke(_o6); break;
-            case 7: action7?.Invoke(_o7); break;
-            case 8: action8?.Invoke(_o8); break;
+            case 1: action1?.Invoke(_o1!); break;
+            case 2: action2?.Invoke(_o2!); break;
+            case 3: action3?.Invoke(_o3!); break;
+            case 4: action4?.Invoke(_o4!); break;
+            case 5: action5?.Invoke(_o5!); break;
+            case 6: action6?.Invoke(_o6!); break;
+            case 7: action7?.Invoke(_o7!); break;
+            case 8: action8?.Invoke(_o8!); break;
         }
     }
 
@@ -1591,15 +1591,15 @@ public readonly struct OneOf<T1, T2, T3, T4, T5, T6, T7, T8> :
     {
         return _h switch
         {
-            1 => func1 is null ? default : func1(_o1),
-            2 => func2 is null ? default : func2(_o2),
-            3 => func3 is null ? default : func3(_o3),
-            4 => func4 is null ? default : func4(_o4),
-            5 => func5 is null ? default : func5(_o5),
-            6 => func6 is null ? default : func6(_o6),
-            7 => func7 is null ? default : func7(_o7),
-            8 => func8 is null ? default : func8(_o8),
-            _ => default,
+            1 => func1 is null ? default! : func1(_o1!),
+            2 => func2 is null ? default! : func2(_o2!),
+            3 => func3 is null ? default! : func3(_o3!),
+            4 => func4 is null ? default! : func4(_o4!),
+            5 => func5 is null ? default! : func5(_o5!),
+            6 => func6 is null ? default! : func6(_o6!),
+            7 => func7 is null ? default! : func7(_o7!),
+            8 => func8 is null ? default! : func8(_o8!),
+            _ => default!,
         };
     }
 
@@ -1611,14 +1611,14 @@ public readonly struct OneOf<T1, T2, T3, T4, T5, T6, T7, T8> :
     {
         return _h switch
         {
-            1 => _o1.ToString(),
-            2 => _o2.ToString(),
-            3 => _o3.ToString(),
-            4 => _o4.ToString(),
-            5 => _o5.ToString(),
-            6 => _o6.ToString(),
-            7 => _o7.ToString(),
-            8 => _o8.ToString(),
+            1 => _o1!.ToString()!,
+            2 => _o2!.ToString()!,
+            3 => _o3!.ToString()!,
+            4 => _o4!.ToString()!,
+            5 => _o5!.ToString()!,
+            6 => _o6!.ToString()!,
+            7 => _o7!.ToString()!,
+            8 => _o8!.ToString()!,
             _ => string.Empty,
         };
     }
@@ -1632,14 +1632,14 @@ public readonly struct OneOf<T1, T2, T3, T4, T5, T6, T7, T8> :
     {
         return _h switch
         {
-            1 => _o1.Equals(obj),
-            2 => _o2.Equals(obj),
-            3 => _o3.Equals(obj),
-            4 => _o4.Equals(obj),
-            5 => _o5.Equals(obj),
-            6 => _o6.Equals(obj),
-            7 => _o7.Equals(obj),
-            8 => _o8.Equals(obj),
+            1 => _o1!.Equals(obj),
+            2 => _o2!.Equals(obj),
+            3 => _o3!.Equals(obj),
+            4 => _o4!.Equals(obj),
+            5 => _o5!.Equals(obj),
+            6 => _o6!.Equals(obj),
+            7 => _o7!.Equals(obj),
+            8 => _o8!.Equals(obj),
             _ => false,
         };
     }
@@ -1652,14 +1652,14 @@ public readonly struct OneOf<T1, T2, T3, T4, T5, T6, T7, T8> :
     {
         return _h switch
         {
-            1 => _o1.GetHashCode(),
-            2 => _o2.GetHashCode(),
-            3 => _o3.GetHashCode(),
-            4 => _o4.GetHashCode(),
-            5 => _o5.GetHashCode(),
-            6 => _o6.GetHashCode(),
-            7 => _o7.GetHashCode(),
-            8 => _o8.GetHashCode(),
+            1 => _o1!.GetHashCode(),
+            2 => _o2!.GetHashCode(),
+            3 => _o3!.GetHashCode(),
+            4 => _o4!.GetHashCode(),
+            5 => _o5!.GetHashCode(),
+            6 => _o6!.GetHashCode(),
+            7 => _o7!.GetHashCode(),
+            8 => _o8!.GetHashCode(),
             _ => 0,
         };
     }

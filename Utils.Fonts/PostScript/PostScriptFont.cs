@@ -173,7 +173,7 @@ public class PostScriptFont : IFont
 
     /// <inheritdoc />
     /// <remarks>Only glyphs defined in the input are available.</remarks>
-    public IGlyph GetGlyph(char c) => _glyphs.TryGetValue(c, out var g) ? g : null;
+    public IGlyph? GetGlyph(char c) => _glyphs.TryGetValue(c, out var g) ? g : null;
 
     /// <inheritdoc />
     /// <remarks>Kerning is not supported for this simple implementation.</remarks>

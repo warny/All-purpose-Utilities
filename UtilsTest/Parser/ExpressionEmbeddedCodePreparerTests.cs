@@ -68,7 +68,7 @@ public class ExpressionEmbeddedCodePreparerTests
         AssertSymbolSet(compiler.LastSymbols, typeof(SemanticPredicateEvaluationContext));
     }
 
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(nameof(ExpressionEmbeddedCodePreparer.PrepareSemanticPredicate), EmbeddedCodeKind.ParserInlineAction, EmbeddedCodeTarget.RuntimeInlineExpression)]
     [DataRow(nameof(ExpressionEmbeddedCodePreparer.PrepareSemanticPredicate), EmbeddedCodeKind.SemanticPredicate, EmbeddedCodeTarget.SourceGeneratorCSharp)]
     [DataRow(nameof(ExpressionEmbeddedCodePreparer.PrepareParserAction), EmbeddedCodeKind.SemanticPredicate, EmbeddedCodeTarget.RuntimeInlineExpression)]
@@ -285,7 +285,7 @@ public class ExpressionEmbeddedCodePreparerTests
         Assert.AreEqual(1, compiler.Counter);
     }
 
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(EmbeddedCodeKind.RuleInitAction)]
     [DataRow(EmbeddedCodeKind.RuleAfterAction)]
     [DataRow(EmbeddedCodeKind.GrammarAction)]
@@ -301,7 +301,7 @@ public class ExpressionEmbeddedCodePreparerTests
         Assert.AreSame(ParserDiagnostics.EmbeddedCodeLanguageUnsupported, result.DiagnosticDescriptor);
     }
 
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(EmbeddedCodeKind.RuleInitAction)]
     [DataRow(EmbeddedCodeKind.RuleAfterAction)]
     [DataRow(EmbeddedCodeKind.GrammarAction)]
@@ -456,7 +456,7 @@ public class ExpressionEmbeddedCodePreparerTests
     }
 
 
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(nameof(ExpressionEmbeddedCodePreparer.PrepareSemanticPredicate), EmbeddedCodeKind.SemanticPredicate, typeof(SemanticPredicateEvaluationContext))]
     [DataRow(nameof(ExpressionEmbeddedCodePreparer.PrepareParserAction), EmbeddedCodeKind.ParserInlineAction, typeof(ParserActionExecutionContext))]
     public void PrepareRuntimeArtifact_WhenNoSymbolsAreSupported_PassesEmptySymbolDictionary(string prepareMethodName, EmbeddedCodeKind kind, Type runtimeContextType)
@@ -471,7 +471,7 @@ public class ExpressionEmbeddedCodePreparerTests
         Assert.AreEqual(0, compiler.LastSymbols.Count);
     }
 
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(nameof(ExpressionEmbeddedCodePreparer.PrepareSemanticPredicate), EmbeddedCodeKind.SemanticPredicate, typeof(SemanticPredicateEvaluationContext), EmbeddedCodeContextSymbol.RuleName, "ruleName", typeof(string), "Rule.Name")]
     [DataRow(nameof(ExpressionEmbeddedCodePreparer.PrepareSemanticPredicate), EmbeddedCodeKind.SemanticPredicate, typeof(SemanticPredicateEvaluationContext), EmbeddedCodeContextSymbol.InputPosition, "inputPosition", typeof(int), "InputPosition")]
     [DataRow(nameof(ExpressionEmbeddedCodePreparer.PrepareSemanticPredicate), EmbeddedCodeKind.SemanticPredicate, typeof(SemanticPredicateEvaluationContext), EmbeddedCodeContextSymbol.AlternativeIndex, "alternativeIndex", typeof(int), "AlternativeIndex")]
@@ -500,7 +500,7 @@ public class ExpressionEmbeddedCodePreparerTests
         AssertSymbolExpression(compiler.LastSymbols[expectedName], runtimeContextType, expectedType, expectedPath);
     }
 
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(nameof(ExpressionEmbeddedCodePreparer.PrepareSemanticPredicate), EmbeddedCodeKind.SemanticPredicate, typeof(SemanticPredicateEvaluationContext))]
     [DataRow(nameof(ExpressionEmbeddedCodePreparer.PrepareParserAction), EmbeddedCodeKind.ParserInlineAction, typeof(ParserActionExecutionContext))]
     public void PrepareRuntimeArtifact_WhenAllSymbolsAreSupported_PassesExpectedRuntimeMembers(string prepareMethodName, EmbeddedCodeKind kind, Type runtimeContextType)
@@ -514,7 +514,7 @@ public class ExpressionEmbeddedCodePreparerTests
         AssertSymbolSet(compiler.LastSymbols, runtimeContextType);
     }
 
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(nameof(ExpressionEmbeddedCodePreparer.PrepareSemanticPredicate), EmbeddedCodeKind.SemanticPredicate, typeof(SemanticPredicateEvaluationContext))]
     [DataRow(nameof(ExpressionEmbeddedCodePreparer.PrepareParserAction), EmbeddedCodeKind.ParserInlineAction, typeof(ParserActionExecutionContext))]
     public void PrepareRuntimeArtifact_WhenSubsetIsUnordered_DoesNotAddExtraSymbols(string prepareMethodName, EmbeddedCodeKind kind, Type runtimeContextType)
@@ -535,7 +535,7 @@ public class ExpressionEmbeddedCodePreparerTests
         AssertSymbolExpression(compiler.LastSymbols["elementIndex"], runtimeContextType, typeof(int), "ElementIndex");
     }
 
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(nameof(ExpressionEmbeddedCodePreparer.PrepareSemanticPredicate), EmbeddedCodeKind.SemanticPredicate)]
     [DataRow(nameof(ExpressionEmbeddedCodePreparer.PrepareParserAction), EmbeddedCodeKind.ParserInlineAction)]
     public void PrepareRuntimeArtifact_WhenUnknownSymbolIsSupported_IgnoresIt(string prepareMethodName, EmbeddedCodeKind kind)

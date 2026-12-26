@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -190,7 +191,7 @@ internal static class DNSExpression
     /// <param name="token">Dotted token text.</param>
     /// <param name="resolvedExpression">Resolved member expression when successful.</param>
     /// <returns><see langword="true"/> if resolved; otherwise <see langword="false"/>.</returns>
-    private static bool TryResolveMemberPath(Expression element, string token, out Expression? resolvedExpression)
+    private static bool TryResolveMemberPath(Expression element, string token, [NotNullWhen(true)] out Expression? resolvedExpression)
     {
         resolvedExpression = element;
         var parts = token.Split('.', StringSplitOptions.RemoveEmptyEntries);
@@ -219,7 +220,7 @@ internal static class DNSExpression
     /// <param name="memberName">Member name.</param>
     /// <param name="memberExpression">Resolved member expression when found.</param>
     /// <returns><see langword="true"/> if found; otherwise <see langword="false"/>.</returns>
-    private static bool TryResolveInstanceMember(Expression ownerExpression, string memberName, out Expression? memberExpression)
+    private static bool TryResolveInstanceMember(Expression ownerExpression, string memberName, [NotNullWhen(true)] out Expression? memberExpression)
     {
         const BindingFlags bindingFlags = BindingFlags.Instance | BindingFlags.Public;
 
@@ -290,7 +291,7 @@ internal static class DNSExpression
     /// <param name="token">Raw token text.</param>
     /// <param name="expression">Resolved literal expression when successful.</param>
     /// <returns><see langword="true"/> when a literal was resolved; otherwise <see langword="false"/>.</returns>
-    private static bool TryResolveLiteral(string token, out Expression? expression)
+    private static bool TryResolveLiteral(string token, [NotNullWhen(true)] out Expression? expression)
     {
         var trimmedToken = token.Trim();
         if (string.Equals(trimmedToken, "true", StringComparison.OrdinalIgnoreCase))

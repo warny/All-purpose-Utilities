@@ -19,7 +19,7 @@ namespace UtilsTest.Mathematics.Expressions;
 /// characterize the helper's observable behavior (argument order, argument-instance reuse for
 /// already-<c>double</c> expressions, non-mutation of the caller's array, exact validation and exception
 /// ordering, and — critically — that the same rule can resolve different overloads depending on how many
-/// arguments it is called with, since <see cref="ExpressionCallSignatureAttribute"/> matches only the
+/// arguments it is called with, since <see cref="Utils.Expressions.ExpressionCallSignatureAttribute"/> matches only the
 /// declaring type and method name, not the full parameter signature) so that the signature-array cache
 /// can be verified not to alter any of it.
 /// </summary>
@@ -411,7 +411,7 @@ public class ExpressionSimplifierMathTransformCallTests
 
     /// <summary>
     /// The same rule name (<c>Log</c>) called with a different argument count must resolve a different
-    /// overload each time: <see cref="ExpressionCallSignatureAttribute"/> matches only the declaring
+    /// overload each time: <see cref="Utils.Expressions.ExpressionCallSignatureAttribute"/> matches only the declaring
     /// type and method name, so the same protected rule can legitimately receive either
     /// <see cref="double.Log(double)"/> or <see cref="double.Log(double, double)"/>'s arguments. A cache
     /// keyed only by name — or one <see cref="MethodInfo"/> cached per protected rule — would be wrong.

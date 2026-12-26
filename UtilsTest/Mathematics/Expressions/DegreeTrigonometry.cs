@@ -15,6 +15,7 @@ namespace UtilsTest.Mathematics.Expressions;
 /// applies to them. The interface members are never called.
 /// </summary>
 [SuppressMessage("Design", "CA1000", Justification = "Test asset.")]
+[SuppressMessage("Usage", "CA2260", Justification = "The type implements the interface for double on purpose: only the declaring type of the call matters to the tests.")]
 public sealed class DegreeTrigonometry : ITrigonometricFunctions<double>
 {
     /// <summary>The sine of an angle in degrees.</summary>

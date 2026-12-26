@@ -364,7 +364,7 @@ public class CSyntaxExpressionCompilerTests
     /// </summary>
     /// <param name="source">The source snippet containing member/indexer access.</param>
     /// <param name="expected">The expected integer result when the expression is executed.</param>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("sample.Field", 1)]
     [DataRow("sample.Property", 2)]
     [DataRow("sample.Method()", 3)]

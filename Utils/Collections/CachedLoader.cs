@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using Utils.Objects;
 
 namespace Utils.Collections;
@@ -15,17 +14,17 @@ namespace Utils.Collections;
 public class CachedLoader<TKey, TValue> : IDictionary<TKey, TValue>
     where TKey : notnull
 {
-    private readonly TryLoadValueDelegate loader;
+    private readonly TryLoadValueDelegate? loader;
     private readonly IDictionary<TKey, TValue> holder;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="CachedLoader{TKey, TValue}"/> class with auto-create enabled by default.
+    /// Initializes a new instance of the <see cref="CachedLoader{TKey, TValue}"/> class with no loader:
+    /// it behaves as a plain dictionary, so a missing key is reported as not found.
     /// </summary>
     public CachedLoader()
     {
         AutoCreateObject = true;
         holder = new Dictionary<TKey, TValue>();
-        Load = CreateGetValue();
     }
 
     /// <summary>
@@ -47,7 +46,6 @@ public class CachedLoader<TKey, TValue> : IDictionary<TKey, TValue>
         AutoCreateObject = true;
         this.loader = loader.Arg().MustNotBeNull();
         this.holder = cacheHolder.Arg().MustNotBeNull().Value;
-        Load = CreateGetValue();
     }
 
     /// <summary>
@@ -58,43 +56,27 @@ public class CachedLoader<TKey, TValue> : IDictionary<TKey, TValue>
     /// <returns><see langword="true"/> if the value could be loaded; otherwise, <see langword="false"/>.</returns>
     public delegate bool TryLoadValueDelegate(TKey key, out TValue value);
 
-    private TryLoadValueDelegate CreateGetValue()
+    /// <summary>
+    /// Gets a cached value, or loads and caches it when a loader is available and <see cref="AutoCreateObject"/> is set.
+    /// A value that cannot be loaded leaves nothing in the cache.
+    /// </summary>
+    /// <param name="key">The key identifying the value.</param>
+    /// <param name="value">The cached or loaded value, or the default value when there is none.</param>
+    /// <returns><see langword="true"/> if a value was found or loaded; otherwise, <see langword="false"/>.</returns>
+    private bool Load(TKey key, out TValue value)
     {
-        return holder switch
+        if (holder.TryGetValue(key, out value!))
         {
-            Dictionary<TKey, TValue> dictionary =>
-                (TKey key, out TValue value) =>
-                {
-                    ref var val = ref CollectionsMarshal.GetValueRefOrAddDefault(dictionary, key, out bool exists);
-                    if (!exists && AutoCreateObject)
-                    {
-                        exists = loader(key, out val);
-                    }
-                    value = val;
-                    return exists;
-                }
-            ,
-            _ =>
-                (TKey key, out TValue value) =>
-                {
-                    if (holder.TryGetValue(key, out value))
-                    {
-                        return true;
-                    }
-                    if (AutoCreateObject && loader(key, out value))
-                    {
-                        holder[key] = value;
-                        return true;
-                    }
-                    value = default;
-                    return false;
-                }
-        };
-
-
+            return true;
+        }
+        if (AutoCreateObject && loader is not null && loader(key, out value))
+        {
+            holder[key] = value;
+            return true;
+        }
+        value = default!;
+        return false;
     }
-
-    private readonly TryLoadValueDelegate Load;
 
     /// <summary>
     /// Gets or sets a value indicating whether to automatically create and cache a resource if it is not found.
@@ -176,7 +158,7 @@ public class CachedLoader<TKey, TValue> : IDictionary<TKey, TValue>
     /// </summary>
     /// <param name="item">The key-value pair to locate in the cache.</param>
     /// <returns><see langword="true"/> if the cache contains the specified key-value pair; otherwise, <see langword="false"/>.</returns>
-    public bool Contains(KeyValuePair<TKey, TValue> item) => holder.TryGetValue(item.Key, out TValue value) && EqualityComparer<TValue>.Default.Equals(value, item.Value);
+    public bool Contains(KeyValuePair<TKey, TValue> item) => holder.TryGetValue(item.Key, out TValue? value) && EqualityComparer<TValue>.Default.Equals(value, item.Value);
 
     /// <summary>
     /// Copies the elements of the cache to an array, starting at a particular array index.

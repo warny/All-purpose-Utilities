@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -142,8 +143,7 @@ public class TrueTypeFont : IFont
     /// returns, falling back to <see cref="TrueTypeFontParsingOptions.Default"/> instead.
     /// <see langword="null"/> for a font that was constructed programmatically rather than parsed.
     /// </summary>
-    internal FontParsingContext ParsingContext { get; set; }
-
+    internal FontParsingContext ParsingContext { get; set; } = null!;
     /// <summary>
     /// lazy stores the font scale
     /// </summary>
@@ -204,7 +204,7 @@ public class TrueTypeFont : IFont
     /// Parsing options, or <see langword="null"/> to use <see cref="TrueTypeFontParsingOptions.Default"/>.
     /// </param>
     /// <returns>An instance of <see cref="TrueTypeFont"/>.</returns>
-    public static TrueTypeFont ParseFont(ReadOnlySpan<byte> bytes, TrueTypeFontParsingOptions options = null)
+    public static TrueTypeFont ParseFont(ReadOnlySpan<byte> bytes, TrueTypeFontParsingOptions? options = null)
     {
         options ??= TrueTypeFontParsingOptions.Default;
         options.EnsureValid();
@@ -225,7 +225,7 @@ public class TrueTypeFont : IFont
     /// Parsing options, or <see langword="null"/> to use <see cref="TrueTypeFontParsingOptions.Default"/>.
     /// </param>
     /// <returns>An instance of <see cref="TrueTypeFont"/>.</returns>
-    public static TrueTypeFont ParseFont(byte[] bytes, TrueTypeFontParsingOptions options = null)
+    public static TrueTypeFont ParseFont(byte[] bytes, TrueTypeFontParsingOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(bytes);
         return ParseFont((ReadOnlySpan<byte>)bytes, options);
@@ -250,7 +250,7 @@ public class TrueTypeFont : IFont
     /// Parsing options, or <see langword="null"/> to use <see cref="TrueTypeFontParsingOptions.Default"/>.
     /// </param>
     /// <returns>An instance of <see cref="TrueTypeFont"/>.</returns>
-    public static TrueTypeFont ParseFont(Stream s, TrueTypeFontParsingOptions options = null)
+    public static TrueTypeFont ParseFont(Stream s, TrueTypeFontParsingOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(s);
         options ??= TrueTypeFontParsingOptions.Default;
@@ -293,7 +293,7 @@ public class TrueTypeFont : IFont
     /// </param>
     /// <param name="cancellationToken">A token used to cancel the incremental copy of a non-seekable stream.</param>
     /// <returns>An instance of <see cref="TrueTypeFont"/>.</returns>
-    public static async ValueTask<TrueTypeFont> ParseFontAsync(Stream s, TrueTypeFontParsingOptions options = null, CancellationToken cancellationToken = default)
+    public static async ValueTask<TrueTypeFont> ParseFontAsync(Stream s, TrueTypeFontParsingOptions? options = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(s);
         options ??= TrueTypeFontParsingOptions.Default;
@@ -635,7 +635,7 @@ public class TrueTypeFont : IFont
     /// Writing options, or <see langword="null"/> to use <see cref="TrueTypeFontWritingOptions.Default"/>.
     /// </param>
     /// <returns>A byte array representing the font file.</returns>
-    public virtual byte[] WriteFont(TrueTypeFontWritingOptions options)
+    public virtual byte[] WriteFont(TrueTypeFontWritingOptions? options)
     {
         options ??= TrueTypeFontWritingOptions.Default;
         options.EnsureValid();
@@ -703,7 +703,7 @@ public class TrueTypeFont : IFont
     /// <param name="options">
     /// Writing options, or <see langword="null"/> to use <see cref="TrueTypeFontWritingOptions.Default"/>.
     /// </param>
-    public virtual void WriteFont(Stream destination, TrueTypeFontWritingOptions options = null)
+    public virtual void WriteFont(Stream destination, TrueTypeFontWritingOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(destination);
         byte[] bytes = WriteFont(options);
@@ -718,7 +718,7 @@ public class TrueTypeFont : IFont
     /// Writing options, or <see langword="null"/> to use <see cref="TrueTypeFontWritingOptions.Default"/>.
     /// </param>
     /// <param name="cancellationToken">A token used to cancel the write to <paramref name="destination"/>.</param>
-    public virtual async ValueTask WriteFontAsync(Stream destination, TrueTypeFontWritingOptions options = null, CancellationToken cancellationToken = default)
+    public virtual async ValueTask WriteFontAsync(Stream destination, TrueTypeFontWritingOptions? options = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(destination);
         byte[] bytes = WriteFont(options);
@@ -774,7 +774,7 @@ public class TrueTypeFont : IFont
                         ReadTable(dependencyEntry);
                     }
                 }
-                ttt = (TrueTypeTable)Activator.CreateInstance(d.TableType, true);
+                ttt = (TrueTypeTable)Activator.CreateInstance(d.TableType, true)!;
             }
             else
             {
@@ -850,7 +850,7 @@ public class TrueTypeFont : IFont
     {
         if (TablesType.TryGetValue(tag, out var d))
         {
-            return (TrueTypeTable)Activator.CreateInstance(d.TableType, true);
+            return (TrueTypeTable)Activator.CreateInstance(d.TableType, true)!;
         }
         else
         {
@@ -928,7 +928,7 @@ public class TrueTypeFont : IFont
     /// <param name="tag">The table tag.</param>
     /// <param name="table">When this method returns, contains the table if found; otherwise, null.</param>
     /// <returns><see langword="true"/> if the table was found; otherwise, <see langword="false"/>.</returns>
-    public virtual bool TryGetTable<T>(Tag tag, out T table) where T : TrueTypeTable
+    public virtual bool TryGetTable<T>(Tag tag, [NotNullWhen(true)] out T? table) where T : TrueTypeTable
     {
         if (tables.TryGetValue(tag, out var result))
         {
@@ -1009,7 +1009,7 @@ public class TrueTypeFont : IFont
     /// </summary>
     /// <param name="c">The character for which to retrieve the glyph.</param>
     /// <returns>An <see cref="IGlyph"/> representing the character glyph, or null if not found.</returns>
-    public IGlyph GetGlyph(char c)
+    public IGlyph? GetGlyph(char c)
     {
         var cmap = GetTable<CmapTable>(TableTypes.CMAP);
         var glyf = GetTable<GlyfTable>(TableTypes.GLYF);

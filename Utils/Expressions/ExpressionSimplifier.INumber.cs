@@ -68,7 +68,7 @@ public partial class ExpressionSimplifier
     /// <param name="right">Right logarithm call.</param>
     /// <returns>A combined logarithm expression when the arguments are compatible; otherwise <see langword="null"/>.</returns>
     [ExpressionSignature(ExpressionType.Add)]
-    protected Expression LogarithmSimplificationAddNumber(Expression e,
+    protected Expression? LogarithmSimplificationAddNumber(Expression e,
             [ExpressionCallSignature(typeof(double), nameof(ILogarithmicFunctions<double>.Log))] MethodCallExpression left,
             [ExpressionCallSignature(typeof(double), nameof(ILogarithmicFunctions<double>.Log))] MethodCallExpression right)
     {
@@ -89,7 +89,7 @@ public partial class ExpressionSimplifier
     /// <param name="right">Right logarithm call.</param>
     /// <returns>A combined logarithm expression when the arguments are compatible; otherwise <see langword="null"/>.</returns>
     [ExpressionSignature(ExpressionType.Subtract)]
-    protected Expression LogarithmSimplificationSubstractNumber(Expression e,
+    protected Expression? LogarithmSimplificationSubstractNumber(Expression e,
             [ExpressionCallSignature(typeof(double), nameof(ILogarithmicFunctions<double>.Log))] MethodCallExpression left,
             [ExpressionCallSignature(typeof(double), nameof(ILogarithmicFunctions<double>.Log))] MethodCallExpression right)
     {
@@ -110,7 +110,7 @@ public partial class ExpressionSimplifier
     /// <param name="right">Right base-10 logarithm call.</param>
     /// <returns>A combined logarithm expression when the arguments are compatible; otherwise <see langword="null"/>.</returns>
     [ExpressionSignature(ExpressionType.Add)]
-    protected Expression Logarithm10SimplificationAddNumber(Expression e,
+    protected Expression? Logarithm10SimplificationAddNumber(Expression e,
             [ExpressionCallSignature(typeof(double), nameof(ILogarithmicFunctions<double>.Log10))] MethodCallExpression left,
             [ExpressionCallSignature(typeof(double), nameof(ILogarithmicFunctions<double>.Log10))] MethodCallExpression right)
     {
@@ -131,7 +131,7 @@ public partial class ExpressionSimplifier
     /// <param name="right">Right base-10 logarithm call.</param>
     /// <returns>A combined logarithm expression when the arguments are compatible; otherwise <see langword="null"/>.</returns>
     [ExpressionSignature(ExpressionType.Subtract)]
-    protected Expression Logarithm10SimplificationSubstractNumber(Expression e,
+    protected Expression? Logarithm10SimplificationSubstractNumber(Expression e,
             [ExpressionCallSignature(typeof(double), nameof(ILogarithmicFunctions<double>.Log10))] MethodCallExpression left,
             [ExpressionCallSignature(typeof(double), nameof(ILogarithmicFunctions<double>.Log10))] MethodCallExpression right)
     {
@@ -250,7 +250,7 @@ public partial class ExpressionSimplifier
     /// arguments.
     /// </remarks>
     [ExpressionSignature(ExpressionType.Add)]
-    protected Expression AdditionOfCos2andSin2Number(Expression e,
+    protected Expression? AdditionOfCos2andSin2Number(Expression e,
             [ExpressionSignature(ExpressionType.Power)] BinaryExpression left,
             [ExpressionSignature(ExpressionType.Power)] BinaryExpression right)
     {
@@ -311,7 +311,7 @@ public partial class ExpressionSimplifier
     /// <param name="right">Cosine call in the denominator.</param>
     /// <returns>An expression that calls tangent when possible; otherwise <see langword="null"/>.</returns>
     [ExpressionSignature(ExpressionType.Divide)]
-    protected Expression DivisionOfCosAndSinNumber(Expression e,
+    protected Expression? DivisionOfCosAndSinNumber(Expression e,
             [ExpressionCallSignature(typeof(ITrigonometricFunctions<>), nameof(ITrigonometricFunctions<double>.Sin))] MethodCallExpression left,
             [ExpressionCallSignature(typeof(ITrigonometricFunctions<>), nameof(ITrigonometricFunctions<double>.Cos))] MethodCallExpression right)
     {
@@ -332,7 +332,7 @@ public partial class ExpressionSimplifier
     /// <param name="right">Sine call in the denominator.</param>
     /// <returns>An expression rewriting the division when possible; otherwise <see langword="null"/>.</returns>
     [ExpressionSignature(ExpressionType.Divide)]
-    protected Expression DivisionOfSinAndCosNumber(Expression e,
+    protected Expression? DivisionOfSinAndCosNumber(Expression e,
     [ExpressionCallSignature(typeof(ITrigonometricFunctions<>), nameof(ITrigonometricFunctions<double>.Cos))] MethodCallExpression left,
     [ExpressionCallSignature(typeof(ITrigonometricFunctions<>), nameof(ITrigonometricFunctions<double>.Sin))] MethodCallExpression right)
     {
@@ -353,7 +353,7 @@ public partial class ExpressionSimplifier
     /// <param name="right">Tangent call.</param>
     /// <returns>A sine call when possible; otherwise <see langword="null"/>.</returns>
     [ExpressionSignature(ExpressionType.Multiply)]
-    protected Expression MultiplicationOfCosAndTanNumber(Expression e,
+    protected Expression? MultiplicationOfCosAndTanNumber(Expression e,
             [ExpressionCallSignature(typeof(ITrigonometricFunctions<>), nameof(ITrigonometricFunctions<double>.Cos))] MethodCallExpression left,
             [ExpressionCallSignature(typeof(ITrigonometricFunctions<>), nameof(ITrigonometricFunctions<double>.Tan))] MethodCallExpression right)
     {
@@ -374,7 +374,7 @@ public partial class ExpressionSimplifier
     /// <param name="right">Cosine call.</param>
     /// <returns>A sine call when possible; otherwise <see langword="null"/>.</returns>
     [ExpressionSignature(ExpressionType.Multiply)]
-    protected Expression MultiplicationOfTanAndCosNumber(Expression e,
+    protected Expression? MultiplicationOfTanAndCosNumber(Expression e,
     [ExpressionCallSignature(typeof(ITrigonometricFunctions<>), nameof(ITrigonometricFunctions<double>.Tan))] MethodCallExpression left,
     [ExpressionCallSignature(typeof(ITrigonometricFunctions<>), nameof(ITrigonometricFunctions<double>.Cos))] MethodCallExpression right)
     {
@@ -396,7 +396,7 @@ public partial class ExpressionSimplifier
     /// <param name="right">Tangent call.</param>
     /// <returns>A cosine call when possible; otherwise <see langword="null"/>.</returns>
     [ExpressionSignature(ExpressionType.Divide)]
-    protected Expression DivisionOfSinAndTanNumber(Expression e,
+    protected Expression? DivisionOfSinAndTanNumber(Expression e,
     [ExpressionCallSignature(typeof(ITrigonometricFunctions<>), nameof(ITrigonometricFunctions<double>.Sin))] MethodCallExpression left,
     [ExpressionCallSignature(typeof(ITrigonometricFunctions<>), nameof(ITrigonometricFunctions<double>.Tan))] MethodCallExpression right)
     {

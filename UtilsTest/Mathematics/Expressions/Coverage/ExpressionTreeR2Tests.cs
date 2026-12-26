@@ -236,7 +236,7 @@ public class ExpressionTreeR2Tests
     }
 
     /// <summary>
-    /// Compiles <paramref name="body"/> (a function of <see cref="P"/>) and each transformed version, runs them on several
+    /// Compiles <c>body</c> (a function of <see cref="P"/>) and each transformed version, runs them on several
     /// inputs with a fresh trace each time, and asserts identical results, exception types and traces.
     /// </summary>
     /// <param name="build">Builds the body for a trace.</param>

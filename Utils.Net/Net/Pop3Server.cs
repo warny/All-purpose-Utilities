@@ -301,7 +301,7 @@ public sealed class Pop3Server : IDisposable
         IReadOnlyDictionary<int, string> list = await _mailbox.ListUidsAsync(cancellationToken).ConfigureAwait(false);
         if (args.Length > 0 && int.TryParse(args[0], out int id))
         {
-            if (!_deleted.Contains(id) && list.TryGetValue(id, out string uid))
+            if (!_deleted.Contains(id) && list.TryGetValue(id, out string? uid))
             {
                 return new[] { new ServerResponse("+OK", ResponseSeverity.Completion, $"{id} {uid}") };
             }

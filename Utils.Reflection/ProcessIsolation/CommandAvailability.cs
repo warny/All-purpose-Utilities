@@ -66,7 +66,7 @@ public static class CommandAvailability
 
     /// <summary>
     /// Tries <paramref name="candidatePath"/> as-is (returning the canonical absolute path via
-    /// <see cref="Path.GetFullPath"/> on success), then — on Windows when no extension is present —
+    /// <see cref="Path.GetFullPath(string)"/> on success), then — on Windows when no extension is present —
     /// with each <c>PATHEXT</c> extension appended.
     /// </summary>
     private static bool TryResolveWithExtensions(string candidatePath, out string? absolutePath)

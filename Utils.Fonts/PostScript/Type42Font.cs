@@ -55,7 +55,7 @@ public class Type42Font : IFont
 
     /// <inheritdoc />
     /// <remarks>Glyphs are served directly from the embedded TrueType font.</remarks>
-    public IGlyph GetGlyph(char c) => _ttf.GetGlyph(c);
+    public IGlyph? GetGlyph(char c) => _ttf.GetGlyph(c);
 
     /// <inheritdoc />
     public float GetSpacingCorrection(char before, char after) => _ttf.GetSpacingCorrection(before, after);

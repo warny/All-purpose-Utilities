@@ -48,8 +48,8 @@ public class MultiDelegateInvoker<TBaseArg, TResult> : IEnumerable<Delegate>
     {
         ArgumentNullException.ThrowIfNull(arg);
 
-        List<Delegate> list = null;
-        Type type = arg.GetType();
+        List<Delegate>? list = null;
+        Type? type = arg.GetType();
         while (type != null && !_delegates.TryGetValue(type, out list))
         {
             type = type.BaseType;
@@ -68,11 +68,11 @@ public class MultiDelegateInvoker<TBaseArg, TResult> : IEnumerable<Delegate>
     {
         List<Delegate> list = GetDelegates(arg);
         if (list.Count == 0)
-            throw new MissingMethodException($"No delegate is registered for type {arg.GetType()} or its base types.");
+            throw new MissingMethodException($"No delegate is registered for type {arg!.GetType()} or its base types.");
 
         TResult[] results = new TResult[list.Count];
         for (int i = 0; i < list.Count; i++)
-            results[i] = (TResult)list[i].DynamicInvoke(arg);
+            results[i] = (TResult)list[i].DynamicInvoke(arg)!;
         return results;
     }
 
@@ -87,14 +87,14 @@ public class MultiDelegateInvoker<TBaseArg, TResult> : IEnumerable<Delegate>
     {
         List<Delegate> list = GetDelegates(arg);
         if (list.Count == 0)
-            throw new MissingMethodException($"No delegate is registered for type {arg.GetType()} or its base types.");
+            throw new MissingMethodException($"No delegate is registered for type {arg!.GetType()} or its base types.");
 
         TResult[] results = new TResult[list.Count];
         for (int i = 0; i < list.Count; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             Delegate del = list[i];
-            results[i] = await Task.Run(() => (TResult)del.DynamicInvoke(arg), cancellationToken).ConfigureAwait(false);
+            results[i] = await Task.Run(() => (TResult)del.DynamicInvoke(arg)!, cancellationToken).ConfigureAwait(false);
         }
 
         return results;
@@ -111,7 +111,7 @@ public class MultiDelegateInvoker<TBaseArg, TResult> : IEnumerable<Delegate>
     {
         List<Delegate> list = GetDelegates(arg);
         if (list.Count == 0)
-            throw new MissingMethodException($"No delegate is registered for type {arg.GetType()} or its base types.");
+            throw new MissingMethodException($"No delegate is registered for type {arg!.GetType()} or its base types.");
 
         Task<TResult>[] tasks = new Task<TResult>[list.Count];
         for (int i = 0; i < list.Count; i++)
@@ -120,7 +120,7 @@ public class MultiDelegateInvoker<TBaseArg, TResult> : IEnumerable<Delegate>
             tasks[i] = Task.Run(() =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                return (TResult)del.DynamicInvoke(arg);
+                return (TResult)del.DynamicInvoke(arg)!;
             }, cancellationToken);
         }
 
@@ -137,7 +137,7 @@ public class MultiDelegateInvoker<TBaseArg, TResult> : IEnumerable<Delegate>
     {
         List<Delegate> list = GetDelegates(arg);
         if (list.Count == 0)
-            throw new MissingMethodException($"No delegate is registered for type {arg.GetType()} or its base types.");
+            throw new MissingMethodException($"No delegate is registered for type {arg!.GetType()} or its base types.");
 
         return list.Count >= _parallelThreshold
             ? InvokeParallelAsync(arg, cancellationToken)

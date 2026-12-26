@@ -83,8 +83,8 @@ namespace Utils.Drawing
         /// </summary>
         public float Width { get; }
 
-        private DrawPoint lastPoint = null;
-        private Dictionary<Point, float> drawedPoints = null;
+        private DrawPoint? lastPoint = null;
+        private Dictionary<Point, float> drawedPoints = null!;
 
         /// <inheritdoc />
         public void Reset()

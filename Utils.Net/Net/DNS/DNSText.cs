@@ -1,3 +1,4 @@
+using Utils.Objects;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -73,7 +74,7 @@ public partial class DNSText : IDNSWriter<string>, IDNSReader<string>, IDNSReade
                     PropertyInfo pi => FormatValue(pi.GetValue(rdata)),
                     FieldInfo fi => FormatValue(fi.GetValue(rdata)),
                     _ => null
-                }
+                } ?? string.Empty
             );
         }
 
@@ -85,30 +86,47 @@ public partial class DNSText : IDNSWriter<string>, IDNSReader<string>, IDNSReade
     /// Parses a single line of text into a <see cref="DNSResponseRecord"/>.
     /// </summary>
     /// <param name="line">The textual line.</param>
-    /// <returns>The parsed record or <c>null</c> if the line is empty or a comment.</returns>
-    public static DNSResponseRecord ParseLine(string line)
+    /// <returns>
+    /// The parsed record, or <see langword="null"/> if the line is empty, a comment or malformed.
+    /// Use <see cref="ParseRecord"/> to know why no record was produced.
+    /// </returns>
+    public static DNSResponseRecord? ParseLine(string line)
+    {
+        var result = ParseRecord(line);
+        return result.IsSuccess ? result.Value : null;
+    }
+
+    /// <summary>
+    /// Parses a single line of text into a <see cref="DNSResponseRecord"/> and explains why when the line holds no valid record.
+    /// </summary>
+    /// <param name="line">The textual line.</param>
+    /// <returns>The parsed record, or an error message if the line is empty, a comment or malformed.</returns>
+    /// <remarks>An unknown record type or record data that cannot be converted still throws, as <see cref="ParseLine"/> does.</remarks>
+    public static ReturnValue<DNSResponseRecord> ParseRecord(string line)
     {
         if (string.IsNullOrWhiteSpace(line))
-            return null;
+            return new("The line is empty.");
         int commentIndex = line.IndexOfAny([';', '#']);
         if (commentIndex >= 0)
             line = line[..commentIndex];
         line = line.Replace("(", " ").Replace(")", " ");
         var tokens = TokenRegex.Matches(line).Select(m => m.Value).ToArray();
+        if (tokens.Length == 0)
+            return new("The line contains only a comment.");
         if (tokens.Length < 5)
-            return null;
+            return new($"A record needs a name, a TTL, a class, a type and data, but only {tokens.Length} element(s) were found.");
         var name = new DNSDomainName(tokens[0]);
         if (!uint.TryParse(tokens[1], out uint ttl))
-            return null;
+            return new($"'{tokens[1]}' is not a valid TTL.");
         if (!Enum.TryParse(tokens[2], true, out DNSClassId dnsClass))
-            return null;
+            return new($"'{tokens[2]}' is not a known DNS class.");
         string typeName = tokens[3];
         var rdataTokens = tokens.Skip(4).ToArray();
 
         var factory = DNSFactory.Default;
         ushort id = factory.GetClassId(dnsClass, typeName);
         var rdataType = factory.GetDNSType(dnsClass, id);
-        var rdata = (DNSResponseDetail)Activator.CreateInstance(rdataType);
+        var rdata = (DNSResponseDetail)Activator.CreateInstance(rdataType)!;
         var attr = rdataType.GetCustomAttribute<DNSTextRecordAttribute>();
         string[] fieldNames = attr != null
             ? FormatRegex.Matches(attr.Format).Select(m => m.Groups["name"].Value).ToArray()
@@ -154,7 +172,7 @@ public partial class DNSText : IDNSWriter<string>, IDNSReader<string>, IDNSReade
     /// <returns>A list of records parsed from <paramref name="reader"/>.</returns>
     public static List<DNSResponseRecord> Parse(TextReader reader)
     {
-        string line;
+        string? line;
         var lines = new List<string>();
         while ((line = reader.ReadLine()) != null)
             lines.Add(line);
@@ -255,7 +273,7 @@ public partial class DNSText : IDNSWriter<string>, IDNSReader<string>, IDNSReade
     /// </summary>
     /// <param name="value">Value to format.</param>
     /// <returns>The textual representation written in zone files.</returns>
-    private static string FormatValue(object value)
+    private static string? FormatValue(object? value)
             => value switch
             {
                 string s => s.Contains(' ') ? $"\"{s}\"" : s,
@@ -292,7 +310,7 @@ public partial class DNSText : IDNSWriter<string>, IDNSReader<string>, IDNSReade
         var sb = new StringBuilder();
         int paren = 0;
 
-        string raw = null;
+        string? raw = null;
         while ((raw = reader.ReadLine()) is not null)
         {
             var line = raw;

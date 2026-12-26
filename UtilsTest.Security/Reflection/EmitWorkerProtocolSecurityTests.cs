@@ -151,9 +151,11 @@ public class EmitWorkerProtocolSecurityTests
     public void MaxConcurrency_IsPositiveAndReasonable()
     {
         // Verify the constant exists, is positive, and is within the range a real worker would use.
+#pragma warning disable MSTEST0032 // Pins the value of a constant on purpose.
         Assert.IsTrue(EmitWorkerHost.MaxConcurrency > 0);
         Assert.IsTrue(EmitWorkerHost.MaxConcurrency <= 1024,
             "MaxConcurrency should be well below typical thread-pool sizes to prevent starvation.");
+#pragma warning restore MSTEST0032
     }
 
     // ─── Item 39: bounded protocol line reader ───────────────────────────────────
@@ -186,9 +188,11 @@ public class EmitWorkerProtocolSecurityTests
         // MaxLineLength is 64 MiB so that callers passing large byte arrays (~21 MiB binary
         // encodes to ~64 MiB of JSON in base-64) are not silently broken. Reducing the limit
         // requires length-prefixed binary framing and is tracked separately from this audit.
+#pragma warning disable MSTEST0032 // Pins the value of a constant on purpose.
         Assert.IsTrue(ProtocolFraming.MaxLineLength >= 64 * 1024 * 1024,
             $"MaxLineLength ({ProtocolFraming.MaxLineLength:N0}) is below 64 MiB, " +
             "which would reject valid large-array payloads without a framing upgrade.");
+#pragma warning restore MSTEST0032
     }
 
     [TestMethod]

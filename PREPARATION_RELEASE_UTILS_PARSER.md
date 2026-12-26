@@ -461,43 +461,43 @@ Contenu :
 ## Fonctionnel
 
 - [x] Contrat de support de `2.0.0-rc.1` défini (validation produit restante)
-- [ ] Imports générés finalisés ou explicitement exclus
-- [ ] Parité runtime/générateur validée
+- [x] Imports générés finalisés ou explicitement exclus
+- [x] Parité runtime/générateur validée
 - [ ] Diagnostics des fonctionnalités partielles validés
-- [ ] Fonctionnalités expérimentales désactivées par défaut
+- [x] Fonctionnalités expérimentales désactivées par défaut
 
 ## Qualité
 
-- [ ] Build Release sans warning sur les projets publiés
-- [ ] Tests unitaires réussis
-- [ ] Tests fonctionnels réussis
-- [ ] `ProductionAcceptanceTests` réussis
-- [ ] Tests incrémentaux réussis
-- [ ] Tests de concurrence réussis
+- [x] Build Release sans warning sur les projets publiés
+- [x] Tests unitaires réussis
+- [x] Tests fonctionnels réussis
+- [x] `ProductionAcceptanceTests` réussis (assurés par `eng/test-packaged-product-train.ps1`, gate de CI)
+- [x] Tests incrémentaux réussis
+- [x] Tests de concurrence réussis
 
 ## Packaging
 
-- [ ] Packages générés
-- [ ] Contenu des `.nupkg` vérifié
-- [ ] Symboles présents
-- [ ] SourceLink validé
-- [ ] Projet consommateur vierge validé
+- [x] Packages générés
+- [x] Contenu des `.nupkg` vérifié
+- [x] Symboles présents
+- [x] SourceLink validé
+- [x] Projet consommateur vierge validé
 - [ ] Feed de staging validé
 
 ## Sécurité
 
-- [ ] Audit NuGet vulnérabilités réussi
+- [x] Audit NuGet vulnérabilités réussi
 - [ ] Audit parser actualisé
-- [ ] Modèle de confiance documenté
-- [ ] Tests de profondeur et volumétrie réussis
+- [x] Modèle de confiance documenté
+- [x] Tests de profondeur et volumétrie réussis
 - [ ] Tests de chemins d’import réussis
 
 ## Produit
 
 - [ ] README de production finalisé
-- [ ] Matrice de compatibilité publiée
-- [ ] Changelog publié
-- [ ] Notes de migration publiées
+- [x] Matrice de compatibilité publiée
+- [x] Changelog publié
+- [x] Notes de migration publiées
 - [ ] Politique SemVer publiée
 - [ ] Politique de support publiée
 

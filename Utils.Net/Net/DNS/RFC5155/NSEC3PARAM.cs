@@ -50,6 +50,6 @@ namespace Utils.Net.DNS.RFC5155
         /// Gets or sets the optional binary salt that is appended to owner names before hashing.
         /// </summary>
         [DNSField(FieldsSizeOptions.PrefixedSize1B)]
-        public byte[] Salt { get; set; }
+        public byte[] Salt { get; set; } = null!;
     }
 }

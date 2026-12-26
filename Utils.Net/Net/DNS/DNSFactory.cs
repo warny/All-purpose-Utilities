@@ -31,26 +31,19 @@ public sealed class DNSFactory : IAdditionOperators<DNSFactory, DNSFactory, DNSF
     /// Gets a read-only list of all discovered DNS response types
     /// (those implementing <see cref="DNSResponseDetail"/> and annotated with <see cref="DNSRecordAttribute"/>).
     /// </summary>
-    /// <remarks>
-    /// Only set if you call a constructor that explicitly scans assemblies or a provided collection of types.
-    /// </remarks>
     public IReadOnlyList<Type> DNSTypes { get; }
-
     /// <summary>
     /// Maps a (<see cref="DNSClassId"/>, <c>ushort</c>) pair to the corresponding DNS response type.
     /// </summary>
     private IReadOnlyDictionary<UshortRecordKey, Type> DNSResponsesById { get; }
-
     /// <summary>
     /// Maps a (<see cref="DNSClassId"/>, record name) pair to the corresponding record ID (<c>ushort</c>).
     /// </summary>
     private IReadOnlyDictionary<StringRecordKey, ushort> DNSClassIdByName { get; }
-
     /// <summary>
     /// Maps a (<see cref="DNSClassId"/>, record ID) pair to the associated record name (<see cref="string"/>).
     /// </summary>
     private IReadOnlyDictionary<UshortRecordKey, string> DNSClassNameById { get; }
-
     /// <summary>
     /// Initializes a new instance of the <see cref="DNSFactory"/> class by scanning the assembly
     /// that contains this type for DNS-related classes.
@@ -63,25 +56,7 @@ public sealed class DNSFactory : IAdditionOperators<DNSFactory, DNSFactory, DNSF
     {
         DNSTypes = GetDNSClassesFromAssembly(typeof(DNSFactory).Assembly);
 
-        var dnsResponsesById = new Dictionary<UshortRecordKey, Type>();
-        var dnsClassNameById = new Dictionary<UshortRecordKey, string>();
-        var dnsClassIdByName = new Dictionary<StringRecordKey, ushort>();
-
-        foreach (var dnsType in DNSTypes)
-        {
-            foreach (var dnsClass in dnsType.GetCustomAttributes<DNSRecordAttribute>())
-            {
-                string name = dnsClass.Name ?? dnsType.Name;
-                Debug.Print($"{dnsClass.ClassId} {name} ({dnsClass.RecordId:x2})");
-                dnsResponsesById.Add(new UshortRecordKey(dnsClass.ClassId, dnsClass.RecordId), dnsType);
-                dnsClassNameById.Add(new UshortRecordKey(dnsClass.ClassId, dnsClass.RecordId), name);
-                dnsClassIdByName.Add(new StringRecordKey(dnsClass.ClassId, dnsClass.Name ?? dnsType.Name), dnsClass.RecordId);
-            }
-        }
-
-        DNSResponsesById = dnsResponsesById.ToImmutableDictionary();
-        DNSClassIdByName = dnsClassIdByName.ToImmutableDictionary();
-        DNSClassNameById = dnsClassNameById.ToImmutableDictionary();
+        (DNSResponsesById, DNSClassIdByName, DNSClassNameById) = BuildMappings(DNSTypes);
     }
 
     /// <summary>
@@ -100,8 +75,11 @@ public sealed class DNSFactory : IAdditionOperators<DNSFactory, DNSFactory, DNSF
         var dnsClassNameById = new Dictionary<UshortRecordKey, string>();
         var dnsClassIdByName = new Dictionary<StringRecordKey, ushort>();
 
+        var dnsTypes = new List<Type>();
+
         foreach (var factory in factories)
         {
+            dnsTypes.AddRange(factory.DNSTypes);
             foreach (var responseById in factory.DNSResponsesById)
             {
                 dnsResponsesById[responseById.Key] = responseById.Value;
@@ -116,6 +94,7 @@ public sealed class DNSFactory : IAdditionOperators<DNSFactory, DNSFactory, DNSF
             }
         }
 
+        DNSTypes = dnsTypes.Distinct().ToImmutableList();
         DNSResponsesById = dnsResponsesById.ToImmutableDictionary();
         DNSClassIdByName = dnsClassIdByName.ToImmutableDictionary();
         DNSClassNameById = dnsClassNameById.ToImmutableDictionary();
@@ -134,7 +113,8 @@ public sealed class DNSFactory : IAdditionOperators<DNSFactory, DNSFactory, DNSF
     /// </remarks>
     public DNSFactory(params IEnumerable<Type> types)
     {
-        DNSTypes = GetDNSClasses(types);
+        DNSTypes = GetDNSClasses(types.Distinct());
+        (DNSResponsesById, DNSClassIdByName, DNSClassNameById) = BuildMappings(DNSTypes);
     }
 
     /// <summary>
@@ -150,11 +130,12 @@ public sealed class DNSFactory : IAdditionOperators<DNSFactory, DNSFactory, DNSF
     public DNSFactory(params IEnumerable<Assembly> assemblies)
     {
         var dnsTypes = new List<Type>();
-        foreach (Assembly assembly in assemblies)
+        foreach (Assembly assembly in assemblies.Distinct())
         {
             dnsTypes.AddRange(GetDNSClassesFromAssembly(assembly));
         }
         DNSTypes = dnsTypes.ToImmutableList();
+        (DNSResponsesById, DNSClassIdByName, DNSClassNameById) = BuildMappings(DNSTypes);
     }
 
     /// <summary>
@@ -201,6 +182,33 @@ public sealed class DNSFactory : IAdditionOperators<DNSFactory, DNSFactory, DNSF
     /// <returns>A new <see cref="DNSFactory"/> containing the merged mappings of <paramref name="left"/> and <paramref name="right"/>.</returns>
     public static DNSFactory operator +(DNSFactory left, DNSFactory right)
         => new DNSFactory(left, right);
+
+    /// <summary>
+    /// Builds the lookup tables of the records declared by the given types.
+    /// </summary>
+    /// <param name="dnsTypes">The DNS response types.</param>
+    /// <returns>The types by identifier, the identifiers by name and the names by identifier.</returns>
+    private static (IReadOnlyDictionary<UshortRecordKey, Type> ResponsesById, IReadOnlyDictionary<StringRecordKey, ushort> ClassIdByName, IReadOnlyDictionary<UshortRecordKey, string> ClassNameById) BuildMappings(IEnumerable<Type> dnsTypes)
+    {
+        var responsesById = new Dictionary<UshortRecordKey, Type>();
+        var classIdByName = new Dictionary<StringRecordKey, ushort>();
+        var classNameById = new Dictionary<UshortRecordKey, string>();
+
+        foreach (var dnsType in dnsTypes)
+        {
+            foreach (var dnsClass in dnsType.GetCustomAttributes<DNSRecordAttribute>())
+            {
+                string name = dnsClass.Name ?? dnsType.Name;
+                Debug.Print($"{dnsClass.ClassId} {name} ({dnsClass.RecordId:x2})");
+                var key = new UshortRecordKey(dnsClass.ClassId, dnsClass.RecordId);
+                responsesById.Add(key, dnsType);
+                classNameById.Add(key, name);
+                classIdByName.Add(new StringRecordKey(dnsClass.ClassId, name), dnsClass.RecordId);
+            }
+        }
+
+        return (responsesById.ToImmutableDictionary(), classIdByName.ToImmutableDictionary(), classNameById.ToImmutableDictionary());
+    }
 
     /// <summary>
     /// Retrieves all DNS response classes from an <see cref="Assembly"/> that derive from <see cref="DNSResponseDetail"/>

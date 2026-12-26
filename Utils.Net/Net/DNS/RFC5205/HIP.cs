@@ -98,19 +98,19 @@ public class HIP : DNSResponseDetail
     /// The length of this array is defined by <see cref="HitLength"/>.
     /// </summary>
     [DNSField(nameof(HitLength))]
-    public byte[] HIT { get; set; }
+    public byte[] HIT { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the public key data as a byte array.
     /// The length of this array is defined by <see cref="PKLength"/>.
     /// </summary>
     [DNSField(nameof(PKLength))]
-    public byte[] PublicKey { get; set; }
+    public byte[] PublicKey { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the optional array of rendezvous servers.
     /// These servers may be used to help locate the host in a HIP-enabled network.
     /// This field is not annotated with <c>[DNSField]</c> in this implementation.
     /// </summary>
-    public DNSDomainName[] RendezvousServers { get; set; }
+    public DNSDomainName[] RendezvousServers { get; set; } = null!;
 }

@@ -4,10 +4,10 @@ using Utils.Parser.Runtime;
 
 namespace UtilsTest.Parser;
 
-[TestClass]
 /// <summary>
 /// Validates grammar-like shared-prefix metadata scenarios across the dry-run pipeline components.
 /// </summary>
+[TestClass]
 public class ParserSharedPrefixMetadataScenarioTests
 {
     /// <summary>

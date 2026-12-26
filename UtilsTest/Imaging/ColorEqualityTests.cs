@@ -1,9 +1,11 @@
+using System.Runtime.Versioning;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Utils.Imaging;
 
 namespace UtilsTest.Imaging;
 
 [TestClass]
+[SupportedOSPlatform("windows")]
 public class ColorEqualityTests
 {
     [TestMethod]

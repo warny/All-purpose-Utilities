@@ -13,6 +13,7 @@ public static class ProcessContainerFactory
     /// <param name="windowsContainerName">Stable AppContainer name used on Windows.</param>
     /// <param name="windowsDisplayName">Display name for the Windows AppContainer profile.</param>
     /// <param name="windowsDescription">Description stored for the Windows AppContainer profile.</param>
+    /// <param name="permissions">Permissions granted to the isolated process.</param>
     /// <returns>
     /// A process container when one can be provisioned; otherwise <see langword="null"/>
     /// so callers can gracefully fall back to a regular child process.

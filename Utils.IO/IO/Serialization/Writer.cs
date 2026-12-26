@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -240,7 +241,7 @@ public class Writer : IWriter, IStreamMapping<Writer>
     /// <param name="type">Type to find a writer for.</param>
     /// <param name="writer">Writer delegate if one was found.</param>
     /// <returns><see langword="true"/> if a writer was found; otherwise, <see langword="false"/>.</returns>
-    private bool TryFindWriterFor(Type type, out Delegate writer)
+    private bool TryFindWriterFor(Type type, [NotNullWhen(true)] out Delegate? writer)
     {
         if (writers.TryGetValue(type, out writer)) return true;
         var candidates = writers.Where(pair => pair.Key.IsAssignableFrom(type)).ToArray();
@@ -298,14 +299,14 @@ public class Writer : IWriter, IStreamMapping<Writer>
 
         foreach (var propertyOrField in contract.Members)
         {
-            Delegate fieldWriter;
+            Delegate? fieldWriter;
             if (propertyOrField.CodecType is not null || propertyOrField.FramingType is not null || HasWritableCodec(propertyOrField.ValueType))
                 fieldWriter = CreateConfiguredWriterDelegate(propertyOrField.ValueType, propertyOrField.CodecType, propertyOrField.FramingType);
             else if (!TryFindWriterFor(propertyOrField.ValueType, out fieldWriter))
                 fieldWriter = GetOrCreateWriter(propertyOrField.ValueType);
 
             // Generate the call to the writer delegate
-            var writerMethod = fieldWriter.GetType().GetMethod("Invoke");
+            var writerMethod = fieldWriter.GetType().GetMethod("Invoke")!;
 
             Expression memberAccess = propertyOrField.Member switch
             {

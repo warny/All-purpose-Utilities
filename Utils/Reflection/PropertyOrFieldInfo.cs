@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
@@ -190,7 +191,7 @@ namespace Utils.Reflection
         /// </summary>
         /// <param name="type">The attribute type to find.</param>
         /// <returns>A matching <see cref="Attribute"/> or <c>null</c>.</returns>
-        public Attribute GetCustomAttribute(Type type)
+        public Attribute? GetCustomAttribute(Type type)
             => Attribute.GetCustomAttribute(Member, type);
 
         /// <summary>
@@ -206,8 +207,8 @@ namespace Utils.Reflection
         /// </summary>
         /// <typeparam name="T">The attribute type to find.</typeparam>
         /// <returns>A matching attribute of type <typeparamref name="T"/> or <c>null</c>.</returns>
-        public T GetCustomAttribute<T>() where T : Attribute
-            => (T)GetCustomAttribute(typeof(T));
+        public T? GetCustomAttribute<T>() where T : Attribute
+            => (T?)GetCustomAttribute(typeof(T));
 
         /// <inheritdoc />
         public override Attribute[] GetCustomAttributes(bool inherit)
@@ -223,8 +224,8 @@ namespace Utils.Reflection
         /// <typeparam name="T">The attribute type to find.</typeparam>
         /// <param name="inherit">Whether to search the inheritance chain.</param>
         /// <returns>A matching attribute of type <typeparamref name="T"/> or <c>null</c>.</returns>
-        public T GetCustomAttribute<T>(bool inherit) where T : Attribute
-            => (T)Attribute.GetCustomAttribute(Member, typeof(T), inherit);
+        public T? GetCustomAttribute<T>(bool inherit) where T : Attribute
+            => (T?)Attribute.GetCustomAttribute(Member, typeof(T), inherit);
 
         #endregion
 
@@ -267,7 +268,8 @@ namespace Utils.Reflection
         /// </summary>
         /// <param name="fieldInfo">The field to wrap.</param>
         /// <returns>A new <see cref="PropertyOrFieldInfo"/> instance wrapping the field.</returns>
-        public static implicit operator PropertyOrFieldInfo(FieldInfo fieldInfo)
+        [return: NotNullIfNotNull(nameof(fieldInfo))]
+        public static implicit operator PropertyOrFieldInfo?(FieldInfo? fieldInfo)
             => fieldInfo == null ? null : new PropertyOrFieldInfo(fieldInfo);
 
         /// <summary>
@@ -275,7 +277,8 @@ namespace Utils.Reflection
         /// </summary>
         /// <param name="propertyInfo">The property to wrap.</param>
         /// <returns>A new <see cref="PropertyOrFieldInfo"/> instance wrapping the property.</returns>
-        public static implicit operator PropertyOrFieldInfo(PropertyInfo propertyInfo)
+        [return: NotNullIfNotNull(nameof(propertyInfo))]
+        public static implicit operator PropertyOrFieldInfo?(PropertyInfo? propertyInfo)
             => propertyInfo == null ? null : new PropertyOrFieldInfo(propertyInfo);
 
         /// <summary>
@@ -283,7 +286,7 @@ namespace Utils.Reflection
         /// </summary>
         /// <param name="propertyOrFieldInfo">The wrapper to unwrap.</param>
         /// <returns>The underlying <see cref="FieldInfo"/>, or <c>null</c> if the wrapper holds a property.</returns>
-        public static implicit operator FieldInfo(PropertyOrFieldInfo propertyOrFieldInfo)
+        public static implicit operator FieldInfo?(PropertyOrFieldInfo? propertyOrFieldInfo)
             => propertyOrFieldInfo?.Member as FieldInfo;
 
         /// <summary>
@@ -291,7 +294,7 @@ namespace Utils.Reflection
         /// </summary>
         /// <param name="propertyOrFieldInfo">The wrapper to unwrap.</param>
         /// <returns>The underlying <see cref="PropertyInfo"/>, or <c>null</c> if the wrapper holds a field.</returns>
-        public static implicit operator PropertyInfo(PropertyOrFieldInfo propertyOrFieldInfo)
+        public static implicit operator PropertyInfo?(PropertyOrFieldInfo? propertyOrFieldInfo)
             => propertyOrFieldInfo?.Member as PropertyInfo;
 
         #endregion

@@ -42,7 +42,7 @@ public class CidKeyedFont : IFont
     /// a <see cref="char"/> -- a limitation of the <see cref="IFont"/> interface, not of this class --
     /// so CIDs above 0xFFFF can never be reached through this API.
     /// </remarks>
-    public IGlyph GetGlyph(char c) => _glyphs.TryGetValue(c, out var g) ? g : null;
+    public IGlyph? GetGlyph(char c) => _glyphs.TryGetValue(c, out var g) ? g : null;
 
     /// <inheritdoc />
     /// <remarks>No kerning data is parsed from the font.</remarks>

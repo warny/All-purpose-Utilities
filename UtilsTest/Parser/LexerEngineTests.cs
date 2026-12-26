@@ -34,7 +34,7 @@ public class LexerEngineTests
     // Simple number tokenization
     // ═══════════════════════════════════════════════════════════════
 
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("42")]
     [DataRow("7")]
     [DataRow("3.14")]

@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Numerics;
 using Utils.Reflection;
 
@@ -15,7 +16,7 @@ public static class NumberUtils
     /// </summary>
     /// <param name="value">The object to test.</param>
     /// <returns>True if <paramref name="value"/> is numeric, otherwise false.</returns>
-    public static bool IsNumeric(object value)
+    public static bool IsNumeric([NotNullWhen(true)] object? value)
     {
         if (value is null) return false;
         Type t = value.GetType();

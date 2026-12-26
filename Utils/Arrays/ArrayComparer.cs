@@ -27,21 +27,21 @@ public class ArrayComparer<T> : IComparer<IReadOnlyCollection<T>>
         }
         else if (typeof(IComparable<T>).IsAssignableFrom(typeOfT))
         {
-            comparer = (e1, e2) => ((IComparable<T>)e1).CompareTo(e2);
+            comparer = (e1, e2) => ((IComparable<T>)e1!).CompareTo(e2);
         }
         else if (typeOfT.IsArray)
         {
-            var typeOfElement = typeOfT.GetElementType();
+            var typeOfElement = typeOfT.GetElementType()!;
             Type arrayComparerGenericType = typeof(ArrayComparer<>);
             Type arrayComparerType = arrayComparerGenericType.MakeGenericType(typeOfElement);
-            object subComparer = Activator.CreateInstance(arrayComparerType, [comparers]);
+            object subComparer = Activator.CreateInstance(arrayComparerType, [comparers])!;
             comparer = (Func<T, T, int>)arrayComparerType
-                .GetMethod(nameof(Compare), [typeOfT, typeOfT])
+                .GetMethod(nameof(Compare), [typeOfT, typeOfT])!
                 .CreateDelegate(typeof(Func<T, T, int>), subComparer);
         }
         else if (typeof(IComparable).IsAssignableFrom(typeOfT))
         {
-            comparer = (e1, e2) => ((IComparable)e1).CompareTo(e2);
+            comparer = (e1, e2) => ((IComparable)e1!).CompareTo(e2);
         }
         else
         {

@@ -39,7 +39,7 @@ public class NULL : DNSResponseDetail
     /// May be up to 65535 bytes in length.
     /// </summary>
     [DNSField]
-    public byte[] Datas { get; set; }
+    public byte[] Datas { get; set; } = null!;
 
     /// <summary>
     /// Returns a string consisting of the bytes in hexadecimal form,

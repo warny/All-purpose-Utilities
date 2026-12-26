@@ -1171,7 +1171,7 @@ public class QueryOData : IDisposable
         public object GetValue(int i)
         {
             EnsureHasCurrentRow();
-            return _currentRow![i];
+            return _currentRow![i]!;
         }
 
         /// <inheritdoc />

@@ -52,14 +52,14 @@ public class DNSHeadersComparer : IEqualityComparer<DNSHeader>
             return false;
 
         // Compare each corresponding DNS request record.
-        for (int i = 0; i < x.Requests.Count; i++)
+        for (int i = 0; i < x!.Requests.Count; i++)
         {
-            if (!comparer.Equals(x.Requests[i], y.Requests[i]))
+            if (!comparer.Equals(x.Requests[i], y!.Requests[i]))
                 return false;
         }
 
         // Compare responses, authorities, and additional records.
-        if (!AreEquals(x.Responses, y.Responses)) return false;
+        if (!AreEquals(x!.Responses, y!.Responses)) return false;
         if (!AreEquals(x.Authorities, y.Authorities)) return false;
         if (!AreEquals(x.Additionals, y.Additionals)) return false;
 

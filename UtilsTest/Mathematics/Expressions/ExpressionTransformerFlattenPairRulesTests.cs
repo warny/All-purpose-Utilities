@@ -92,7 +92,7 @@ public class ExpressionTransformerFlattenPairRulesTests
     }
 
     /// <summary>The same with a rule constrained by a custom attribute: the preselection is not complete.</summary>
-    private sealed class CustomPairTransformer : PairTransformer
+    private class CustomPairTransformer : PairTransformer
     {
         /// <summary>A rule with a custom parameter attribute.</summary>
         /// <param name="e">The node.</param>

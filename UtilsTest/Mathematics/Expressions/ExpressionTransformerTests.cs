@@ -165,7 +165,7 @@ public class ExpressionTransformerTests
         /// <summary>
         /// Calls the protected <see cref="ExpressionTransformer.Transform"/> method. This transformer
         /// declares no <see cref="ExpressionSignatureAttribute"/>-annotated rule, so every call falls
-        /// through to <see cref="FinalizeExpression"/>.
+        /// through to <c>FinalizeExpression</c>.
         /// </summary>
         public Expression ExposeTransform(Expression e) => Transform(e);
 
@@ -198,9 +198,9 @@ public class ExpressionTransformerTests
 
     /// <summary>
     /// A <c>??</c> (Coalesce) node with an explicit conversion lambda must preserve that lambda
-    /// after transformation. The type-specific <see cref="System.Linq.Expressions.Expression.Coalesce"/>
+    /// after transformation. The type-specific <see cref="System.Linq.Expressions.Expression.Coalesce(System.Linq.Expressions.Expression, System.Linq.Expressions.Expression)"/>
     /// factory drops <see cref="System.Linq.Expressions.BinaryExpression.Conversion"/>;
-    /// <see cref="System.Linq.Expressions.Expression.MakeBinary"/> preserves it.
+    /// <see cref="System.Linq.Expressions.Expression.MakeBinary(ExpressionType, System.Linq.Expressions.Expression, System.Linq.Expressions.Expression)"/> preserves it.
     /// </summary>
     [TestMethod]
     public void Simplify_CoalesceWithConversionLambda_PreservesConversion()
@@ -1041,7 +1041,7 @@ public class ExpressionTransformerTests
     /// instead cached and reused a single materialized instance across dispatches (as it safely does for
     /// the four attribute types shipped in <c>ExpressionTranformer.cs</c>, which are known to be
     /// stateless), only the very first Add node encountered by this transformer instance would ever
-    /// match; every subsequent one would wrongly fall through to <see cref="FinalizeExpression"/> and
+    /// match; every subsequent one would wrongly fall through to <c>FinalizeExpression</c> and
     /// throw, because the cached instance's <c>_used</c> flag would already be set.
     /// </summary>
     [TestMethod]

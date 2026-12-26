@@ -156,7 +156,7 @@ public partial class ExpressionIntegration<T> : ExpressionTransformer where T : 
     /// is always routed through <see cref="Integrate(LambdaExpression)"/> (which also validates, for the
     /// parameter-identity constructor, that the instance is actually declared by the lambda). For a bare
     /// expression, the integration variable can only be resolved when this instance was constructed with
-    /// an exact <see cref="ParameterExpression"/> identity (see <see cref="ExpressionIntegration(ParameterExpression)"/>) -
+    /// an exact <see cref="ParameterExpression"/> identity (see <see cref="ExpressionIntegration{T}.ExpressionIntegration(ParameterExpression)"/>) -
     /// the name-based constructor has no parameter list to resolve a name against outside of a lambda.
     /// </summary>
     /// <param name="expression">The lambda expression, or a bare expression when this instance was

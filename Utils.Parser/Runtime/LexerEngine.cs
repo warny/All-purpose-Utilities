@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Text;
 using Utils.Parser.Diagnostics;
@@ -967,6 +968,7 @@ public sealed class LexerEngine
         return new string(chars);
     }
 
+    [DoesNotReturn]
     private static void ThrowValidation(
         DiagnosticBag? diagnostics,
         string? filePath,
@@ -995,7 +997,7 @@ public sealed class LexerEngine
     /// </summary>
     /// <param name="span">Optional lexer source span to validate.</param>
     /// <returns><see langword="true"/> when the span has non-negative offset and length values; otherwise, <see langword="false"/>.</returns>
-    private static bool IsValidDiagnosticSpan(SourceSpan? span)
+    private static bool IsValidDiagnosticSpan([NotNullWhen(true)] SourceSpan? span)
     {
         return span is not null && span.Position >= 0 && span.Length >= 0;
     }

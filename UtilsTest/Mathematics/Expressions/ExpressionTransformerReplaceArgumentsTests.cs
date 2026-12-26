@@ -86,7 +86,7 @@ public class ExpressionTransformerReplaceArgumentsTests
 
     /// <summary>
     /// When <c>oldParameters</c> contains the same parameter twice, the replacement at the FIRST
-    /// occurrence's index wins, mirroring <see cref="Array.IndexOf{T}(T[], T)"/>. A future
+    /// occurrence's index wins, mirroring <c>Array.IndexOf{T}</c>. A future
     /// dictionary-based rewrite must not silently flip this to last-wins.
     /// </summary>
     [TestMethod]

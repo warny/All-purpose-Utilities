@@ -192,7 +192,7 @@ public class ExpressionSimplifierCoefficientAdmissionTests
     {
         Expression l = WithCall(left), r = WithCall(right, 100);
         Assert.AreEqual(expected, Walk(l, r, out int visited), $"{left} + {right}");
-        Assert.AreEqual(Oracle(l, r), expected);
+        Assert.AreEqual(expected, Oracle(l, r));
         Assert.IsTrue(visited <= ExpressionSimplifier.CoefficientWalkNodes);
     }
 

@@ -14,13 +14,11 @@ namespace Utils.Fonts.TTF.Tables.Glyf;
 public class GlyphSimple : GlyphBase
 {
     // Each contour is an array of points (with X, Y coordinates and a flag indicating whether the point is on the curve).
-    private (short X, short Y, bool onCurve)[][] contours;
-
+    private (short X, short Y, bool onCurve)[][] contours = null!;
     /// <summary>
     /// Gets or sets the bytecode instructions for the glyph.
     /// </summary>
-    protected internal byte[] Instructions { get; set; }
-
+    protected internal byte[] Instructions { get; set; } = null!;
     /// <summary>
     /// Initializes a new instance of the <see cref="GlyphSimple"/> class.
     /// </summary>

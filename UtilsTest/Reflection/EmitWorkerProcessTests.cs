@@ -9,7 +9,7 @@ namespace UtilsTest.Reflection;
 
 /// <summary>
 /// Validates the pure argument/permission-building logic extracted from
-/// <see cref="EmitWorkerProcess.Start"/>, without spawning a real second process.
+/// <see cref="EmitWorkerProcess.Start(TimeSpan?)"/>, without spawning a real second process.
 /// </summary>
 [TestClass]
 public class EmitWorkerProcessTests

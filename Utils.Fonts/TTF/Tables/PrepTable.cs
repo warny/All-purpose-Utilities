@@ -13,8 +13,7 @@ namespace Utils.Fonts.TTF.Tables
         /// <summary>
         /// Gets or sets the raw bytecode instructions for the control value program.
         /// </summary>
-        public byte[] Instructions { get; set; }
-
+        public byte[] Instructions { get; set; } = null!;
         /// <summary>
         /// Initializes a new instance of the <see cref="PrepTable"/> class.
         /// </summary>

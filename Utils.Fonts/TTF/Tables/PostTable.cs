@@ -35,7 +35,7 @@ public class PostTable : TrueTypeTable
         /// </summary>
         /// <param name="charIndex">The character index.</param>
         /// <returns>The PostScript name.</returns>
-        internal virtual string GetCharName(char charIndex) => null;
+        internal virtual string? GetCharName(char charIndex) => null;
 
         /// <summary>
         /// Gets the length (in bytes) of the mapping data.
@@ -131,8 +131,8 @@ public class PostTable : TrueTypeTable
     /// </summary>
     internal class PostMapFormat2 : PostMapFormat0
     {
-        internal short[] glyphNameIndex;
-        internal string[] glyphNames;
+        internal short[] glyphNameIndex = null!;
+        internal string[] glyphNames = null!;
 
         /// <summary>
         /// Gets the total length (in bytes) of the mapping data.
@@ -364,7 +364,7 @@ public class PostTable : TrueTypeTable
             0x10000 => new PostMapFormat0(),
             0x20000 => new PostMapFormat2(),
             0x30000 => new PostMap(),
-            _ => null
+            _ => null!
         };
 
         if (nameMap is null)

@@ -7,12 +7,12 @@ namespace Utils.VirtualMachine;
 /// </summary>
 /// <remarks>
 /// Derives from <see cref="VmLimitExceededException"/> with
-/// <see cref="VmLimitExceededException.LimitKind"/> always equal to
+/// <see cref="VmLimitException.LimitKind"/> always equal to
 /// <see cref="VmLimitKind.InstructionCount"/>. The <see cref="Budget"/> property is a convenience
-/// alias for <see cref="VmLimitExceededException.Limit"/>.
+/// alias for <see cref="VmLimitException.Limit"/>.
 /// <para>
 /// When a budget is unknown (legacy message-only constructors), <see cref="Budget"/> and
-/// <see cref="VmLimitExceededException.AttemptedValue"/> are both zero; callers should check
+/// <see cref="VmLimitException.AttemptedValue"/> are both zero; callers should check
 /// the message text instead of relying on these fields.
 /// </para>
 /// Existing callers catching <see cref="InstructionBudgetExceededException"/> specifically
@@ -22,13 +22,13 @@ public class InstructionBudgetExceededException : VmLimitExceededException
 {
     /// <summary>
     /// Gets the instruction budget that was exceeded, or zero when the budget is not known
-    /// (message-only constructors). Alias for <see cref="VmLimitExceededException.Limit"/>.
+    /// (message-only constructors). Alias for <see cref="VmLimitException.Limit"/>.
     /// </summary>
     public long Budget => Limit;
 
     /// <summary>
     /// Initializes a new instance with no budget information.
-    /// <see cref="Budget"/> is zero; <see cref="VmLimitExceededException.LimitKind"/> is
+    /// <see cref="Budget"/> is zero; <see cref="VmLimitException.LimitKind"/> is
     /// <see cref="VmLimitKind.InstructionCount"/>.
     /// </summary>
     public InstructionBudgetExceededException()
@@ -39,7 +39,7 @@ public class InstructionBudgetExceededException : VmLimitExceededException
 
     /// <summary>
     /// Initializes a new instance with a specified error message and no budget information.
-    /// <see cref="Budget"/> is zero; <see cref="VmLimitExceededException.LimitKind"/> is
+    /// <see cref="Budget"/> is zero; <see cref="VmLimitException.LimitKind"/> is
     /// <see cref="VmLimitKind.InstructionCount"/>.
     /// </summary>
     /// <param name="message">The message that describes the error.</param>
@@ -50,7 +50,7 @@ public class InstructionBudgetExceededException : VmLimitExceededException
 
     /// <summary>
     /// Initializes a new instance with a specified error message and inner exception.
-    /// <see cref="Budget"/> is zero; <see cref="VmLimitExceededException.LimitKind"/> is
+    /// <see cref="Budget"/> is zero; <see cref="VmLimitException.LimitKind"/> is
     /// <see cref="VmLimitKind.InstructionCount"/>.
     /// </summary>
     /// <param name="message">The message that describes the error.</param>

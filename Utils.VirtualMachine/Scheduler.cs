@@ -13,7 +13,7 @@ namespace Utils.VirtualMachine;
 /// </summary>
 /// <typeparam name="T">The context type shared by all managed processes.</typeparam>
 /// <remarks>
-/// Not thread-safe. <see cref="Step"/> and <see cref="Run"/> must not be called
+/// Not thread-safe. <see cref="Step"/> and <see cref="Run(ExecutionLimits, CancellationToken)"/> must not be called
 /// concurrently from multiple threads.
 /// </remarks>
 public class Scheduler<T> where T : Context
@@ -29,7 +29,7 @@ public class Scheduler<T> where T : Context
     /// <summary>
     /// Gets the total number of instructions dispatched by this scheduler since it was created.
     /// Incremented by <see cref="Step"/> and never reset. Callers may snapshot this value before
-    /// a <see cref="Run"/> or <see cref="RunAsync"/> call to compute the per-run instruction count.
+    /// a <see cref="Run(ExecutionLimits, CancellationToken)"/> or <see cref="RunAsync(ExecutionLimits, CancellationToken)"/> call to compute the per-run instruction count.
     /// </summary>
     public long InstructionsExecuted { get; private set; }
 
@@ -143,7 +143,7 @@ public class Scheduler<T> where T : Context
 
     /// <summary>
     /// Core implementation shared by <see cref="Step"/> and the budget-aware paths in
-    /// <see cref="Run"/> and <see cref="RunAsync"/>. Executes one scheduling round with an
+    /// <see cref="Run(ExecutionLimits, CancellationToken)"/> and <see cref="RunAsync(ExecutionLimits, CancellationToken)"/>. Executes one scheduling round with an
     /// optional per-call instruction cap.
     /// </summary>
     /// <param name="remainingBudget">
@@ -151,7 +151,7 @@ public class Scheduler<T> where T : Context
     /// Zero means unlimited (the <see cref="Step"/> case).
     /// </param>
     /// <param name="originalBudget">
-    /// The <c>maxInstructions</c> value supplied to <see cref="Run"/>/<see cref="RunAsync"/>;
+    /// The <c>maxInstructions</c> value supplied to <see cref="Run(ExecutionLimits, CancellationToken)"/>/<see cref="RunAsync(ExecutionLimits, CancellationToken)"/>;
     /// reported in <see cref="InstructionBudgetExceededException.Budget"/> when the limit is hit.
     /// </param>
     private bool StepCore(long remainingBudget, long originalBudget)

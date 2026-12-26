@@ -122,7 +122,7 @@ public static class MathExpressionExtensions
     /// Invokes a closed generic form of <paramref name="genericMethodDefinition"/> built for
     /// <paramref name="scalarType"/>, centralizing the reflection dispatch used by the non-generic
     /// <c>Derivate</c>/<c>Gradient</c>/<c>Integrate</c> overloads (see TODO-pass4 item #47 review). Plain
-    /// <see cref="MethodInfo.Invoke(object?, object?[]?)"/> always wraps an exception thrown by the invoked
+    /// <see cref="MethodBase.Invoke(object, object[])"/> always wraps an exception thrown by the invoked
     /// method in a <see cref="TargetInvocationException"/>; without unwrapping it here, a caller of e.g.
     /// <c>expression.Derivate("unknown")</c> would see a <see cref="TargetInvocationException"/> instead of
     /// the documented <see cref="InvalidOperationException"/>, breaking the public exception contract these
@@ -455,7 +455,7 @@ public static class MathExpressionExtensions
         // classification (and its node tag / message survive).
         if (ex is TargetInvocationException { InnerException: not null } tie)
         {
-            ex = tie.InnerException;
+            ex = tie.InnerException!;
         }
 
         switch (ex)

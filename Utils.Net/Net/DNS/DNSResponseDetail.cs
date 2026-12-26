@@ -85,7 +85,7 @@ namespace Utils.Net.DNS
         public object Clone()
         {
             // Instantiate a new object of the derived type.
-            var result = Activator.CreateInstance(GetType());
+            var result = Activator.CreateInstance(GetType())!;
             foreach (var dnsField in DNSPacketHelpers.GetDNSFields(GetType()))
             {
                 if (dnsField.Member is FieldInfo f)

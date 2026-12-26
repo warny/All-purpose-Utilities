@@ -365,7 +365,7 @@ public static class ArrayUtils
             lengths[i] = array.GetLength(i);
         }
 
-        var result = Array.CreateInstance(elementType, lengths, lowerBounds);
+        var result = Array.CreateInstance(elementType!, lengths, lowerBounds);
         Array.Copy(array, result, array.Length);
         return result;
     }
@@ -381,7 +381,7 @@ public static class ArrayUtils
     /// <returns>A new array of size <paramref name="length"/>, padded on the left as needed.</returns>
     /// <exception cref="ArgumentNullException">Thrown if <paramref name="array"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="length"/> is smaller than the current array size.</exception>
-    public static T[] PadLeft<T>(this T[] array, int length, T value = default)
+    public static T[] PadLeft<T>(this T[] array, int length, T? value = default)
     {
         ArgumentNullException.ThrowIfNull(array);
         if (array.Length > length)
@@ -392,7 +392,7 @@ public static class ArrayUtils
 
         // Fill the left portion with the specified value.
         for (int i = 0; i < start; i++)
-            result[i] = value;
+            result[i] = value!;
 
         // Copy the original array.
         for (int i = 0; i < array.Length; i++)
@@ -412,7 +412,7 @@ public static class ArrayUtils
     /// <returns>A new array of size <paramref name="length"/>, padded on the right as needed.</returns>
     /// <exception cref="ArgumentNullException">Thrown if <paramref name="array"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="length"/> is smaller than the current array size.</exception>
-    public static T[] PadRight<T>(this T[] array, int length, T value = default)
+    public static T[] PadRight<T>(this T[] array, int length, T? value = default)
     {
         ArgumentNullException.ThrowIfNull(array);
         if (array.Length > length)
@@ -425,7 +425,7 @@ public static class ArrayUtils
 
         // Fill the remainder with the specified value.
         for (int i = array.Length; i < length; i++)
-            result[i] = value;
+            result[i] = value!;
 
         return result;
     }
@@ -491,7 +491,7 @@ public static class ArrayUtils
         foreach (var value in values)
         {
             // Assume 'Parsers.Parse' converts string -> object based on 'elementType'.
-            object parsedValue = Parsers.Parse(value, elementType);
+            object? parsedValue = Parsers.Parse(value, elementType);
             results.Add(parsedValue);
         }
         return results.ToArray(elementType);

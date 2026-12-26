@@ -6,7 +6,7 @@ using Utils.OData;
 namespace UtilsTest.OData;
 
 /// <summary>
-/// Tests for <see cref="ODataStreamingDataReader"/> (private nested type) covering
+/// Tests for <c>ODataStreamingDataReader</c> (private nested type) covering
 /// items 42 and 43 of the Utils.OData audit:
 /// — GetBytes/GetChars argument validation
 /// — Duplicate column name detection.

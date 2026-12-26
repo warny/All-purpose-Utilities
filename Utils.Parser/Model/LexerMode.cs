@@ -9,10 +9,10 @@ namespace Utils.Parser.Model;
 /// Rules are ordered by <see cref="Rule.DeclarationOrder"/> to ensure correct
 /// maximal-munch priority during tokenization.
 /// </summary>
+/// <param name="Name">Name of this mode (e.g. <c>"DEFAULT_MODE"</c>, <c>"Argument"</c>).</param>
+/// <param name="Rules">Lexer rules belonging to this mode, ordered by declaration order.</param>
 public record LexerMode(
-    /// <summary>Name of this mode (e.g. <c>"DEFAULT_MODE"</c>, <c>"Argument"</c>).</summary>
     string Name,
-    /// <summary>Lexer rules belonging to this mode, ordered by declaration order.</summary>
     IReadOnlyList<Rule> Rules
 )
 {

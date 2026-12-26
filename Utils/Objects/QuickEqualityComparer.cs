@@ -23,10 +23,10 @@ public sealed class QuickEqualityComparer<TElement> : IEqualityComparer<TElement
     /// </summary>
     /// <param name="comparer">Delegate that determines whether two values are equal.</param>
     /// <param name="hasher">Optional delegate used to compute the hash code for a value.</param>
-    public QuickEqualityComparer(Func<TElement, TElement, bool> comparer, Func<TElement, int> hasher = null)
+    public QuickEqualityComparer(Func<TElement, TElement, bool> comparer, Func<TElement, int>? hasher = null)
     {
         this.Comparer = comparer ?? throw new ArgumentNullException(nameof(comparer));
-        this.Hasher = hasher ?? (e => e.GetHashCode());
+        this.Hasher = hasher ?? (e => e!.GetHashCode());
     }
 
     /// <summary>
@@ -35,7 +35,7 @@ public sealed class QuickEqualityComparer<TElement> : IEqualityComparer<TElement
     /// <param name="x">The first value to compare.</param>
     /// <param name="y">The second value to compare.</param>
     /// <returns><see langword="true"/> when the values are considered equal; otherwise, <see langword="false"/>.</returns>
-    public bool Equals(TElement? x, TElement? y) => Comparer(x, y);
+    public bool Equals(TElement? x, TElement? y) => Comparer(x!, y!);
 
     /// <summary>
     /// Computes the hash code for the specified value.
@@ -56,11 +56,11 @@ public sealed class QuickEqualityComparer<TElement> : IEqualityComparer<TElement
 
         if (typeOfElement.IsArray)
             return (IEqualityComparer<TElement>)Activator.CreateInstance(
-                typeof(EnumerableEqualityComparer<>).MakeGenericType(typeOfElement.GetElementType()));
+                typeof(EnumerableEqualityComparer<>).MakeGenericType(typeOfElement.GetElementType()!))!;
 
         return new QuickEqualityComparer<TElement>(
             EqualityComparer<TElement>.Default.Equals,
-            EqualityComparer<TElement>.Default.GetHashCode
+            e => EqualityComparer<TElement>.Default.GetHashCode(e!)
         );
     }
 }

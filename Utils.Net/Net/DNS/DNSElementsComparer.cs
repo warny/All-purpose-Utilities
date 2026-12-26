@@ -126,7 +126,7 @@ namespace Utils.Net.DNS
                 comparerExpressions.Add(
                     Expression.Assign(
                         comparison,
-                        Expression.Call(variable1, equalsMethod, [variable2])
+                        Expression.Call(variable1, equalsMethod!, [variable2])
                     )
                 );
             }
@@ -197,60 +197,60 @@ namespace Utils.Net.DNS
         {
             var member2 = PropertyOrField(variable2, field.Member);
 
-            // First compare the array lengths. If they differ, comparison is already false.
-            var lengthProperty = member1.Type.GetProperty("Length");
+            // Keep the result of the previous members: a difference found earlier must not be lost.
             comparer.Add(
                 Expression.Assign(
                     comparison,
-                    Expression.Equal(
-                        Expression.Property(member1, lengthProperty),
-                        Expression.Property(member2, lengthProperty)
-                    )
-                )
-            );
-
-            // We'll loop through each index in the arrays and compare elements if the lengths match.
-            var variableI = Expression.Variable(typeof(int), "i");
-            var variableLength = Expression.Variable(typeof(int), "length");
-            var breakLabel = Expression.Label("break");
-
-            // Prepare the element-by-element comparison expression.
-            var comparerExpression = CreateEqualityComparer(
-                Expression.ArrayIndex(member1, variableI),
-                Expression.ArrayIndex(member2, variableI)
-            );
-
-            comparer.Add(
-                Expression.IfThen(
-                    comparison,
-                    Expression.Block(
-                        [variableI, variableLength],
-                        Expression.Assign(variableI, Expression.Constant(0)),
-                        Expression.Assign(variableLength, Expression.Property(member1, lengthProperty)),
-                        Expression.Loop(
-                            Expression.Block(
-                                Expression.IfThen(
-                                    Expression.GreaterThanOrEqual(variableI, variableLength),
-                                    Expression.Break(breakLabel)
-                                ),
-                                Expression.Assign(
-                                    comparison,
-                                    Expression.AndAlso(
-                                        comparison,
-                                        comparerExpression
-                                    )
-                                ),
-                                Expression.IfThen(
-                                    Expression.Not(comparison),
-                                    Expression.Break(breakLabel)
-                                ),
-                                Expression.AddAssign(variableI, Expression.Constant(1))
-                            ),
-                            breakLabel
+                    Expression.AndAlso(
+                        comparison,
+                        Expression.Call(
+                            typeof(DNSElementsComparer),
+                            nameof(ArrayEquals),
+                            [member1.Type.GetElementType()!],
+                            member1,
+                            member2
                         )
                     )
                 )
             );
+        }
+
+        /// <summary>
+        /// Compares the elements of two arrays, either of which may be <see langword="null"/>.
+        /// </summary>
+        /// <typeparam name="T">The type of the elements.</typeparam>
+        /// <param name="array1">The first array.</param>
+        /// <param name="array2">The second array.</param>
+        /// <returns><see langword="true"/> if both are <see langword="null"/> or hold equal elements; otherwise, <see langword="false"/>.</returns>
+        private static bool ArrayEquals<T>(T[]? array1, T[]? array2)
+            => array1 is null || array2 is null
+                ? ReferenceEquals(array1, array2)
+                : array1.AsSpan().SequenceEqual(array2, EqualityComparer<T>.Default);
+
+        /// <summary>
+        /// Gets the hash code of a member value.
+        /// </summary>
+        /// <typeparam name="T">The type of the value.</typeparam>
+        /// <param name="value">The value, which may be <see langword="null"/>.</param>
+        /// <returns>The hash code of the value, or 0 if it is <see langword="null"/>.</returns>
+        private static int GetValueHashCode<T>(T? value) => value?.GetHashCode() ?? 0;
+
+        /// <summary>
+        /// Combines the hash codes of the elements of an array.
+        /// </summary>
+        /// <typeparam name="T">The type of the elements.</typeparam>
+        /// <param name="array">The array, which may be <see langword="null"/>.</param>
+        /// <returns>The combined hash code, or 0 if the array is <see langword="null"/>.</returns>
+        private static int GetArrayHashCode<T>(T[]? array)
+        {
+            if (array is null) return 0;
+
+            int hashCode = 31;
+            foreach (T item in array)
+            {
+                hashCode = unchecked(hashCode * 27 + GetValueHashCode(item));
+            }
+            return hashCode;
         }
 
         /// <summary>
@@ -293,7 +293,7 @@ namespace Utils.Net.DNS
         {
             // Try to call a strongly-typed 'Equals' method first.
             var equalsMethod = member1.Type.GetMethod("Equals", new[] { member2.Type });
-            if (equalsMethod != null && equalsMethod.GetParameters()[0].ParameterType != typeof(object))
+            if (equalsMethod is not null && equalsMethod.GetParameters()[0].ParameterType != typeof(object))
             {
                 return Expression.Call(member1, equalsMethod, member2);
             }
@@ -305,8 +305,8 @@ namespace Utils.Net.DNS
                 return Expression.Call(null, opEqualsMethod, member1, member2);
             }
 
-            // Otherwise, fall back to the object-based 'Equals(object)' method.
-            return Expression.Call(member1, equalsMethod, Expression.Convert(member2, typeof(object)));
+            // Every type inherits 'Equals(object)', so the method was found. Fall back to the object-based 'Equals(object)' method.
+            return Expression.Call(member1, equalsMethod!, Expression.Convert(member2, typeof(object)));
         }
 
         /// <summary>
@@ -336,59 +336,16 @@ namespace Utils.Net.DNS
                 var member = PropertyOrField(variable, field.Member);
 
                 // Handle array fields by hashing each element in sequence.
-                if (member.Type.IsArray)
-                {
-                    var variableI = Expression.Variable(typeof(int), "i");
-                    var variableLength = Expression.Variable(typeof(int), "length");
-                    var lengthMethod = member.Type.GetMethod("Length");
-                    var breakLabel = Expression.Label("break");
+                var memberHashCode = member.Type.IsArray
+                    ? Expression.Call(typeof(DNSElementsComparer), nameof(GetArrayHashCode), [member.Type.GetElementType()!], member)
+                    : Expression.Call(typeof(DNSElementsComparer), nameof(GetValueHashCode), [member.Type], member);
 
-                    getHashCodeExpressions.Add(
-                        Expression.Block(
-                            Expression.Assign(variableI, Expression.Constant(0)),
-                            Expression.Assign(variableLength, Expression.Call(member, lengthMethod)),
-                            Expression.Loop(
-                                Expression.Block(
-                                    Expression.IfThen(
-                                        Expression.GreaterThanOrEqual(variableI, variableLength),
-                                        Expression.Break(breakLabel)
-                                    ),
-                                    Expression.Assign(
-                                        hashCode,
-                                        Expression.Add(
-                                            Expression.Multiply(hashCode, Expression.Constant(27)),
-                                            // Call GetHashCode on the array element.
-                                            Expression.Call(
-                                                Expression.ArrayIndex(member, variableI),
-                                                nameof(GetHashCode),
-                                                Type.EmptyTypes
-                                            )
-                                        )
-                                    ),
-                                    Expression.AddAssign(variableI, Expression.Constant(1))
-                                ),
-                                breakLabel
-                            )
-                        )
-                    );
-                }
-                else
-                {
-                    // Directly combine the hash code from each field/property.
-                    getHashCodeExpressions.Add(
-                        Expression.Assign(
-                            hashCode,
-                            Expression.Add(
-                                Expression.Multiply(hashCode, Expression.Constant(27)),
-                                Expression.Call(
-                                    PropertyOrField(variable, field.Member),
-                                    nameof(GetHashCode),
-                                    Type.EmptyTypes
-                                )
-                            )
-                        )
-                    );
-                }
+                getHashCodeExpressions.Add(
+                    Expression.Assign(
+                        hashCode,
+                        Expression.Add(Expression.Multiply(hashCode, Expression.Constant(27)), memberHashCode)
+                    )
+                );
             }
 
             // Return the computed hash code.

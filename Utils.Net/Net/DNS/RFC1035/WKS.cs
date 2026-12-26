@@ -78,11 +78,11 @@ public class WKS : DNSResponseDetail
     [DNSField]
     private byte[] IpAddressBytes
     {
-        get => ipAddress?.GetAddressBytes();
-        set => ipAddress = value != null ? new IPAddress(value) : null;
+        get => ipAddress?.GetAddressBytes()!;
+        set => ipAddress = value != null ? new IPAddress(value) : null!;
     }
 
-    private IPAddress ipAddress;
+    private IPAddress ipAddress = null!;
 
     /// <summary>
     /// Gets or sets the <see cref="System.Net.IPAddress"/> for this WKS record.
@@ -98,7 +98,7 @@ public class WKS : DNSResponseDetail
             {
                 throw new NotSupportedException("WKS records only support IPv4 addresses.");
             }
-            ipAddress = value;
+            ipAddress = value!;
         }
     }
 
@@ -114,7 +114,7 @@ public class WKS : DNSResponseDetail
     /// The nth byte covers ports [n*8..n*8+7].
     /// </summary>
     [DNSField]
-    public byte[] Bitmap { get; set; }
+    public byte[] Bitmap { get; set; } = null!;
 
     /// <summary>
     /// Returns a string showing the IPv4 address, the protocol number,

@@ -81,7 +81,7 @@ public class BitmapGraphicConverter : IGraphicConverter
     /// <inheritdoc/>
     /// <remarks>
     /// <paramref name="points"/> contains the control point(s) and the end point only —
-    /// the start is the current pen position. <see cref="DrawI{T}.DrawBezier"/> expects
+    /// the start is the current pen position. <see cref="DrawI{T}.DrawBezier(T, Point[])"/> expects
     /// all points, so the current position is prepended before the call.
     /// </remarks>
     public void BezierTo(params (float x, float y)[] points)

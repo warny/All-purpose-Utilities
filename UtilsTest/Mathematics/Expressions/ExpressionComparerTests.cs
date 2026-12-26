@@ -829,8 +829,8 @@ public class ExpressionComparerTests
     /// to <see langword="false"/> — a regression the S4 roadmap entry explicitly requires to be corrected
     /// narrowly in the comparer (via a commutative-operand fallback for ordinary <c>Add</c>/<c>Multiply</c>,
     /// see <see cref="ExpressionComparer"/>'s <c>IsCommutative</c>), not by reintroducing parameter names as
-    /// identity. These expressions are deliberately NOT wrapped in an enclosing lambda: <paramref name="a"/>
-    /// and <paramref name="b"/> are free parameters from this comparer's point of view.
+    /// identity. These expressions are deliberately NOT wrapped in an enclosing lambda: <c>a</c>
+    /// and <c>b</c> are free parameters from this comparer's point of view.
     /// </summary>
     [TestMethod]
     public void FreeParameters_CommutativeAddition_NotWrappedInLambda_StillEqual()

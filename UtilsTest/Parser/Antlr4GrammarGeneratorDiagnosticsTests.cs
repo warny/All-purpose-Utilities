@@ -20,7 +20,7 @@ public class Antlr4GrammarGeneratorDiagnosticsTests
     /// <summary>
     /// Ensures grammar-level named-action classification remains centralized and deterministic.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("grammar P; @header { } start : A ; A : 'a' ;", "ParserHeader")]
     [DataRow("parser grammar P; @parser::header { } start : A ;", "ParserHeader")]
     [DataRow("grammar P; @members { } start : A ; A : 'a' ;", "ParserMembers")]
@@ -634,7 +634,7 @@ public class Antlr4GrammarGeneratorDiagnosticsTests
     }
 
     /// <summary>Verifies unsupported parser attribute boundary forms are surfaced through generator diagnostics.</summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("start @after { Seen = $child.value; } : child ; child returns [int value] @after { $value = 42; } : A ;", "not the current rule name")]
     [DataRow("start returns [int value] @after { Seen = $start.value; } : A ;", "Use bare '$value' instead")]
     [DataRow("start @after { Seen = $ctx; } : A ;", "does not resolve")]
@@ -661,7 +661,7 @@ public class Antlr4GrammarGeneratorDiagnosticsTests
     }
 
     /// <summary>Verifies invalid list-label returns, lifecycle locations, writes, and ambiguity are diagnosed.</summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("@after { Seen = $xs.missing; }", "xs+=child", "Return 'missing' is not declared by every parser rule referenced by list label 'xs'")]
     [DataRow("@after { $xs.value = 1; }", "xs+=child", "writes are not supported")]
     [DataRow("@init { Seen = $xs.value; }", "xs+=child", "List label 'xs' is not available in @init")]
@@ -682,7 +682,7 @@ public class Antlr4GrammarGeneratorDiagnosticsTests
     }
 
     /// <summary>Verifies assignment-label access in init and attribute writes are rejected before source emission.</summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("@init { Seen = $x.value; }", "Assignment label 'x' is not available in @init")]
     [DataRow("@after { $x.value = 1; }", "writes are not supported")]
     public void GeneratorDiagnostics_InvalidAttributeLifecycleOrWrite_ReportsDedicatedError(string lifecycle, string expectedMessage)
@@ -700,7 +700,7 @@ public class Antlr4GrammarGeneratorDiagnosticsTests
     }
 
     /// <summary>Verifies invalid bare parser attributes are surfaced through generator diagnostics.</summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("start @after { Seen = $unknown; } : A ;", "does not resolve")]
     [DataRow("start[int count] @after { $count = 1; } : A ;", "Parser parameter '$count' is read-only")]
     [DataRow("start[int count] : { return $count > 0; }? A ;", "not supported in semantic predicates")]
@@ -967,7 +967,7 @@ public class Antlr4GrammarGeneratorDiagnosticsTests
     /// <summary>
     /// Ensures scoped parser compatibility actions in lexer-only grammars report deterministic invalid-grammar diagnostics.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("header", "// parser header")]
     [DataRow("members", "// parser members")]
     [DataRow("footer", "// parser footer")]
@@ -994,7 +994,7 @@ public class Antlr4GrammarGeneratorDiagnosticsTests
     /// <summary>
     /// Ensures unscoped parser compatibility actions in lexer-only grammars report deterministic unsupported diagnostics.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("header", "// header")]
     [DataRow("members", "// members")]
     [DataRow("footer", "// footer")]
@@ -1067,7 +1067,7 @@ public class Antlr4GrammarGeneratorDiagnosticsTests
     /// <summary>
     /// Ensures scoped lexer compatibility actions in parser-only grammars remain unsupported because no lexer is generated.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("header", "// lexer header")]
     [DataRow("members", "// lexer members")]
     [DataRow("footer", "// lexer footer")]

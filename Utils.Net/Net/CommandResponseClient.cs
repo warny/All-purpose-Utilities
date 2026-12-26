@@ -592,7 +592,7 @@ public class CommandResponseClient : IDisposable
             bool responseComplete = false;
             try
             {
-                await _writer.WriteLineAsync(command.AsMemory(), cancellationToken).ConfigureAwait(false);
+                await _writer!.WriteLineAsync(command.AsMemory(), cancellationToken).ConfigureAwait(false);
                 commandWritten = true;
                 List<ServerResponse> responses = new();
                 while (true)

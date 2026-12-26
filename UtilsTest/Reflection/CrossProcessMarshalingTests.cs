@@ -152,9 +152,9 @@ public class CrossProcessMarshalingTests
     {
         // The private field holds an object but is not serialized by System.Text.Json,
         // so the struct must still be considered supported.
-#pragma warning disable CS0649
+#pragma warning disable CS0169, CS0649 // Only inspected through reflection.
         private object _hidden;
-#pragma warning restore CS0649
+#pragma warning restore CS0169, CS0649
         public int Public;
     }
 

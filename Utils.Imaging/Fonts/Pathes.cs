@@ -14,7 +14,7 @@ namespace Utils.Fonts;
 public class Paths<T> : IReadOnlyList<Path>, IGraphicConverter
 {
     private readonly List<Path> paths;
-    private Path path = null;
+    private Path path = null!;
     private readonly Matrix<double> transformation;
     private Matrix<double> currentTransformation;
 

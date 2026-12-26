@@ -305,7 +305,7 @@ namespace Utils.Reflection
                 var members = obj.GetType().GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
                 foreach (var member in members)
                 {
-                    var attr = (ExternalAttribute)member.GetCustomAttributes(ExternalAttributeType, true).FirstOrDefault();
+                    var attr = (ExternalAttribute?)member.GetCustomAttributes(ExternalAttributeType, true).FirstOrDefault();
                     if (attr == null)
                         continue;
 
@@ -492,6 +492,6 @@ namespace Utils.Reflection
         /// <summary>
         /// The name of the external function to map. If not provided, the member's name will be used.
         /// </summary>
-        public string Name { get; }
+        public string? Name { get; }
     }
 }

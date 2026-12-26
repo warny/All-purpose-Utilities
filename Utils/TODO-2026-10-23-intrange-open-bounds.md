@@ -6,6 +6,9 @@ test project.
 
 ## Open items
 
+Checked by execution on 2026-12-26: **both items still reproduce** (`(a - z)`, `(~z)` and `(a & ~z)` are empty,
+`new IntRange<long>("∞--1")` gives `1`).
+
 - **INTRANGE-01 — set difference and complement lose an open lower bound.** With
   `a = NumberToStringConverter.ParseRangeExpression("..5")` (canonical `∞-5`, `a.Contains(-3)` is true) and
   `z = ParseRangeExpression("0..")` (`0-∞`):

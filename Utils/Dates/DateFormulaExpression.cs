@@ -133,13 +133,13 @@ public sealed class DateFormulaExpression : IFormattable, IEquatable<DateFormula
     /// <summary>
     /// Parses <paramref name="formula"/> using the default language provider and <paramref name="culture"/>.
     /// </summary>
-    public static DateFormulaExpression Parse(string formula, CultureInfo culture = null)
+    public static DateFormulaExpression Parse(string formula, CultureInfo? culture = null)
         => Parse(formula, DateFormula.DefaultProvider, culture ?? CultureInfo.CurrentCulture);
 
     /// <summary>
     /// Parses <paramref name="formula"/> using a custom <paramref name="provider"/> and <paramref name="culture"/>.
     /// </summary>
-    public static DateFormulaExpression Parse(string formula, IDateFormulaLanguageProvider provider, CultureInfo culture = null)
+    public static DateFormulaExpression Parse(string formula, IDateFormulaLanguageProvider provider, CultureInfo? culture = null)
     {
         ArgumentNullException.ThrowIfNull(formula);
         ArgumentNullException.ThrowIfNull(provider);
@@ -239,7 +239,7 @@ public sealed class DateFormulaExpression : IFormattable, IEquatable<DateFormula
     /// <param name="culture">Culture used for calendar arithmetic and week-start day resolution.</param>
     /// <param name="calendarProvider">Required when any step involves working days.</param>
     /// <returns>A strongly-typed lambda expression ready for further composition or compilation.</returns>
-    public Expression<Func<DateTime, DateTime>> ToExpression(CultureInfo culture = null, ICalendarProvider? calendarProvider = null)
+    public Expression<Func<DateTime, DateTime>> ToExpression(CultureInfo? culture = null, ICalendarProvider? calendarProvider = null)
     {
         culture ??= CultureInfo.CurrentCulture;
 
@@ -307,7 +307,7 @@ public sealed class DateFormulaExpression : IFormattable, IEquatable<DateFormula
     /// </summary>
     /// <param name="culture">Culture used for calendar arithmetic and week-start day resolution.</param>
     /// <param name="calendarProvider">Required when any step involves working days.</param>
-    public Func<DateTime, DateTime> Compile(CultureInfo culture = null, ICalendarProvider? calendarProvider = null)
+    public Func<DateTime, DateTime> Compile(CultureInfo? culture = null, ICalendarProvider? calendarProvider = null)
         => ToExpression(culture, calendarProvider).Compile();
 
     /// <summary>

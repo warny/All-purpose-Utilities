@@ -187,7 +187,7 @@ public class EmitWorkerHostLoopTests
     }
 
     [TestMethod]
-    public void Run_HandlesLoadCallUnloadShutdown_ForRealNativeDll()
+    public async Task Run_HandlesLoadCallUnloadShutdown_ForRealNativeDll()
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -236,11 +236,11 @@ public class EmitWorkerHostLoopTests
         WorkerResponse shutdownResponse = output.TakeResponse(4, timeout);
         Assert.IsTrue(shutdownResponse.Success);
 
-        Assert.IsTrue(hostTask.Wait(timeout));
+        await hostTask.WaitAsync(timeout);
     }
 
     [TestMethod]
-    public void Run_RoutesCallsByHandle_WhenTwoInterfacesAreLoadedOnTheSameWorker()
+    public async Task Run_RoutesCallsByHandle_WhenTwoInterfacesAreLoadedOnTheSameWorker()
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -319,11 +319,11 @@ public class EmitWorkerHostLoopTests
 
         input.Enqueue(JsonSerializer.Serialize(new WorkerRequest { Id = 8, Kind = WorkerRequestKind.Shutdown }));
         Assert.IsTrue(output.TakeResponse(8, timeout).Success);
-        Assert.IsTrue(hostTask.Wait(timeout));
+        await hostTask.WaitAsync(timeout);
     }
 
     [TestMethod]
-    public void Run_ExecutesTwoSlowCallsConcurrently_NotSequentially()
+    public async Task Run_ExecutesTwoSlowCallsConcurrently_NotSequentially()
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -382,7 +382,7 @@ public class EmitWorkerHostLoopTests
 
         input.Enqueue(JsonSerializer.Serialize(new WorkerRequest { Id = 4, Kind = WorkerRequestKind.Shutdown }));
         Assert.IsTrue(output.TakeResponse(4, timeout).Success);
-        Assert.IsTrue(hostTask.Wait(timeout));
+        await hostTask.WaitAsync(timeout);
     }
 
     [TestMethod]

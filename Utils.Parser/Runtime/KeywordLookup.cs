@@ -75,6 +75,7 @@ internal sealed class KeywordLookup
     /// </summary>
     /// <param name="stream">Character stream positioned at the start of the potential token.</param>
     /// <param name="modeName">Active lexer mode name, embedded in the returned token.</param>
+    /// <param name="filePath">Optional source path used in diagnostics.</param>
     /// <returns>
     /// The matched <see cref="Token"/> and its <see cref="Rule"/> on success,
     /// or <c>(null, null)</c> when no keyword matches at the current position.

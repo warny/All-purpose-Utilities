@@ -20,8 +20,8 @@ namespace UtilsTest.Objects
 
             Assert.AreEqual(1, results.Length);
 
-            Assert.AreEqual(results[0].Status, StringComparisonStatus.Unchanged);
-            Assert.AreEqual(results[0].String, string1);
+            Assert.AreEqual(StringComparisonStatus.Unchanged, results[0].Status);
+            Assert.AreEqual(string1, results[0].String);
         }
 
         [TestMethod]

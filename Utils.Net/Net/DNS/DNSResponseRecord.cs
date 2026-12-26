@@ -94,8 +94,7 @@ public sealed class DNSResponseRecord : DNSElement, ICloneable
     [DNSField]
     public ushort RDLength { get; internal set; }
 
-    private DNSResponseDetail rData;
-
+    private DNSResponseDetail rData = null!;
     /// <summary>
     /// Gets or sets the <see cref="DNSResponseDetail"/> describing the record data (RDATA).
     /// Setting this value updates <see cref="Class"/> to reflect the RData's <see cref="DNSResponseDetail.ClassId"/>.

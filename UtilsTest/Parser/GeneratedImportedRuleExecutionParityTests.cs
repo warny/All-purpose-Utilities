@@ -126,7 +126,7 @@ public sealed class GeneratedImportedRuleExecutionParityTests
     }
 
     /// <summary>Verifies transitive, ambiguous, missing, aliased, lexer, and duplicate-name imports do not produce binding conclusions.</summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("Transitive", 1, "parser grammar Root; import Middle; start : child[bad] ;", "parser grammar Middle; import Shared;", "parser grammar Shared; child[int value] : TOKEN ;")]
     [DataRow("Ambiguous", 0, "parser grammar Root; import A, B; start : child[bad] ;", "parser grammar A; child[int value] : TOKEN ;", "parser grammar B; child[int value] : TOKEN ;")]
     [DataRow("Missing", 0, "parser grammar Root; import Missing; start : child[bad] ;", "parser grammar Other; other : TOKEN ;", "parser grammar Shared; child[int value] : TOKEN ;")]

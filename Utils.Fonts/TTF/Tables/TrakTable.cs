@@ -67,14 +67,14 @@ public class TrakTable : TrueTypeTable
     public ushort Format { get; set; }
 
     /// <summary>Gets or sets the horizontal tracking data, or <see langword="null"/> if absent.</summary>
-    public TrackData HorizData { get; set; }
+    public TrackData? HorizData { get; set; }
 
     /// <summary>Gets or sets the vertical tracking data, or <see langword="null"/> if absent.</summary>
-    public TrackData VertData { get; set; }
+    public TrackData? VertData { get; set; }
 
     // ── Length ────────────────────────────────────────────────────────────
 
-    private static int TrackDataSize(TrackData td)
+    private static int TrackDataSize(TrackData? td)
     {
         if (td == null) return 0;
         int nTracks = td.Entries.Length;

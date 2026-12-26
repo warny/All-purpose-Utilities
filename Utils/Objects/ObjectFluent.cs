@@ -127,14 +127,14 @@ public static class FluentExtensions
     /// </summary>
     /// <param name="value">The string to check.</param>
     /// <returns>Null if the string is null or empty, otherwise the original string.</returns>
-    public static string NullOrEmptyToNull(this string value) => value.IsNullOrEmpty() ? null : value;
+    public static string? NullOrEmptyToNull(this string value) => value.IsNullOrEmpty() ? null : value;
 
     /// <summary>
     /// Converts an empty or null string to null within a <see cref="FluentResult{T}"/>.
     /// </summary>
     /// <param name="value">The fluent result containing the string.</param>
     /// <returns>A new <see cref="FluentResult{T}"/> with the string converted to null if it was null or empty.</returns>
-    public static FluentResult<string> NullOrEmptyToNull(this FluentResult<string> value)
+    public static FluentResult<string?> NullOrEmptyToNull(this FluentResult<string> value)
         => new(value.Value.IsNullOrEmpty() ? null : value.Value, value.Result);
 
     /// <summary>
@@ -142,14 +142,14 @@ public static class FluentExtensions
     /// </summary>
     /// <param name="value">The string to check.</param>
     /// <returns>Null if the string is null or contains only whitespace, otherwise the original string.</returns>
-    public static string NullOrWhiteSpaceToNull(this string value) => value.IsNullOrWhiteSpace() ? null : value;
+    public static string? NullOrWhiteSpaceToNull(this string value) => value.IsNullOrWhiteSpace() ? null : value;
 
     /// <summary>
     /// Converts a whitespace-only or null string to null within a <see cref="FluentResult{T}"/>.
     /// </summary>
     /// <param name="value">The fluent result containing the string.</param>
     /// <returns>A new <see cref="FluentResult{T}"/> with the string converted to null if it was null or whitespace-only.</returns>
-    public static FluentResult<string> NullOrWhiteSpaceToNull(this FluentResult<string> value)
+    public static FluentResult<string?> NullOrWhiteSpaceToNull(this FluentResult<string> value)
         => new(value.Value.IsNullOrWhiteSpace() ? null : value.Value, value.Result);
 }
 
@@ -269,7 +269,7 @@ public struct FluentResult<T>
             return new FluentResult<T>(Value, Result && gcomparable.CompareTo(comparisonValue) == 0, VariableName);
         if (Value is IComparable comparable)
             return new FluentResult<T>(Value, Result && comparable.CompareTo(comparisonValue) == 0, VariableName);
-        return new FluentResult<T>(Value, Result && Value.Equals(comparisonValue), VariableName);
+        return new FluentResult<T>(Value, Result && Value!.Equals(comparisonValue), VariableName);
     }
 
     /// <summary>

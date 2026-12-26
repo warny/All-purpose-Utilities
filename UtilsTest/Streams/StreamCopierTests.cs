@@ -34,10 +34,9 @@ public class StreamCopierTests
         byte[] test1 = target1.ToArray();
         byte[] test2 = target2.ToArray();
 
-        var comparer = EnumerableEqualityComparer<byte>.Default;
 
-        Assert.AreEqual(reference, test1, comparer);
-        Assert.AreEqual(reference, test2, comparer);
+        CollectionAssert.AreEqual(reference, test1);
+        CollectionAssert.AreEqual(reference, test2);
     }
 
     // ---- item 11: agregation des erreurs, toutes les cibles sont tentees ----
@@ -559,7 +558,7 @@ public class StreamCopierTests
 
     // -- owned target disposal counts --
 
-    /// <summary>Verifies an owned target is disposed exactly once across repeated calls to <see cref="StreamCopier.Dispose()"/>.</summary>
+    /// <summary>Verifies an owned target is disposed exactly once across repeated calls to <see cref="Stream.Dispose()"/>.</summary>
     [TestMethod]
     public void OwnedTarget_IsDisposedExactlyOnce_AcrossRepeatedSyncDispose()
     {
@@ -585,7 +584,7 @@ public class StreamCopierTests
         Assert.AreEqual(1, t.DisposeCount);
     }
 
-    /// <summary>Verifies an owned target is not disposed a second time when <see cref="StreamCopier.Dispose()"/> is followed by <see cref="StreamCopier.DisposeAsync"/>.</summary>
+    /// <summary>Verifies an owned target is not disposed a second time when <see cref="Stream.Dispose()"/> is followed by <see cref="StreamCopier.DisposeAsync"/>.</summary>
     [TestMethod]
     public async Task OwnedTarget_IsDisposedExactlyOnce_SyncThenAsync()
     {
@@ -597,7 +596,7 @@ public class StreamCopierTests
         Assert.AreEqual(0, t.DisposeAsyncCount);
     }
 
-    /// <summary>Verifies an owned target is not disposed a second time when <see cref="StreamCopier.DisposeAsync"/> is followed by <see cref="StreamCopier.Dispose()"/>.</summary>
+    /// <summary>Verifies an owned target is not disposed a second time when <see cref="StreamCopier.DisposeAsync"/> is followed by <see cref="Stream.Dispose()"/>.</summary>
     [TestMethod]
     public async Task OwnedTarget_IsDisposedExactlyOnce_AsyncThenSync()
     {

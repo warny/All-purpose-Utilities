@@ -1622,7 +1622,7 @@ internal static class ExpressionCanonicalOrder
         protected override int Rank => RankBinary;
 
         /// <summary>
-        /// Builds the key of the same binary node with one operand replaced (mission DUAL, <see cref="WithBinaryOperand"/>): every
+        /// Builds the key of the same binary node with one operand replaced (mission DUAL, <see cref="TryDeriveWithBinaryOperand"/>): every
         /// other field, and the key of the other operand, are this key's own.
         /// </summary>
         /// <param name="left">Whether the left operand is replaced.</param>

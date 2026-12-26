@@ -194,7 +194,7 @@ public class CommandResponseLifecycleSecurityTests
         return (serverStream, clientWriter, clientReader);
     }
 
-    private static async Task WithTimeout(Task task, string message)
+    private static async Task WithTimeoutAsync(Task task, string message)
     {
         Task completed = await Task.WhenAny(task, Task.Delay(Timeout5)).ConfigureAwait(false);
         if (completed != task)
@@ -204,7 +204,7 @@ public class CommandResponseLifecycleSecurityTests
         await task.ConfigureAwait(false);
     }
 
-    private static async Task<T> WithTimeout<T>(Task<T> task, string message)
+    private static async Task<T> WithTimeoutAsync<T>(Task<T> task, string message)
     {
         Task completed = await Task.WhenAny(task, Task.Delay(Timeout5)).ConfigureAwait(false);
         if (completed != task)
@@ -289,7 +289,7 @@ public class CommandResponseLifecycleSecurityTests
             }
         })).ToArray();
 
-        await WithTimeout(Task.WhenAll(tasks), "Concurrent StartAsync did not complete within 5s.");
+        await WithTimeoutAsync(Task.WhenAll(tasks), "Concurrent StartAsync did not complete within 5s.");
         Assert.AreEqual(1, success, "Exactly one StartAsync must succeed.");
         Assert.AreEqual(7, failure, "All other StartAsync calls must throw.");
     }
@@ -401,7 +401,7 @@ public class CommandResponseLifecycleSecurityTests
         await server.StartAsync(serverStream, leaveOpen: true);
 
         await clientWriter.WriteLineAsync("LAZY");
-        string? reply = await WithTimeout(Task.Run(() => clientReader.ReadLine()), "Did not receive reply within 5s.");
+        string? reply = await WithTimeoutAsync(Task.Run(() => clientReader.ReadLine()), "Did not receive reply within 5s.");
 
         Assert.IsTrue(reply?.StartsWith("500") == true, $"Expected 500 but got: {reply}");
     }
@@ -595,7 +595,7 @@ public class CommandResponseLifecycleSecurityTests
             }
         })).ToArray();
 
-        await WithTimeout(Task.WhenAll(tasks), "Concurrent ConnectAsync did not complete within 5s.");
+        await WithTimeoutAsync(Task.WhenAll(tasks), "Concurrent ConnectAsync did not complete within 5s.");
         Assert.AreEqual(1, success, "Exactly one ConnectAsync must succeed.");
         Assert.AreEqual(3, failure, "All other ConnectAsync calls must throw.");
     }
@@ -617,7 +617,7 @@ public class CommandResponseLifecycleSecurityTests
         // as unsolicited because no owner is registered yet.
         Task<IReadOnlyList<ServerResponse>> readTask = client.ReadAsync();
         await serverWriter.WriteLineAsync("250 X");
-        IReadOnlyList<ServerResponse> responses = await WithTimeout(readTask, "ReadAsync timed out.");
+        IReadOnlyList<ServerResponse> responses = await WithTimeoutAsync(readTask, "ReadAsync timed out.");
         Assert.AreEqual(1, responses.Count);
     }
 
@@ -671,7 +671,7 @@ public class CommandResponseLifecycleSecurityTests
         lines.Add("INJECTED\r\nBAD"); // mutate after the call but before the write finishes
 
         // Consume the server side so the write can complete without blocking.
-        string? received = await WithTimeout(Task.Run(() => serverReader.ReadLine()), "Server did not receive line.");
+        string? received = await WithTimeoutAsync(Task.Run(() => serverReader.ReadLine()), "Server did not receive line.");
         await send;
 
         // The injected entry was added after the defensive copy, so only "SAFE" was sent.
@@ -752,9 +752,9 @@ public class CommandResponseLifecycleSecurityTests
 
         // Verify the transport is still functional.
         Task<IReadOnlyList<ServerResponse>> sendTask = client.SendCommandAsync("PING");
-        await WithTimeout(Task.Run(() => serverReader.ReadLine()), "PING was not received.");
+        await WithTimeoutAsync(Task.Run(() => serverReader.ReadLine()), "PING was not received.");
         await serverWriter.WriteLineAsync("250 OK");
-        IReadOnlyList<ServerResponse> responses = await WithTimeout(sendTask, "PING response not received.");
+        IReadOnlyList<ServerResponse> responses = await WithTimeoutAsync(sendTask, "PING response not received.");
         Assert.AreEqual("250", responses[0].Code);
     }
 
@@ -774,7 +774,7 @@ public class CommandResponseLifecycleSecurityTests
 
         // Start a command that will hold _sendLock while waiting for its response.
         Task<IReadOnlyList<ServerResponse>> commandTask = client.SendCommandAsync("PING");
-        await WithTimeout(Task.Run(() => serverReader.ReadLine()), "Server did not receive PING.");
+        await WithTimeoutAsync(Task.Run(() => serverReader.ReadLine()), "Server did not receive PING.");
 
         // Start ReadAsync — it must block on _sendLock while SendCommandAsync holds it.
         Task<IReadOnlyList<ServerResponse>> readTask = client.ReadAsync();
@@ -783,7 +783,7 @@ public class CommandResponseLifecycleSecurityTests
         // Deliver the command response; only SendCommandAsync should receive it.
         await serverWriter.WriteLineAsync("250 PONG");
         IReadOnlyList<ServerResponse> commandResponse =
-            await WithTimeout(commandTask, "PING response not received within 5s.");
+            await WithTimeoutAsync(commandTask, "PING response not received within 5s.");
 
         // Small delay so ReadAsync can acquire _sendLock and increment _activeReadWaiters
         // before the next server message arrives.
@@ -792,7 +792,7 @@ public class CommandResponseLifecycleSecurityTests
         // Now deliver an unsolicited message; ReadAsync (now the sole waiter) should get it.
         await serverWriter.WriteLineAsync("250 Unsolicited");
         IReadOnlyList<ServerResponse> readResponse =
-            await WithTimeout(readTask, "ReadAsync did not complete within 5s.");
+            await WithTimeoutAsync(readTask, "ReadAsync did not complete within 5s.");
 
         Assert.AreEqual(1, commandResponse.Count);
         Assert.AreEqual("PONG", commandResponse[0].Message,
@@ -818,7 +818,7 @@ public class CommandResponseLifecycleSecurityTests
 
         // Send only the first response; only read1 (current lock holder) can receive it.
         await serverWriter.WriteLineAsync("250 First");
-        IReadOnlyList<ServerResponse> r1 = await WithTimeout(read1,
+        IReadOnlyList<ServerResponse> r1 = await WithTimeoutAsync(read1,
             "First ReadAsync timed out waiting for '250 First'.");
 
         // After read1 releases the lock, give read2 time to acquire it and register
@@ -827,7 +827,7 @@ public class CommandResponseLifecycleSecurityTests
 
         // Now read2 holds _sendLock and is waiting; send its response.
         await serverWriter.WriteLineAsync("251 Second");
-        IReadOnlyList<ServerResponse> r2 = await WithTimeout(read2,
+        IReadOnlyList<ServerResponse> r2 = await WithTimeoutAsync(read2,
             "Second ReadAsync timed out waiting for '251 Second'.");
 
         Assert.IsTrue(r1.Any(r => r.Code == "250"),

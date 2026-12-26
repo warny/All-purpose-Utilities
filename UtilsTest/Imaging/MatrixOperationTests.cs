@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Drawing;
 using Utils.Imaging;
@@ -6,6 +7,7 @@ namespace UtilsTest.Imaging
 {
 
     [TestClass]
+    [SupportedOSPlatform("windows")]
     public class MatrixOperationTests
     {
         [TestMethod]

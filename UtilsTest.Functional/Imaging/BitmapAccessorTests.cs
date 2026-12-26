@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -7,6 +8,7 @@ using Utils.Imaging;
 namespace UtilsTest.Imaging;
 
 [TestClass]
+[SupportedOSPlatform("windows")]
 public class BitmapAccessorTests
 {
     [TestInitialize]

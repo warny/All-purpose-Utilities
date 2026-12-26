@@ -67,7 +67,7 @@ public class NumberToStringNts30FTests
     /// DPD "cardinales" (<c>mil millones</c>), "millardo" (<c>dos mil millones</c>) and "números" §3.3c
     /// (<c>13 000 millones</c>): the whole multiplier precedes one <c>millones</c>.
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(1_000_000L, "un millón")]
     [DataRow(2_000_000L, "dos millones")]
     [DataRow(21_000_000L, "veintiún millones")]
@@ -91,7 +91,7 @@ public class NumberToStringNts30FTests
     /// DPD "uno" §2.2-2.3 and "cardinales" §4: <c>uno</c> and its compounds are apocopated before <c>mil</c> and before
     /// <c>millón/millones</c>; inside a paired multiplier both boundaries apply (<c>veintiún mil un millones</c>).
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(1L, "un millón")]
     [DataRow(21L, "veintiún millones")]
     [DataRow(31L, "treinta y un millones")]
@@ -133,7 +133,7 @@ public class NumberToStringNts30FTests
     }
 
     /// <summary>Lower groups follow the million phrase as before.</summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(2_500_001_000L, "dos mil quinientos millones mil")]
     [DataRow(2_500_000_001L, "dos mil quinientos millones uno")]
     [DataRow(2_500_001_001L, "dos mil quinientos millones mil uno")]
@@ -149,7 +149,7 @@ public class NumberToStringNts30FTests
     /// multiplier with its own <c>eta</c>); <c>mila eta bostehun</c> / <c>mila bostehun eta bat</c> follow the
     /// connector rule of both (1200 mila eta berrehun, 1201 mila berrehun eta bat).
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(1_000_000L, "milioi bat")]
     [DataRow(2_000_000L, "bi milioi")]
     [DataRow(10_000_000L, "hamar milioi")]
@@ -194,7 +194,7 @@ public class NumberToStringNts30FTests
     /// The lower groups after a paired milioi: rule 203 attests <c>... milioi zortziehun eta berrogeita hiru mila</c>;
     /// a single final component takes <c>eta</c> (rule 203 <c>bi milioi eta zazpiehun mila</c>, <c>milioi bat eta bat</c>).
     /// </summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(206_795_843_000L, "berrehun eta sei mila zazpiehun eta laurogeita hamabost milioi zortziehun eta berrogeita hiru mila")]
     [DataRow(2_500_001_000L, "bi mila eta bostehun milioi eta mila")]
     [DataRow(2_500_000_001L, "bi mila eta bostehun milioi eta bat")]

@@ -394,6 +394,17 @@ CI: see the pull request (the dispatch-order tests run on Ubuntu there for the f
 
 ### Remaining work before the final 2.0 release (expression simplifier)
 
+Checked on 2026-12-26:
+
+- [x] S5A-04: a throwing constant fold declines (see its disposition; migration guide updated).
+- [x] S5A-10: fixed on 2026-11-23, see its disposition.
+- [x] A10-C / O0: correctness audit of `ExpressionOptimiser` (#718).
+- [ ] S5A-07: redundant re-transformation of `t + 0` and `t ^ 1`, deferred: it needs a separately approved change of first-pass results.
+- [ ] O1–O5 of `ExpressionOptimiser` (independent workstream).
+- [ ] C2, additive pair rules (`docs/expressions/SimplifierFlatten.md` §46.3).
+
+Original list:
+
 1. S5A-04: contract decision on simplification-time exceptions, then the "deferred fold" pull request (migration-guide entry).
 2. S5A-07: a separately approved change of first-pass results. (S5A-10: fixed on 2026-11-23, see its disposition.)
 3. Documented, not blocking: free-parameter ties (L-3), bound cycles with non-finite constants or call terms, `z`/`e`/`k`

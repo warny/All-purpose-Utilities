@@ -23,7 +23,7 @@ public static class ReflectionEx
             FieldInfo field => field.FieldType,
             MethodInfo method => method.ReturnType,
             ConstructorInfo => typeof(void), // Constructor doesn't have a return type
-            EventInfo eventInfo => eventInfo.EventHandlerType,
+            EventInfo eventInfo => eventInfo.EventHandlerType!,
             TypeInfo typeInfo => typeInfo.AsType(),
             _ => throw new NotSupportedException($"Member type '{member.GetType().Name}' is not supported for retrieving type information.")
         };

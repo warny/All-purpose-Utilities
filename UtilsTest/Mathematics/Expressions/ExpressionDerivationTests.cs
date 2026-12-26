@@ -261,7 +261,7 @@ public class ExpressionDerivationTests
     }
 
     /// <summary>
-    /// Each <see cref="ExpressionDerivation{T}.Derivate"/> call resolves its target parameter into a
+    /// Each <see cref="ExpressionDerivation{T}.Derivate(LambdaExpression)"/> call resolves its target parameter into a
     /// fresh, isolated worker instance rather than mutating shared instance state, so concurrent calls
     /// on one shared transformer instance cannot corrupt each other's result (item 32).
     /// </summary>

@@ -166,6 +166,7 @@ internal sealed class AlternativeScheduler
     /// <summary>
     /// Creates a passive immutable observation payload from a parse state.
     /// </summary>
+    /// <param name="kind">Kind of lookahead element to register.</param>
     /// <param name="state">State to project to observation data.</param>
     /// <returns>Immutable observation payload.</returns>
     private static AlternativeRuntimeObservation CreateObservation(ParserRuntimeObservationKind kind, ActiveParseState state)

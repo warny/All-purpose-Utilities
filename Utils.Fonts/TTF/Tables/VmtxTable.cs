@@ -20,15 +20,13 @@ public class VmtxTable : TrueTypeTable
     /// Advance heights for the first <see cref="VheaTable.NumOfLongVerMetrics"/> glyphs.
     /// The last value is implicitly repeated for all subsequent glyphs.
     /// </summary>
-    internal short[] advanceHeights;
-
+    internal short[] advanceHeights = null!;
     /// <summary>
     /// Top side bearings for all glyphs (length = <see cref="MaxpTable.NumGlyphs"/>).
     /// For glyphs at index &lt; <see cref="VheaTable.NumOfLongVerMetrics"/> the values are
     /// read together with the advance heights from the long-metric records.
     /// </summary>
-    internal short[] topSideBearings;
-
+    internal short[] topSideBearings = null!;
     /// <summary>
     /// Initializes a new instance of the <see cref="VmtxTable"/> class.
     /// </summary>

@@ -643,7 +643,7 @@ public partial class ExpressionSimplifier
     /// </para>
     /// <para>
     /// This is about running the simplified expression, not about simplifying it: it is distinct from
-    /// <see cref="MightInvokeUserCodeWhenSimplified"/>, which only predicts whether simplification reaches user
+    /// the former <c>MightInvokeUserCodeWhenSimplified</c> predicate, which only predicts whether simplification reaches user
     /// code. It only inspects node types and static types, so it runs no user code itself and allocates nothing.
     /// </para>
     /// </remarks>

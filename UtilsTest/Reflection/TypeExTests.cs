@@ -17,8 +17,8 @@ public class TypeExTests
 
     private class WithFields
     {
-        public int Value;
-        public string Name;
+        public int Value = 0;
+        public string Name = null!;
     }
 
     private class WithProperty

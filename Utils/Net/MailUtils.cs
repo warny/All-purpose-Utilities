@@ -246,7 +246,7 @@ namespace Utils.Net
         /// An optional <see cref="Encoding"/> for the subject. Defaults to <see cref="Encoding.UTF8"/>.
         /// </param>
         /// <returns>The updated <see cref="MailMessage"/> instance for chaining.</returns>
-        public static MailMessage Subject(this MailMessage mailMessage, string subject, Encoding encoding = null)
+        public static MailMessage Subject(this MailMessage mailMessage, string subject, Encoding? encoding = null)
         {
             mailMessage.Arg().MustNotBeNull();
             subject.Arg().MustNotBeNull();
@@ -266,7 +266,7 @@ namespace Utils.Net
         /// An optional <see cref="Encoding"/> for the body. Defaults to <see cref="Encoding.UTF8"/>.
         /// </param>
         /// <returns>The updated <see cref="MailMessage"/> instance for chaining.</returns>
-        public static MailMessage Body(this MailMessage mailMessage, string body, Encoding encoding = null)
+        public static MailMessage Body(this MailMessage mailMessage, string body, Encoding? encoding = null)
         {
             mailMessage.Arg().MustNotBeNull();
             body.Arg().MustNotBeNull();
@@ -368,7 +368,7 @@ namespace Utils.Net
         /// <param name="content">The string content to attach.</param>
         /// <param name="encoding">An optional encoding. Defaults to <see cref="Encoding.UTF8"/>.</param>
         /// <returns>The updated <see cref="MailMessage"/> instance for chaining.</returns>
-        public static MailMessage Attachment(this MailMessage mailMessage, string filename, string content, Encoding encoding = null)
+        public static MailMessage Attachment(this MailMessage mailMessage, string filename, string content, Encoding? encoding = null)
         {
             mailMessage.Arg().MustNotBeNull();
             filename.Arg().MustNotBeNull();

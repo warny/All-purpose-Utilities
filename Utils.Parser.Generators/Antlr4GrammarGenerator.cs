@@ -79,7 +79,7 @@ public sealed class Antlr4GrammarGenerator : IIncrementalGenerator
     private static readonly DiagnosticDescriptor s_unsupportedSuperClassDescriptor = new DiagnosticDescriptor(
         id:                 "APU0103",
         title:              "ANTLR superClass is not applied by generator",
-        messageFormat:      "Grammar '{0}' declares superClass='{1}', but generated runtime inheritance is not supported and the option is kept as metadata only.",
+        messageFormat:      "Grammar '{0}' declares superClass='{1}', but generated runtime inheritance is not supported and the option is kept as metadata only",
         category:           "Utils.Parser.Generators",
         defaultSeverity:    RoslynDiagnosticSeverity.Warning,
         isEnabledByDefault: true,

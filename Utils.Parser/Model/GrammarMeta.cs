@@ -53,15 +53,15 @@ public sealed record EffectiveGrammarOptions
 /// Represents a named action block declared at grammar level,
 /// such as <c>@header { import ... }</c> or <c>@members { int count = 0; }</c>.
 /// </summary>
+/// <param name="Name">Action name: <c>"header"</c>, <c>"members"</c>, or a custom name.</param>
+/// <param name="RawCode">Raw code content of the action block (without surrounding braces).</param>
+/// <param name="Target">
+/// Optional scope target for scoped actions like <c>@header::lexer { }</c>.
+/// <c>null</c> when not scoped.
+/// </param>
 public record GrammarAction(
-    /// <summary>Action name: <c>"header"</c>, <c>"members"</c>, or a custom name.</summary>
     string Name,
-    /// <summary>Raw code content of the action block (without surrounding braces).</summary>
     string RawCode,
-    /// <summary>
-    /// Optional scope target for scoped actions like <c>@header::lexer { }</c>.
-    /// <c>null</c> when not scoped.
-    /// </summary>
     string? Target = null
 );
 
@@ -69,9 +69,9 @@ public record GrammarAction(
 /// Represents a grammar import directive: <c>import CommonLexer;</c>
 /// or an aliased import: <c>import alias=CommonLexer;</c>.
 /// </summary>
+/// <param name="GrammarName">Name of the imported grammar.</param>
+/// <param name="Alias">Optional local alias assigned to the imported grammar.</param>
 public record GrammarImport(
-    /// <summary>Name of the imported grammar.</summary>
     string GrammarName,
-    /// <summary>Optional local alias assigned to the imported grammar.</summary>
     string? Alias = null
 );

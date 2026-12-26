@@ -81,7 +81,7 @@ public class KEY : DNSResponseDetail
     /// the <see cref="PublicKey"/> should be omitted or ignored.
     /// </remarks>
     [DNSField]
-    public byte[] PublicKey { get; set; }
+    public byte[] PublicKey { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets a value indicating whether the key is prohibited for authentication use

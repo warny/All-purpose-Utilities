@@ -292,7 +292,7 @@ internal class NormalReader : INumberReader
 /// <summary>
 /// Reader implementation that swaps endianness when reading values.
 /// Uses <see cref="MemoryMarshal.Read{T}"/> to obtain the native-endian value, then
-/// <see cref="BinaryPrimitives.ReverseEndianness"/> to invert byte order without heap allocation.
+/// <see cref="BinaryPrimitives.ReverseEndianness(int)"/> to invert byte order without heap allocation.
 /// </summary>
 internal class InvertedReader : INumberReader
 {

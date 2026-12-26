@@ -321,7 +321,7 @@ public class ExpressionSimplifierPolicyRulesTests
             foreach (ExpressionSimplifierOptions options in Policies())
             {
                 bool expected = options != ExpressionSimplifierOptions.Default && ExpressionBehaviorPermissions.CanDiscard(behavior, options);
-                Assert.AreEqual(ExpectedDrop(name, options), expected, $"{name} {options}: the permission matrix");
+                Assert.AreEqual(expected, ExpectedDrop(name, options), $"{name} {options}: the permission matrix");
                 foreach (ExpressionSimplifier simplifier in new ExpressionSimplifier[] { new() { Options = options }, new DerivedSimplifier { Options = options } })
                 {
                     foreach ((string shape, Expression source, double result) in DroppingShapes(operand))

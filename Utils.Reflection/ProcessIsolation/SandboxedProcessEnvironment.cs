@@ -24,7 +24,7 @@ internal static class SandboxedProcessEnvironment
     /// process (and the .NET runtime within it) to start up correctly — without them, a sandboxed Emit
     /// worker can fail before it even reaches the point of connecting back to the host's named pipe.
     /// Environment variable names are case-insensitive on Windows, and
-    /// <see cref="Environment.GetEnvironmentVariables"/> returns them in their OS-native casing (for
+    /// <see cref="Environment.GetEnvironmentVariables()"/> returns them in their OS-native casing (for
     /// example <c>"Path"</c>, not <c>"PATH"</c>) — comparing case-sensitively against an all-uppercase,
     /// Unix-styled list silently dropped every one of these on Windows.
     /// </remarks>

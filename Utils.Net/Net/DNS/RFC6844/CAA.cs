@@ -35,7 +35,7 @@ public class CAA : DNSResponseDetail
     /// Common tags include "issue", "issuewild", or "iodef".
     /// </summary>
     [DNSField(FieldsSizeOptions.PrefixedSize1B)]
-    public string Tag { get; set; }
+    public string Tag { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the Value portion, containing the CA or policy data.
@@ -43,5 +43,5 @@ public class CAA : DNSResponseDetail
     /// How your reflection logic handles leftover RDATA might need customization here.
     /// </summary>
     [DNSField]
-    public string Value { get; set; }
+    public string Value { get; set; } = null!;
 }

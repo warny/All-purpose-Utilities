@@ -63,7 +63,7 @@ namespace Utils.Imaging
             {
                 // Ensure we never leave the bitmap locked when construction fails.
                 bitmap.UnlockBits(bmpdata);
-                bmpdata = null;
+                bmpdata = null!;
                 throw;
             }
         }
@@ -137,9 +137,9 @@ namespace Utils.Imaging
             {
                 if (bitmap is not null && bmpdata is not null)
                     bitmap.UnlockBits(bmpdata);
-                bitmap = null;
+                bitmap = null!;
                 bytedata = null;
-                bmpdata = null;
+                bmpdata = null!;
                 disposed = true;
             }
         }

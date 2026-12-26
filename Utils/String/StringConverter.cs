@@ -23,22 +23,22 @@ public class StringConverter : IConverter
     private readonly CultureInfo defaultFormatProvider;
 
     // A NumberFormatInfo object for formatting/parsing numbers.
-    private readonly NumberFormatInfo numberFormatProvider = null;
+    private readonly NumberFormatInfo? numberFormatProvider = null;
 
     // The number styles to use when parsing numeric values.
     private readonly NumberStyles numberStyles;
 
     // A DateTimeFormatInfo object for formatting/parsing DateTime values.
-    private readonly DateTimeFormatInfo dateTimeFormatProvider;
+    private readonly DateTimeFormatInfo? dateTimeFormatProvider;
 
     // The DateTime styles to use when parsing DateTime values.
     private readonly DateTimeStyles dateTimeStyles;
 
     // An array of date/time string formats that can be used during parsing.
-    private readonly string[] dateTimeStringFormats;
+    private readonly string[]? dateTimeStringFormats;
 
     // A delegate for selecting additional values for enums.
-    private readonly DelegateInvoker<Attribute, string> enumAdditionalValuesSelectors;
+    private readonly DelegateInvoker<Attribute, string>? enumAdditionalValuesSelectors;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="StringConverter"/> class with optional formatting and parsing configurations.
@@ -51,13 +51,13 @@ public class StringConverter : IConverter
     /// <param name="dateTimeStringFormats">The string formats for parsing DateTime values.</param>
     /// <param name="enumAdditionalValuesSelectors">The delegate selector for enum additional values.</param>
     public StringConverter(
-        CultureInfo defaultFormatProvider = null,
-        NumberFormatInfo numberFormatProvider = null,
+        CultureInfo? defaultFormatProvider = null,
+        NumberFormatInfo? numberFormatProvider = null,
         NumberStyles numberStyles = NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign | NumberStyles.AllowThousands | NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite,
-        DateTimeFormatInfo dateTimeFormatProvider = null,
+        DateTimeFormatInfo? dateTimeFormatProvider = null,
         DateTimeStyles dateTimeStyles = DateTimeStyles.AllowWhiteSpaces,
-        string[] dateTimeStringFormats = null,
-        DelegateInvoker<Attribute, string> enumAdditionalValuesSelectors = null
+        string[]? dateTimeStringFormats = null,
+        DelegateInvoker<Attribute, string>? enumAdditionalValuesSelectors = null
     )
     {
         // Set the culture info or default to the current culture.
@@ -125,9 +125,9 @@ public class StringConverter : IConverter
     /// <exception cref="InvalidOperationException">Thrown when conversion is not possible.</exception>
     public TTo Convert<TFrom, TTo>(TFrom value)
     {
-        if (!TryConvert(value, typeof(TFrom), typeof(TTo), out var result))
+        if (!TryConvert(value!, typeof(TFrom), typeof(TTo), out var result))
             throw new InvalidOperationException($"Conversion from \"{value}\" to {typeof(TTo).FullName} is not possible.");
-        return (TTo)result;
+        return (TTo)result!;
     }
 
     /// <summary>
@@ -141,7 +141,7 @@ public class StringConverter : IConverter
     {
         if (!TryConvert(value, value.GetType(), to, out var result))
             throw new InvalidOperationException($"Conversion from \"{value}\" to {to.FullName} is not possible.");
-        return result;
+        return result!;
     }
 
     /// <summary>
@@ -152,7 +152,7 @@ public class StringConverter : IConverter
     /// <param name="to">The target type.</param>
     /// <param name="result">The converted value, or null if conversion failed.</param>
     /// <returns>True if conversion is successful; otherwise, false.</returns>
-    public bool TryConvert(object value, Type from, Type to, out object result)
+    public bool TryConvert(object value, Type from, Type to, out object? result)
     {
         result = null;
         if (from != Types.String) return false; if (!converters.TryGetValue(to, out var converter))
@@ -176,7 +176,7 @@ public class StringConverter : IConverter
     /// </summary>
     /// <param name="target">The target type for which to create a converter.</param>
     /// <returns>A delegate that performs the conversion, or null if no suitable converter is found.</returns>
-    private Delegate CreateConverter(Type target)
+    private Delegate? CreateConverter(Type target)
     {
         var result =
             CreateFromNullable(target)
@@ -192,7 +192,7 @@ public class StringConverter : IConverter
     /// </summary>
     /// <param name="target">The target nullable type.</param>
     /// <returns>A delegate that converts strings to the underlying type of the nullable, or null if not applicable.</returns>
-    private Delegate CreateFromNullable(Type target)
+    private Delegate? CreateFromNullable(Type target)
     {
         if (!target.IsGenericType || target.GetGenericTypeDefinition() != typeof(Nullable<>))
             return null;
@@ -207,7 +207,7 @@ public class StringConverter : IConverter
     /// </summary>
     /// <param name="target">The target enum type.</param>
     /// <returns>A delegate that converts strings to the enum, or null if not applicable.</returns>
-    private Delegate CreateFromEnum(Type target)
+    private Delegate? CreateFromEnum(Type target)
     {
         if (!target.IsEnum) return null;
         // Expression tree construction to handle enum conversion.
@@ -262,7 +262,7 @@ public class StringConverter : IConverter
             varSingleValue,
             Expression.Block(
                 underlyingType,
-                Expression.Throw(Expression.New(typeof(FormatException).GetConstructor(new[] { typeof(string) }), paramValue)),
+                Expression.Throw(Expression.New(typeof(FormatException).GetConstructor(new[] { typeof(string) })!, paramValue)),
                 constZero
             ),
             cases
@@ -274,7 +274,7 @@ public class StringConverter : IConverter
                 varAllValues,
                 Expression.Call(
                     paramValue,
-                    typeof(string).GetMethod("Split", new[] { typeof(char[]), typeof(StringSplitOptions) }),
+                    typeof(string).GetMethod("Split", new[] { typeof(char[]), typeof(StringSplitOptions) })!,
                     Expression.Constant(new[] { '|', separator[0] }),
                     Expression.Constant(StringSplitOptions.RemoveEmptyEntries)
                 )
@@ -296,9 +296,9 @@ public class StringConverter : IConverter
                         Expression.Call(
                             Expression.Call(
                                 Expression.ArrayIndex(varAllValues, varIndex),
-                                typeof(string).GetMethod("Trim", new Type[] { })
+                                typeof(string).GetMethod("Trim", new Type[] { })!
                             ),
-                            typeof(string).GetMethod("ToLower", new Type[] { })
+                            typeof(string).GetMethod("ToLower", new Type[] { })!
                         )
                     ),
                     Expression.Assign(
@@ -306,7 +306,7 @@ public class StringConverter : IConverter
                         Expression.Or(
                             varResult,
                             Expression.Condition(
-                                Expression.Call(underlyingType.GetMethod("TryParse", new[] { typeof(string), underlyingType.MakeByRefType() }), varSingleValue, varConvertedValue),
+                                Expression.Call(underlyingType.GetMethod("TryParse", new[] { typeof(string), underlyingType.MakeByRefType() })!, varSingleValue, varConvertedValue),
                                 varConvertedValue,
                                 switchValue
                             )
@@ -338,7 +338,7 @@ public class StringConverter : IConverter
     /// </summary>
     /// <param name="target">The target type.</param>
     /// <returns>A delegate that converts strings using the constructor, or null if not applicable.</returns>
-    private Delegate CreateFromConstructor(Type target)
+    private Delegate? CreateFromConstructor(Type target)
     {
         var constructors = target.GetConstructors()
             .Select(c => new
@@ -380,7 +380,7 @@ public class StringConverter : IConverter
                 if (p.ParameterType == typeof(NumberStyles)) return Expression.Constant(numberStyles, typeof(NumberStyles));
                 if (p.ParameterType == typeof(DateTimeStyles)) return Expression.Constant(dateTimeStyles, typeof(DateTimeStyles));
                 if (p.ParameterType == typeof(string[])) return Expression.Constant(dateTimeStringFormats, typeof(string[]));
-                return (Expression)null;
+                return (Expression?)null;
             })
             .ToArray();
 
@@ -388,7 +388,7 @@ public class StringConverter : IConverter
         var result = Expression.Lambda(
             Expression.Block(
                 target,
-                Expression.New(constructor.Constructor, parameters)
+                Expression.New(constructor.Constructor, parameters!)
             ),
             valueParameter);
         return result.Compile();
@@ -399,7 +399,7 @@ public class StringConverter : IConverter
     /// </summary>
     /// <param name="target">The target type.</param>
     /// <returns>A delegate that converts strings using the static method, or null if not applicable.</returns>
-    private Delegate CreateFromMethod(Type target)
+    private Delegate? CreateFromMethod(Type target)
     {
         var methods = target.GetMethods(BindingFlags.Static | BindingFlags.Public)
             .Where(m => m.ReturnType == target)
@@ -441,7 +441,7 @@ public class StringConverter : IConverter
                 if (p.ParameterType == typeof(NumberStyles)) return Expression.Constant(numberStyles, typeof(NumberStyles));
                 if (p.ParameterType == typeof(DateTimeStyles)) return Expression.Constant(dateTimeStyles, typeof(DateTimeStyles));
                 if (p.ParameterType == typeof(string[])) return Expression.Constant(dateTimeStringFormats, typeof(string[]));
-                return (Expression)null;
+                return (Expression?)null;
             })
             .ToArray();
 
@@ -449,7 +449,7 @@ public class StringConverter : IConverter
         var result = Expression.Lambda(
             Expression.Block(
                 target,
-                Expression.Call(null, method.Method, parameters)
+                Expression.Call(null, method.Method, parameters!)
             ),
             valueParameter);
         return result.Compile();

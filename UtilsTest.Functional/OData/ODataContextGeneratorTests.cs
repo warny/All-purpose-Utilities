@@ -108,7 +108,7 @@ public class ODataContextGeneratorTests
     /// generators (item 49); EDMX must be provided as a local file or AdditionalFile.
     /// </summary>
     [TestMethod]
-    public void GeneratorRejectsRemoteHttpMetadataWithOdata003()
+    public async Task GeneratorRejectsRemoteHttpMetadataWithOdata003()
     {
         string metadataPath = GetSampleMetadataPath();
         string metadataUrl = StartCompressedMetadataServer(metadataPath, out var listener, out var serverTask);
@@ -155,7 +155,7 @@ public class ODataContextGeneratorTests
         {
             listener.Stop();
             listener.Close();
-            serverTask.GetAwaiter().GetResult();
+            await serverTask;
         }
     }
 
@@ -163,7 +163,7 @@ public class ODataContextGeneratorTests
     /// Ensures loading metadata from HTTP rejects responses larger than the configured security limit.
     /// </summary>
     [TestMethod]
-    public void ConstructorRejectsOversizedMetadataFromHttp()
+    public async Task ConstructorRejectsOversizedMetadataFromHttp()
     {
         string metadataUrl = StartOversizedMetadataServer(out HttpListener listener, out Task serverTask);
 
@@ -176,7 +176,7 @@ public class ODataContextGeneratorTests
         {
             listener.Stop();
             listener.Close();
-            serverTask.GetAwaiter().GetResult();
+            await serverTask;
         }
     }
 
@@ -184,7 +184,7 @@ public class ODataContextGeneratorTests
     /// Ensures the <see cref="ODataContext"/> constructor can load metadata from an HTTP endpoint.
     /// </summary>
     [TestMethod]
-    public void ConstructorLoadsMetadataFromHttp()
+    public async Task ConstructorLoadsMetadataFromHttp()
     {
         string metadataPath = GetSampleMetadataPath();
         string metadataUrl = StartCompressedMetadataServer(metadataPath, out HttpListener listener, out Task serverTask);
@@ -200,7 +200,7 @@ public class ODataContextGeneratorTests
         {
             listener.Stop();
             listener.Close();
-            serverTask.GetAwaiter().GetResult();
+            await serverTask;
         }
     }
 
@@ -303,7 +303,7 @@ public class ODataContextGeneratorTests
                     await fileStream.CopyToAsync(gzip).ConfigureAwait(false);
                 }
 
-                responseStream.Flush();
+                await responseStream.FlushAsync().ConfigureAwait(false);
                 context.Response.Close();
             }
             catch (Exception ex) when (ex is HttpListenerException or ObjectDisposedException)

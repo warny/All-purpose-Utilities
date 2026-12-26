@@ -11,7 +11,7 @@ namespace Utils.NumberToString;
 /// Implement this interface alongside <see cref="INumberToStringLanguageSpecifics"/>
 /// on the same class. When the configured <c>LanguageSpecifics</c> object implements
 /// this interface, <see cref="NumberToStringConverter.ConvertOrdinal(int, string[])"/>
-/// invokes <see cref="TryConvertOrdinal"/> before consulting the XML pipeline.
+/// invokes <see cref="TryConvertOrdinal(int, IReadOnlyDictionary{string, string}, out string?)"/> before consulting the XML pipeline.
 /// Returning <see langword="true"/> short-circuits exceptions, word rules, and suffix.
 ///
 /// Example use cases: Polish (case/gender/number agreement), Russian (same),

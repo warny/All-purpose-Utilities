@@ -115,7 +115,7 @@ public abstract class CMapFormatBase
         Reader exact = data.Slice(0, length);
         exact.Position = HeaderLength;
         CMapFormatBase cMap = CreateCMap(format, language);
-        cMap?.ReadData(length, exact);
+        cMap.ReadData(length, exact);
         return cMap;
     }
 

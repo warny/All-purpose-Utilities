@@ -149,7 +149,7 @@ public sealed class ExpressionOptimiser
                 if (node.NodeType == ExpressionType.Negate && RewriteNegate(node, operand) is { } negated) return Applied(OptimiserRule.DoubleNegation, negated);
             }
 
-            return node.Update(operand);
+            return node.Update(operand!);
         }
 
         /// <summary>Rewrites <c>Convert(x)</c> to its own type without method, a no-op, to <c>x</c>.</summary>

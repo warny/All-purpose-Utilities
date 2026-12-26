@@ -16,7 +16,7 @@ public class DataUtilsTests
     /// </summary>
     /// <param name="type">The CLR type to evaluate.</param>
     /// <param name="expected">The expected <see cref="DbType"/>.</param>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(typeof(string), DbType.String)]
     [DataRow(typeof(bool), DbType.Boolean)]
     [DataRow(typeof(byte), DbType.Byte)]

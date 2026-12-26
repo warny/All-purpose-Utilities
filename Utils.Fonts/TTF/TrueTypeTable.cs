@@ -18,11 +18,9 @@ public class TrueTypeTable
     /// <summary>
     /// Gets or sets the <see cref="TrueTypeFont"/> that owns this table.
     /// </summary>
-    public virtual TrueTypeFont TrueTypeFont { get; protected internal set; }
-
+    public virtual TrueTypeFont TrueTypeFont { get; protected internal set; } = null!;
     // Stores the raw data of the table.
-    private byte[] data;
-
+    private byte[] data = null!;
     /// <summary>
     /// Initializes a new instance of the <see cref="TrueTypeTable"/> class with the specified tag.
     /// </summary>

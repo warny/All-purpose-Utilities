@@ -34,6 +34,7 @@ public class ProcessContainerFactoryTests
             windowsDisplayName: "UtilsTest Container",
             windowsDescription: "Container created for unit tests.");
 
+#pragma warning disable CS8794 // Both outcomes are valid on a supported platform; the pattern documents it.
         if (OperatingSystem.IsWindows())
         {
             Assert.IsTrue(container is null or IProcessContainer);
@@ -51,6 +52,7 @@ public class ProcessContainerFactoryTests
             Assert.IsTrue(container is null or IProcessContainer);
             return;
         }
+#pragma warning restore CS8794
 
         Assert.IsNull(container);
     }

@@ -27,7 +27,7 @@ namespace Utils.Parser.Runtime;
 /// <see cref="ParserRuntimeFeaturePolicy"/>.
 /// The default policy preserves conservative behavior:
 /// semantic predicates return <see cref="SemanticPredicateEvaluationStatus.NotEvaluated"/>
-/// and parser actions return <see cref="ParserActionExecutionOutcome.NotExecuted"/>.
+/// and parser actions return <see cref="ParserActionExecutionOutcome.NotExecuted()"/>.
 /// Custom injected policies may reject alternatives and may execute action handlers,
 /// which can influence parse outcomes.
 /// </para>
@@ -341,6 +341,7 @@ public sealed class ParserEngine
     /// </summary>
     /// <param name="tokens">Flat list of tokens produced by <see cref="LexerEngine"/>.</param>
     /// <param name="startRule">Override for the start rule, or <c>null</c> to use the definition's root.</param>
+    /// <param name="diagnostics">Optional collector that receives the diagnostics produced by the operation.</param>
     /// <returns>Root parse-tree node.</returns>
     /// <exception cref="InvalidOperationException">
     /// Thrown when no start rule is available (neither <paramref name="startRule"/>
@@ -492,6 +493,7 @@ public sealed class ParserEngine
     /// <param name="context">Mutable token-stream cursor.</param>
     /// <param name="rule">Parser rule to attempt.</param>
     /// <param name="precedence">Minimum precedence level accepted for this parse attempt.</param>
+    /// <param name="diagnostics">Optional collector that receives the diagnostics produced by the operation.</param>
     private ParseNode? ParseRule(ParseContext context, Rule rule, int precedence, DiagnosticBag? diagnostics = null)
     {
         // Guarded recursion boundary: every recursive parser cycle passes through ParseRule or TryParseContent, so the
@@ -859,6 +861,10 @@ public sealed class ParserEngine
     /// <param name="context">Mutable token-stream cursor.</param>
     /// <param name="alt">Alternative to attempt.</param>
     /// <param name="rule">Parent rule (carried to child nodes).</param>
+    /// <param name="precedence">Precedence level in effect for the enclosing rule.</param>
+    /// <param name="alternativeIndex">Structural index of the alternative being matched.</param>
+    /// <param name="elementIndex">Structural index of the element inside its alternative.</param>
+    /// <param name="diagnostics">Optional collector that receives the diagnostics produced by the operation.</param>
     private ParseNode? TryParseAlternative(
         ParseContext context,
         Alternative alt,
@@ -924,6 +930,10 @@ public sealed class ParserEngine
     /// <param name="context">Mutable token-stream cursor.</param>
     /// <param name="content">Grammar element to match.</param>
     /// <param name="rule">Rule in whose context the element is being matched.</param>
+    /// <param name="precedence">Precedence level in effect for the enclosing rule.</param>
+    /// <param name="alternativeIndex">Structural index of the alternative being matched.</param>
+    /// <param name="elementIndex">Structural index of the element inside its alternative.</param>
+    /// <param name="diagnostics">Optional collector that receives the diagnostics produced by the operation.</param>
     private ParseNode? TryParseContent(
         ParseContext context,
         RuleContent content,
@@ -1051,6 +1061,10 @@ public sealed class ParserEngine
     /// <param name="context">Mutable token-stream cursor.</param>
     /// <param name="ruleRef">Reference to resolve.</param>
     /// <param name="parentRule">The rule in which this reference appears.</param>
+    /// <param name="minimumPrecedence">Minimum precedence level accepted for the alternative.</param>
+    /// <param name="alternativeIndex">Structural index of the alternative being matched.</param>
+    /// <param name="elementIndex">Structural index of the element inside its alternative.</param>
+    /// <param name="diagnostics">Optional collector that receives the diagnostics produced by the operation.</param>
     private ParseNode? TryParseRuleRef(
         ParseContext context,
         RuleRef ruleRef,
@@ -1201,6 +1215,9 @@ public sealed class ParserEngine
     /// <param name="context">Mutable token-stream cursor.</param>
     /// <param name="seq">Sequence to match.</param>
     /// <param name="rule">Owning rule for the returned node.</param>
+    /// <param name="minimumPrecedence">Minimum precedence level accepted for the alternative.</param>
+    /// <param name="alternativeIndex">Structural index of the alternative being matched.</param>
+    /// <param name="diagnostics">Optional collector that receives the diagnostics produced by the operation.</param>
     private ParseNode? TryParseSequence(
         ParseContext context,
         Sequence seq,
@@ -1251,6 +1268,10 @@ public sealed class ParserEngine
     /// <param name="context">Mutable token-stream cursor.</param>
     /// <param name="alternation">Alternation to evaluate.</param>
     /// <param name="rule">Owning rule (carried to child matches).</param>
+    /// <param name="precedence">Precedence level in effect for the enclosing rule.</param>
+    /// <param name="alternativeIndex">Structural index of the alternative being matched.</param>
+    /// <param name="elementIndex">Structural index of the element inside its alternative.</param>
+    /// <param name="diagnostics">Optional collector that receives the diagnostics produced by the operation.</param>
     private ParseNode? TryParseAlternation(
         ParseContext context,
         Alternation alternation,
@@ -1423,6 +1444,9 @@ public sealed class ParserEngine
     /// <param name="context">Mutable token-stream cursor.</param>
     /// <param name="quant">Quantifier to evaluate.</param>
     /// <param name="rule">Owning rule for the returned node.</param>
+    /// <param name="minimumPrecedence">Minimum precedence level accepted for the alternative.</param>
+    /// <param name="alternativeIndex">Structural index of the alternative being matched.</param>
+    /// <param name="diagnostics">Optional collector that receives the diagnostics produced by the operation.</param>
     private ParseNode? TryParseQuantifier(
         ParseContext context,
         Quantifier quant,
@@ -1526,6 +1550,9 @@ public sealed class ParserEngine
     /// <param name="context">Mutable token-stream cursor.</param>
     /// <param name="neg">Negation element to evaluate.</param>
     /// <param name="rule">Owning rule for the returned node.</param>
+    /// <param name="minimumPrecedence">Minimum precedence level accepted for the alternative.</param>
+    /// <param name="alternativeIndex">Structural index of the alternative being matched.</param>
+    /// <param name="diagnostics">Optional collector that receives the diagnostics produced by the operation.</param>
     private ParseNode? TryParseNegation(
         ParseContext context,
         Negation neg,

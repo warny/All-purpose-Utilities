@@ -42,7 +42,9 @@ public class VmLimitsPolicyTests
     [TestMethod]
     public void VirtualMachineLimits_Default_IsSameInstance()
     {
+#pragma warning disable MSTEST0032 // Pins the singleton behaviour of the property on purpose.
         Assert.AreSame(VirtualMachineLimits.Default, VirtualMachineLimits.Default);
+#pragma warning restore MSTEST0032
     }
 
     [TestMethod]
@@ -132,7 +134,9 @@ public class VmLimitsPolicyTests
     [TestMethod]
     public void ExecutionLimits_Unlimited_IsSameInstance()
     {
+#pragma warning disable MSTEST0032 // Pins the singleton behaviour of the property on purpose.
         Assert.AreSame(ExecutionLimits.Unlimited, ExecutionLimits.Unlimited);
+#pragma warning restore MSTEST0032
     }
 
     [TestMethod]

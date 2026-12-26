@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Collections;
 using System.Collections.Generic;
 
@@ -116,7 +117,7 @@ public class IndexedList<K, V> : ICollection<V>, IReadOnlyDictionary<K, V>
     /// <param name="key">Key</param>
     /// <param name="value">Output value</param>
     /// <returns><see langword="true"/> if the value was retrieved; otherwise, <see langword="false"/></returns>
-    public bool TryGetValue(K key, out V value) => dictionary.TryGetValue(key, out value);
+    public bool TryGetValue(K key, [MaybeNullWhen(false)] out V value) => dictionary.TryGetValue(key, out value);
 
     IEnumerator<KeyValuePair<K, V>> IEnumerable<KeyValuePair<K, V>>.GetEnumerator() => dictionary.GetEnumerator();
     IEnumerator<V> IEnumerable<V>.GetEnumerator() => dictionary.Values.GetEnumerator();

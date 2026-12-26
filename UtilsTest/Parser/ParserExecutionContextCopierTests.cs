@@ -1572,7 +1572,7 @@ public class ParserExecutionContextCopierTests
         Assert.AreNotSame(source.Set, copy.Set);
     }
 
-    /// <summary>Verifies that an <see cref="IReadOnlySet{T}"/> field is copied into a new independent <see cref="HashSet{T}"/>.</summary>
+    /// <summary>Verifies that an <c>IReadOnlySet&lt;T&gt;</c> field is copied into a new independent <see cref="HashSet{T}"/>.</summary>
     [TestMethod]
     public void CopyClonesIReadOnlySetFields()
     {
@@ -1584,7 +1584,7 @@ public class ParserExecutionContextCopierTests
         Assert.AreNotSame(source.Set, copy.Set);
     }
 
-    /// <summary>Verifies that an <see cref="IReadOnlySet{T}"/> field preserves the comparer of a runtime <see cref="HashSet{T}"/>.</summary>
+    /// <summary>Verifies that an <c>IReadOnlySet&lt;T&gt;</c> field preserves the comparer of a runtime <see cref="HashSet{T}"/>.</summary>
     [TestMethod]
     public void CopyPreservesIReadOnlySetRuntimeHashSetComparer()
     {
@@ -1685,9 +1685,9 @@ public class ParserExecutionContextCopierTests
 
     private sealed class NullInterfaceCollectionsContext
     {
-        private IList<string>? _items;
-        private IDictionary<string, int>? _map;
-        private ISet<string>? _set;
+        private IList<string>? _items = null;
+        private IDictionary<string, int>? _map = null;
+        private ISet<string>? _set = null;
         public IList<string>? Items => _items;
         public IDictionary<string, int>? Map => _map;
         public ISet<string>? Set => _set;

@@ -31,7 +31,7 @@ public sealed class GeneratedRuleArgumentBindingDiagnosticsTests
     }
 
     /// <summary>Verifies invalid forms remain metadata-only when the option is absent or disabled.</summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(null)]
     [DataRow("false")]
     public void Disabled_InvalidForms_DoNotReportBindingDiagnostics(string? optionValue)
@@ -48,7 +48,7 @@ public sealed class GeneratedRuleArgumentBindingDiagnosticsTests
     }
 
     /// <summary>Verifies representative invalid enabled forms report deterministic messages.</summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("child[]", "int value", "Expected exactly 1 positional argument(s), but received 0.")]
     [DataRow("child[1, 2]", "int value", "Expected exactly 1 positional argument(s), but received 2.")]
     [DataRow("child[]", "int value = 1", "Expected exactly 1 positional argument(s), but received 0.")]
@@ -86,7 +86,7 @@ public sealed class GeneratedRuleArgumentBindingDiagnosticsTests
 
 
     /// <summary>Verifies escaped separators inside literals are not misclassified as named arguments.</summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("child[\"a\\\":b\"]", "string value")]
     [DataRow("child[\"a\\\"=b\"]", "string value")]
     [DataRow("child[':']", "char value")]
@@ -105,7 +105,7 @@ public sealed class GeneratedRuleArgumentBindingDiagnosticsTests
     }
 
     /// <summary>Verifies zero-parameter calls without and with empty clauses are valid.</summary>
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("child")]
     [DataRow("child[]")]
     public void Enabled_ZeroParameterCalls_AreValid(string call)

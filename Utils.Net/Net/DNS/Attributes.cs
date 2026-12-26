@@ -12,7 +12,7 @@ namespace Utils.Net.DNS
     /// if a single DNS record maps to multiple class/record ID pairs.
     /// </remarks>
     [AttributeUsage(AttributeTargets.Class, AllowMultiple = true)]
-    public class DNSRecordAttribute(DNSClassId classId, ushort recordId, string name = null) : Attribute
+    public class DNSRecordAttribute(DNSClassId classId, ushort recordId, string? name = null) : Attribute
     {
         /// <summary>
         /// Gets the DNS class of the record. This indicates the protocol group or
@@ -28,7 +28,7 @@ namespace Utils.Net.DNS
         /// <summary>
         /// Gets an optional descriptive name for the DNS record type.
         /// </summary>
-        public string Name => name;
+        public string? Name => name;
     }
 
     /// <summary>
@@ -88,12 +88,12 @@ namespace Utils.Net.DNS
         /// Gets an object that describes the size of this field. It may be an <see cref="int"/>,
         /// a <see cref="string"/>, or one of the <see cref="FieldsSizeOptions"/> values.
         /// </summary>
-        public object Length { get; }
+        public object? Length { get; }
 
         /// <summary>
         /// Gets or sets an optional condition string that determines if or when this field should be processed.
         /// </summary>
-        public string Condition { get; init; }
+        public string? Condition { get; init; }
     }
 
     /// <summary>

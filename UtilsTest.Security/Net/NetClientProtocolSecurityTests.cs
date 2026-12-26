@@ -235,7 +235,7 @@ public class NetClientProtocolSecurityTests
         try
         {
             await rcptReceived.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
             await Assert.ThrowsAsync<OperationCanceledException>(() => send);
         }
         finally
@@ -259,7 +259,7 @@ public class NetClientProtocolSecurityTests
         {
             await writer.WriteLineAsync("220 ready");
             _ = await reader.ReadLineAsync();
-            writer.Dispose();
+            await writer.DisposeAsync();
         });
         SmtpClient client = new();
         await client.ConnectAsync(stream);

@@ -10,7 +10,7 @@ namespace Utils.Fonts;
 /// <summary>
 /// Lays out a string of text as a set of filled glyph outlines and implements
 /// <see cref="IDrawable"/> so that it can be passed directly to fill methods such as
-/// <see cref="Utils.Drawing.DrawI{T}.FillShape2"/>.
+/// <see cref="Utils.Drawing.DrawI{T}.FillShape2(Utils.Drawing.UVMap{T}, Utils.Drawing.IDrawable[])"/>.
 /// </summary>
 /// <remarks>
 /// The class iterates over each character, retrieves its glyph via <see cref="IFont.GetGlyph"/>,

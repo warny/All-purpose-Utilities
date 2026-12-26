@@ -68,6 +68,6 @@ namespace Utils.Net.DNS.RFC4398
         /// (or Certificate Revocation List) in a format appropriate to the specified algorithm.
         /// </summary>
         [DNSField]
-        public byte[] ObjectDatas { get; set; }
+        public byte[] ObjectDatas { get; set; } = null!;
     }
 }
