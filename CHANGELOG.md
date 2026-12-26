@@ -27,6 +27,12 @@ published `2.0.0-rc.1`; `2.0.0-rc.2` was prepared but never published. Coming fr
 ### Fixed — `omy.Utils.OData`
 - The package description no longer says that the package is a pre-release.
 
+### Fixed — `omy.Utils.Parser`, `omy.Utils.Parser.Generators` (character classes)
+- `Antlr4GrammarConverter` accepts character classes in lexer rules (`ID : [a-zA-Z_] [a-zA-Z_0-9]* ;`), which it refused with a
+  parse error. An invalid class (`[z-a]`, a wrong `\uXXXX`) or an unsupported one (`\p{…}`, `\u{…}`) is refused with an explicit error.
+- The generator no longer drops a class that follows a token name (`ID : LETTER [0-9]* ;`), and reads `\uXXXX` in a class.
+- A class that contains the last character (`[\u0000-\uFFFF]`) no longer makes the generator loop forever.
+
 ### Changed — release infrastructure
 - The Visual Studio extension leaves its provisional `0.0.x` series and uses the version of the product train.
 - The SourceLink gate retries when the source host is temporarily unavailable; any other failure still stops it at once.

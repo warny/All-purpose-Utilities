@@ -392,7 +392,8 @@ internal static partial class GrammarEmitter
         '\r' => @"'\r'",
         '\t' => @"'\t'",
         '\0' => @"'\0'",
-        _    => char.IsControl(c)
+        // Lone surrogates and line separators cannot be written as such in a source file.
+        _    => char.IsControl(c) || char.IsSurrogate(c) || c is '\u2028' or '\u2029'
                     ? $"'\\u{(int)c:X4}'"
                     : $"'{c}'"
     };

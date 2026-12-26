@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Utils.Parser.Diagnostics;
 
@@ -432,7 +433,8 @@ internal sealed class G4Parser
         {
             Consume();
             string? rawArguments = null;
-            if (Peek().Kind == G4TokenKind.CharClass)
+            // Only a parser rule takes arguments: after a token name, the brackets are a separate character class.
+            if (Peek().Kind == G4TokenKind.CharClass && !char.IsUpper(tok.Value[0]))
                 rawArguments = Consume().Value;
             return new G4RuleRef { RuleName = tok.Value, RawArguments = rawArguments, Line = tok.Line, Column = tok.Column };
         }
@@ -526,6 +528,12 @@ internal sealed class G4Parser
         {
             i++;
             char escaped = raw[i++];
+            if (escaped == 'u' && i + 4 <= raw.Length
+                && ushort.TryParse(raw.Substring(i, 4), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ushort code))
+            {
+                i += 4;
+                return (char)code;
+            }
             return escaped switch
             {
                 'n'  => '\n',

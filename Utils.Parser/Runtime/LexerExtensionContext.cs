@@ -7,8 +7,8 @@ namespace Utils.Parser.Runtime;
 /// </summary>
 public sealed class LexerExtensionContext
 {
-    /// <summary>Token names declared in <c>tokens { ... }</c> blocks or backed by lexer rules, used by <see cref="IsTokenKnown"/>.</summary>
-    private readonly HashSet<string> _knownTokenNames;
+    /// <summary>Token names declared in <c>tokens { ... }</c> blocks or backed by lexer rules, built by the first call to <see cref="IsTokenKnown"/>.</summary>
+    private HashSet<string>? _knownTokenNames;
 
     /// <summary>
     /// Initializes a new context.
@@ -23,11 +23,6 @@ public sealed class LexerExtensionContext
         Input = input;
         EmittedTokens = emittedTokens;
         CurrentMode = currentMode;
-        _knownTokenNames = definition.AllRules.Values
-            .Where(static rule => rule.Kind == RuleKind.Lexer)
-            .Select(static rule => rule.Name)
-            .Concat(definition.DeclaredTokens)
-            .ToHashSet(StringComparer.Ordinal);
     }
 
     /// <summary>Current parser definition.</summary>
@@ -55,5 +50,10 @@ public sealed class LexerExtensionContext
     public bool IsTokenDeclared(string tokenName) => Definition.DeclaredTokens.Contains(tokenName);
 
     /// <summary>Returns <c>true</c> when token is declared or backed by lexer rule.</summary>
-    public bool IsTokenKnown(string tokenName) => _knownTokenNames.Contains(tokenName);
+    public bool IsTokenKnown(string tokenName) =>
+        (_knownTokenNames ??= Definition.AllRules.Values
+            .Where(static rule => rule.Kind == RuleKind.Lexer)
+            .Select(static rule => rule.Name)
+            .Concat(Definition.DeclaredTokens)
+            .ToHashSet(StringComparer.Ordinal)).Contains(tokenName);
 }

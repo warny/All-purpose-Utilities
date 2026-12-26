@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Diagnostics.CodeAnalysis;
@@ -151,7 +152,7 @@ public sealed class Antlr4GrammarConverter
         var metaDefinition = RuleResolver.Resolve(Antlr4Grammar.Build());
         var lexer = new LexerEngine(metaDefinition);
         var stream = new StringReader(grammarText);
-        var tokens = lexer.Tokenize(stream)
+        var tokens = lexer.Tokenize(stream, new LexerEngineOptions { Extensions = [new LexerCharSetExtension()] })
             .Where(t => t.RuleName is not ("WS" or "LINE_COMMENT" or "BLOCK_COMMENT" or "DOC_COMMENT"))
             .ToList();
 
@@ -1400,7 +1401,8 @@ public sealed class Antlr4GrammarConverter
             {
                 i++; // consume '-'
                 char c2 = ReadCharSetChar(text, ref i);
-                for (char r = c; r <= c2; r++) chars.Add(r);
+                if (c2 < c) throw new GrammarParseException($"Invalid range in character class [{text}]");
+                for (int r = c; r <= c2; r++) chars.Add((char)r);
             }
             else
             {
@@ -1424,11 +1426,18 @@ public sealed class Antlr4GrammarConverter
         if (i >= text.Length) return '\\';
 
         char esc = text[i++];
-        if (esc == 'u' && i + 3 < text.Length)
+        if (esc is 'p' or 'P' || (esc == 'u' && i < text.Length && text[i] == '{'))
         {
-            char result = (char)System.Convert.ToInt32(text.Substring(i, 4), 16);
+            throw new GrammarParseException($"Unsupported escape sequence \\{esc} in character class [{text}]");
+        }
+        if (esc == 'u')
+        {
+            if (i + 4 > text.Length || !ushort.TryParse(text.AsSpan(i, 4), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ushort code))
+            {
+                throw new GrammarParseException($"Invalid Unicode escape sequence in character class [{text}]");
+            }
             i += 4;
-            return result;
+            return (char)code;
         }
 
         return esc switch
