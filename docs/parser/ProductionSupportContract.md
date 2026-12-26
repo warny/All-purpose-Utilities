@@ -2,7 +2,7 @@
 
 ## 1. Purpose and scope
 
-This document is the normative product-support contract for `Utils.Parser 2.0.0`. This version is the first stable release: it is suitable for controlled production use within the boundaries below, and carries the compatibility commitments of section 9.
+This document is the normative product-support contract for `Utils.Parser 2.0.0`. This version is the first stable release: it is suitable for controlled production use within the boundaries below, and carries the stability commitments of section 9, which still allow documented breaking changes in minor releases.
 
 `Utils.Parser` implements a tested subset of ANTLR4 grammar ingestion and execution; it is not a drop-in or exhaustive replacement for ANTLR4. The supported scope is grammars owned or reviewed by trusted developers, validated with application-specific tests, and resolved in a controlled environment. Arbitrary grammars or embedded code supplied by untrusted users are excluded.
 
@@ -86,7 +86,7 @@ This release covers grammars written or reviewed by trusted developers, embedded
 
 - Documented diagnostic identifiers, severities, and trigger conditions are treated as contracts.
 - The guaranteed subset will not receive silent parse-tree-shape changes.
-- The public APIs of the **Stable** surfaces follow semantic versioning: a binary-incompatible change requires a new major version. **Experimental** surfaces are excluded.
+- Public APIs, including those of the **Stable** surfaces, may still change incompatibly in a minor 2.x release. Every such change is documented in the changelog with migration notes; a patch release (2.x.y) contains none.
 - Experimental or opt-in behavior will not become enabled implicitly.
 - Explicit, tested bug fixes may correct behavior during the series and will be called out in release notes.
 
