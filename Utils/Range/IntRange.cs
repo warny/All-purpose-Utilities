@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -295,6 +296,11 @@ namespace Utils.Range
 
         private readonly SortedSet<SimpleRange> _ranges = [];
 
+        /// <summary>
+        /// Separators of the intervals when none is given.
+        /// </summary>
+        private static readonly string[] DefaultSeparators = [",", ";", "|"];
+
         /// <summary>Creates an empty set of intervals.</summary>
         public IntRange() { }
 
@@ -306,7 +312,7 @@ namespace Utils.Range
         ///   "5-∞" =&gt; [5..+∞]
         ///   "2-5" =&gt; [2..5]
         ///   "42"  =&gt; single value [42..42]
-        ///   "-5--1" =&gt; [-5..-1]
+        ///   "-5--1" or "(-5)-(-1)" =&gt; [-5..-1]
         /// And possibly multiple intervals separated by commas or semicolons, e.g. "∞-0, 5-10, 42".
         /// </summary>
         public IntRange(string input, TextInfo textInfo) : this(input, textInfo.ListSeparator) { }
@@ -319,7 +325,7 @@ namespace Utils.Range
         ///   "5-∞" =&gt; [5..+∞]
         ///   "2-5" =&gt; [2..5]
         ///   "42"  =&gt; single value [42..42]
-        ///   "-5--1" =&gt; [-5..-1]
+        ///   "-5--1" or "(-5)-(-1)" =&gt; [-5..-1]
         /// And possibly multiple intervals separated by commas or semicolons, e.g. "∞-0, 5-10, 42".
         /// </summary>
         public IntRange(string input, CultureInfo cultureInfo) : this(input, cultureInfo.TextInfo.ListSeparator) { }
@@ -332,7 +338,7 @@ namespace Utils.Range
         ///   "5-∞" =&gt; [5..+∞]
         ///   "2-5" =&gt; [2..5]
         ///   "42"  =&gt; single value [42..42]
-        ///   "-5--1" =&gt; [-5..-1]
+        ///   "-5--1" or "(-5)-(-1)" =&gt; [-5..-1]
         /// And possibly multiple intervals separated by commas or semicolons, e.g. "∞-0, 5-10, 42".
         /// </summary>
         public IntRange(string input, params string[] separators)
@@ -342,13 +348,16 @@ namespace Utils.Range
 
             if (separators == null || separators.Length == 0)
             {
-                separators = [",", ";", "|"];
+                separators = DefaultSeparators;
             }
 
             var sepPattern = string.Join("|", separators.Select(Regex.Escape));
-            // Single value =>  (?<singleValue>(inf|∞|-?\d+))
-            // Range =>        (?<start>(inf|∞|-?\d+))-(?<end>(inf|∞|-?\d+))
-            var pattern = $@"((?<singleValue>(inf|∞|-?\d+))|(?<start>(inf|∞|-?\d+))-(?<end>(inf|∞|-?\d+)))({sepPattern}|$)";
+            // A bound may be written between parentheses: (-5)-(-1) is -5--1.
+            const string bound = @"inf|∞|-?\d+";
+            static string Bound(string name) => $@"((?<{name}>{bound})|\(\s*(?<{name}>{bound})\s*\))";
+
+            // Single value => a bound; range => two bounds separated by "-"
+            var pattern = $@"({Bound("singleValue")}|{Bound("start")}-{Bound("end")})({sepPattern}|$)";
 
             var matches = Regex.Matches(input, pattern, RegexOptions.Compiled | RegexOptions.ExplicitCapture);
             var list = new List<SimpleRange>();
@@ -375,6 +384,155 @@ namespace Utils.Range
             InitRanges(list);
         }
 
+
+        #endregion
+
+        #region Strict Parsing
+
+        /// <summary>
+        /// Tries to parse a set of intervals separated by <c>,</c>, <c>;</c> or <c>|</c>.
+        /// </summary>
+        /// <param name="input">The text to parse, e.g. <c>"∞--10, 1 - 5, 42"</c>.</param>
+        /// <param name="result">The intervals, or <see langword="null"/> when the text is not valid.</param>
+        /// <returns><see langword="true"/> when the whole text is valid.</returns>
+        /// <remarks>
+        /// The constructors skip what they do not recognize; this method refuses the text instead. It returns
+        /// <see langword="false"/> for a missing or blank text, an empty item (<c>"1;;3"</c>, <c>"1;"</c>), an unknown
+        /// character, a bound that <typeparamref name="T"/> cannot hold, an interval whose start is after its end, and
+        /// an infinity that is not a bound of an interval (<c>"∞"</c>). An infinity is written <c>∞</c> or <c>inf</c>.
+        /// White space is allowed around the items and the bounds. A bound may be written between parentheses:
+        /// <c>"(-5)-(-1)"</c> is <c>"-5--1"</c>.
+        /// </remarks>
+        public static bool TryParse(string? input, [NotNullWhen(true)] out IntRange<T>? result)
+            => TryParse(input, DefaultSeparators, NumberFormatInfo.InvariantInfo.NegativeSign, out result);
+
+        /// <summary>
+        /// Tries to parse a set of intervals written with the list separator and the negative sign of a culture, as
+        /// <see cref="ToString(IFormatProvider)"/> writes them. The <c>-</c> sign is accepted for every culture.
+        /// </summary>
+        /// <param name="input">The text to parse.</param>
+        /// <param name="cultureInfo">The culture that gives the list separator and the negative sign.</param>
+        /// <param name="result">The intervals, or <see langword="null"/> when the text is not valid.</param>
+        /// <returns><see langword="true"/> when the whole text is valid.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="cultureInfo"/> is <see langword="null"/>.</exception>
+        /// <remarks>
+        /// The rules are those of <see cref="TryParse(string, out IntRange{T})"/>. The text of an empty set is empty, so
+        /// it is refused.
+        /// </remarks>
+        public static bool TryParse(string? input, CultureInfo cultureInfo, [NotNullWhen(true)] out IntRange<T>? result)
+        {
+            ArgumentNullException.ThrowIfNull(cultureInfo);
+            return TryParse(input, [cultureInfo.TextInfo.ListSeparator], cultureInfo.NumberFormat.NegativeSign, out result);
+        }
+
+        /// <summary>
+        /// Tries to parse a set of intervals.
+        /// </summary>
+        /// <param name="input">The text to parse.</param>
+        /// <param name="separators">The separators of the intervals.</param>
+        /// <param name="negativeSign">The negative sign accepted in addition to <c>-</c>.</param>
+        /// <param name="result">The intervals, or <see langword="null"/> when the text is not valid.</param>
+        /// <returns><see langword="true"/> when the whole text is valid.</returns>
+        private static bool TryParse(string? input, string[] separators, string negativeSign, [NotNullWhen(true)] out IntRange<T>? result)
+        {
+            result = null;
+            if (string.IsNullOrWhiteSpace(input)) return false;
+
+            var intervals = new List<SimpleRange>();
+            foreach (string item in input.Split(separators, StringSplitOptions.None))
+            {
+                if (!TryParseInterval(item, negativeSign, out SimpleRange interval)) return false;
+                intervals.Add(interval);
+            }
+
+            result = new IntRange<T>();
+            result.InitRanges(intervals);
+            return true;
+        }
+
+        /// <summary>
+        /// Tries to parse a single value or a single interval.
+        /// </summary>
+        /// <param name="text">The text to parse.</param>
+        /// <param name="negativeSign">The negative sign accepted in addition to <c>-</c>.</param>
+        /// <param name="interval">The interval when the text is valid.</param>
+        /// <returns><see langword="true"/> when the whole text is valid.</returns>
+        private static bool TryParseInterval(ReadOnlySpan<char> text, string negativeSign, out SimpleRange interval)
+        {
+            interval = default;
+            text = text.Trim();
+            if (!TryReadBound(ref text, negativeSign, out T? start)) return false;
+
+            text = text.TrimStart();
+            if (text.IsEmpty)
+            {
+                // An infinity alone does not tell which side is open.
+                interval = new SimpleRange(start, start);
+                return start.HasValue;
+            }
+
+            if (text[0] != '-') return false;
+            text = text[1..].TrimStart();
+            if (!TryReadBound(ref text, negativeSign, out T? end) || !text.IsEmpty) return false;
+
+            interval = new SimpleRange(start, end);
+            return start is not T startValue || end is not T endValue || startValue <= endValue;
+        }
+
+        /// <summary>
+        /// Tries to read a bound, which may be between parentheses, at the beginning of a text.
+        /// </summary>
+        /// <param name="text">The text to read; the bound is removed from it.</param>
+        /// <param name="negativeSign">The negative sign accepted in addition to <c>-</c>.</param>
+        /// <param name="bound">The bound, <see langword="null"/> for an infinity.</param>
+        /// <returns><see langword="true"/> when the text begins with a bound that <typeparamref name="T"/> can hold.</returns>
+        private static bool TryReadBound(ref ReadOnlySpan<char> text, string negativeSign, out T? bound)
+        {
+            bool parenthesized = text.StartsWith("(", StringComparison.Ordinal);
+            if (parenthesized) text = text[1..].TrimStart();
+            if (!TryReadBareBound(ref text, negativeSign, out bound)) return false;
+            if (!parenthesized) return true;
+
+            text = text.TrimStart();
+            if (!text.StartsWith(")", StringComparison.Ordinal)) return false;
+            text = text[1..];
+            return true;
+        }
+
+        /// <summary>
+        /// Tries to read a bound without parentheses at the beginning of a text.
+        /// </summary>
+        /// <param name="text">The text to read; the bound is removed from it.</param>
+        /// <param name="negativeSign">The negative sign accepted in addition to <c>-</c>.</param>
+        /// <param name="bound">The bound, <see langword="null"/> for an infinity.</param>
+        /// <returns><see langword="true"/> when the text begins with a bound that <typeparamref name="T"/> can hold.</returns>
+        private static bool TryReadBareBound(ref ReadOnlySpan<char> text, string negativeSign, out T? bound)
+        {
+            bound = null;
+            foreach (string infinity in (ReadOnlySpan<string>)["∞", "inf"])
+            {
+                if (text.StartsWith(infinity, StringComparison.Ordinal))
+                {
+                    text = text[infinity.Length..];
+                    return true;
+                }
+            }
+
+            int signLength = text.StartsWith("-", StringComparison.Ordinal) ? 1
+                : negativeSign.Length > 0 && text.StartsWith(negativeSign, StringComparison.Ordinal) ? negativeSign.Length
+                : 0;
+            int end = signLength;
+            while (end < text.Length && char.IsAsciiDigit(text[end])) end++;
+            if (end == signLength) return false;
+
+            // The sign is parsed with the digits: the smallest value of a type has no opposite.
+            string number = string.Concat(signLength > 0 ? "-" : "", text[signLength..end]);
+            if (!T.TryParse(number, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out T value)) return false;
+
+            text = text[end..];
+            bound = value;
+            return true;
+        }
 
         #endregion
 
@@ -717,10 +875,14 @@ namespace Utils.Range
                     throw new InvalidOperationException("Cannot enumerate to +∞.");
 
                 var end = rng.Maximum.Value;
-                for (T i = start; i <= end; i++)
+                if (start > end) continue;
+
+                // The end is returned apart: after the largest value of the type, the increment restarts from the smallest.
+                for (T i = start; i < end; i++)
                 {
                     yield return i;
                 }
+                yield return end;
             }
         }
 

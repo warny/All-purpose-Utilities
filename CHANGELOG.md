@@ -4,7 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added — `omy.Utils` (`IntRange<T>.TryParse`)
+- Strict parsing, with the default separators or those of a culture: a text that is not entirely valid is refused, where the
+  constructors skip what they do not recognize (`1 - 5` gives `5` with a constructor, `1-5` with `TryParse`).
+- `TryParse` and the constructors accept bounds between parentheses: `(-5)-(-1)` is `-5--1`.
+
 ### Fixed — `omy.Utils` (`IntRange<T>`: open and negative bounds)
+- Enumerating a range that contains the largest value of the type never ended (`250-255` for `byte`).
 - An open lower bound was compared as +∞: `-`, `^` and `~` lost it (`~(0-∞)` was empty), `∞-5 | 6-9` was not merged and `Contains`
   missed the intervals after the first one (`12` in `∞-5;10-∞`).
 - `-` skipped some intervals to remove (`1-10` minus `0-2;5` gave `3-10`), and never ended when the largest value of the type was
