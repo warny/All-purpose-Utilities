@@ -231,5 +231,24 @@ namespace UtilsTest.Net
 
             Assert.AreEqual("//user%20name:p%40ss%3Aword@example.com/path", builder.ToString());
         }
+
+        /// <summary>
+        /// Verifies that values can be added to an instance that does not belong to a query string.
+        /// </summary>
+        [TestMethod]
+        public void QueryValues_AddOnDetachedInstance_UpdatesItsOwnValues()
+        {
+            Utils.Net.QueryString.QueryValues values = "first";
+            values.Add("second");
+
+            CollectionAssert.AreEqual(new[] { "first", "second" }, values.ToArray());
+
+            var query = new Utils.Net.QueryString();
+            query["key"] = values;
+            query["key"].Add("third");
+
+            Assert.AreEqual("key=first&key=second&key=third", query.ToString());
+            Assert.AreEqual(2, values.Count);
+        }
     }
 }

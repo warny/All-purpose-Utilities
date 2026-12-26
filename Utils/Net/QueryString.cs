@@ -443,9 +443,16 @@ public class QueryString
         IEnumerator IEnumerable.GetEnumerator() => _values.GetEnumerator();
 
         /// <inheritdoc/>
+        /// <remarks>An instance that is not attached to a <see cref="QueryString"/> only updates its own values.</remarks>
         public void Add(string item)
         {
-            _parent!._parameters[_key!].Add(item);
+            if (_parent is null || _key is null)
+            {
+                _values.Add(item);
+                return;
+            }
+
+            _parent._parameters[_key].Add(item);
         }
 
         /// <inheritdoc/>

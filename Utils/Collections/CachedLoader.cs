@@ -19,7 +19,8 @@ public class CachedLoader<TKey, TValue> : IDictionary<TKey, TValue>
     private readonly IDictionary<TKey, TValue> holder;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="CachedLoader{TKey, TValue}"/> class with auto-create enabled by default.
+    /// Initializes a new instance of the <see cref="CachedLoader{TKey, TValue}"/> class with no loader:
+    /// it behaves as a plain dictionary, so a missing key is reported as not found.
     /// </summary>
     public CachedLoader()
     {
@@ -65,10 +66,15 @@ public class CachedLoader<TKey, TValue> : IDictionary<TKey, TValue>
             Dictionary<TKey, TValue> dictionary =>
                 (TKey key, out TValue value) =>
                 {
+                    if (loader is null)
+                    {
+                        // Without a loader a miss must not leave a default entry behind.
+                        return dictionary.TryGetValue(key, out value!);
+                    }
                     ref var val = ref CollectionsMarshal.GetValueRefOrAddDefault(dictionary, key, out bool exists);
                     if (!exists && AutoCreateObject)
                     {
-                        exists = loader!(key, out val);
+                        exists = loader(key, out val);
                     }
                     value = val!;
                     return exists;
@@ -81,7 +87,7 @@ public class CachedLoader<TKey, TValue> : IDictionary<TKey, TValue>
                     {
                         return true;
                     }
-                    if (AutoCreateObject && loader!(key, out value))
+                    if (AutoCreateObject && loader is not null && loader(key, out value))
                     {
                         holder[key] = value;
                         return true;

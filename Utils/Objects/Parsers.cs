@@ -389,12 +389,12 @@ public static class Parsers
     /// </summary>
     /// <typeparam name="T">The type to parse the value to.</typeparam>
     /// <param name="value">The string value to parse.</param>
-    /// <param name="formatsProviders">An array of format providers to use for parsing.</param>
+    /// <param name="formatsProviders">An array of format providers to use for parsing, or <see langword="null"/> to use the current culture.</param>
     /// <param name="defaultValue">The default value to return if parsing fails.</param>
     /// <returns>The parsed value of type <typeparamref name="T"/> or the default value if parsing fails.</returns>
     public static T ParseOrDefault<T>(string value, IFormatProvider[]? formatsProviders = null, T? defaultValue = default)
     {
-        var result = Parse(value, typeof(T), formatsProviders!);
+        var result = Parse(value, typeof(T), formatsProviders ?? [CultureInfo.CurrentCulture]);
         return (T)(result ?? defaultValue)!;
     }
 }

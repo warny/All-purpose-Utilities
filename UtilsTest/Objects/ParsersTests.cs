@@ -93,5 +93,24 @@ namespace UtilsTest.Objects
                 Assert.AreEqual(test.Value, Parsers.Parse<Guid>(test.String));
             }
         }
+
+        /// <summary>
+        /// Verifies that null format providers fall back to the current culture instead of throwing.
+        /// </summary>
+        [TestMethod]
+        public void ParseOrDefault_NullFormatProviders_UsesCurrentCulture()
+        {
+            CultureInfo previous = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
+                Assert.AreEqual(123.456, Parsers.ParseOrDefault<double>("123,456", (IFormatProvider[])null, 1.0));
+                Assert.AreEqual(1.0, Parsers.ParseOrDefault<double?>("", (IFormatProvider[])null, 1.0));
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previous;
+            }
+        }
     }
 }
