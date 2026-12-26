@@ -87,9 +87,10 @@ public partial class DNSText : IDNSWriter<string>, IDNSReader<string>, IDNSReade
     /// </summary>
     /// <param name="line">The textual line.</param>
     /// <returns>
-    /// The parsed record, or <see langword="null"/> if the line is empty, a comment or malformed.
+    /// The parsed record, or <see langword="null"/> if the line is empty, a comment, too short or has an invalid TTL.
     /// Use <see cref="ParseRecord"/> to know why no record was produced.
     /// </returns>
+    /// <exception cref="FormatException">The DNS class is not known.</exception>
     public static DNSResponseRecord? ParseLine(string line)
     {
         var result = ParseRecord(line);
@@ -100,7 +101,8 @@ public partial class DNSText : IDNSWriter<string>, IDNSReader<string>, IDNSReade
     /// Parses a single line of text into a <see cref="DNSResponseRecord"/> and explains why when the line holds no valid record.
     /// </summary>
     /// <param name="line">The textual line.</param>
-    /// <returns>The parsed record, or an error message if the line is empty, a comment or malformed.</returns>
+    /// <returns>The parsed record, or an error message if the line is empty, a comment, too short or has an invalid TTL.</returns>
+    /// <exception cref="FormatException">The DNS class is not known.</exception>
     /// <remarks>An unknown record type or record data that cannot be converted still throws, as <see cref="ParseLine"/> does.</remarks>
     public static ReturnValue<DNSResponseRecord> ParseRecord(string line)
     {
@@ -119,7 +121,7 @@ public partial class DNSText : IDNSWriter<string>, IDNSReader<string>, IDNSReade
         if (!uint.TryParse(tokens[1], out uint ttl))
             return new($"'{tokens[1]}' is not a valid TTL.");
         if (!Enum.TryParse(tokens[2], true, out DNSClassId dnsClass))
-            return new($"'{tokens[2]}' is not a known DNS class.");
+            throw new FormatException($"'{tokens[2]}' is not a known DNS class.");
         string typeName = tokens[3];
         var rdataTokens = tokens.Skip(4).ToArray();
 

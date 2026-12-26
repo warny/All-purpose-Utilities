@@ -188,7 +188,6 @@ public class DNSTextParserTests
     [DataRow("; only a comment", "comment")]
     [DataRow("example.com. 3600 IN A", "4 element(s)")]
     [DataRow("example.com. soon IN A 192.0.2.1", "'soon' is not a valid TTL")]
-    [DataRow("example.com. 3600 XX A 192.0.2.1", "'XX' is not a known DNS class")]
     public void ParseRecord_InvalidLine_ReturnsTheReason(string line, string expectedReason)
     {
         var result = DNSText.ParseRecord(line);
@@ -209,5 +208,19 @@ public class DNSTextParserTests
         Assert.IsTrue(result.IsSuccess);
         Assert.AreEqual(3600u, result.Value.TTL);
         Assert.IsInstanceOfType(result.Value.RData, typeof(Address));
+    }
+
+    /// <summary>
+    /// Verifies that an unknown DNS class throws, whether a line or a whole text is parsed.
+    /// </summary>
+    [TestMethod]
+    public void Parse_UnknownClass_Throws()
+    {
+        const string line = "example.com. 3600 XX A 192.0.2.1";
+
+        var exception = Assert.ThrowsExactly<FormatException>(() => DNSText.ParseLine(line));
+        StringAssert.Contains(exception.Message, "'XX' is not a known DNS class");
+        Assert.ThrowsExactly<FormatException>(() => DNSText.ParseRecord(line));
+        Assert.ThrowsExactly<FormatException>(() => DNSText.ParseText(line));
     }
 }
