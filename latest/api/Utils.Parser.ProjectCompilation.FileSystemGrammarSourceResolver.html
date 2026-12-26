@@ -96,7 +96,7 @@
 
   <h1 id="Utils_Parser_ProjectCompilation_FileSystemGrammarSourceResolver" data-uid="Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver" class="text-break">
     <span dir="auto">Class FileSystemGrammarSourceResolver</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/ProjectCompilation/FileSystemGrammarSourceResolver.cs/#L11"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/ProjectCompilation/FileSystemGrammarSourceResolver.cs/#L25"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -248,6 +248,20 @@
 
 
 
+  <h2 id="Utils_Parser_ProjectCompilation_FileSystemGrammarSourceResolver_remarks">Remarks</h2>
+  <div class="markdown level0 remarks"><p>
+A grammar name can come from the text of a grammar (<code>import</code>, <code>tokenVocab</code>). By default, the resolver only
+reads files of the root directory, of the directory of the program (<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.appcontext.basedirectory">BaseDirectory</a>), and of
+their subdirectories. Another list of directories can replace the directory of the program, and
+<a class="xref" href="Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.html#Utils_Parser_ProjectCompilation_FileSystemGrammarSourceResolver_CreateUnrestricted_System_String_">CreateUnrestricted(string)</a> removes the restriction.
+</p>
+<p>
+A name is first used as a path, absolute or relative to the root directory. When no file is there, its file name is
+searched in the root directory, then in each allowed directory, subdirectories included; the first directory that
+contains it is used. The restriction applies to the path as it is written: a symbolic link inside an allowed
+directory is followed.
+</p>
+</div>
 
 
   <h2 class="section" id="constructors">Constructors
@@ -258,10 +272,10 @@
 
   <h3 id="Utils_Parser_ProjectCompilation_FileSystemGrammarSourceResolver__ctor_System_String_" data-uid="Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.#ctor(System.String)">
     <span dir="auto">FileSystemGrammarSourceResolver(string)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/ProjectCompilation/FileSystemGrammarSourceResolver.cs/#L20"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/ProjectCompilation/FileSystemGrammarSourceResolver.cs/#L43"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Initialises a resolver bound to a root directory.</p>
+  <div class="markdown level1 summary"><p>Initialises a resolver that reads the files of a root directory and of the directory of the program.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -287,15 +301,103 @@
 
 
 
+  <a id="Utils_Parser_ProjectCompilation_FileSystemGrammarSourceResolver__ctor_" data-uid="Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.#ctor*" data-overload></a>
+
+  <h3 id="Utils_Parser_ProjectCompilation_FileSystemGrammarSourceResolver__ctor_System_String_System_Collections_Generic_IEnumerable_System_String__" data-uid="Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.#ctor(System.String,System.Collections.Generic.IEnumerable{System.String})">
+    <span dir="auto">FileSystemGrammarSourceResolver(string, IEnumerable&lt;string&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/ProjectCompilation/FileSystemGrammarSourceResolver.cs/#L58"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Initialises a resolver that reads the files of a root directory and of a list of allowed directories.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public FileSystemGrammarSourceResolver(string rootDirectory, IEnumerable&lt;string&gt; allowedDirectories)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>rootDirectory</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>Base directory used to locate <code>.g4</code> files.</p>
+</dd>
+    <dt><code>allowedDirectories</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ienumerable-1">IEnumerable</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a>&gt;</dt>
+    <dd><p>Directories allowed in addition to the root directory, with their subdirectories, absolute or relative to the root
+directory. They replace the directory of the program; an empty list only allows the root directory.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">allowedDirectories</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>An allowed directory is missing or blank.</p>
+</dd>
+  </dl>
+
+
+
   <h2 class="section" id="methods">Methods
 </h2>
+
+
+  <a id="Utils_Parser_ProjectCompilation_FileSystemGrammarSourceResolver_CreateUnrestricted_" data-uid="Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.CreateUnrestricted*" data-overload></a>
+
+  <h3 id="Utils_Parser_ProjectCompilation_FileSystemGrammarSourceResolver_CreateUnrestricted_System_String_" data-uid="Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.CreateUnrestricted(System.String)">
+    <span dir="auto">CreateUnrestricted(string)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/ProjectCompilation/FileSystemGrammarSourceResolver.cs/#L84"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Creates a resolver whose paths can designate any file that the process can read.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static FileSystemGrammarSourceResolver CreateUnrestricted(string rootDirectory)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>rootDirectory</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>Base directory used to locate <code>.g4</code> files.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.html">FileSystemGrammarSourceResolver</a></dt>
+    <dd><p>The resolver.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Utils_Parser_ProjectCompilation_FileSystemGrammarSourceResolver_CreateUnrestricted_System_String__remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>Only use it with trusted grammars: their text can then name any file.</p>
+</div>
+
+
 
 
   <a id="Utils_Parser_ProjectCompilation_FileSystemGrammarSourceResolver_TryResolve_" data-uid="Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.TryResolve*" data-overload></a>
 
   <h3 id="Utils_Parser_ProjectCompilation_FileSystemGrammarSourceResolver_TryResolve_System_String_Utils_Parser_ProjectCompilation_GrammarSource__" data-uid="Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.TryResolve(System.String,Utils.Parser.ProjectCompilation.GrammarSource@)">
     <span dir="auto">TryResolve(string, out GrammarSource)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/ProjectCompilation/FileSystemGrammarSourceResolver.cs/#L26"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/ProjectCompilation/FileSystemGrammarSourceResolver.cs/#L88"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Attempts to resolve a grammar source.</p>
@@ -337,7 +439,7 @@
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/ProjectCompilation/FileSystemGrammarSourceResolver.cs/#L11" class="edit-link">Edit this page</a>
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser/ProjectCompilation/FileSystemGrammarSourceResolver.cs/#L25" class="edit-link">Edit this page</a>
         </div>
 
 

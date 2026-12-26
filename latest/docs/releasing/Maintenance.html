@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Versioning, support, and maintenance | omy.Utils Documentation </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Versioning, support, and maintenance | omy.Utils Documentation ">
+      
+      
+      <link rel="icon" href="../../favicon.ico">
+      <link rel="stylesheet" href="../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../public/main.css">
+      <meta name="docfx:navrel" content="../../toc.html">
+      <meta name="docfx:tocrel" content="../../toc.html">
+      
+      <meta name="docfx:rel" content="../../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/warny/All-purpose-Utilities/blob/master/docs/releasing/Maintenance.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../index.html">
+            <img id="logo" class="svg" src="../../logo.svg" alt="All-purpose Utilities">
+            All-purpose Utilities
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+
+      <div class="content">
+        <div class="actionbar">
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="versioning-support-and-maintenance">Versioning, support, and maintenance</h1>
+
+<p>This page applies to the packages of the synchronized <code>omy.Utils</code> product train. The parser packages also follow the
+<a href="../parser/ProductionSupportContract.html">production support contract</a>. <code>omy.Utils.Collections</code> is
+<a href="ProvisionalVersioning.html">provisional</a>: any of its versions may break compatibility.</p>
+<h2 id="versioning">Versioning</h2>
+<p>Versions are written <code>MAJOR.MINOR.PATCH</code>:</p>
+<ul>
+<li><strong>patch</strong> (<code>2.0.1</code>): fixes only, no intentional incompatible change of the public API;</li>
+<li><strong>minor</strong> (<code>2.1.0</code>): additions, and possibly incompatible changes. Each one is listed in <code>CHANGELOG.md</code> with its
+migration, and accepted in the matching file of <code>eng/api-breaking-changes</code>;</li>
+<li><strong>major</strong> (<code>3.0.0</code>): a broad redesign.</li>
+</ul>
+<p>This is less strict than <a href="https://semver.org">Semantic Versioning</a>, which reserves incompatible changes for major versions.
+Pin an exact version, and read the changelog before moving to a new minor version.</p>
+<p>All the packages of the train share one version. Upgrade them together.</p>
+<h2 id="support">Support</h2>
+<ul>
+<li>Only the latest published stable version receives fixes. A fix is not ported to earlier versions.</li>
+<li>Release candidates are no longer supported once the stable version is published.</li>
+<li>The project is maintained on a best-effort basis, without a guaranteed response time.</li>
+<li>Report a bug with the <a href="https://github.com/warny/All-purpose-Utilities/issues/new?template=bug_report.yml">bug report form</a>.</li>
+</ul>
+<h2 id="publishing-an-urgent-fix">Publishing an urgent fix</h2>
+<ol>
+<li>Create a branch from the tag of the published version, for example <code>git switch -c fix/2.0.1 v2.0.0</code>. Starting from
+<code>master</code> would also publish the changes made since.</li>
+<li>Add a test that reproduces the bug, then fix it.</li>
+<li>Set <code>2.0.1</code> in <code>ProductTrainVersion</code> (<code>Directory.Build.props</code>), <code>eng/product-train-manifest.json</code> (<code>version</code> and
+<code>name</code>), the consumers of <code>tests/PackagedAcceptance</code>, and the two versions of the
+<a href="VisualStudioExtension.html#bumping-the-version">Visual Studio extension</a>.</li>
+<li>In the manifest, set <code>publishedVersion</code> to the latest stable version, and <code>apiBreakAcceptanceFile</code> to a new file
+without any accepted difference.</li>
+<li>Add the version to <code>CHANGELOG.md</code>.</li>
+<li>Update the version written in the documentation, push the branch, run <code>Full release quality gates</code> manually on it, and
+wait until it is green.</li>
+<li>Publish this run as described in <a href="../releasing.html">Releasing and publishing</a>, then create the tag and the GitHub release.</li>
+<li>Apply the fix and its test to <code>master</code> too.</li>
+</ol>
+<p>The whole train is published again, even when one package changes. Do not skip a gate to go faster.</p>
+<h2 id="withdrawing-a-version">Withdrawing a version</h2>
+<p>A version published on NuGet.org cannot be deleted or replaced. It can be hidden from search and from new installations;
+projects that already use it can still restore it.</p>
+<ol>
+<li><strong>Unlist</strong> every package of the train for this version: on NuGet.org, <em>Manage package</em> → <em>Listing</em>, or
+<code>dotnet nuget delete &lt;package&gt; &lt;version&gt; --source https://api.nuget.org/v3/index.json --api-key &lt;key&gt;</code>, which only
+unlists on NuGet.org.</li>
+<li><strong>Deprecate</strong> the version on NuGet.org, with the reason and the version to use instead: existing users then see a warning
+in their tools.</li>
+<li>For a vulnerability, also publish a GitHub security advisory.</li>
+<li>Mark the GitHub release as withdrawn, and explain why in <code>CHANGELOG.md</code>.</li>
+<li>Publish a fixed version, under a new number, as described above. The withdrawn number is never used again.</li>
+</ol>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/docs/releasing/Maintenance.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          All-purpose Utilities — Apache 2.0
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

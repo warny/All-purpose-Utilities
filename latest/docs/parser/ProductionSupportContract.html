@@ -262,6 +262,7 @@
 <p>Generated import composition is <strong>Supported under option</strong> for the deterministic subset described above. Unqualified aliased imports retain the runtime compatibility behavior; qualified <code>Alias.rule</code> calls remain unsupported. Per-file parsing is incremental, while graph changes recompute project composition and replace affected generated output without retaining stale declarations.</p>
 <h2 id="8-trust-model">8. Trust model</h2>
 <p>This release covers grammars written or reviewed by trusted developers, embedded C# treated exactly like source code in the consuming project, and imports resolved from a controlled environment. It offers no sandbox for hostile grammars or code, no safe evaluation boundary for untrusted C#, and no guarantee against malicious resource consumption or side effects.</p>
+<p><code>FileSystemGrammarSourceResolver</code> only reads the root directory, the directory of the program or the allowed directories given instead, and their subdirectories. Symbolic links inside them are followed. <code>CreateUnrestricted</code> removes this restriction.</p>
 <h2 id="9-stability-during-the-2x-series">9. Stability during the 2.x series</h2>
 <ul>
 <li>Documented diagnostic identifiers, severities, and trigger conditions are treated as contracts.</li>

@@ -91873,6 +91873,15 @@ references:
   fullName.vb: Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.New(String)
   nameWithType: FileSystemGrammarSourceResolver.FileSystemGrammarSourceResolver(string)
   nameWithType.vb: FileSystemGrammarSourceResolver.New(String)
+- uid: Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.#ctor(System.String,System.Collections.Generic.IEnumerable{System.String})
+  name: FileSystemGrammarSourceResolver(string, IEnumerable<string>)
+  href: api/Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.html#Utils_Parser_ProjectCompilation_FileSystemGrammarSourceResolver__ctor_System_String_System_Collections_Generic_IEnumerable_System_String__
+  commentId: M:Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.#ctor(System.String,System.Collections.Generic.IEnumerable{System.String})
+  name.vb: New(String, IEnumerable(Of String))
+  fullName: Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.FileSystemGrammarSourceResolver(string, System.Collections.Generic.IEnumerable<string>)
+  fullName.vb: Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.New(String, System.Collections.Generic.IEnumerable(Of String))
+  nameWithType: FileSystemGrammarSourceResolver.FileSystemGrammarSourceResolver(string, IEnumerable<string>)
+  nameWithType.vb: FileSystemGrammarSourceResolver.New(String, IEnumerable(Of String))
 - uid: Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.#ctor*
   name: FileSystemGrammarSourceResolver
   href: api/Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.html#Utils_Parser_ProjectCompilation_FileSystemGrammarSourceResolver__ctor_
@@ -91883,6 +91892,22 @@ references:
   fullName.vb: Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.New
   nameWithType: FileSystemGrammarSourceResolver.FileSystemGrammarSourceResolver
   nameWithType.vb: FileSystemGrammarSourceResolver.New
+- uid: Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.CreateUnrestricted(System.String)
+  name: CreateUnrestricted(string)
+  href: api/Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.html#Utils_Parser_ProjectCompilation_FileSystemGrammarSourceResolver_CreateUnrestricted_System_String_
+  commentId: M:Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.CreateUnrestricted(System.String)
+  name.vb: CreateUnrestricted(String)
+  fullName: Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.CreateUnrestricted(string)
+  fullName.vb: Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.CreateUnrestricted(String)
+  nameWithType: FileSystemGrammarSourceResolver.CreateUnrestricted(string)
+  nameWithType.vb: FileSystemGrammarSourceResolver.CreateUnrestricted(String)
+- uid: Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.CreateUnrestricted*
+  name: CreateUnrestricted
+  href: api/Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.html#Utils_Parser_ProjectCompilation_FileSystemGrammarSourceResolver_CreateUnrestricted_
+  commentId: Overload:Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.CreateUnrestricted
+  isSpec: "True"
+  fullName: Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.CreateUnrestricted
+  nameWithType: FileSystemGrammarSourceResolver.CreateUnrestricted
 - uid: Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.TryResolve(System.String,Utils.Parser.ProjectCompilation.GrammarSource@)
   name: TryResolve(string, out GrammarSource)
   href: api/Utils.Parser.ProjectCompilation.FileSystemGrammarSourceResolver.html#Utils_Parser_ProjectCompilation_FileSystemGrammarSourceResolver_TryResolve_System_String_Utils_Parser_ProjectCompilation_GrammarSource__

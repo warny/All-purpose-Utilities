@@ -17244,6 +17244,26 @@
     },
     {
       "type": "Conceptual",
+      "source_relative_path": "docs/releasing/DependencyInventory.md",
+      "output": {
+        ".html": {
+          "relative_path": "docs/releasing/DependencyInventory.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "docs/releasing/Maintenance.md",
+      "output": {
+        ".html": {
+          "relative_path": "docs/releasing/Maintenance.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
       "source_relative_path": "docs/releasing/MigrationTo2.0.md",
       "output": {
         ".html": {
