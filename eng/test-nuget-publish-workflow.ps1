@@ -90,4 +90,29 @@ if ($workflow -notmatch [regex]::Escape("if ('`${{ inputs.resume-partial-publica
     throw "publish-to-nuget must add ResumePartialPublication to the splat hashtable only when the matching input is true."
 }
 
+# The VSIX collection step is run as written in the workflow: it copies the files into a directory of the tree it searches, and
+# must not find its own copies.
+$collection = [regex]::Match($workflow, '(?ms)^ +New-Item -ItemType Directory -Path vsix -Force \| Out-Null\s+(?:#|\$|Get-ChildItem).*?(?=^            - name:)')
+if (-not $collection.Success) { throw "nuget-publish.yml's VSIX collection step was not found." }
+$collectionRoot = Join-Path ([IO.Path]::GetTempPath()) "vsix-collection-test-$([guid]::NewGuid().ToString('N'))"
+try {
+    # The directories are named to be searched before and after "vsix".
+    foreach ($source in @('a/Sample.vsix', 'z/Sample.1.2.3.vsix')) {
+        New-Item -ItemType File -Path (Join-Path $collectionRoot $source) -Value $source -Force | Out-Null
+    }
+    Push-Location $collectionRoot
+    try {
+        $ErrorActionPreference = 'Stop'
+        & ([scriptblock]::Create($collection.Value))
+    } finally {
+        Pop-Location
+    }
+    $collected = @(Get-ChildItem (Join-Path $collectionRoot 'vsix') -Recurse -File | ForEach-Object { [IO.Path]::GetRelativePath($collectionRoot, $_.FullName).Replace('', '/') } | Sort-Object)
+    if (($collected -join ' ') -ne 'vsix/1.2.3/Sample.1.2.3.vsix vsix/unversioned/Sample.vsix') {
+        throw "The VSIX collection step gave unexpected files: $($collected -join ' ')."
+    }
+} finally {
+    Remove-Item $collectionRoot -Recurse -Force -ErrorAction SilentlyContinue
+}
+
 Write-Host 'NuGet publish workflow contract tests passed.'

@@ -101,7 +101,9 @@ jobs:
                   }
 
                   New-Item -ItemType Directory -Path vsix -Force | Out-Null
-                  Get-ChildItem -Path . -Recurse -Include *.vsix -File | ForEach-Object {
+                  # The files are listed before the first copy: the search would otherwise find the copies.
+                  $vsixFiles = @(Get-ChildItem -Path . -Recurse -Include *.vsix -File)
+                  $vsixFiles | ForEach-Object {
                       $versionMatch = [regex]::Match($_.BaseName, "\d+\.\d+\.\d+(?:\.\d+)?")
                       $resolvedVersion = if ($versionMatch.Success) { $versionMatch.Value } else { "unversioned" }
                       $versionDirectory = Join-Path "vsix" $resolvedVersion
