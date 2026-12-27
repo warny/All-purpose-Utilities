@@ -349,7 +349,7 @@ public static class StringUtils
     /// </example>
     public static IEnumerable<string> SplitCommaSeparatedList(this string commaSeparatedValues, char commaChar, Regex ignoredText, params Parenthesis[] depthMarkerChars)
     {
-        string masked = commaSeparatedValues.Mask(ignoredText);
+        string masked = commaSeparatedValues.Mask(ignoredText, GetNeutralCharacter([commaChar.ToString(), .. depthMarkerChars.SelectMany(static m => new[] { m.Start, m.End })]));
         return Restore();
 
         // The mask keeps every position, so the bounds found in it are those of the original text.
@@ -380,6 +380,18 @@ public static class StringUtils
     }
 
     /// <summary>
+    /// Gets a character that belongs to none of the texts searched, so that a masked part cannot be taken for one of them.
+    /// </summary>
+    /// <param name="searchedTexts">The separators and the markers searched in the masked text.</param>
+    /// <returns>A space when possible; otherwise the first character that none of the texts contains.</returns>
+    private static char GetNeutralCharacter(string[] searchedTexts)
+    {
+        char candidate = ' ';
+        for (char next = '\0'; Array.Exists(searchedTexts, text => text.Contains(candidate)); next++) candidate = next;
+        return candidate;
+    }
+
+    /// <summary>
     /// Finds the closing marker that matches the opening marker found at a position.
     /// </summary>
     /// <param name="text">The text to examine.</param>
@@ -396,7 +408,7 @@ public static class StringUtils
         if (string.Equals(marker.Start, marker.End, StringComparison.Ordinal))
             throw new ArgumentException("The opening and closing markers must be different.", nameof(marker));
 
-        string masked = ignoredText is null ? text : text.Mask(ignoredText);
+        string masked = ignoredText is null ? text : text.Mask(ignoredText, GetNeutralCharacter([marker.Start, marker.End]));
         if (!IsAt(marker.Start, openIndex))
             throw new ArgumentException($"There is no '{marker.Start}' at index {openIndex}.", nameof(openIndex));
 

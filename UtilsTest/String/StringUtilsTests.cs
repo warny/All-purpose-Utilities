@@ -220,6 +220,16 @@ public class SplitCommaSeparatedListTests
         CollectionAssert.AreEqual(new[] { "", "\",\"", "", "" }, result.ToArray());
     }
 
+    /// <summary>An ignored part is kept whole when the separator or a marker is the usual mask character.</summary>
+    [TestMethod]
+    public void Split_IgnoredText_AcceptsSpaceAsSeparatorOrMarker()
+    {
+        var quoted = new Regex("\"[^\"]*\"");
+        CollectionAssert.AreEqual(new[] { "\"a b\"", "c" }, "\"a b\" c".SplitCommaSeparatedList(' ', quoted).ToArray());
+        CollectionAssert.AreEqual(new[] { "\"a\"", "< b,c>" }, "\"a\",< b,c>".SplitCommaSeparatedList(',', quoted, new Parenthesis("< ", ">")).ToArray());
+        Assert.AreEqual(6, "<\"a b\" ".FindClosingMarker(0, new Parenthesis("<", " "), quoted));
+    }
+
     /// <summary>A mask covers the matches only and keeps the length of the text.</summary>
     [TestMethod]
     public void Mask_ReplacesMatchesAndKeepsPositions()
