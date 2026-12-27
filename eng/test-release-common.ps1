@@ -124,6 +124,13 @@ try {
     Remove-Item $nativeRoot -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+# Relative links of a packed README are broken on nuget.org.
+$relative = @(Get-RelativeReadmeLink "[a](../docs/A.md) [b](B.md#part) ![c](images/c.png 'title') [d](LICENSE.txt)`n[e]: ../E.md")
+if (($relative -join ' ') -ne '../docs/A.md B.md#part images/c.png LICENSE.txt ../E.md') { throw "Relative README links were not all found: $($relative -join ' ')." }
+$accepted = @(Get-RelativeReadmeLink "[a](https://host/A.md) [b](#part) [c](mailto:a@host.org) [default|-illi=>form](end)`n[d]: https://host/d")
+if ($accepted.Count) { throw "Absolute links, anchors and samples must be accepted: $($accepted -join ' ')." }
+if (@(Get-RelativeReadmeLink '').Count) { throw "An empty README has no relative link." }
+
 # A SourceLink retrieval is retried only when every error is a temporary refusal of the source host.
 $unavailable = "https://host/a.cs`nerror: url failed ServiceUnavailable: Backend.max_conn reached"
 if (-not (Test-TransientSourceLinkFailure $unavailable)) { throw "A temporary refusal of the source host must be retried." }

@@ -290,3 +290,19 @@ function Get-PublicationDecision {
     $nothingToPublish = $presentCount -eq $total -and -not $resuming
     return [pscustomobject]@{ allowed = $true; resuming = $resuming; nothingToPublish = $nothingToPublish; reason = $null }
 }
+
+<#
+.SYNOPSIS
+Lists the relative links of a packed README: nuget.org does not resolve them, although GitHub does.
+.DESCRIPTION
+A target is a path when it contains a slash or ends with a file extension, so that a Markdown-like
+text such as "[a|b](end)" in a sample is not taken for a link. Absolute addresses and anchors of the
+same page are accepted.
+#>
+function Get-RelativeReadmeLink {
+    param([Parameter(Mandatory)][AllowEmptyString()][string] $Content)
+    $target = '(?![A-Za-z][A-Za-z0-9+.-]*:|#|//)(?:[^()\s]*/[^()\s]*|[^()\s]+\.[A-Za-z0-9]+(?:#[^()\s]*)?)'
+    $links = @([regex]::Matches($Content, "\]\(<?($target)>?(?:\s+[""'][^)]*)?\)"))
+    $definitions = @([regex]::Matches($Content, "(?m)^ {0,3}\[[^\]]+\]:\s*<?($target)"))
+    return @(($links + $definitions) | ForEach-Object { $_.Groups[1].Value })
+}

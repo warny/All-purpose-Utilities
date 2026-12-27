@@ -25,6 +25,8 @@ foreach($package in $manifest.packages){
         # Catches a doubled-suffix concatenation bug (for example "2.0.0-rc.1-rc.1") that a
         # packed README would otherwise ship to consumers verbatim.
         if($readme-match"$([regex]::Escape($manifest.version))-rc\.\d+"){throw "$($package.packageId): README.md contains a doubled prerelease suffix ('$($manifest.version)-rc.N') - check for a stale concatenated version string."}
+        $relativeLinks=@(Get-RelativeReadmeLink $readme)
+        if($relativeLinks.Count){throw "$($package.packageId): README.md contains relative links, broken on nuget.org ($($relativeLinks -join ', ')) - use absolute addresses."}
     }
 }
 Write-Host "Validate: all $($manifest.packages.Count) projects evaluate to $($manifest.versionProperty)=$($manifest.version)."

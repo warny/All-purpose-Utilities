@@ -352,7 +352,7 @@ if (CommandAvailability.Exists(@"C:\tools\ffmpeg.exe"))
 ```
 
 ## Further reading
-- [Process and Thread Model](../docs/reflection/ProcessAndThreadModel.md) — how DLL loading, process
+- [Process and Thread Model](https://github.com/warny/All-purpose-Utilities/blob/master/docs/reflection/ProcessAndThreadModel.md) — how DLL loading, process
   launching, `EmitWorkerPool`, intra-worker call concurrency, and `EmitRoundRobin` actually work
   underneath, with message-flow examples.
 

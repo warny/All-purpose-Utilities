@@ -10,7 +10,7 @@ dotnet add package omy.Utils.Parser
 ```
 
 > For compile-time grammar compilation (zero runtime `.g4` parsing), see
-> [`omy.Utils.Parser.Generators`](../Utils.Parser.Generators/README.md).
+> [`omy.Utils.Parser.Generators`](https://github.com/warny/All-purpose-Utilities/blob/master/Utils.Parser.Generators/README.md).
 
 ## Supported frameworks
 
@@ -41,7 +41,7 @@ If a grammar relies on one of these areas, validate it with targeted tests befor
 
 ### Detailed compatibility reference
 
-Start with the normative [`2.0.0 production support contract`](../docs/parser/ProductionSupportContract.md) to determine what is guaranteed. For a detailed, implementation-aligned inventory (including diagnostics mapping and architectural limits), see [`docs/parser/Antlr4CompatibilityMatrix.md`](../docs/parser/Antlr4CompatibilityMatrix.md); that technical matrix does not expand the product contract.
+Start with the normative [`2.0.0 production support contract`](https://github.com/warny/All-purpose-Utilities/blob/master/docs/parser/ProductionSupportContract.md) to determine what is guaranteed. For a detailed, implementation-aligned inventory (including diagnostics mapping and architectural limits), see [`docs/parser/Antlr4CompatibilityMatrix.md`](https://github.com/warny/All-purpose-Utilities/blob/master/docs/parser/Antlr4CompatibilityMatrix.md); that technical matrix does not expand the product contract.
 
 See the [`2.0.0` API documentation](https://warny.github.io/All-purpose-Utilities/v2.0.0/), or [`latest`](https://warny.github.io/All-purpose-Utilities/latest/) for the current development state.
 
@@ -130,7 +130,7 @@ Runtime observation is passive, descriptive, and non-authoritative.
 
 These are intentionally separate contracts. Export formats are deterministic tooling outputs, not replay or parser-control mechanisms.
 
-See [`docs/parser/RuntimeObservationAndExportContract.md`](../docs/parser/RuntimeObservationAndExportContract.md) for guarantees, non-guarantees, and stability boundaries.
+See [`docs/parser/RuntimeObservationAndExportContract.md`](https://github.com/warny/All-purpose-Utilities/blob/master/docs/parser/RuntimeObservationAndExportContract.md) for guarantees, non-guarantees, and stability boundaries.
 
 ## Quick start
 
@@ -315,7 +315,7 @@ catch (ParserResourceLimitException refusal)
 ```
 
 Use `ParserResourceLimits.Unlimited` only for trusted input; the stack guard stays active. Defaults and measurements:
-[`docs/parser/ParserResourceSafety.md`](../docs/parser/ParserResourceSafety.md).
+[`docs/parser/ParserResourceSafety.md`](https://github.com/warny/All-purpose-Utilities/blob/master/docs/parser/ParserResourceSafety.md).
 
 ### 7 — Directories allowed for imported grammars
 
@@ -400,7 +400,7 @@ var summary = RuntimeTraceAnalyzer.Summarize(recorder.Observations);
 ```
 
 For full end-to-end examples and boundary guidance, see
-[`docs/parser/RuntimeTraceAnalysis.md`](../docs/parser/RuntimeTraceAnalysis.md).
+[`docs/parser/RuntimeTraceAnalysis.md`](https://github.com/warny/All-purpose-Utilities/blob/master/docs/parser/RuntimeTraceAnalysis.md).
 
 ## Build a grammar programmatically
 
