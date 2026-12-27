@@ -107,7 +107,7 @@ try {
     } finally {
         Pop-Location
     }
-    $collected = @(Get-ChildItem (Join-Path $collectionRoot 'vsix') -Recurse -File | ForEach-Object { [IO.Path]::GetRelativePath($collectionRoot, $_.FullName).Replace('', '/') } | Sort-Object)
+    $collected = @(Get-ChildItem (Join-Path $collectionRoot 'vsix') -Recurse -File | ForEach-Object { [IO.Path]::GetRelativePath($collectionRoot, $_.FullName).Replace('\', '/') } | Sort-Object)
     if (($collected -join ' ') -ne 'vsix/1.2.3/Sample.1.2.3.vsix vsix/unversioned/Sample.vsix') {
         throw "The VSIX collection step gave unexpected files: $($collected -join ' ')."
     }
