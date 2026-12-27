@@ -199,6 +199,114 @@
 
 
 
+  <a id="Utils_String_StringUtils_FindClosingMarker_" data-uid="Utils.String.StringUtils.FindClosingMarker*" data-overload></a>
+
+  <h3 id="Utils_String_StringUtils_FindClosingMarker_System_String_System_Int32_Utils_Expressions_Parenthesis_System_Text_RegularExpressions_Regex_" data-uid="Utils.String.StringUtils.FindClosingMarker(System.String,System.Int32,Utils.Expressions.Parenthesis,System.Text.RegularExpressions.Regex)">
+    <span dir="auto">FindClosingMarker(string, int, Parenthesis, Regex?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/String/StringUtils.cs/#L404"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Finds the closing marker that matches the opening marker found at a position.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static int FindClosingMarker(this string text, int openIndex, Parenthesis marker, Regex? ignoredText = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>text</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The text to examine.</p>
+</dd>
+    <dt><code>openIndex</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The index of the opening marker.</p>
+</dd>
+    <dt><code>marker</code> <a class="xref" href="Utils.Expressions.Parenthesis.html">Parenthesis</a></dt>
+    <dd><p>The pair of markers. Its two markers must be different.</p>
+</dd>
+    <dt><code>ignoredText</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.text.regularexpressions.regex">Regex</a></dt>
+    <dd><p>The pattern of the parts whose content is not examined, or null to examine the whole text.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The index of the matching closing marker, or -1 when the opening marker is never closed.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">text</code> or <code class="paramref">marker</code> is null.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>There is no opening marker at <code class="paramref">openIndex</code>, or the two markers are the same.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Utils_String_StringUtils_Mask_" data-uid="Utils.String.StringUtils.Mask*" data-overload></a>
+
+  <h3 id="Utils_String_StringUtils_Mask_System_String_System_Text_RegularExpressions_Regex_System_Char_" data-uid="Utils.String.StringUtils.Mask(System.String,System.Text.RegularExpressions.Regex,System.Char)">
+    <span dir="auto">Mask(string, Regex, char)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/String/StringUtils.cs/#L375"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Replaces every character of the matches of a pattern, so that the rest of the text keeps its positions.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static string Mask(this string text, Regex pattern, char maskCharacter = &#39; &#39;)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>text</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The text to mask.</p>
+</dd>
+    <dt><code>pattern</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.text.regularexpressions.regex">Regex</a></dt>
+    <dd><p>The pattern of the parts to mask.</p>
+</dd>
+    <dt><code>maskCharacter</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.char">char</a></dt>
+    <dd><p>The character written in place of the masked ones.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>A text of the same length as <code class="paramref">text</code>.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">text</code> or <code class="paramref">pattern</code> is null.</p>
+</dd>
+  </dl>
+
+
+
   <a id="Utils_String_StringUtils_ParseCommandLine_" data-uid="Utils.String.StringUtils.ParseCommandLine*" data-overload></a>
 
   <h3 id="Utils_String_StringUtils_ParseCommandLine_System_String_" data-uid="Utils.String.StringUtils.ParseCommandLine(System.String)">
@@ -303,6 +411,67 @@ with control over empty entries.</p>
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.formatexception">FormatException</a></dt>
     <dd><p>Thrown when a closing marker is encountered without a matching opening marker, or when
 one or more opening markers remain unclosed at the end of the string (#59, #60).</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Utils_String_StringUtils_SplitCommaSeparatedList_" data-uid="Utils.String.StringUtils.SplitCommaSeparatedList*" data-overload></a>
+
+  <h3 id="Utils_String_StringUtils_SplitCommaSeparatedList_System_String_System_Char_System_Text_RegularExpressions_Regex_Utils_Expressions_Parenthesis___" data-uid="Utils.String.StringUtils.SplitCommaSeparatedList(System.String,System.Char,System.Text.RegularExpressions.Regex,Utils.Expressions.Parenthesis[])">
+    <span dir="auto">SplitCommaSeparatedList(string, char, Regex, params Parenthesis[])</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/master/Utils/String/StringUtils.cs/#L350"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Splits a comma-separated string while respecting nested markers, ignoring the separators and the markers found in the
+matches of a pattern, such as the string literals and the comments of a source text.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static IEnumerable&lt;string&gt; SplitCommaSeparatedList(this string commaSeparatedValues, char commaChar, Regex ignoredText, params Parenthesis[] depthMarkerChars)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>commaSeparatedValues</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The string containing comma-separated values.</p>
+</dd>
+    <dt><code>commaChar</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.char">char</a></dt>
+    <dd><p>The character that separates values.</p>
+</dd>
+    <dt><code>ignoredText</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.text.regularexpressions.regex">Regex</a></dt>
+    <dd><p>The pattern of the parts whose content is not examined.</p>
+</dd>
+    <dt><code>depthMarkerChars</code> <a class="xref" href="Utils.Expressions.Parenthesis.html">Parenthesis</a>[]</dt>
+    <dd><p>The markers that define nesting boundaries.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ienumerable-1">IEnumerable</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a>&gt;</dt>
+    <dd><p>A sequence of values extracted from the string, the ignored parts being kept in them.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Utils_String_StringUtils_SplitCommaSeparatedList_System_String_System_Char_System_Text_RegularExpressions_Regex_Utils_Expressions_Parenthesis____examples">Examples</h4>
+  <pre><code class="lang-csharp">"f(1, 2), \"a,b\"".SplitCommaSeparatedList(',', new Regex("\"[^\"]*\""), new Parenthesis("(", ")")); // f(1, 2) and "a,b"</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">commaSeparatedValues</code> or <code class="paramref">ignoredText</code> is null.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.formatexception">FormatException</a></dt>
+    <dd><p>The markers are not balanced.</p>
 </dd>
   </dl>
 

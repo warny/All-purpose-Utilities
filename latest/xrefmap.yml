@@ -105298,6 +105298,38 @@ references:
   isSpec: "True"
   fullName: Utils.String.StringUtils.EscapeForRegex
   nameWithType: StringUtils.EscapeForRegex
+- uid: Utils.String.StringUtils.FindClosingMarker(System.String,System.Int32,Utils.Expressions.Parenthesis,System.Text.RegularExpressions.Regex)
+  name: FindClosingMarker(string, int, Parenthesis, Regex?)
+  href: api/Utils.String.StringUtils.html#Utils_String_StringUtils_FindClosingMarker_System_String_System_Int32_Utils_Expressions_Parenthesis_System_Text_RegularExpressions_Regex_
+  commentId: M:Utils.String.StringUtils.FindClosingMarker(System.String,System.Int32,Utils.Expressions.Parenthesis,System.Text.RegularExpressions.Regex)
+  name.vb: FindClosingMarker(String, Integer, Parenthesis, Regex)
+  fullName: Utils.String.StringUtils.FindClosingMarker(string, int, Utils.Expressions.Parenthesis, System.Text.RegularExpressions.Regex?)
+  fullName.vb: Utils.String.StringUtils.FindClosingMarker(String, Integer, Utils.Expressions.Parenthesis, System.Text.RegularExpressions.Regex)
+  nameWithType: StringUtils.FindClosingMarker(string, int, Parenthesis, Regex?)
+  nameWithType.vb: StringUtils.FindClosingMarker(String, Integer, Parenthesis, Regex)
+- uid: Utils.String.StringUtils.FindClosingMarker*
+  name: FindClosingMarker
+  href: api/Utils.String.StringUtils.html#Utils_String_StringUtils_FindClosingMarker_
+  commentId: Overload:Utils.String.StringUtils.FindClosingMarker
+  isSpec: "True"
+  fullName: Utils.String.StringUtils.FindClosingMarker
+  nameWithType: StringUtils.FindClosingMarker
+- uid: Utils.String.StringUtils.Mask(System.String,System.Text.RegularExpressions.Regex,System.Char)
+  name: Mask(string, Regex, char)
+  href: api/Utils.String.StringUtils.html#Utils_String_StringUtils_Mask_System_String_System_Text_RegularExpressions_Regex_System_Char_
+  commentId: M:Utils.String.StringUtils.Mask(System.String,System.Text.RegularExpressions.Regex,System.Char)
+  name.vb: Mask(String, Regex, Char)
+  fullName: Utils.String.StringUtils.Mask(string, System.Text.RegularExpressions.Regex, char)
+  fullName.vb: Utils.String.StringUtils.Mask(String, System.Text.RegularExpressions.Regex, Char)
+  nameWithType: StringUtils.Mask(string, Regex, char)
+  nameWithType.vb: StringUtils.Mask(String, Regex, Char)
+- uid: Utils.String.StringUtils.Mask*
+  name: Mask
+  href: api/Utils.String.StringUtils.html#Utils_String_StringUtils_Mask_
+  commentId: Overload:Utils.String.StringUtils.Mask
+  isSpec: "True"
+  fullName: Utils.String.StringUtils.Mask
+  nameWithType: StringUtils.Mask
 - uid: Utils.String.StringUtils.ParseCommandLine(System.String)
   name: ParseCommandLine(string)
   href: api/Utils.String.StringUtils.html#Utils_String_StringUtils_ParseCommandLine_System_String_
@@ -105323,6 +105355,15 @@ references:
   fullName.vb: Utils.String.StringUtils.SplitCommaSeparatedList(String, Char, Boolean, ParamArray Utils.Expressions.Parenthesis())
   nameWithType: StringUtils.SplitCommaSeparatedList(string, char, bool, params Parenthesis[])
   nameWithType.vb: StringUtils.SplitCommaSeparatedList(String, Char, Boolean, ParamArray Parenthesis())
+- uid: Utils.String.StringUtils.SplitCommaSeparatedList(System.String,System.Char,System.Text.RegularExpressions.Regex,Utils.Expressions.Parenthesis[])
+  name: SplitCommaSeparatedList(string, char, Regex, params Parenthesis[])
+  href: api/Utils.String.StringUtils.html#Utils_String_StringUtils_SplitCommaSeparatedList_System_String_System_Char_System_Text_RegularExpressions_Regex_Utils_Expressions_Parenthesis___
+  commentId: M:Utils.String.StringUtils.SplitCommaSeparatedList(System.String,System.Char,System.Text.RegularExpressions.Regex,Utils.Expressions.Parenthesis[])
+  name.vb: SplitCommaSeparatedList(String, Char, Regex, ParamArray Parenthesis())
+  fullName: Utils.String.StringUtils.SplitCommaSeparatedList(string, char, System.Text.RegularExpressions.Regex, params Utils.Expressions.Parenthesis[])
+  fullName.vb: Utils.String.StringUtils.SplitCommaSeparatedList(String, Char, System.Text.RegularExpressions.Regex, ParamArray Utils.Expressions.Parenthesis())
+  nameWithType: StringUtils.SplitCommaSeparatedList(string, char, Regex, params Parenthesis[])
+  nameWithType.vb: StringUtils.SplitCommaSeparatedList(String, Char, Regex, ParamArray Parenthesis())
 - uid: Utils.String.StringUtils.SplitCommaSeparatedList(System.String,System.Char,Utils.Expressions.Parenthesis[])
   name: SplitCommaSeparatedList(string, char, params Parenthesis[])
   href: api/Utils.String.StringUtils.html#Utils_String_StringUtils_SplitCommaSeparatedList_System_String_System_Char_Utils_Expressions_Parenthesis___

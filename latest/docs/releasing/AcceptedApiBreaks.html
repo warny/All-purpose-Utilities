@@ -708,6 +708,16 @@ point on then stays within <code>TransformCore</code>.</li>
 <li><code>TransformCore</code> remains <code>protected</code>, exactly as <code>Transform</code> was before this change, so existing access
 from a subclass is unaffected beyond the rename.</li>
 </ul>
+<p><a id="expression-extensions-exception"></a></p>
+<h2 id="200-expressionextensionsexception-declared-once">2.0.0: <code>ExpressionExtensionsException</code> declared once</h2>
+<p><code>omy.Utils</code> and <code>omy.Utils.Mathematics</code> both declared <code>Utils.Mathematics.Expressions.ExpressionExtensionsException</code>, so code
+referencing the two libraries could not name it without ambiguity. The declaration of <code>omy.Utils</code> remains.</p>
+<ul>
+<li><code>CP0001</code> — <code>Utils.Mathematics.Expressions.ExpressionExtensionsException</code> (<code>omy.Utils.Mathematics</code>)</li>
+</ul>
+<p><strong>Migration</strong>: none. <code>omy.Utils.Mathematics</code> forwards the type to <code>omy.Utils</code>, on which it already depends, so existing source and
+compiled code keep working. The diagnostic is accepted because ApiCompat compares the assembly without loading its references and
+cannot follow the forwarding.</p>
 
 </article>
 
