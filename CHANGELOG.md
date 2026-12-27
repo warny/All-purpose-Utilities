@@ -10,6 +10,16 @@ First stable release of the synchronized `omy.Utils` product train. This section
 published `2.0.0-rc.1`; `2.0.0-rc.2` was prepared but never published. Coming from 1.x, read the
 [migration guide](docs/releasing/MigrationTo2.0.md) and the [accepted API breaks](docs/releasing/AcceptedApiBreaks.md).
 
+### Fixed — `omy.Utils.Parser`
+
+- A non-greedy quantifier of a lexer rule is repeated until what follows it matches: `'/*' .*? '*/'` only matched comments of one
+  character. A non-greedy quantifier that ends its sequence stops at its minimum: `*?` and `??` consumed one repetition.
+- A comment ending with `**/`, or written `/**/`, in a grammar converted at run time no longer hides the rules that follow it.
+
+### Fixed — `omy.Utils.Expressions.CSyntax`, `omy.Utils.Expressions.VBSyntax`, `omy.Utils.Data`
+
+- Block comments `/* ... */` are accepted in C# and Visual Basic expressions and in SQL queries.
+
 ### Fixed — `omy.Utils.Expressions.CSyntax`, `omy.Utils.Expressions.VBSyntax`
 
 - The iterator of a `foreach` (`For Each`) loop without a declared type takes the element type of a collection typed as

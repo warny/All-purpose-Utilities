@@ -407,6 +407,7 @@ public class VBSyntaxExpressionCompilerTests
     [DataRow("concat(\"a,b\", \"c\")", "a,b|c")]
     [DataRow("concat(\"a)b\", \"(\")", "a)b|(")]
     [DataRow("concat(\"a\"\",\"\"b\", \"c\")", "a\",\"b|c")]
+    [DataRow("concat(\"a\", /* b, ( */ \"c\") /* d */", "a|c")]
     public void Compile_InvocationWithSeparatorsInLiterals_KeepsEachArgument(string source, string expected)
     {
         Func<string, string, string> concat = static (left, right) => $"{left}|{right}";

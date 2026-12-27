@@ -66,6 +66,7 @@ Current capabilities and responsibilities:
 - `ParserStateRegistry` manages visited states, completed invocation reuse, and metadata.
 - `ActiveParseState` provides local descriptive branch state.
 - `ParserLookaheadProbe` and `ParserLookaheadCache` provide conservative shallow lookahead.
+- `LexerEngine` repeats a non-greedy quantifier until the rest of its sequence matches. `ParserEngine` still stops a non-greedy quantifier of a parser rule as soon as its minimum is reached.
 - Runtime feature policies are present.
 - Shared embedded-code runtime discovery metadata is present for parser semantic predicates and inline parser actions, including explicit unsupported reasons for out-of-scope embedded code.
 - Passive runtime observation hooks are available via policy configuration and remain non-authoritative.

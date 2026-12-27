@@ -109,12 +109,8 @@ public static class Antlr4Grammar
                 Alt(5, Range('\u203F', '\u2040'))));
 
         // Inline block comment pattern reused in NESTED_ACTION and top-level comment rules.
-        // Star(Alts(Seq("*", not-"/"), not-"*")) matches every character inside /* ... */
-        // including bare '*' not followed by '/' — without relying on non-greedy matching,
-        // which the lexer engine does not support with lookahead.
-        var blockCommentBody = Star(Alts(
-            Alt(0, Seq(Lit("*"), NegCharSet("/"))),
-            Alt(1, NegCharSet("*"))));
+        // It is non-greedy: the comment ends at the first "*/", even when other stars precede it.
+        var blockCommentBody = Star(Any(), greedy: false);
 
         var nestedAction = new Rule("NESTED_ACTION", order++, true,
             Alts(Alt(0, Seq(
@@ -141,20 +137,20 @@ public static class Antlr4Grammar
         // ═══════════════════════════════════════════════════════════════════
 
         var docComment = new Rule("DOC_COMMENT", order++, false,
-            Alts(Alt(0, Seq(
-                Lit("/**"),
-                blockCommentBody,
-                Alts(
-                    Alt(0, Lit("*/")),
-                    Alt(1, Ref("EOF")))))));
-
-        var blockComment = new Rule("BLOCK_COMMENT", order++, false,
+            // The character after the stars must be neither a star nor a slash: "/**/" and "/***/" are complete block comments,
+            // that this rule would extend to the end of the next comment.
             Alts(Alt(0, Seq(
                 Lit("/*"),
+                Plus(Lit("*")),
+                NegCharSet("*/"),
                 blockCommentBody,
-                Alts(
-                    Alt(0, Lit("*/")),
-                    Alt(1, Ref("EOF")))))));
+                Lit("*/")))));
+
+        var blockComment = new Rule("BLOCK_COMMENT", order++, false,
+            // A comment that is never closed, documentation or not, extends to the end of the text.
+            Alts(
+                Alt(0, Seq(Lit("/*"), blockCommentBody, Lit("*/"))),
+                Alt(1, Seq(Lit("/*"), Star(Any())))));
 
         var lineComment = new Rule("LINE_COMMENT", order++, false,
             Alts(Alt(0, Seq(
