@@ -172,6 +172,10 @@ Use this file for implementation-oriented usage guidance when behavior differs f
 <td>All quantifier forms are supported.</td>
 </tr>
 <tr>
+<td>Non-greedy quantifiers <code>*?</code>, <code>+?</code>, <code>??</code></td>
+<td>In lexer rules, the element is repeated until the rest of its sequence matches, so <code>'/*' .*? '*/'</code> stops at the first <code>*/</code>. Only the elements of the same sequence count: in <code>('/*' .*?) '*/'</code>, nothing follows the quantifier inside the group and it stops at its minimum. In parser rules, the quantifier always stops as soon as its minimum is reached (one repetition for <code>*?</code>), whatever follows.</td>
+</tr>
+<tr>
 <td>Alternation <code>a \| b \| c</code></td>
 <td>Alternatives are tried in declaration order.</td>
 </tr>
