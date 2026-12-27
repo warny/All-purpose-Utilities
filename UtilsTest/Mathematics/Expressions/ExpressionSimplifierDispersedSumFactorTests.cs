@@ -373,26 +373,6 @@ public class ExpressionSimplifierDispersedSumFactorTests
     }
 
     /// <summary>
-    /// The bounded collection of E never walks more than <c>4 * maximum</c> nodes: a chain of two terms under seventy negations is refused
-    /// for sixteen terms at most, while the same chain under three negations is collected. Called directly: the levels remove the double
-    /// negations before E reads a chain, so the cap is a resource bound the public simplification does not reach.
-    /// </summary>
-    [TestMethod]
-    public void BoundedCollection_ChargesEveryNode()
-    {
-        MethodInfo collect = typeof(ExpressionSimplifier).GetMethod("TryCollectBoundedAdditiveTerms", BindingFlags.NonPublic | BindingFlags.Static)!;
-        bool Collect(int negations)
-        {
-            Expression term = X;
-            for (int index = 0; index < negations; index++) term = Expression.Negate(term);
-            return (bool)collect.Invoke(null, [Add(term, Y), 16, new List<(Expression Term, bool IsNegative)>()])!;
-        }
-
-        Assert.IsTrue(Collect(3));
-        Assert.IsFalse(Collect(70), "seventy negations were walked");
-    }
-
-    /// <summary>
     /// Review R4, the limits of the reduction of the KM sub-sum guard: a factored coefficient holding two composite terms whose sum factors
     /// are sub-sums of it keeps the refusal (only one term is handed to E), and the comparer's simplifications keep the historical guard,
     /// so the public comparer answers as with the recognition switched off.

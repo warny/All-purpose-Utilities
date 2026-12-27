@@ -704,18 +704,41 @@ public class ExpressionReflectionProvenanceTests
     /// node. The engine itself reads none of them (<see cref="DecisionPoints_NeverReadImpersonatingObjects"/>), so a key built
     /// or compared over the method would add a hash or an equality call that no validation accounts for.
     /// </summary>
+    /// <remarks>
+    /// That cache is a fixed-size table of the process, indexed by hashes that change at each run: another method may take the entry
+    /// between two validations. A lookup that misses replaces the equality call with <see cref="MethodBase.GetParameters"/>, then, when
+    /// the framework stores the entry again, reads <see cref="MemberInfo.DeclaringType"/> and hashes the method once more. Those calls
+    /// are counted exactly, so an additional hash or equality call is still detected.
+    /// </remarks>
     /// <param name="calls">The calls per member name.</param>
     /// <param name="label">The assertion label.</param>
     private static void AssertOnlyCallValidations(Dictionary<string, int> calls, string label)
     {
         string recorded = string.Join(", ", calls.Select(pair => pair.Key + "=" + pair.Value));
-        string[] allowed = [nameof(MethodBase.ContainsGenericParameters), nameof(MethodBase.Attributes), nameof(GetHashCode), nameof(Equals), nameof(MethodInfo.ReturnType)];
+        string[] allowed = [nameof(MethodBase.ContainsGenericParameters), nameof(MethodBase.Attributes), nameof(GetHashCode), nameof(Equals), nameof(MethodInfo.ReturnType), nameof(MethodBase.GetParameters), nameof(MemberInfo.DeclaringType)];
         CollectionAssert.IsSubsetOf(calls.Keys.ToArray(), allowed, $"{label}: {recorded}");
         int validations = calls.GetValueOrDefault(nameof(MethodBase.ContainsGenericParameters));
         Assert.IsTrue(validations > 0, $"{label}: the call node is rebuilt at least once ({recorded})");
         Assert.AreEqual(validations, calls.GetValueOrDefault(nameof(MethodBase.Attributes)), $"{label}: {recorded}");
-        Assert.AreEqual(validations, calls.GetValueOrDefault(nameof(GetHashCode)), $"{label}: one parameter-cache lookup per validation ({recorded})");
-        Assert.IsTrue(calls.GetValueOrDefault(nameof(Equals)) <= validations, $"{label}: {recorded}");
+        int misses = calls.GetValueOrDefault(nameof(MethodBase.GetParameters));
+        int stores = calls.GetValueOrDefault(nameof(MemberInfo.DeclaringType));
+        Assert.IsTrue(stores <= misses, $"{label}: an entry is stored after a miss only ({recorded})");
+        Assert.AreEqual(validations + stores, calls.GetValueOrDefault(nameof(GetHashCode)), $"{label}: one parameter-cache lookup per validation, one hash per stored entry ({recorded})");
+        Assert.IsTrue(calls.GetValueOrDefault(nameof(Equals)) + misses <= validations, $"{label}: {recorded}");
+    }
+
+    /// <summary>
+    /// Removes the calls that depend on the state of the framework's parameter cache (see <see cref="AssertOnlyCallValidations"/>).
+    /// </summary>
+    /// <param name="calls">The calls per member name, already checked.</param>
+    /// <returns>The calls that two identical simplifications make alike.</returns>
+    private static KeyValuePair<string, int>[] WithoutCacheState(Dictionary<string, int> calls)
+    {
+        int stores = calls.GetValueOrDefault(nameof(MemberInfo.DeclaringType));
+        return calls
+            .Where(pair => pair.Key is not (nameof(Equals) or nameof(MethodBase.GetParameters) or nameof(MemberInfo.DeclaringType)))
+            .Select(pair => pair.Key == nameof(GetHashCode) ? KeyValuePair.Create(pair.Key, pair.Value - stores) : pair)
+            .ToArray();
     }
 
     /// <summary>
@@ -751,7 +774,7 @@ public class ExpressionReflectionProvenanceTests
 
         AssertOnlyCallValidations(plainCalls, "plain");
         AssertOnlyCallValidations(activatedCalls, "activated");
-        CollectionAssert.AreEquivalent(plainCalls.ToArray(), activatedCalls.ToArray(), "prior activation must not change the calls into the impersonating method");
+        CollectionAssert.AreEquivalent(WithoutCacheState(plainCalls), WithoutCacheState(activatedCalls), "prior activation must not change the calls into the impersonating method");
         Assert.AreEqual(Occurrences(nesting, sin), Occurrences(plain, sin));
         Assert.AreEqual(Occurrences(nesting, sin), Occurrences(activated, sin));
         Assert.AreEqual(plain.ToString(), activated.ToString());

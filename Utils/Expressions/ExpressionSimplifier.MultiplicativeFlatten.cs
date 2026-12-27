@@ -955,31 +955,8 @@ public partial class ExpressionSimplifier
             (Expression node, long nodeExponent, int depth) = work.Pop();
             ExpressionResourceBudget.ConsumeStructuralVisit();
             if (statistics is not null) statistics.MultiplicativeWalkVisits++;
-            if (path.Count > depth)
-            {
-                if (recordsCompleted)
-                {
-                    for (int i = depth; i < path.Count; i++)
-                    {
-                        if (path[i].Node is BinaryExpression { NodeType: ExpressionType.Multiply or ExpressionType.Divide }) (completed ??= []).Add(path[i].Node);
-                    }
-                }
-
-                path.RemoveRange(depth, path.Count - depth);
-            }
-
-            bool leaf = node switch
-            {
-                ParameterExpression parameter => ReferenceEquals(parameter.Type, typeof(double)),
-                ConstantExpression constant => IsAdmissibleMultiplicativeConstant(constant),
-                BinaryExpression { NodeType: ExpressionType.Multiply or ExpressionType.Divide or ExpressionType.Power } => false,
-                UnaryExpression { NodeType: ExpressionType.Negate } => false,
-                // A raw call keeps the levels unless the group's pair rules are preselected (mission FLATTEN-MULT-GROUPS): its own call
-                // rules (the Math conversions, the Pow conversions) run when the analysis prepares it, its pair rules (Sin / Cos -> Tan)
-                // on the normal form; the logarithm rules are additive and read the term the normal form rebuilds.
-                MethodCallExpression => (prepared || admitsRawCalls) && IsInertAtomicFactor(node),
-                _ => IsInertAtomicFactor(node),
-            };
+            if (path.Count > depth) LeaveMultiplicativeNodes(path, depth, recordsCompleted, ref completed);
+            bool leaf = IsAdmissibleMultiplicativeLeaf(node, admitsCalls: prepared || admitsRawCalls);
 
             switch (node)
             {
@@ -1040,12 +1017,7 @@ public partial class ExpressionSimplifier
                     // A local cause (a leaf, an operator, an exponent): every multiplicative node of the path contains it, and every
                     // subtree completed before it is a raw operand proved admissible (L-15).
                     RecordMultiplicativeRefusals(path, leaves, bySize: false, session, statistics);
-                    if (completed is not null && session is not null)
-                    {
-                        ExpressionNodeSet admissible = session.FlattenMultiplicativeAdmissible ??= new ExpressionNodeSet();
-                        foreach (Expression subtree in completed) admissible.Add(subtree);
-                    }
-
+                    RecordCompletedSubtrees(completed, session);
                     return MultiplicativeWalk.Refused;
             }
 
@@ -1058,6 +1030,55 @@ public partial class ExpressionSimplifier
         }
 
         return MultiplicativeWalk.Admitted;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="node"/> is an admissible leaf of <see cref="WalkMultiplicativeTree"/>: a <see cref="double"/> parameter, an
+    /// admissible constant or an inert atomic factor; a product, a quotient, a power or a negation is never a leaf here.
+    /// </summary>
+    /// <param name="node">The node examined.</param>
+    /// <param name="admitsCalls">
+    /// Whether an inert call is a leaf. A raw call keeps the levels unless the group's pair rules are preselected (mission
+    /// FLATTEN-MULT-GROUPS): its own call rules (the Math conversions, the Pow conversions) run when the analysis prepares it, its pair
+    /// rules (<c>Sin / Cos</c> gives <c>Tan</c>) on the normal form; the logarithm rules are additive and read the term it rebuilds.
+    /// </param>
+    /// <returns><see langword="true"/> for an admissible leaf.</returns>
+    private static bool IsAdmissibleMultiplicativeLeaf(Expression node, bool admitsCalls) => node switch
+    {
+        ParameterExpression parameter => ReferenceEquals(parameter.Type, typeof(double)),
+        ConstantExpression constant => IsAdmissibleMultiplicativeConstant(constant),
+        BinaryExpression { NodeType: ExpressionType.Multiply or ExpressionType.Divide or ExpressionType.Power } => false,
+        UnaryExpression { NodeType: ExpressionType.Negate } => false,
+        MethodCallExpression => admitsCalls && IsInertAtomicFactor(node),
+        _ => IsInertAtomicFactor(node),
+    };
+
+    /// <summary>
+    /// Leaves the composite nodes of <paramref name="path"/> from <paramref name="depth"/> on: the walk completed their subtrees without a
+    /// refusal, so their products and quotients are remembered when the walk records them (L-15).
+    /// </summary>
+    /// <param name="path">The composite nodes from the root to the node examined before; cut at <paramref name="depth"/>.</param>
+    /// <param name="depth">The depth of the node being examined.</param>
+    /// <param name="records">Whether the completed subtrees are recorded.</param>
+    /// <param name="completed">The completed subtrees, created on demand.</param>
+    private static void LeaveMultiplicativeNodes(List<(Expression Node, int LeavesAtEntry)> path, int depth, bool records, ref List<Expression>? completed)
+    {
+        for (int i = depth; records && i < path.Count; i++)
+        {
+            if (path[i].Node is BinaryExpression { NodeType: ExpressionType.Multiply or ExpressionType.Divide }) (completed ??= []).Add(path[i].Node);
+        }
+
+        path.RemoveRange(depth, path.Count - depth);
+    }
+
+    /// <summary>Records the subtrees a refused walk proved admissible in the table of <paramref name="session"/> (L-15).</summary>
+    /// <param name="completed">The completed subtrees, or <see langword="null"/> when there is none.</param>
+    /// <param name="session">The session, or <see langword="null"/> to record nothing.</param>
+    private static void RecordCompletedSubtrees(List<Expression>? completed, ExpressionResourceBudget.Session? session)
+    {
+        if (completed is null || session is null) return;
+        ExpressionNodeSet admissible = session.FlattenMultiplicativeAdmissible ??= new ExpressionNodeSet();
+        foreach (Expression subtree in completed) admissible.Add(subtree);
     }
 
     /// <summary>
@@ -1319,25 +1340,13 @@ public partial class ExpressionSimplifier
                     continue;
 
                 case ConstantExpression constant when IsAdmissibleMultiplicativeConstant(constant):
-                {
-                    if (nodeExponent == 0) continue;
-                    double value = (double)constant.Value!;
-                    double raised = Math.Abs(nodeExponent) == 1 ? value : double.Pow(value, Math.Abs(nodeExponent));
-                    if (nodeExponent > 0) form.DirectCoefficient *= raised;
-                    else form.InverseCoefficient *= raised;
+                    FoldConstantFactor(form, constant, nodeExponent);
                     continue;
-                }
 
                 case BinaryExpression { NodeType: ExpressionType.Multiply or ExpressionType.Divide } binary when IsCrossedMultiplicativeNode(binary):
                 {
                     if (!TryExtractFlattenedChain(binary, out ReadOnlySpan<FlattenedTerm> terms)) return form.PreparedAtomics == 0 ? false : AddAsAtomic(form, node, nodeExponent);
-
-                    // Pushed in reverse, so the terms are analyzed in source order (the first occurrences keep it).
-                    for (int i = terms.Length - 1; i >= 0; i--)
-                    {
-                        work.Push((terms[i].Operand, terms[i].Operation == ExpressionType.Divide ? -nodeExponent : nodeExponent, nodePrepared));
-                    }
-
+                    PushChainTerms(work, terms, nodeExponent, nodePrepared);
                     continue;
                 }
 
@@ -1363,21 +1372,7 @@ public partial class ExpressionSimplifier
 
             if (!nodePrepared && IsInertAtomicFactor(node))
             {
-                // C3: the raw atomic factor (an inert raw call included, mission FLATTEN-MULT-GROUPS: the admission accepted it) is
-                // prepared once, here, in source order; its call rules run then, and its prepared form is classified.
-                Expression preparedFactor = PrepareExpression(node);
-                form.PreparedAtomics++;
-                if (preparedFactor is ParameterExpression || preparedFactor is ConstantExpression preparedConstant && IsAdmissibleMultiplicativeConstant(preparedConstant)
-                    || IsCompositeMultiplicativeFactor(preparedFactor) && WalkMultiplicativeTree(preparedFactor, nodeExponent, null, null, MultiplicativeChainMaxLeaves, prepared: true, out _) != MultiplicativeWalk.Refused)
-                {
-                    work.Push((preparedFactor, nodeExponent, true));
-                }
-                else
-                {
-                    // Any other prepared form (a zero or non-finite constant included) is kept as it is, raised to its exponent.
-                    form.AddAtomic(preparedFactor, nodeExponent);
-                }
-
+                PrepareRawAtomicFactor(node, nodeExponent, form, work);
                 continue;
             }
 
@@ -1392,6 +1387,56 @@ public partial class ExpressionSimplifier
         }
 
         return true;
+    }
+
+    /// <summary>Pushes the terms of an extracted chain, in reverse, so they are analyzed in source order (the first occurrences keep it).</summary>
+    /// <param name="work">The nodes left to analyze.</param>
+    /// <param name="terms">The terms of the chain.</param>
+    /// <param name="exponent">The signed exponent of the chain, inverted for its inverted terms.</param>
+    /// <param name="prepared">Whether the terms are prepared.</param>
+    private static void PushChainTerms(Stack<(Expression Node, long Exponent, bool Prepared)> work, ReadOnlySpan<FlattenedTerm> terms, long exponent, bool prepared)
+    {
+        for (int i = terms.Length - 1; i >= 0; i--)
+        {
+            work.Push((terms[i].Operand, terms[i].Operation == ExpressionType.Divide ? -exponent : exponent, prepared));
+        }
+    }
+
+    /// <summary>Folds an admissible constant raised to <paramref name="exponent"/> into the coefficient of its side.</summary>
+    /// <param name="form">The normal form.</param>
+    /// <param name="constant">The constant.</param>
+    /// <param name="exponent">Its signed exponent; <c>0</c> folds nothing.</param>
+    private static void FoldConstantFactor(MultiplicativeNormalForm form, ConstantExpression constant, long exponent)
+    {
+        if (exponent == 0) return;
+        double value = (double)constant.Value!;
+        double raised = Math.Abs(exponent) == 1 ? value : double.Pow(value, Math.Abs(exponent));
+        if (exponent > 0) form.DirectCoefficient *= raised;
+        else form.InverseCoefficient *= raised;
+    }
+
+    /// <summary>
+    /// C3: prepares a raw atomic factor (an inert raw call included, mission FLATTEN-MULT-GROUPS: the admission accepted it) once, in
+    /// source order; its call rules run then. A prepared form that is a parameter, an admissible constant or an admissible tree is
+    /// analyzed in turn; any other one (a zero or non-finite constant included) is kept as it is, raised to its exponent.
+    /// </summary>
+    /// <param name="node">The raw factor.</param>
+    /// <param name="exponent">Its signed exponent.</param>
+    /// <param name="form">The normal form.</param>
+    /// <param name="work">The nodes left to analyze, which receive a prepared form to analyze.</param>
+    private void PrepareRawAtomicFactor(Expression node, long exponent, MultiplicativeNormalForm form, Stack<(Expression Node, long Exponent, bool Prepared)> work)
+    {
+        Expression preparedFactor = PrepareExpression(node);
+        form.PreparedAtomics++;
+        if (preparedFactor is ParameterExpression || preparedFactor is ConstantExpression preparedConstant && IsAdmissibleMultiplicativeConstant(preparedConstant)
+            || IsCompositeMultiplicativeFactor(preparedFactor) && WalkMultiplicativeTree(preparedFactor, exponent, null, null, MultiplicativeChainMaxLeaves, prepared: true, out _) != MultiplicativeWalk.Refused)
+        {
+            work.Push((preparedFactor, exponent, true));
+        }
+        else
+        {
+            form.AddAtomic(preparedFactor, exponent);
+        }
     }
 
     /// <summary>Keeps <paramref name="node"/> as an atomic factor (once a factor is prepared the analysis never fails).</summary>

@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq.Expressions;
+using System.Reflection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Utils.Expressions;
 using Utils.Mathematics.Expressions;
@@ -106,5 +108,25 @@ public class ExpressionSimplifierDispersedSumFactorSecurityTests
             Assert.AreSame(result, finished);
             Assert.IsTrue(visits < 10_000, $"{visits} visits");
         }
+    }
+
+    /// <summary>
+    /// The bounded collection of E never walks more than <c>4 * maximum</c> nodes: a chain of two terms under seventy negations is refused
+    /// for sixteen terms at most, while the same chain under three negations is collected. Called directly: the levels remove the double
+    /// negations before E reads a chain, so the cap is a resource bound the public simplification does not reach.
+    /// </summary>
+    [TestMethod]
+    public void BoundedCollection_ChargesEveryNode()
+    {
+        MethodInfo collect = typeof(ExpressionSimplifier).GetMethod("TryCollectBoundedAdditiveTerms", BindingFlags.NonPublic | BindingFlags.Static)!;
+        bool Collect(int negations)
+        {
+            Expression term = X;
+            for (int index = 0; index < negations; index++) term = Expression.Negate(term);
+            return (bool)collect.Invoke(null, [Expression.Add(term, Y), 16, new List<(Expression Term, bool IsNegative)>()])!;
+        }
+
+        Assert.IsTrue(Collect(3));
+        Assert.IsFalse(Collect(70), "seventy negations were walked");
     }
 }
