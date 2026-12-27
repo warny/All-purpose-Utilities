@@ -438,4 +438,59 @@ public class ExpressionSimplifierMultiplicativeRuleGroupsResourceTests
         Parallel.For(0, actual.Length, i => actual[i] = Text(new ExpressionSimplifier().Simplify(sources[i % sources.Length])));
         for (int i = 0; i < actual.Length; i++) Assert.AreEqual(expected[i % sources.Length], actual[i]);
     }
+
+    /// <summary>The right comb <c>x1 * (x2 * (… * ((x ** 2) * Sin(z))))</c> of the family L-16.</summary>
+    /// <param name="n">The number of parameters above the bottom.</param>
+    /// <returns>The product.</returns>
+    private static Expression RightComb(int n)
+        => Enumerable.Range(1, n).Reverse().Aggregate(
+            (Expression)Expression.Multiply(Expression.Power(X, Expression.Constant(2.0)), Expression.Call(SinMethod, Z)),
+            (acc, i) => Expression.Multiply(Expression.Parameter(typeof(double), "x" + i), acc));
+
+    /// <summary>
+    /// K6: the family L-16 <c>x1 * (x2 * (… * ((x0 ** 2) * Sin(z))))</c> is normalized in a linear work: forty levels fit a budget of 100
+    /// transformation visits and 60 structural visits per factor (the levels needed 16,400 transformation visits at twelve), and no
+    /// comparer simplification runs. A mutation that refuses the raw call again, or compares a factor with a rebuilt suffix, exceeds it.
+    /// </summary>
+    [TestMethod]
+    public void L16_IsLinear()
+    {
+        foreach (int n in new[] { 8, 16, 40, 200 })
+        {
+            Expression source = RightComb(n);
+            var simplifier = new ExpressionSimplifier(ExpressionResourceLimits.Default with { MaxTransformVisits = 100, MaxStructuralVisits = 60L * (n + 2) });
+            ExpressionComparer.BeginDiagnosticCapture();
+            Expression once;
+            try
+            {
+                once = simplifier.Simplify(source);
+                Assert.AreEqual(0, ExpressionComparer.EndDiagnosticCapture().Count, "no comparer simplification");
+            }
+            catch
+            {
+                ExpressionComparer.EndDiagnosticCapture();
+                throw;
+            }
+
+            // The second call (the topcall shape of FLATTEN-SUBCACHE) is linear too.
+            Assert.AreEqual(Text(once), Text(simplifier.Simplify(once)));
+        }
+    }
+
+    /// <summary>The control: with the treatment switched off, twelve levels already exceed the budget that forty levels fit in.</summary>
+    [TestMethod]
+    public void L16_ControlIsExponential()
+    {
+        Expression source = RightComb(12);
+        var simplifier = new ExpressionSimplifier(ExpressionResourceLimits.Default with { MaxTransformVisits = 100 });
+        ExpressionSimplifier.MultiplicativeCallGroupsDisabled = true;
+        try
+        {
+            Assert.ThrowsExactly<ExpressionResourceLimitException>(() => simplifier.Simplify(source));
+        }
+        finally
+        {
+            ExpressionSimplifier.MultiplicativeCallGroupsDisabled = false;
+        }
+    }
 }

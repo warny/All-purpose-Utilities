@@ -594,9 +594,9 @@ public class ExpressionSimplifierFactoredCoefficientTests
                 Expression once = S(input);
                 (Expression reference, _) = HistoricalFixedPoint(input);
                 // Mission M2 (H): the free y * z of the second pair, which the historical engine kept in two terms at its fixed point
-                // (2 * ((y * (z * (1 + a))) + (z * (y * (1 + b))))), is factored: the only accepted difference, an improvement.
-                bool improvement = !StrictlyEqual(reference, once) && IsImprovement(reference, once) && ReferenceEquals(input, source) && source == sources[1];
-                Assert.IsTrue(StrictlyEqual(reference, once) || improvement, $"{Text(input)}: {Text(Body(once))} against {Text(Body(reference))}");
+                // (2 * ((y * (z * (1 + a))) + (z * (y * (1 + b))))), is factored: the only accepted difference, pinned exactly.
+                if (ReferenceEquals(input, sources[1])) Assert.AreEqual("2 * (y * (z * (2 + (a + b))))", Text(once));
+                else Assert.IsTrue(StrictlyEqual(reference, once), $"{Text(input)}: {Text(Body(once))} against {Text(Body(reference))}");
                 Assert.IsTrue(StrictlyEqual(once, S(once)), "not a fixed point: " + Text(input));
                 AssertSameBits(reference, once, Text(input));
             }

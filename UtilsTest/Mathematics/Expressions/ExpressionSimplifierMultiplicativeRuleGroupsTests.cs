@@ -38,22 +38,52 @@ public class ExpressionSimplifierMultiplicativeRuleGroupsTests
         [1.75, -0.5, -0.6, 2.1, 0.2],
     ];
 
+    /// <summary>A product.</summary>
+    /// <param name="left">The left operand.</param>
+    /// <param name="right">The right operand.</param>
+    /// <returns>The product.</returns>
     private static Expression Mul(Expression left, Expression right) => Expression.Multiply(left, right);
 
+    /// <summary>A quotient.</summary>
+    /// <param name="left">The dividend.</param>
+    /// <param name="right">The divisor.</param>
+    /// <returns>The quotient.</returns>
     private static Expression Div(Expression left, Expression right) => Expression.Divide(left, right);
 
+    /// <summary>A power of constant exponent.</summary>
+    /// <param name="left">The base.</param>
+    /// <param name="right">The exponent.</param>
+    /// <returns>The power.</returns>
     private static Expression Pow(Expression left, double right) => Expression.Power(left, Expression.Constant(right));
 
+    /// <summary>A <see cref="double"/> constant.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The constant.</returns>
     private static Expression C(double value) => Expression.Constant(value);
 
+    /// <summary>A raw call of <see cref="double.Sin(double)"/>.</summary>
+    /// <param name="argument">The argument.</param>
+    /// <returns>The call.</returns>
     private static Expression Sin(Expression argument) => Expression.Call(SinMethod, argument);
 
+    /// <summary>A raw call of <see cref="double.Cos(double)"/>.</summary>
+    /// <param name="argument">The argument.</param>
+    /// <returns>The call.</returns>
     private static Expression Cos(Expression argument) => Expression.Call(CosMethod, argument);
 
+    /// <summary>A raw call of <see cref="double.Tan(double)"/>.</summary>
+    /// <param name="argument">The argument.</param>
+    /// <returns>The call.</returns>
     private static Expression Tan(Expression argument) => Expression.Call(TanMethod, argument);
 
+    /// <summary>Formats with the engine's safe formatter.</summary>
+    /// <param name="expression">The expression.</param>
+    /// <returns>The text.</returns>
     private static string Text(Expression expression) => ExpressionTraceFormatter.Format(expression);
 
+    /// <summary>Simplifies with a new built-in simplifier.</summary>
+    /// <param name="source">The source.</param>
+    /// <returns>The simplified expression.</returns>
     private static Expression S(Expression source) => new ExpressionSimplifier().Simplify(source);
 
     /// <summary>Runs <paramref name="action"/> with the treatment of the mission switched off (the engine of <c>master</c> <c>53ca4948</c>).</summary>
@@ -120,13 +150,6 @@ public class ExpressionSimplifierMultiplicativeRuleGroupsTests
         Assert.AreEqual(Text(once), Text(S(once)), "fixed point after one call: " + Text(source));
         AssertSameValues(source, once);
     }
-
-    /// <summary>The right comb <c>x1 * (x2 * (… * bottom))</c> of the family L-16.</summary>
-    /// <param name="n">The number of parameters above the bottom.</param>
-    /// <param name="bottom">The innermost operand.</param>
-    /// <returns>The product.</returns>
-    private static Expression RightComb(int n, Expression bottom)
-        => Enumerable.Range(1, n).Reverse().Aggregate(bottom, (acc, i) => Mul(Expression.Parameter(typeof(double), "x" + i), acc));
 
     // ---------------------------------------------------------------- Inventory and preselection (phases B, C, K1)
 
@@ -453,45 +476,6 @@ public class ExpressionSimplifierMultiplicativeRuleGroupsTests
     }
 
     // ---------------------------------------------------------------- L-16 (phases A, H, J, K6)
-
-    /// <summary>
-    /// K6: the family L-16 <c>x1 * (x2 * (… * ((x0 ** 2) * Sin(z))))</c> is normalized in a linear work: forty levels fit a budget of 100
-    /// transformation visits and 60 structural visits per factor (the levels needed 16,400 transformation visits at twelve), and no
-    /// comparer simplification runs. A mutation that refuses the raw call again, or compares a factor with a rebuilt suffix, exceeds it.
-    /// </summary>
-    [TestMethod]
-    public void L16_IsLinear()
-    {
-        foreach (int n in new[] { 8, 16, 40, 200 })
-        {
-            Expression source = RightComb(n, Mul(Pow(X, 2), Sin(Z)));
-            var simplifier = new ExpressionSimplifier(ExpressionResourceLimits.Default with { MaxTransformVisits = 100, MaxStructuralVisits = 60L * (n + 2) });
-            ExpressionComparer.BeginDiagnosticCapture();
-            Expression once;
-            try
-            {
-                once = simplifier.Simplify(source);
-                Assert.AreEqual(0, ExpressionComparer.EndDiagnosticCapture().Count, "no comparer simplification");
-            }
-            catch
-            {
-                ExpressionComparer.EndDiagnosticCapture();
-                throw;
-            }
-
-            // The second call (the topcall shape of FLATTEN-SUBCACHE) is linear too.
-            Assert.AreEqual(Text(once), Text(simplifier.Simplify(once)));
-        }
-    }
-
-    /// <summary>The control: with the treatment switched off, twelve levels already exceed the budget that forty levels fit in.</summary>
-    [TestMethod]
-    public void L16_ControlIsExponential()
-    {
-        Expression source = RightComb(12, Mul(Pow(X, 2), Sin(Z)));
-        var simplifier = new ExpressionSimplifier(ExpressionResourceLimits.Default with { MaxTransformVisits = 100 });
-        Assert.ThrowsExactly<ExpressionResourceLimitException>(() => WithoutGroups(() => simplifier.Simplify(source)));
-    }
 
     /// <summary>Every association of the L-16 family gives one form in one call, the first call of a left comb included.</summary>
     [TestMethod]

@@ -21,6 +21,9 @@ public class ExpressionSimplifierConvergenceSecurityTests
     private static readonly ParameterExpression A = Expression.Parameter(typeof(double), "a");
     private static readonly ParameterExpression X = Expression.Parameter(typeof(double), "x");
     private static readonly ParameterExpression Y = Expression.Parameter(typeof(double), "y");
+    private static readonly ParameterExpression B = Expression.Parameter(typeof(double), "b");
+    private static readonly ParameterExpression Z = Expression.Parameter(typeof(double), "z");
+    private static readonly ParameterExpression[] Parameters = [A, B, X, Y, Z];
     private static readonly MethodInfo Sin = typeof(Math).GetMethod(nameof(Math.Sin), [typeof(double)])!;
     private static readonly MethodInfo ProbeMethod = typeof(ExpressionSimplifierConvergenceSecurityTests).GetMethod(nameof(Probe), BindingFlags.Public | BindingFlags.Static)!;
     private static readonly MethodInfo LookAlikeSin = typeof(ExpressionSimplifierConvergenceSecurityTests).GetMethod(nameof(LookAlike), BindingFlags.Public | BindingFlags.Static)!;
@@ -247,5 +250,83 @@ public class ExpressionSimplifierConvergenceSecurityTests
         foreach (Thread thread in threads) thread.Start();
         foreach (Thread thread in threads) Assert.IsTrue(thread.Join(TimeSpan.FromSeconds(60)));
         for (int index = 0; index < results.Length; index++) Assert.AreEqual(index % 2 == 0 ? historical : expected, results[index]);
+    }
+
+    /// <summary>
+    /// L-19: the walk stops at the first negation or second constant, and scans a shared spine <c>s_k = s_(k-1) + s_(k-1)</c> in time
+    /// linear in k (2^40 occurrences, about 3k visits), deep chains of 200,000 additions on a 64 KiB stack included.
+    /// </summary>
+    [TestMethod]
+    public void L19_SingleWalk_StopsEarlyAndNeverExpandsADag()
+    {
+        Expression dag = X;
+        for (int k = 0; k < 40; k++) dag = Expression.Add(dag, dag);
+        Expression constantDag = Expression.Add(X, K(1));
+        for (int k = 0; k < 40; k++) constantDag = Expression.Add(constantDag, constantDag);
+        Expression deep = X;
+        for (int k = 0; k < 200_000; k++) deep = Expression.Add(deep, Parameters[k % Parameters.Length]);
+
+        var results = new ExpressionSimplifier.CoefficientShape[5];
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                results[0] = ExpressionSimplifier.ShapeFactoredCoefficient(dag, Expression.Subtract(Y, Z), typeof(double), true, true);
+                results[1] = ExpressionSimplifier.ShapeFactoredCoefficient(dag, Y, typeof(double), true, true);
+                results[2] = ExpressionSimplifier.ShapeFactoredCoefficient(constantDag, Y, typeof(double), true, true);
+                results[3] = ExpressionSimplifier.ShapeFactoredCoefficient(Expression.Subtract(Y, Z), deep, typeof(double), true, true);
+                results[4] = ExpressionSimplifier.ShapeFactoredCoefficient(deep, Y, typeof(double), true, true);
+            }
+            catch (Exception exception)
+            {
+                failure = exception;
+            }
+        }, 64 * 1024);
+        thread.Start();
+        Assert.IsTrue(thread.Join(TimeSpan.FromSeconds(60)));
+        Assert.IsNull(failure, failure?.ToString());
+
+        Assert.IsFalse(results[0].Added, "the subtraction after the shared spine");
+        Assert.IsTrue(results[0].AdmissionVisits + results[0].ScanVisits <= ExpressionSimplifier.CoefficientWalkNodes + 3 * 40 + 8, results[0].ToString());
+        Assert.IsTrue(results[1].Added);
+        Assert.IsFalse(results[1].Admitted);
+        Assert.IsTrue(results[1].AdmissionVisits + results[1].ScanVisits <= ExpressionSimplifier.CoefficientWalkNodes + 3 * 40 + 8, results[1].ToString());
+        Assert.IsFalse(results[2].Added, "a constant of a shared addition counts twice");
+        Assert.IsTrue(results[2].AdmissionVisits + results[2].ScanVisits <= ExpressionSimplifier.CoefficientWalkNodes + 3 * 40 + 8, results[2].ToString());
+        Assert.IsFalse(results[3].Added);
+        Assert.AreEqual(1, results[3].AdmissionVisits + results[3].ScanVisits, "the first node settles it");
+        Assert.IsTrue(results[4].Added, "200,000 additions without a negation");
+        Assert.IsFalse(results[4].Admitted);
+        Assert.AreEqual(ExpressionSimplifier.CoefficientWalkNodes, results[4].AdmissionVisits);
+    }
+
+    /// <summary>
+    /// L-19: each visit of the single walk consumes exactly one structural visit of the active operation, in its bounded first part and
+    /// in the scan past it (the former walks consumed none).
+    /// </summary>
+    [TestMethod]
+    public void L19_SingleWalk_ChargesEveryVisit()
+    {
+        Expression wide = Enumerable.Range(0, 40).Aggregate((Expression)A, (sum, i) => Expression.Add(sum, i % 7 == 0 ? Expression.Multiply(K(2), B) : Parameters[i % Parameters.Length]));
+        (Expression Left, Expression Right)[] pairs =
+        [
+            (Expression.Add(A, B), Expression.Add(X, Y)),
+            (wide, Expression.Add(X, Expression.Subtract(Y, Z))),
+            (wide, Expression.Add(X, K(1))),
+            (Expression.Add(K(1), wide), Expression.Add(X, K(1))),
+            (Expression.Subtract(A, B), wide),
+        ];
+        foreach ((Expression left, Expression right) in pairs)
+        {
+            (long charged, ExpressionSimplifier.CoefficientShape shape) = ExpressionResourceBudget.Run(ExpressionResourceLimits.Unlimited, null, null, null, (left, right), static state =>
+            {
+                long before = ExpressionResourceBudget.StructuralVisits;
+                ExpressionSimplifier.CoefficientShape result = ExpressionSimplifier.ShapeFactoredCoefficient(state.left, state.right, typeof(double), true, true);
+                return (ExpressionResourceBudget.StructuralVisits - before, result);
+            });
+            Assert.AreEqual(shape.AdmissionVisits + shape.ScanVisits, charged, $"{Text(left)} + {Text(right)}: {shape}");
+            Assert.IsTrue(charged > 0);
+        }
     }
 }

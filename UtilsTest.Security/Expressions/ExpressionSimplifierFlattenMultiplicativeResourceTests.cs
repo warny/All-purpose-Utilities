@@ -1,5 +1,6 @@
 using System;
 using System.Linq.Expressions;
+using System.Reflection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Utils.Expressions;
 using Utils.Mathematics.Expressions;
@@ -81,8 +82,10 @@ public class ExpressionSimplifierFlattenMultiplicativeResourceTests
         return expression.NodeType == ExpressionType.Power;
     }
     /// <summary>
-    /// A refusal raised while the marked difference is transformed (a structural budget too small for the comparisons) leaves no
-    /// mark behind: the next simplification on the same thread gives the result of a fresh thread.
+    /// A refusal leaves no mark of the leading subtrahend behind, wherever it stops the simplification: every transformation budget
+    /// from one visit to the first sufficient one is tried, the next simplification on the same thread gives the result of a fresh
+    /// thread, and some of the refusals happen while the marked difference is transformed (read from the mark at the last event
+    /// traced before the refusal).
     /// </summary>
     [TestMethod]
     public void LeadingSubtrahendMark_DoesNotLeakAfterARefusal()
@@ -91,21 +94,47 @@ public class ExpressionSimplifierFlattenMultiplicativeResourceTests
             Expression.Add(Expression.Subtract(Expression.Constant(0.0), Y), Expression.Divide(Z, W)));
         string expected = Text(new ExpressionSimplifier().Simplify(source));
 
-        bool refused = false;
-        for (int visits = 1; visits < 400 && !refused; visits++)
+        int refusals = 0, markedRefusals = 0;
+        bool completed = false;
+        for (int visits = 1; visits < 400 && !completed; visits++)
         {
+            var tracer = new MarkTracer();
             try
             {
-                new ExpressionSimplifier(ExpressionResourceLimits.Default with { MaxTransformVisits = visits }).Simplify(source);
+                using (ExpressionTransformTracing.Begin(tracer))
+                {
+                    new ExpressionSimplifier(ExpressionResourceLimits.Default with { MaxTransformVisits = visits }).Simplify(source);
+                }
+
+                completed = true;
             }
             catch (ExpressionResourceLimitException)
             {
-                refused = true;
+                refusals++;
+                if (tracer.MarkedAtLastEvent) markedRefusals++;
+                Assert.IsNull(MarkField.GetValue(null), $"the mark after a refusal at {visits} visits");
                 Assert.AreEqual(expected, Text(new ExpressionSimplifier().Simplify(source)), $"after a refusal at {visits} visits");
             }
         }
 
-        Assert.IsTrue(refused, "a refusal was expected under a small transformation budget");
+        Assert.IsTrue(completed, "a sufficient budget was expected");
+        Assert.IsTrue(markedRefusals > 0, $"no refusal of {refusals} happened while the difference was marked");
+    }
+
+    /// <summary>The thread-static mark of the difference being transformed, which has no other observable state.</summary>
+    private static readonly FieldInfo MarkField = typeof(ExpressionSimplifier).GetField("t_leadingSubtrahend", BindingFlags.NonPublic | BindingFlags.Static)!;
+
+    /// <summary>A tracer that remembers whether a difference was marked when it received its last event before the refusal.</summary>
+    private sealed class MarkTracer : IExpressionTransformTracer
+    {
+        /// <summary>Gets whether the mark was set at the last treatment entered.</summary>
+        public bool MarkedAtLastEvent { get; private set; }
+
+        /// <inheritdoc/>
+        public void OnEvent(in ExpressionTransformEvent traceEvent)
+        {
+            if (traceEvent.Kind == ExpressionTransformEventKind.TransformEnter) MarkedAtLastEvent = MarkField.GetValue(null) is not null;
+        }
     }
 
     /// <summary>
