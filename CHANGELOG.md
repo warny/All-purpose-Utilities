@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Documentation
+
+- `Utils/Functionality.md` lists the types and functions available in `omy.Utils`, by need and by namespace.
+
 ## [2.0.0]
 
 First stable release of the synchronized `omy.Utils` product train. This section lists the changes since the
