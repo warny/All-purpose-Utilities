@@ -160,6 +160,7 @@ cd UtilsPackageCheck
 dotnet add package omy.Utils --version 2.0.0
 </code></pre>
 <ul>
+<li>Use absolute addresses in the README of a package: nuget.org does not resolve relative links, and <code>eng/validate-product-train.ps1</code> refuses them.</li>
 <li>Review the package page on nuget.org to confirm the README and metadata render correctly.</li>
 </ul>
 <h2 id="repository-wide-200-release">Repository-wide 2.0.0 release</h2>
