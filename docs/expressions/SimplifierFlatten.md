@@ -8856,7 +8856,7 @@ M24, C1 to C8, F1 to F4, F6 in its R16 form, F7, R16-1 to R16-6).
 
 | Mutant | Detected by |
 |---|---|
-| G1 raw calls refused again (the exponential back) | Unit (`L16_IsLinear`), Security (`L16_DeepCombs_EndOnASmallStack`, the inert-call chain of `RefusedChains_AreWalkedOnce`) |
+| G1 raw calls refused again (the exponential back) | Security (`L16_IsLinear`, `L16_DeepCombs_EndOnASmallStack`, the inert-call chain of `RefusedChains_AreWalkedOnce`) |
 | G2 every pair dispatched, no preselection | Unit (`Preselection_OffersOnlyFittingPairs`), Security (`CollisionalGroups_AreBounded`, `Examinations_AreCountedAndBounded`) |
 | G3 quotient orientation inverted | Unit (12), Security |
 | G4 every occurrence consumed (multiplicity lost) | Unit (`Residues_AreKept`) |

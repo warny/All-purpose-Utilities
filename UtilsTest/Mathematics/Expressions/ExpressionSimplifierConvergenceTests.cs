@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
-using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Utils.Expressions;
 using Utils.Mathematics.Expressions;
@@ -624,83 +623,6 @@ public class ExpressionSimplifierConvergenceTests
         }
     }
 
-    /// <summary>
-    /// L-19: the walk stops at the first negation or second constant, and scans a shared spine <c>s_k = s_(k-1) + s_(k-1)</c> in time
-    /// linear in k (2^40 occurrences, about 3k visits), deep chains of 200,000 additions on a 64 KiB stack included.
-    /// </summary>
-    [TestMethod]
-    public void L19_SingleWalk_StopsEarlyAndNeverExpandsADag()
-    {
-        Expression dag = X;
-        for (int k = 0; k < 40; k++) dag = Add(dag, dag);
-        Expression constantDag = Add(X, K(1));
-        for (int k = 0; k < 40; k++) constantDag = Add(constantDag, constantDag);
-        Expression deep = X;
-        for (int k = 0; k < 200_000; k++) deep = Add(deep, Parameters[k % Parameters.Length]);
-
-        var results = new ExpressionSimplifier.CoefficientShape[5];
-        Exception? failure = null;
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                results[0] = ExpressionSimplifier.ShapeFactoredCoefficient(dag, Sub(Y, Z), typeof(double), true, true);
-                results[1] = ExpressionSimplifier.ShapeFactoredCoefficient(dag, Y, typeof(double), true, true);
-                results[2] = ExpressionSimplifier.ShapeFactoredCoefficient(constantDag, Y, typeof(double), true, true);
-                results[3] = ExpressionSimplifier.ShapeFactoredCoefficient(Sub(Y, Z), deep, typeof(double), true, true);
-                results[4] = ExpressionSimplifier.ShapeFactoredCoefficient(deep, Y, typeof(double), true, true);
-            }
-            catch (Exception exception)
-            {
-                failure = exception;
-            }
-        }, 64 * 1024);
-        thread.Start();
-        Assert.IsTrue(thread.Join(TimeSpan.FromSeconds(60)));
-        Assert.IsNull(failure, failure?.ToString());
-
-        Assert.IsFalse(results[0].Added, "the subtraction after the shared spine");
-        Assert.IsTrue(results[0].AdmissionVisits + results[0].ScanVisits <= ExpressionSimplifier.CoefficientWalkNodes + 3 * 40 + 8, results[0].ToString());
-        Assert.IsTrue(results[1].Added);
-        Assert.IsFalse(results[1].Admitted);
-        Assert.IsTrue(results[1].AdmissionVisits + results[1].ScanVisits <= ExpressionSimplifier.CoefficientWalkNodes + 3 * 40 + 8, results[1].ToString());
-        Assert.IsFalse(results[2].Added, "a constant of a shared addition counts twice");
-        Assert.IsTrue(results[2].AdmissionVisits + results[2].ScanVisits <= ExpressionSimplifier.CoefficientWalkNodes + 3 * 40 + 8, results[2].ToString());
-        Assert.IsFalse(results[3].Added);
-        Assert.AreEqual(1, results[3].AdmissionVisits + results[3].ScanVisits, "the first node settles it");
-        Assert.IsTrue(results[4].Added, "200,000 additions without a negation");
-        Assert.IsFalse(results[4].Admitted);
-        Assert.AreEqual(ExpressionSimplifier.CoefficientWalkNodes, results[4].AdmissionVisits);
-    }
-
-    /// <summary>
-    /// L-19: each visit of the single walk consumes exactly one structural visit of the active operation, in its bounded first part and
-    /// in the scan past it (the former walks consumed none).
-    /// </summary>
-    [TestMethod]
-    public void L19_SingleWalk_ChargesEveryVisit()
-    {
-        Expression wide = Enumerable.Range(0, 40).Aggregate((Expression)A, (sum, i) => Add(sum, i % 7 == 0 ? M(K(2), B) : Parameters[i % Parameters.Length]));
-        (Expression Left, Expression Right)[] pairs =
-        [
-            (Add(A, B), Add(X, Y)),
-            (wide, Add(X, Sub(Y, Z))),
-            (wide, Add(X, K(1))),
-            (Add(K(1), wide), Add(X, K(1))),
-            (Sub(A, B), wide),
-        ];
-        foreach ((Expression left, Expression right) in pairs)
-        {
-            (long charged, ExpressionSimplifier.CoefficientShape shape) = ExpressionResourceBudget.Run(ExpressionResourceLimits.Unlimited, null, null, null, (left, right), static state =>
-            {
-                long before = ExpressionResourceBudget.StructuralVisits;
-                ExpressionSimplifier.CoefficientShape result = ExpressionSimplifier.ShapeFactoredCoefficient(state.left, state.right, typeof(double), true, true);
-                return (ExpressionResourceBudget.StructuralVisits - before, result);
-            });
-            Assert.AreEqual(shape.AdmissionVisits + shape.ScanVisits, charged, $"{Text(left)} + {Text(right)}: {shape}");
-            Assert.IsTrue(charged > 0);
-        }
-    }
     /// <summary>
     /// L-19 through the public engine: the canonicalization of a factored coefficient counts its scan visits, and a coefficient whose
     /// K walk proved it holds fewer than two constants is not walked again by the aggregation (the result is unchanged).

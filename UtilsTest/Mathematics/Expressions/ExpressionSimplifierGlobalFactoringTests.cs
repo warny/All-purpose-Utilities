@@ -224,7 +224,7 @@ public class ExpressionSimplifierGlobalFactoringTests
     /// factor (§7).
     /// </summary>
     [TestMethod]
-    public void Powers_AreIndivisible()
+    public void IntegerPowers_ShareTheirBase()
     {
         AssertForm(Expression.Add(Pow(X, 2), Mul(X, Y)), "(x * (x + y))");
         AssertForm(Expression.Add(Pow(X, 2), X), "(x * (1 + x))");
