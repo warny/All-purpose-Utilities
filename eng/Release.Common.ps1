@@ -301,7 +301,7 @@ same page are accepted.
 #>
 function Get-RelativeReadmeLink {
     param([Parameter(Mandatory)][AllowEmptyString()][string] $Content)
-    $target = '(?![A-Za-z][A-Za-z0-9+.-]*:|#|//)(?:[^()\s]*/[^()\s]*|[^()\s]+\.[A-Za-z0-9]+(?:#[^()\s]*)?)'
+    $target = '(?![A-Za-z][A-Za-z0-9+.-]*:|#|//)(?:[^()<>\s]*/[^()<>\s]*|[^()<>\s]+\.[A-Za-z0-9]+(?:#[^()<>\s]*)?)'
     $links = @([regex]::Matches($Content, "\]\(<?($target)>?(?:\s+[""'][^)]*)?\)"))
     $definitions = @([regex]::Matches($Content, "(?m)^ {0,3}\[[^\]]+\]:\s*<?($target)"))
     return @(($links + $definitions) | ForEach-Object { $_.Groups[1].Value })
