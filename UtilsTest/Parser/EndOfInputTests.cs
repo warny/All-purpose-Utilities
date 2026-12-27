@@ -114,6 +114,51 @@ public class EndOfInputTests
     }
 
     /// <summary>
+    /// Verifies that a quantified <c>EOF</c> ends a lexer rule as a plain one, only at the end of the input.
+    /// </summary>
+    /// <param name="ending">Ending of the lexer rule.</param>
+    /// <param name="accepted">Whether the ending also matches before the end of the input.</param>
+    [TestMethod]
+    [DataRow("EOF", false)]
+    [DataRow("EOF+", false)]
+    [DataRow("EOF?", true)]
+    [DataRow("EOF*", true)]
+    [DataRow("(';' | EOF)+", false)]
+    [DataRow("(EOF)+?", false)]
+    public void QuantifiedEndOfInput_EndsALexerRule(string ending, bool accepted)
+    {
+        ParserDefinition definition = Antlr4GrammarConverter.Parse($"lexer grammar G; A : 'a' {ending} ; B : 'b' ;");
+
+        Assert.AreEqual("A:a", Tokens("a"));
+        Assert.AreEqual(accepted ? "A:a B:b" : "ERROR:a B:b", Tokens("ab"));
+
+        string Tokens(string text) => string.Join(' ', new LexerEngine(definition).Tokenize(new StringReader(text)).Select(static token => $"{token.RuleName}:{token.Text}"));
+    }
+
+    /// <summary>
+    /// Verifies the line and the column of the end of the input after a token that spans several lines.
+    /// </summary>
+    /// <param name="text">Text read as one token.</param>
+    /// <param name="line">Expected line.</param>
+    /// <param name="column">Expected column.</param>
+    [TestMethod]
+    [DataRow("ab", 1, 3)]
+    [DataRow("a\nb", 2, 2)]
+    [DataRow("a\r\nbc", 2, 3)]
+    [DataRow("a\rb\n", 3, 1)]
+    [DataRow("\n\r\n\r", 4, 1)]
+    public void EndOfInput_IsPlacedAfterTheLastLine(string text, int line, int column)
+    {
+        ParserDefinition definition = Antlr4GrammarConverter.Parse("grammar G; s : A EOF ; A : [abc\\r\\n]+ ;");
+
+        ParseNode last = Parse(definition, text);
+        while (last is ParserNode parent) last = parent.Children[^1];
+
+        Assert.AreEqual("EOF", last.Rule.Name);
+        Assert.AreEqual((text.Length, line, column), (last.Span.Position, last.Span.Line, last.Span.Column));
+    }
+
+    /// <summary>
     /// Verifies that a rule named <c>EOF</c> replaces the built-in one, and that other unknown names are still refused.
     /// </summary>
     [TestMethod]

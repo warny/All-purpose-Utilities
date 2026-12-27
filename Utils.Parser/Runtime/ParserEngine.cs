@@ -1129,14 +1129,40 @@ public sealed class ParserEngine
     {
         if (!context.IsEnd) return null;
 
-        SourceSpan span = context.Peek(-1) is { Span: var last }
-            ? last with { Position = last.Position + last.Length, Length = 0, Column = last.Column + last.Length }
-            : new SourceSpan(0, 0);
+        SourceSpan span = context.Peek(-1) is { } last ? EndOf(last) : new SourceSpan(0, 0);
         var token = new Token(span, EndOfInput.Name, "DEFAULT_MODE", "DEFAULT_CHANNEL", string.Empty);
         diagnostics?.AddWithContext(ParserDiagnostics.TokenMatched, span.Position, span.Length, EndOfInput.Name, null, EndOfInput.Name, string.Empty);
         context.Budget.ChargeNode();
         return new LexerNode(span, token.ModeName, EndOfInput.Rule, token);
     }
+
+    /// <summary>
+    /// Computes the empty span that follows a token, counting the line endings of its text (<c>\n</c>, <c>\r\n</c> or <c>\r</c>) as
+    /// the lexer does.
+    /// </summary>
+    /// <param name="token">The token.</param>
+    /// <returns>The empty span placed after its last character.</returns>
+    private static SourceSpan EndOf(Token token)
+    {
+        SourceSpan start = token.Span;
+        int position = start.Position + start.Length;
+        int lastLineEnding = token.Text.LastIndexOfAny(LineEndings);
+
+        // The text of a token can be replaced by a lexer action: it then says nothing about the source.
+        if (lastLineEnding < 0 || token.Text.Length != start.Length)
+            return start with { Position = position, Length = 0, Column = start.Column + start.Length };
+
+        int lines = 0;
+        for (int index = 0; index <= lastLineEnding; index++)
+        {
+            if (token.Text[index] == '\r' || token.Text[index] == '\n' && (index == 0 || token.Text[index - 1] != '\r')) lines++;
+        }
+
+        return start with { Position = position, Length = 0, Line = start.Line + lines, Column = token.Text.Length - lastLineEnding };
+    }
+
+    /// <summary>The characters that end a line.</summary>
+    private static readonly char[] LineEndings = ['\r', '\n'];
 
     /// <summary>
     /// Parses a parser rule reference while invoking the configured policy and annotating the completed call.
