@@ -54,7 +54,7 @@ The parser documentation now records that generated-C# positional rule-call argu
 
 ## Grammar syntax and file access boundaries
 
-`ANTLRCompatibility.md` now states that the runtime reads character classes in lexer rules, except `\p{…}` and `\u{…}`, which it refuses, and that `EOF` is built in. `ProductionSupportContract.md` section 8 defines which directories `FileSystemGrammarSourceResolver` can read.
+`ANTLRCompatibility.md` now states that the runtime reads character classes in lexer rules, except `\p{…}` and `\u{…}`, which it refuses, and that `EOF` is built in. `ProductionSupportContract.md` section 8 defines which directories `FileSystemGrammarSourceResolver` can read. It also describes non-greedy quantifiers: they extend to the end of their sequence in lexer rules, and stop at their minimum in parser rules.
 
 ## Packaged release note
 

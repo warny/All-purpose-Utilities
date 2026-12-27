@@ -669,7 +669,19 @@ public sealed class LexerEngine
             var itemIndexContext = indexContext with { ElementIndex = index };
             if (item is Quantifier { Greedy: false } quantifier && index < seq.Items.Count - 1)
             {
-                LexerMatchResult end = MatchNonGreedyContent(input, seq, index, quantifier, offset + total, local, localActions, rule, indexContext, budget);
+                // The items that follow are matched recursively, without passing through TryMatchContent: a depth level is
+                // charged and the execution stack is checked here, for each non-greedy quantifier of the sequence.
+                LexerMatchResult end;
+                budget.EnterDepth();
+                try
+                {
+                    end = MatchNonGreedyContent(input, seq, index, quantifier, offset + total, local, localActions, rule, indexContext, budget);
+                }
+                finally
+                {
+                    budget.ExitDepth();
+                }
+
                 if (!end.Matched)
                 {
                     return new(false, 0);

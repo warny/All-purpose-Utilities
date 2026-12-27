@@ -725,6 +725,69 @@ public class ParserResourceLimitTests
         public ParserExecutionStateKey GetCurrentStateKey() => new(_value);
     }
 
+    /// <summary>The attempts of a non-greedy lexer quantifier are charged to the step budget.</summary>
+    [TestMethod]
+    public void Lexer_NonGreedyQuantifier_RespectsTheStepLimit()
+    {
+        var lexer = new LexerEngine(
+            Antlr4GrammarConverter.Parse("grammar G; r : T ; T : '/*' .*? '*/' ;"),
+            null,
+            ParserResourceLimits.Default with { MaxLexerSteps = 1000 });
+
+        var refusal = Assert.ThrowsExactly<ParserResourceLimitException>(() => lexer.Tokenize(new StringReader("/*" + new string('a', 5000) + "*/")).ToList());
+        Assert.AreEqual(ParserResourceLimitKind.LexerSteps, refusal.Kind);
+    }
+
+    /// <summary>Consecutive non-greedy quantifiers of a sequence are matched recursively: each one is charged a depth level.</summary>
+    [TestMethod]
+    public void Lexer_ConsecutiveNonGreedyQuantifiers_RespectTheDepthLimit()
+    {
+        var lexer = new LexerEngine(BuildNonGreedyGrammar(30_000), null, ParserResourceLimits.Default with { MaxLexerDepth = 10 });
+
+        var refusal = Assert.ThrowsExactly<ParserResourceLimitException>(() => lexer.Tokenize(new StringReader("z")).ToList());
+        Assert.AreEqual(ParserResourceLimitKind.LexerDepth, refusal.Kind);
+    }
+
+    /// <summary>Without a depth limit, consecutive non-greedy quantifiers reach the stack guard instead of overflowing the stack.</summary>
+    [TestMethod]
+    public void Lexer_ConsecutiveNonGreedyQuantifiers_ReachTheStackGuard()
+    {
+        var lexer = new LexerEngine(BuildNonGreedyGrammar(30_000), null, ParserResourceLimits.Unlimited);
+        Exception? refusal = null;
+        var worker = new Thread(() =>
+        {
+            try
+            {
+                _ = lexer.Tokenize(new StringReader("z")).ToList();
+            }
+            catch (Exception exception)
+            {
+                refusal = exception;
+            }
+        }, SmallStack);
+        worker.Start();
+        worker.Join();
+
+        Assert.IsInstanceOfType<ParserResourceLimitException>(refusal);
+        Assert.AreEqual(ParserResourceLimitKind.Stack, ((ParserResourceLimitException)refusal).Kind);
+    }
+
+    /// <summary>Builds a grammar whose only lexer rule is a run of <c>.*?</c> followed by <c>'z'</c>.</summary>
+    /// <param name="count">The number of quantifiers.</param>
+    /// <returns>The grammar.</returns>
+    private static ParserDefinition BuildNonGreedyGrammar(int count)
+    {
+        ParserDefinition definition = Antlr4GrammarConverter.Parse("grammar G; r : T ; T : 'z' ;");
+        Rule source = definition.AllRules["T"];
+        RuleContent[] items = [.. Enumerable.Repeat<RuleContent>(new Quantifier(new AnyChar(), 0, null, false), count), new LiteralMatch("z")];
+        Rule rule = source with { Content = new Alternation([source.Content.Alternatives[0] with { Content = new Sequence(items) }]) };
+        return definition with
+        {
+            Modes = [.. definition.Modes.Select(mode => mode with { Rules = [.. mode.Rules.Select(item => item.Name == "T" ? rule : item)] })],
+            AllRules = definition.AllRules.ToDictionary(static item => item.Key, item => item.Key == "T" ? rule : item.Value),
+        };
+    }
+
     /// <summary>A semantic predicate evaluator that throws, standing for failing user code.</summary>
     private sealed class ThrowingPredicateEvaluator : ISemanticPredicateEvaluator
     {

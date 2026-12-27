@@ -1315,18 +1315,6 @@ public class LexerEngineTests
         Assert.IsTrue(tokens.All(static token => token.Channel == "HIDDEN"));
     }
 
-    /// <summary>The work of a non-greedy quantifier is bounded by the lexer limits.</summary>
-    [TestMethod]
-    public void Lexer_NonGreedyQuantifier_RespectsTheStepLimit()
-    {
-        var lexer = new LexerEngine(
-            Antlr4GrammarConverter.Parse("grammar G; r : T ; T : '/*' .*? '*/' ;"),
-            null,
-            ParserResourceLimits.Default with { MaxLexerSteps = 1000 });
-
-        Assert.ThrowsExactly<ParserResourceLimitException>(() => lexer.Tokenize(new StringReader("/*" + new string('a', 5000) + "*/")).ToList());
-    }
-
     /// <summary>Tokenizes a text with a grammar that contains one lexer rule, named T.</summary>
     /// <param name="rule">The content of the rule.</param>
     /// <param name="input">The text.</param>
