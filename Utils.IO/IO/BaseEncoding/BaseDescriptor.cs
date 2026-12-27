@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Utils.Mathematics;
 
 namespace Utils.IO.BaseEncoding;
 
@@ -183,27 +184,9 @@ public abstract class BaseDescriptorBase : IBaseDescriptor, IBaseConverter
         if (fillerCharacter == ' ' || separator.Contains(fillerCharacter))
             throw new ArgumentException($"The filler character '{fillerCharacter}' cannot be a separator or whitespace character.", nameof(filler));
 
-        int expectedFillerMod = 8 / GreatestCommonDivisor(8, bitsWidth);
+        int expectedFillerMod = 8 / MathEx.Gcd(8, bitsWidth);
         if (fillerMod != expectedFillerMod)
             throw new ArgumentOutOfRangeException(nameof(fillerMod), $"FillerMod must be {expectedFillerMod} for an encoding with BitsWidth {bitsWidth}.");
-    }
-
-    /// <summary>
-    /// Calculates the greatest common divisor of two positive integers using Euclid's algorithm.
-    /// </summary>
-    /// <param name="left">The first integer.</param>
-    /// <param name="right">The second integer.</param>
-    /// <returns>The greatest common divisor.</returns>
-    private static int GreatestCommonDivisor(int left, int right)
-    {
-        while (right != 0)
-        {
-            int remainder = left % right;
-            left = right;
-            right = remainder;
-        }
-
-        return left;
     }
 
     /// <inheritdoc />

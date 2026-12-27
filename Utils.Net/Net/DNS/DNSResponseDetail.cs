@@ -65,14 +65,7 @@ namespace Utils.Net.DNS
             var result = new StringBuilder();
             foreach (var dnsField in DNSPacketHelpers.GetDNSFields(GetType()))
             {
-                if (dnsField.Member is FieldInfo f)
-                {
-                    result.AppendLine($"{f.Name}: {f.GetValue(this)}");
-                }
-                else if (dnsField.Member is PropertyInfo p)
-                {
-                    result.AppendLine($"{p.Name}: {p.GetValue(this)}");
-                }
+                result.AppendLine($"{dnsField.Member.Name}: {DNSPacketHelpers.GetAccessor(dnsField.Member).GetValue(this)}");
             }
             return result.ToString();
         }
@@ -88,14 +81,8 @@ namespace Utils.Net.DNS
             var result = Activator.CreateInstance(GetType())!;
             foreach (var dnsField in DNSPacketHelpers.GetDNSFields(GetType()))
             {
-                if (dnsField.Member is FieldInfo f)
-                {
-                    f.SetValue(result, f.GetValue(this));
-                }
-                else if (dnsField.Member is PropertyInfo p)
-                {
-                    p.SetValue(result, p.GetValue(this));
-                }
+                var accessor = DNSPacketHelpers.GetAccessor(dnsField.Member);
+                accessor.SetValue(result, accessor.GetValue(this));
             }
             return result;
         }

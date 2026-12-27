@@ -34,7 +34,8 @@ and the source generators) cannot use it without a new dependency.
 | Combine the hash codes of a sequence | `ObjectUtils.ComputeHash` |
 | Difference between two arrays or two strings | `ArraysDifference<T>`, `StringDifference` |
 | Cut, pad or trim an array, a span, a string | `ArrayUtils`, `SpanExtensions`, `StringExtensions` |
-| Split a list while respecting nested brackets | `StringUtils.SplitCommaSeparatedList` |
+| Split a list while respecting nested brackets, and possibly string literals | `StringUtils.SplitCommaSeparatedList` |
+| Closing bracket that matches an opening one | `StringUtils.FindClosingMarker` |
 | Match `*` and `?` wildcards | `StringExtensions.Like`; on file paths, `PathUtils` |
 | Split a command line | `StringUtils.ParseCommandLine` |
 | Convert a string to a type known at run time | `StringConverter`, `Parsers` |
@@ -59,9 +60,11 @@ and the source generators) cannot use it without a new dependency.
 | `MathEx.Mod` | Meant for a positive divisor, for which the result is never negative. It computes `a % b + b`, which can overflow for a divisor close to the maximum of its type. |
 | `IAngleCalculator<T>.NormalizeMinToMax` | The interval includes its lower bound and excludes the upper one: for radians, `π` becomes `-π`. |
 | `NumberUtils.IsNativeNumericType`, `IsNativeIntegerType` | `Nullable<T>` is accepted and treated as `T`. |
-| `TypeEx.GetGenericTypeDefinitionFor` | For an interface, only the interfaces implemented by the type are searched, not the type itself: `IEnumerable<int>` searched for `IEnumerable<>` gives `null`. |
+| `TypeEx.GetGenericTypeDefinitionFor` | When a type implements the same generic interface several times, the arguments of one of them only are returned. |
+| `MathEx.Min`, `MathEx.Max` | The values are passed in an array: avoid them in code executed for every pixel. |
+| `PropertyOrFieldInfo` | Its construction compiles the getter and the setter: keep the instance instead of creating it at each access. |
 | `ReflectionEx.GetTypes` | A type that does not load throws, unless a `loadErrors` collection is given. |
-| `StringUtils.SplitCommaSeparatedList` | Unbalanced brackets throw a `FormatException`. |
+| `StringUtils.SplitCommaSeparatedList` | Unbalanced brackets throw a `FormatException`. String literals are ignored only with the overload that takes a pattern. |
 | `DictionaryExtensions.GetOrAdd`, `TryUpdate` | They protect only against each other: the other accesses to the dictionary must be synchronized by the caller. |
 
 ## Index by namespace
@@ -265,7 +268,7 @@ This namespace of `omy.Utils` is distinct from the `Utils.Reflection` library, w
 | Type | Content |
 | --- | --- |
 | `StringExtensions` | `Like`, `Trim`, `TrimStart`, `TrimEnd` (by predicate), `AddPrefix`, `AddSuffix`, `RemovePrefix`, `RemoveSuffix`, `Mid`, `Left`, `Right`, `Align`, `FirstLetterUpperCase`, `IsNullOrEmpty`, `IsNullOrWhiteSpace`, `ToDefaultIfNullOrEmpty`, `ToDefaultIfNullOrWhiteSpace`, `ToDefaultIfIn`, `ToDefaultIfNotIn`, `IsNumber`, `PurgeString`, `RemoveSpecialChars`, `KeepOnlyChars`. |
-| `StringUtils` | `TrimBrackets`, `SplitCommaSeparatedList`, `ParseCommandLine`, `ToPlural`, `EscapeForRegex`. |
+| `StringUtils` | `TrimBrackets`, `SplitCommaSeparatedList`, `FindClosingMarker`, `Mask` (hides the matches of a pattern without moving the rest), `ParseCommandLine`, `ToPlural`, `EscapeForRegex`. |
 | `Brackets` | Pair of characters that delimits a block. |
 | `StringConverter` | Conversion of strings to types known at run time: `Add`, `CanConvert`, `Convert`, `TryConvert`. |
 | `StringDifference`, `StringChange`, `StringComparisonStatus` | Differences between two strings. |

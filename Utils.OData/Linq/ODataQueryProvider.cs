@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
+using Utils.Reflection;
 
 namespace Utils.OData.Linq;
 
@@ -141,18 +142,10 @@ public sealed class ODataQueryProvider : IQueryProvider
             throw new ArgumentNullException(nameof(sequenceType));
         }
 
-        // Check the type itself first, then its interfaces.
-        if (sequenceType.IsGenericType && sequenceType.GetGenericTypeDefinition() == typeof(IQueryable<>))
+        Type[]? arguments = sequenceType.GetGenericTypeDefinitionFor(typeof(IQueryable<>));
+        if (arguments is not null)
         {
-            return sequenceType.GetGenericArguments()[0];
-        }
-
-        foreach (Type iface in sequenceType.GetInterfaces())
-        {
-            if (iface.IsGenericType && iface.GetGenericTypeDefinition() == typeof(IQueryable<>))
-            {
-                return iface.GetGenericArguments()[0];
-            }
+            return arguments[0];
         }
 
         throw new NotSupportedException(

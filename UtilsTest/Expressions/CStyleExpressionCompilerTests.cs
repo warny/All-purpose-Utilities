@@ -360,6 +360,38 @@ public class CSyntaxExpressionCompilerTests
     }
 
     /// <summary>
+    /// The iterator declared with <c>var</c> takes the element type of a collection typed as <see cref="IEnumerable{T}"/>.
+    /// </summary>
+    [TestMethod]
+    public void Compile_ForeachVarOverEnumerableInterface_InfersElementType()
+    {
+        ParameterExpression sum = Expression.Variable(typeof(int), "sum");
+        Expression loop = new CSyntaxExpressionCompiler().CompileExpression("foreach (var item in values) sum = sum + item", new Dictionary<string, Expression>
+        {
+            ["values"] = Expression.Constant(new[] { 1, 2, 3 }, typeof(IEnumerable<int>)),
+            ["sum"] = sum,
+        });
+
+        Assert.AreEqual(6, Expression.Lambda<Func<int>>(Expression.Block([sum], loop, sum)).Compile()());
+    }
+
+    /// <summary>
+    /// The separators and the parentheses written in the literals and the comments of an argument list do not split it.
+    /// </summary>
+    [TestMethod]
+    [DataRow("concat(\"a,b\", \"c\")", "a,b|c")]
+    [DataRow("concat(\"a(b\", \")\")", "a(b|)")]
+    [DataRow("concat(\"a\\\",b\", \"c\")", "a\",b|c")]
+    [DataRow("concat(\"a\", // don't, ( split\n \"b\")", "a|b")]
+    public void Compile_InvocationWithSeparatorsInLiterals_KeepsEachArgument(string source, string expected)
+    {
+        Func<string, string, string> concat = static (left, right) => $"{left}|{right}";
+        Expression call = new CSyntaxExpressionCompiler().CompileExpression(source, new Dictionary<string, Expression> { ["concat"] = Expression.Constant(concat) });
+
+        Assert.AreEqual(expected, Expression.Lambda<Func<string>>(call).Compile()());
+    }
+
+    /// <summary>
     /// Ensures member and indexer access expressions compile and return the expected values.
     /// </summary>
     /// <param name="source">The source snippet containing member/indexer access.</param>

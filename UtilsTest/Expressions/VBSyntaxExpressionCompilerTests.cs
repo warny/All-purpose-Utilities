@@ -399,4 +399,63 @@ public class VBSyntaxExpressionCompilerTests
 
         expression.Compile()();
     }
+
+    /// <summary>
+    /// The separators and the parentheses written in the string literals of an argument list do not split it.
+    /// </summary>
+    [TestMethod]
+    [DataRow("concat(\"a,b\", \"c\")", "a,b|c")]
+    [DataRow("concat(\"a)b\", \"(\")", "a)b|(")]
+    [DataRow("concat(\"a\"\",\"\"b\", \"c\")", "a\",\"b|c")]
+    public void Compile_InvocationWithSeparatorsInLiterals_KeepsEachArgument(string source, string expected)
+    {
+        Func<string, string, string> concat = static (left, right) => $"{left}|{right}";
+        Expression call = _compiler.CompileExpression(source, new Dictionary<string, Expression> { ["concat"] = Expression.Constant(concat) });
+
+        Assert.AreEqual(expected, Expression.Lambda<Func<string>>(call).Compile()());
+    }
+
+    /// <summary>
+    /// The iterator of a loop without a declared type takes the element type of a collection typed as <see cref="IEnumerable{T}"/>.
+    /// </summary>
+    [TestMethod]
+    public void Compile_ForEachOverEnumerableInterface_InfersElementType()
+    {
+        ParameterExpression item = Expression.Parameter(typeof(int), "item"), sum = Expression.Variable(typeof(int), "sum");
+        Expression loop = _compiler.CompileExpression("For Each item In values\nsum = sum + 1\nNext", new Dictionary<string, Expression>
+        {
+            ["values"] = Expression.Constant(new[] { 1, 2, 3 }, typeof(IEnumerable<int>)),
+            ["item"] = item,
+            ["sum"] = sum,
+        });
+
+        CollectionAssert.Contains(FindVariableTypes(loop, "item"), typeof(int));
+        CollectionAssert.DoesNotContain(FindVariableTypes(loop, "item"), typeof(object));
+    }
+
+    /// <summary>Gets the types of the variables of a name declared in the blocks of an expression.</summary>
+    /// <param name="expression">The expression to examine.</param>
+    /// <param name="name">The name of the variables.</param>
+    /// <returns>The types of these variables.</returns>
+    private static List<Type> FindVariableTypes(Expression expression, string name)
+    {
+        var finder = new VariableFinder(name);
+        finder.Visit(expression);
+        return finder.Types;
+    }
+
+    /// <summary>Collects the types of the block variables that have a name.</summary>
+    /// <param name="name">The name of the variables.</param>
+    private sealed class VariableFinder(string name) : ExpressionVisitor
+    {
+        /// <summary>Gets the collected types.</summary>
+        public List<Type> Types { get; } = [];
+
+        /// <inheritdoc />
+        protected override Expression VisitBlock(BlockExpression node)
+        {
+            Types.AddRange(node.Variables.Where(variable => variable.Name == name).Select(static variable => variable.Type));
+            return base.VisitBlock(node);
+        }
+    }
 }

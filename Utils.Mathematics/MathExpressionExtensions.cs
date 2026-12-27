@@ -523,22 +523,3 @@ public static class MathExpressionExtensions
     /// </summary>
     internal const string UnsupportedNodeKey = "Utils.Mathematics.Expressions.UnsupportedNode";
 }
-
-/// <summary>
-/// Represents validation errors that occur while building derivative expressions.
-/// </summary>
-public class ExpressionExtensionsException : Exception
-{
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ExpressionExtensionsException"/> class with the provided message.
-    /// </summary>
-    /// <param name="msg">Explanation of the validation failure.</param>
-    public ExpressionExtensionsException(string msg) : base(msg, null) { }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ExpressionExtensionsException"/> class with the provided message and inner exception.
-    /// </summary>
-    /// <param name="msg">Explanation of the validation failure.</param>
-    /// <param name="innerException">Inner exception that caused the validation error.</param>
-    public ExpressionExtensionsException(string msg, Exception innerException) : base(msg, innerException) { }
-}

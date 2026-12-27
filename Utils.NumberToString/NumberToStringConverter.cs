@@ -3429,8 +3429,7 @@ namespace Utils.NumberToString
         /// <summary>Applies a candidate rule's offset and projects its reference hour into the configured cycle.</summary>
         private static int ProjectClockDisplayHour(int sourceHour, int hourOffset, int hourCycle)
         {
-            int normalizedOffset = hourOffset % 24;
-            int referenceHour24 = (sourceHour + normalizedOffset + 24) % 24;
+            int referenceHour24 = MathEx.Mod(sourceHour + hourOffset % 24, 24);
             return hourCycle == 12
                 ? (referenceHour24 == 0 ? 12 : ((referenceHour24 - 1) % 12) + 1)
                 : referenceHour24;
@@ -3541,8 +3540,7 @@ namespace Utils.NumberToString
             var baseQuery = BuildVariantQuery(variants);
             var hourQuery = rule.HourForcedVariants.Overlay(baseQuery);
             var amountQuery = rule.AmountForcedVariants.Overlay(baseQuery);
-            int offset = rule.HourOffset % 24;
-            int referenceHour24 = (rounded.Hour + offset + 24) % 24;
+            int referenceHour24 = MathEx.Mod(rounded.Hour + rule.HourOffset % 24, 24);
             string hourText;
             SpecialHourRule? special = null;
             bool specialHourApplied = replaceSpecialHours

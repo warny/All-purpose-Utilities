@@ -42,12 +42,12 @@ namespace Utils.Geography.Display
         /// <summary>
         /// Gets the X coordinate within the tile, always in the range [0, <see cref="TileSize"/>).
         /// </summary>
-        public int TileX => (int)(((X % TileSize) + TileSize) % TileSize);
+        public int TileX => (int)MathEx.Mod(X, (long)TileSize);
 
         /// <summary>
         /// Gets the Y coordinate within the tile, always in the range [0, <see cref="TileSize"/>).
         /// </summary>
-        public int TileY => (int)(((Y % TileSize) + TileSize) % TileSize);
+        public int TileY => (int)MathEx.Mod(Y, (long)TileSize);
 
         /// <summary>
         /// Gets the tile that contains this point.

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -145,4 +147,21 @@ public class TypeExTests
     {
         Assert.IsTrue(typeof(object).IsAssignableFromEx(typeof(string)));
     }
+
+    /// <summary>
+    /// The generic arguments are found on the type itself, on its interfaces and on its base types.
+    /// </summary>
+    [TestMethod]
+    [DataRow(typeof(IEnumerable<int>), typeof(IEnumerable<>), typeof(int))]
+    [DataRow(typeof(List<int>), typeof(IEnumerable<>), typeof(int))]
+    [DataRow(typeof(List<string>), typeof(List<>), typeof(string))]
+    [DataRow(typeof(StringList), typeof(List<>), typeof(string))]
+    [DataRow(typeof(int), typeof(IEnumerable<>), null)]
+    [DataRow(typeof(IEnumerable<int>), typeof(IList<>), null)]
+    [DataRow(typeof(List<int>), typeof(IEnumerable<int>), null)]
+    public void GetGenericTypeDefinitionFor_ReturnsTheGenericArguments(Type type, Type definition, Type? expected)
+        => Assert.AreEqual(expected, type.GetGenericTypeDefinitionFor(definition)?.Single());
+
+    /// <summary>A type whose base type is generic.</summary>
+    private sealed class StringList : List<string>;
 }

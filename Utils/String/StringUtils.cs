@@ -331,6 +331,96 @@ public static class StringUtils
         if (!removeEmptyEntries || !string.IsNullOrEmpty(lastValue)) yield return lastValue;
     }
 
+    /// <summary>
+    /// Splits a comma-separated string while respecting nested markers, ignoring the separators and the markers found in the
+    /// matches of a pattern, such as the string literals and the comments of a source text.
+    /// </summary>
+    /// <param name="commaSeparatedValues">The string containing comma-separated values.</param>
+    /// <param name="commaChar">The character that separates values.</param>
+    /// <param name="ignoredText">The pattern of the parts whose content is not examined.</param>
+    /// <param name="depthMarkerChars">The markers that define nesting boundaries.</param>
+    /// <returns>A sequence of values extracted from the string, the ignored parts being kept in them.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="commaSeparatedValues"/> or <paramref name="ignoredText"/> is null.</exception>
+    /// <exception cref="FormatException">The markers are not balanced.</exception>
+    /// <example>
+    /// <code>
+    /// "f(1, 2), \"a,b\"".SplitCommaSeparatedList(',', new Regex("\"[^\"]*\""), new Parenthesis("(", ")")); // f(1, 2) and "a,b"
+    /// </code>
+    /// </example>
+    public static IEnumerable<string> SplitCommaSeparatedList(this string commaSeparatedValues, char commaChar, Regex ignoredText, params Parenthesis[] depthMarkerChars)
+    {
+        string masked = commaSeparatedValues.Mask(ignoredText);
+        return Restore();
+
+        // The mask keeps every position, so the bounds found in it are those of the original text.
+        IEnumerable<string> Restore()
+        {
+            int start = 0;
+            foreach (string value in masked.SplitCommaSeparatedList(commaChar, depthMarkerChars))
+            {
+                yield return commaSeparatedValues.Substring(start, value.Length);
+                start += value.Length + 1;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Replaces every character of the matches of a pattern, so that the rest of the text keeps its positions.
+    /// </summary>
+    /// <param name="text">The text to mask.</param>
+    /// <param name="pattern">The pattern of the parts to mask.</param>
+    /// <param name="maskCharacter">The character written in place of the masked ones.</param>
+    /// <returns>A text of the same length as <paramref name="text"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> or <paramref name="pattern"/> is null.</exception>
+    public static string Mask(this string text, Regex pattern, char maskCharacter = ' ')
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(pattern);
+        return pattern.Replace(text, match => new string(maskCharacter, match.Length));
+    }
+
+    /// <summary>
+    /// Finds the closing marker that matches the opening marker found at a position.
+    /// </summary>
+    /// <param name="text">The text to examine.</param>
+    /// <param name="openIndex">The index of the opening marker.</param>
+    /// <param name="marker">The pair of markers. Its two markers must be different.</param>
+    /// <param name="ignoredText">The pattern of the parts whose content is not examined, or null to examine the whole text.</param>
+    /// <returns>The index of the matching closing marker, or -1 when the opening marker is never closed.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> or <paramref name="marker"/> is null.</exception>
+    /// <exception cref="ArgumentException">There is no opening marker at <paramref name="openIndex"/>, or the two markers are the same.</exception>
+    public static int FindClosingMarker(this string text, int openIndex, Parenthesis marker, Regex? ignoredText = null)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(marker);
+        if (string.Equals(marker.Start, marker.End, StringComparison.Ordinal))
+            throw new ArgumentException("The opening and closing markers must be different.", nameof(marker));
+
+        string masked = ignoredText is null ? text : text.Mask(ignoredText);
+        if (!IsAt(marker.Start, openIndex))
+            throw new ArgumentException($"There is no '{marker.Start}' at index {openIndex}.", nameof(openIndex));
+
+        int depth = 0;
+        for (int i = openIndex; i < masked.Length; i++)
+        {
+            if (IsAt(marker.Start, i))
+            {
+                depth++;
+                i += marker.Start.Length - 1;
+            }
+            else if (IsAt(marker.End, i))
+            {
+                if (--depth == 0) return i;
+                i += marker.End.Length - 1;
+            }
+        }
+
+        return -1;
+
+        // Tells whether a marker is written at an index of the masked text.
+        bool IsAt(string value, int index)
+            => index >= 0 && index <= masked.Length && value.Length > 0 && masked.AsSpan(index).StartsWith(value, StringComparison.Ordinal);
+    }
 }
 
 /// <summary>
