@@ -46,6 +46,7 @@ published `2.0.0-rc.1`; `2.0.0-rc.2` was prepared but never published. Coming fr
 ### Documentation
 
 - `Utils/Functionality.md` lists the types and functions available in `omy.Utils`, by need and by namespace.
+- The links of the package READMEs to the repository documents work on nuget.org.
 
 ### Security — `omy.Utils.Parser` (`FileSystemGrammarSourceResolver`: allowed directories)
 - **Behavior change**: the text of a grammar could make the resolver read any file (`tokenVocab='../../x'`, an absolute path). A name
