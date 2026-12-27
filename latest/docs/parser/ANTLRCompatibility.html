@@ -153,11 +153,15 @@ Use this file for implementation-oriented usage guidance when behavior differs f
 </tr>
 <tr>
 <td>Character classes <code>[a-zA-Z_0-9]</code></td>
-<td>Set match, including Unicode ranges.</td>
+<td>Set match, including <code>\uXXXX</code> ranges. <code>\p{…}</code> and <code>\u{…}</code> are not supported; the runtime refuses them.</td>
 </tr>
 <tr>
 <td>Negated character classes <code>[^...]</code></td>
 <td>Inverted set match.</td>
+</tr>
+<tr>
+<td>Built-in <code>EOF</code></td>
+<td>Matches the end of the input without consuming anything; gives an empty node in the parse tree. A declared <code>EOF</code> rule replaces it.</td>
 </tr>
 <tr>
 <td>Wildcard <code>.</code></td>
