@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 - A non-greedy quantifier of a lexer rule is repeated until what follows it matches: `'/*' .*? '*/'` only matched comments of one
   character. A non-greedy quantifier that ends its sequence stops at its minimum: `*?` and `??` consumed one repetition.
+- A comment ending with `**/`, or written `/**/`, in a grammar converted at run time no longer hides the rules that follow it.
 
 ### Fixed — `omy.Utils.Expressions.CSyntax`, `omy.Utils.Expressions.VBSyntax`, `omy.Utils.Data`
 

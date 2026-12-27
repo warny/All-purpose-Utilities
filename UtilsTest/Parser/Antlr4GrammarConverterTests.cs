@@ -1122,4 +1122,41 @@ public class Antlr4GrammarConverterTests
         Assert.AreEqual("e", ruleRef.Label!.Label);
         Assert.AreEqual("42", ruleRef.RawArguments);
     }
+
+    /// <summary>A block comment ends at its first end marker, whatever the stars that precede it.</summary>
+    [TestMethod]
+    [DataRow("/* a */")]
+    [DataRow("/**/")]
+    [DataRow("/***/")]
+    [DataRow("/** a **/")]
+    [DataRow("/****\n * a\n ****/")]
+    [DataRow("/* a **/")]
+    public void Parse_BlockComment_KeepsTheRulesThatFollow(string comment)
+    {
+        var definition = Antlr4GrammarConverter.Parse($"grammar G; {comment} start : A ; /* b */ A : 'a' ; {comment}");
+
+        CollectionAssert.AreEquivalent(new[] { "start", "A" }, definition.AllRules.Keys.ToArray());
+    }
+
+    /// <summary>A block comment that is never closed extends to the end of the grammar.</summary>
+    [TestMethod]
+    [DataRow("/* b")]
+    [DataRow("/** b")]
+    public void Parse_UnclosedBlockComment_ExtendsToTheEnd(string comment)
+    {
+        var definition = Antlr4GrammarConverter.Parse($"grammar G; start : A ; A : 'a' ; {comment} B : 'b' ;");
+
+        CollectionAssert.AreEquivalent(new[] { "start", "A" }, definition.AllRules.Keys.ToArray());
+    }
+
+    /// <summary>A comment written in an action does not end it, even when it contains a brace.</summary>
+    [TestMethod]
+    [DataRow("/* } */")]
+    [DataRow("/* } **/")]
+    public void Parse_BlockCommentInAction_KeepsTheRulesThatFollow(string comment)
+    {
+        var definition = Antlr4GrammarConverter.Parse($"grammar G; start : A {{ x(); {comment} }} ; A : 'a' ;");
+
+        CollectionAssert.AreEquivalent(new[] { "start", "A" }, definition.AllRules.Keys.ToArray());
+    }
 }
