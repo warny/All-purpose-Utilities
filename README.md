@@ -148,6 +148,7 @@ continuous with the forms actually used by the language.
 - [GitHub About proposal](docs/github-about.md)
 - [Changelog](CHANGELOG.md)
 - [Base package README (`omy.Utils`)](Utils/README.md)
+- [Functionality index of the base package](Utils/Functionality.md)
 - [`.g4` support status (`Utils.Parser`)](Utils.Parser/README.md#g4-file-support-status)
 
 ## `.g4` file support status

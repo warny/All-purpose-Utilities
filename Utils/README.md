@@ -23,6 +23,9 @@ dotnet add package omy.Utils
 - **Async** — `AsyncExecutor` with parallel, sequential, and threshold-based dispatch
 - **Transactions** — `TransactionExecutor` with commit/rollback on failure
 
+The complete list of the available types and functions is in the
+[functionality index](https://github.com/warny/All-purpose-Utilities/blob/master/Utils/Functionality.md).
+
 ## Arrays
 
 ```csharp
