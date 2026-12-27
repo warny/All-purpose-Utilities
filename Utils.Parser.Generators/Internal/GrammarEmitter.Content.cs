@@ -177,10 +177,10 @@ internal static partial class GrammarEmitter
             if (hi.HasValue)
             {
                 // Range: expand all chars
-                for (char c = lo; c <= hi.Value; c++)
+                for (int c = lo; c <= hi.Value; c++)
                 {
                     if (!first) sb.Append(", ");
-                    sb.Append(CharLiteral(c));
+                    sb.Append(CharLiteral((char)c));
                     first = false;
                 }
             }

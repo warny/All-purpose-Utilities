@@ -518,8 +518,9 @@ namespace Utils.Range
                 }
             }
 
-            int signLength = text.StartsWith("-", StringComparison.Ordinal) ? 1
-                : negativeSign.Length > 0 && text.StartsWith(negativeSign, StringComparison.Ordinal) ? negativeSign.Length
+            // The sign of the culture comes first: it can itself start with a hyphen.
+            int signLength = negativeSign.Length > 0 && text.StartsWith(negativeSign, StringComparison.Ordinal) ? negativeSign.Length
+                : text.StartsWith("-", StringComparison.Ordinal) ? 1
                 : 0;
             int end = signLength;
             while (end < text.Length && char.IsAsciiDigit(text[end])) end++;

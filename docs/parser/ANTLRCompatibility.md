@@ -52,8 +52,9 @@ These features work as in standard ANTLR4.
 | `grammar Name;` / `lexer grammar Name;` / `parser grammar Name;` | Combined, lexer-only, and parser-only grammars are all supported. |
 | Literal matching `'text'` | Exact string match in lexer and parser rules. |
 | Character ranges `'a'..'z'` | Range match in lexer rules. |
-| Character classes `[a-zA-Z_0-9]` | Set match, including Unicode ranges. |
+| Character classes `[a-zA-Z_0-9]` | Set match, including `\uXXXX` ranges. `\p{…}` and `\u{…}` are not supported; the runtime refuses them. |
 | Negated character classes `[^...]` | Inverted set match. |
+| Built-in `EOF` | Matches the end of the input without consuming anything; gives an empty node in the parse tree. A declared `EOF` rule replaces it. |
 | Wildcard `.` | Matches any single character (lexer) or any single token (parser). |
 | Quantifiers `*`, `+`, `?`, `{n,m}` | All quantifier forms are supported. |
 | Alternation `a \| b \| c` | Alternatives are tried in declaration order. |

@@ -52,6 +52,10 @@ The parser documentation now records that generated-C# positional rule-call argu
 
 `ANTLRCompatibility.md` and `Antlr4CompatibilityMatrix.md` now define the common runtime/generator planning semantics: ordinal structural identities, source-order traversal, declared versus effective full-import/`tokenVocab` edge kinds after visibility propagation, visibility-specific rule provenance paths, local masking, imported collisions with deterministic source-order precedence, diamond deduplication, cycles, missing/ambiguous dependencies, alias limits, entry-owned options/actions/root, descriptive `ParserDefinition.Imports`, effective generator emission, and certainty-gated local/imported `APU0107`.
 
+## Grammar syntax and file access boundaries
+
+`ANTLRCompatibility.md` now states that the runtime reads character classes in lexer rules, except `\p{…}` and `\u{…}`, which it refuses, and that `EOF` is built in. `ProductionSupportContract.md` section 8 defines which directories `FileSystemGrammarSourceResolver` can read.
+
 ## Packaged release note
 
 `ProductionSupportContract.md` now also records the manifest-driven `omy.Utils`/`omy.Utils.Parser.*` package graph, isolated-feed acceptance boundary, analyzer support-assembly strategy, and the distribution properties that remain unclaimed.

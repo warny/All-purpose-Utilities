@@ -545,6 +545,15 @@ public sealed class LexerEngine
 
             if (inner == 0)
             {
+                // A required repetition is satisfied by a match without progress (EOF), and so are the following ones: it is kept
+                // once. An optional one adds nothing. Either way the loop ends, since repeating it would never end.
+                if (count < quant.Min)
+                {
+                    commands?.AddRange(iterationCommands!);
+                    actions?.AddRange(iterationActions!);
+                    count = quant.Min;
+                }
+
                 break;
             }
 
@@ -608,7 +617,7 @@ public sealed class LexerEngine
     {
         if (!_definition.AllRules.TryGetValue(ruleRef.RuleName, out var referenced))
         {
-            return new(false, 0);
+            return new(ruleRef.RuleName == EndOfInput.Name && input.Peek(offset) < 0, 0);
         }
 
         var key = (ruleRef.RuleName, offset);

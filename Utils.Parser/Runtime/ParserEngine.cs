@@ -1075,7 +1075,7 @@ public sealed class ParserEngine
         DiagnosticBag? diagnostics = null)
     {
         if (!_definition.AllRules.TryGetValue(ruleRef.RuleName, out var referencedRule))
-            return null;
+            return ruleRef.RuleName == EndOfInput.Name ? TryMatchEndOfInput(context, diagnostics) : null;
 
         // The tuple (RuleName, Position) alone is not enough to reject a shared call:
         // different callers can legitimately invoke the same rule at the same input position.
@@ -1110,6 +1110,59 @@ public sealed class ParserEngine
 
         return ParseParserRuleReference(context, ruleRef, referencedRule, precedence: 0, diagnostics);
     }
+
+    /// <summary>
+    /// Tells whether a node is kept in the children of its parent: predicates and actions give empty nodes that are omitted.
+    /// </summary>
+    /// <param name="node">The node.</param>
+    /// <returns><see langword="true"/> when the node covers some text, has children, or is the end of the input.</returns>
+    private static bool HasContent(ParseNode node) =>
+        node.Span.Length > 0 || node is ParserNode { Children.Count: > 0 } || ReferenceEquals(node.Rule, EndOfInput.Rule);
+
+    /// <summary>
+    /// Matches the built-in <c>EOF</c>: succeeds without consuming anything when every token has been read.
+    /// </summary>
+    /// <param name="context">Current parser context.</param>
+    /// <param name="diagnostics">Optional diagnostic sink.</param>
+    /// <returns>An empty node placed after the last token, or <c>null</c> when tokens remain.</returns>
+    private static LexerNode? TryMatchEndOfInput(ParseContext context, DiagnosticBag? diagnostics)
+    {
+        if (!context.IsEnd) return null;
+
+        SourceSpan span = context.Peek(-1) is { } last ? EndOf(last) : new SourceSpan(0, 0);
+        var token = new Token(span, EndOfInput.Name, "DEFAULT_MODE", "DEFAULT_CHANNEL", string.Empty);
+        diagnostics?.AddWithContext(ParserDiagnostics.TokenMatched, span.Position, span.Length, EndOfInput.Name, null, EndOfInput.Name, string.Empty);
+        context.Budget.ChargeNode();
+        return new LexerNode(span, token.ModeName, EndOfInput.Rule, token);
+    }
+
+    /// <summary>
+    /// Computes the empty span that follows a token, counting the line endings of its text (<c>\n</c>, <c>\r\n</c> or <c>\r</c>) as
+    /// the lexer does.
+    /// </summary>
+    /// <param name="token">The token.</param>
+    /// <returns>The empty span placed after its last character.</returns>
+    private static SourceSpan EndOf(Token token)
+    {
+        SourceSpan start = token.Span;
+        int position = start.Position + start.Length;
+        int lastLineEnding = token.Text.LastIndexOfAny(LineEndings);
+
+        // The text of a token can be replaced by a lexer action: it then says nothing about the source.
+        if (lastLineEnding < 0 || token.Text.Length != start.Length)
+            return start with { Position = position, Length = 0, Column = start.Column + start.Length };
+
+        int lines = 0;
+        for (int index = 0; index <= lastLineEnding; index++)
+        {
+            if (token.Text[index] == '\r' || token.Text[index] == '\n' && (index == 0 || token.Text[index - 1] != '\r')) lines++;
+        }
+
+        return start with { Position = position, Length = 0, Line = start.Line + lines, Column = token.Text.Length - lastLineEnding };
+    }
+
+    /// <summary>The characters that end a line.</summary>
+    private static readonly char[] LineEndings = ['\r', '\n'];
 
     /// <summary>
     /// Parses a parser rule reference while invoking the configured policy and annotating the completed call.
@@ -1251,7 +1304,7 @@ public sealed class ParserEngine
                 return null;
 
             // Omit empty nodes (predicates, actions) from the child list.
-            if (node.Span.Length > 0 || node is ParserNode { Children.Count: > 0 })
+            if (HasContent(node))
                 children.Add(node);
         }
 
@@ -1474,6 +1527,14 @@ public sealed class ParserEngine
                 break;
             }
 
+            // The end of the input is a real match without progress: it is kept, once, and nothing can follow it.
+            if (context.Position <= previousPosition && HasContent(node))
+            {
+                children.Add(node);
+                count = Math.Max(count + 1, quant.Min);
+                break;
+            }
+
             // Guard against zero-length matches.
             if (context.Position <= previousPosition)
             {
@@ -1638,7 +1699,7 @@ public sealed class ParserEngine
                     return null;
                 }
 
-                if (node.Span.Length > 0 || node is ParserNode { Children.Count: > 0 })
+                if (HasContent(node))
                 {
                     result.Add(node);
                 }
