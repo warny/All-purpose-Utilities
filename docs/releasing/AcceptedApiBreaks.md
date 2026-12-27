@@ -610,3 +610,15 @@ private test fixtures - was already updated as part of this change):
   point on then stays within `TransformCore`.
 - `TransformCore` remains `protected`, exactly as `Transform` was before this change, so existing access
   from a subclass is unaffected beyond the rename.
+
+<a id="expression-extensions-exception"></a>
+## 2.0.0: `ExpressionExtensionsException` declared once
+
+`omy.Utils` and `omy.Utils.Mathematics` both declared `Utils.Mathematics.Expressions.ExpressionExtensionsException`, so code
+referencing the two libraries could not name it without ambiguity. The declaration of `omy.Utils` remains.
+
+- `CP0001` — `Utils.Mathematics.Expressions.ExpressionExtensionsException` (`omy.Utils.Mathematics`)
+
+**Migration**: none. `omy.Utils.Mathematics` forwards the type to `omy.Utils`, on which it already depends, so existing source and
+compiled code keep working. The diagnostic is accepted because ApiCompat compares the assembly without loading its references and
+cannot follow the forwarding.

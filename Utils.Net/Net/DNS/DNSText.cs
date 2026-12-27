@@ -57,24 +57,14 @@ public partial class DNSText : IDNSWriter<string>, IDNSReader<string>, IDNSReade
         if (attr is null)
         {
             var rdataText2 = GetAnnotatedMembers(rdata.GetType())
-                .Select(m => m switch
-                {
-                    PropertyInfo pi => FormatValue(pi.GetValue(rdata)),
-                    FieldInfo fi => FormatValue(fi.GetValue(rdata)),
-                    _ => null
-                });
+                .Select(m => FormatValue(DNSPacketHelpers.GetAccessor(m).GetValue(rdata)));
             rdataText = string.Join(' ', rdataText2);
         }
         else
         {
             var fields = GetAllMembersDict(rdata.GetType());
             rdataText = FormatRegex.Replace(attr.Format, m =>
-                fields[m.Groups["name"].Value] switch
-                {
-                    PropertyInfo pi => FormatValue(pi.GetValue(rdata)),
-                    FieldInfo fi => FormatValue(fi.GetValue(rdata)),
-                    _ => null
-                } ?? string.Empty
+                FormatValue(DNSPacketHelpers.GetAccessor(fields[m.Groups["name"].Value]).GetValue(rdata)) ?? string.Empty
             );
         }
 
@@ -151,10 +141,9 @@ public partial class DNSText : IDNSWriter<string>, IDNSReader<string>, IDNSReade
     private static void SetValue(object obj, string memberName, string value)
     {
         var member = obj.GetType().GetMember(memberName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).FirstOrDefault();
-        if (member is PropertyInfo pi)
-            pi.SetValue(obj, ConvertTo(value, pi.PropertyType));
-        else if (member is FieldInfo fi)
-            fi.SetValue(obj, ConvertTo(value, fi.FieldType));
+        if (member is not (PropertyInfo or FieldInfo)) return;
+        var accessor = DNSPacketHelpers.GetAccessor(member);
+        accessor.SetValue(obj, ConvertTo(value, accessor.Type));
     }
 
     /// <summary>

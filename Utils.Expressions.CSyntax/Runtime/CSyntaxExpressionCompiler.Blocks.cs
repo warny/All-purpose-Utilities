@@ -10,6 +10,8 @@ using System.Text.RegularExpressions;
 using Utils.Expressions;
 using Utils.Collections;
 using Utils.Objects;
+using Utils.Reflection;
+using Utils.String;
 using Utils.Parser.Runtime;
 
 namespace Utils.Expressions.CSyntax.Runtime;
@@ -701,56 +703,29 @@ public sealed partial class CSyntaxExpressionCompiler
         => value.Replace("\\\"", "\"", StringComparison.Ordinal).Replace("\\\\", "\\", StringComparison.Ordinal);
 
     /// <summary>
-    /// Splits source text on a separator while keeping nested scopes intact.
+    /// Matches the literals and the comments of a source text: their content is neither a separator nor a delimiter.
+    /// </summary>
+    private static readonly Regex LiteralsAndComments = new(
+        """
+        @"(?:[^"]|"")*"|"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)'|//[^\r\n]*|/\*[\s\S]*?\*/
+        """,
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    /// <summary>Scopes in which a separator of an expression or of a statement does not count.</summary>
+    private static readonly Parenthesis[] ExpressionScopes = [("(", ")"), ("[", "]"), ("{", "}")];
+
+    /// <summary>Scopes in which a separator of a list of types or of parameters does not count.</summary>
+    private static readonly Parenthesis[] TypeScopes = [.. ExpressionScopes, ("<", ">")];
+
+    /// <summary>
+    /// Splits source text on a separator while keeping nested scopes, literals and comments intact.
     /// </summary>
     /// <param name="content">Source content to split.</param>
     /// <param name="separator">Top-level separator character.</param>
+    /// <param name="scopes">Nested scopes to keep; those of an expression when omitted.</param>
     /// <returns>Split chunks preserving nested scopes.</returns>
-    private static IEnumerable<string> SplitTopLevel(string content, char separator)
-    {
-        var builder = new StringBuilder();
-        int parenDepth = 0;
-        int bracketDepth = 0;
-        int braceDepth = 0;
-        foreach (char c in content)
-        {
-            switch (c)
-            {
-                case '(':
-                    parenDepth++;
-                    break;
-                case ')':
-                    parenDepth--;
-                    break;
-                case '[':
-                    bracketDepth++;
-                    break;
-                case ']':
-                    bracketDepth--;
-                    break;
-                case '{':
-                    braceDepth++;
-                    break;
-                case '}':
-                    braceDepth--;
-                    break;
-            }
-
-            if (c == separator && parenDepth == 0 && bracketDepth == 0 && braceDepth == 0)
-            {
-                yield return builder.ToString();
-                builder.Clear();
-                continue;
-            }
-
-            builder.Append(c);
-        }
-
-        if (builder.Length > 0)
-        {
-            yield return builder.ToString();
-        }
-    }
+    private static IEnumerable<string> SplitTopLevel(string content, char separator, Parenthesis[]? scopes = null)
+        => content.SplitCommaSeparatedList(separator, LiteralsAndComments, scopes ?? ExpressionScopes);
 
     /// <summary>
     /// Compiles a source snippet while preserving the current compilation symbols.
@@ -877,6 +852,7 @@ public sealed partial class CSyntaxExpressionCompiler
         int parenDepth = 0;
         int bracketDepth = 0;
         int braceDepth = 0;
+        source = source.Mask(LiteralsAndComments);
         for (int i = 0; i < source.Length; i++)
         {
             switch (source[i])
@@ -981,24 +957,8 @@ public sealed partial class CSyntaxExpressionCompiler
     /// <returns>Index of the matching closing delimiter.</returns>
     private static int FindMatchingDelimiter(string text, int openIndex, char openDelimiter, char closeDelimiter)
     {
-        int depth = 0;
-        for (int index = openIndex; index < text.Length; index++)
-        {
-            if (text[index] == openDelimiter)
-            {
-                depth++;
-            }
-            else if (text[index] == closeDelimiter)
-            {
-                depth--;
-                if (depth == 0)
-                {
-                    return index;
-                }
-            }
-        }
-
-        throw new InvalidOperationException("Unable to find matching delimiter.");
+        int closeIndex = text.FindClosingMarker(openIndex, new Parenthesis(openDelimiter.ToString(), closeDelimiter.ToString()), LiteralsAndComments);
+        return closeIndex >= 0 ? closeIndex : throw new InvalidOperationException("Unable to find matching delimiter.");
     }
 
     /// <summary>
@@ -1036,15 +996,7 @@ public sealed partial class CSyntaxExpressionCompiler
             return enumerableType.GetElementType()!;
         }
 
-        Type? genericEnumerable = enumerableType
-            .GetInterfaces()
-            .FirstOrDefault(static i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IEnumerable<>));
-        if (genericEnumerable is not null)
-        {
-            return genericEnumerable.GetGenericArguments()[0];
-        }
-
-        return typeof(object);
+        return enumerableType.GetGenericTypeDefinitionFor(typeof(IEnumerable<>))?[0] ?? typeof(object);
     }
 
     /// <summary>
@@ -1413,7 +1365,7 @@ public sealed partial class CSyntaxExpressionCompiler
         {
             Type parameterGenericDefinition = parameterType.GetGenericTypeDefinition();
             Type[] parameterGenericArguments = parameterType.GetGenericArguments();
-            Type[]? argumentGenericArguments = TryGetGenericArguments(argumentType, parameterGenericDefinition);
+            Type[]? argumentGenericArguments = argumentType.GetGenericTypeDefinitionFor(parameterGenericDefinition);
             if (argumentGenericArguments is null || argumentGenericArguments.Length != parameterGenericArguments.Length)
             {
                 return false;
@@ -1431,41 +1383,6 @@ public sealed partial class CSyntaxExpressionCompiler
         }
 
         return parameterType.IsAssignableFrom(argumentType);
-    }
-
-    /// <summary>
-    /// Gets generic arguments for a target generic definition from a type, its interfaces, or its base types.
-    /// </summary>
-    /// <param name="sourceType">Source type to inspect.</param>
-    /// <param name="genericDefinition">Generic type definition to match.</param>
-    /// <returns>Generic arguments when a match is found; otherwise <c>null</c>.</returns>
-    private static Type[]? TryGetGenericArguments(Type sourceType, Type genericDefinition)
-    {
-        if (sourceType.IsGenericType && sourceType.GetGenericTypeDefinition() == genericDefinition)
-        {
-            return sourceType.GetGenericArguments();
-        }
-
-        foreach (Type interfaceType in sourceType.GetInterfaces())
-        {
-            if (interfaceType.IsGenericType && interfaceType.GetGenericTypeDefinition() == genericDefinition)
-            {
-                return interfaceType.GetGenericArguments();
-            }
-        }
-
-        Type? baseType = sourceType.BaseType;
-        while (baseType is not null)
-        {
-            if (baseType.IsGenericType && baseType.GetGenericTypeDefinition() == genericDefinition)
-            {
-                return baseType.GetGenericArguments();
-            }
-
-            baseType = baseType.BaseType;
-        }
-
-        return null;
     }
 
     /// <summary>
@@ -1692,7 +1609,7 @@ public sealed partial class CSyntaxExpressionCompiler
 
             List<ParameterExpression> parametersFromRegex = new();
             Dictionary<string, Expression> symbolsFromRegex = new(StringComparer.Ordinal);
-            foreach (string parameterText in SplitTopLevel(parametersSegment, ',').Select(static s => s.Trim()).Where(static s => s.Length > 0))
+            foreach (string parameterText in SplitTopLevel(parametersSegment, ',', TypeScopes).Select(static s => s.Trim()).Where(static s => s.Length > 0))
             {
                 string[] pieces = parameterText.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 if (pieces.Length < 2)
@@ -1790,7 +1707,7 @@ public sealed partial class CSyntaxExpressionCompiler
 
         List<ParameterExpression> parameters = new();
         Dictionary<string, Expression> parameterSymbols = new(StringComparer.Ordinal);
-        foreach (string parameterText in SplitTopLevel(match.Groups["params"].Value, ',').Select(static s => s.Trim()).Where(static s => s.Length > 0))
+        foreach (string parameterText in SplitTopLevel(match.Groups["params"].Value, ',', TypeScopes).Select(static s => s.Trim()).Where(static s => s.Length > 0))
         {
             string[] pieces = parameterText.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (pieces.Length < 2)
@@ -1815,30 +1732,14 @@ public sealed partial class CSyntaxExpressionCompiler
     /// <returns>Method declaration without trailing source text.</returns>
     private static string ExtractMethodDeclarationText(string text)
     {
-        int openBrace = text.IndexOf('{');
+        int openBrace = text.Mask(LiteralsAndComments).IndexOf('{');
         if (openBrace < 0)
         {
             return text;
         }
 
-        int depth = 0;
-        for (int i = openBrace; i < text.Length; i++)
-        {
-            if (text[i] == '{')
-            {
-                depth++;
-            }
-            else if (text[i] == '}')
-            {
-                depth--;
-                if (depth == 0)
-                {
-                    return text[..(i + 1)];
-                }
-            }
-        }
-
-        return text;
+        int closeBrace = text.FindClosingMarker(openBrace, ("{", "}"), LiteralsAndComments);
+        return closeBrace < 0 ? text : text[..(closeBrace + 1)];
     }
 
     /// <summary>
@@ -1928,7 +1829,7 @@ public sealed partial class CSyntaxExpressionCompiler
         {
             string baseName = typeName[..lt].Trim();
             string argsText = typeName[(lt + 1)..^1].Trim();
-            List<Type> typeArgs = [.. SplitTopLevel(argsText, ',').Select(a => ResolveNativeType(a.Trim(), importedNamespaces))];
+            List<Type> typeArgs = [.. SplitTopLevel(argsText, ',', TypeScopes).Where(static a => !string.IsNullOrWhiteSpace(a)).Select(a => ResolveNativeType(a.Trim(), importedNamespaces))];
             Type? genericDef = FindTypeByName(baseName + "`" + typeArgs.Count, importedNamespaces);
             if (genericDef is not null)
             {
@@ -2364,7 +2265,7 @@ public sealed partial class CSyntaxExpressionCompiler
 
             Type returnType = ResolveNativeType(match.Groups["ret"].Value);
             List<ParameterExpression> parameters = new();
-            foreach (string parameterText in SplitTopLevel(match.Groups["params"].Value, ',').Select(static s => s.Trim()).Where(static s => s.Length > 0))
+            foreach (string parameterText in SplitTopLevel(match.Groups["params"].Value, ',', TypeScopes).Select(static s => s.Trim()).Where(static s => s.Length > 0))
             {
                 string[] parts = parameterText.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 if (parts.Length < 2)

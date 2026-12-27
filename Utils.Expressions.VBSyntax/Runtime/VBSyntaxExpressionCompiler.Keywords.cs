@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using Utils.Expressions;
 using Utils.Parser.Runtime;
+using Utils.Reflection;
 
 namespace Utils.Expressions.VBSyntax.Runtime;
 
@@ -529,13 +530,7 @@ public sealed partial class VBSyntaxExpressionCompiler
     private static Type GetElementType(Type collectionType)
     {
         if (collectionType.IsArray) return collectionType.GetElementType()!;
-        foreach (Type iface in collectionType.GetInterfaces())
-        {
-            if (iface.IsGenericType && iface.GetGenericTypeDefinition() == typeof(IEnumerable<>))
-                return iface.GetGenericArguments()[0];
-        }
-
-        return typeof(object);
+        return collectionType.GetGenericTypeDefinitionFor(typeof(IEnumerable<>))?[0] ?? typeof(object);
     }
 
     /// <summary>

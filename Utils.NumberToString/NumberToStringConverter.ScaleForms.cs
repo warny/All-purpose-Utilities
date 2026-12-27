@@ -4,6 +4,7 @@ using System.Collections.Immutable;
 using System.Linq;
 using System.Numerics;
 using System.Text;
+using Utils.Arrays;
 using Utils.String;
 
 namespace Utils.NumberToString
@@ -145,7 +146,7 @@ namespace Utils.NumberToString
         /// <param name="right">The canonical set.</param>
         /// <returns><see langword="true"/> when both declare the same pairs in the same order, ordinally.</returns>
         private static bool SameForcedSpelling(ForcedVariantSet left, ForcedVariantSet right)
-            => left.Constraints.Values.SequenceEqual(right.Constraints.Values, OrdinalPairComparer.Instance);
+            => left.Constraints.Values.SequenceEqual(right.Constraints.Values, OrdinalPairComparer);
 
         /// <summary>
         /// Validates and snapshots the per-scale multiplier/scale junctions. Every index must be a scale the
@@ -274,18 +275,7 @@ namespace Utils.NumberToString
                 $"Available forms: {string.Join(", ", forms.Keys)}.");
 
         /// <summary>Compares dimension/value pairs ordinally (canonicalization changes the case of an alias only).</summary>
-        private sealed class OrdinalPairComparer : IEqualityComparer<KeyValuePair<string, string>>
-        {
-            /// <summary>The shared instance.</summary>
-            public static readonly OrdinalPairComparer Instance = new();
-
-            /// <inheritdoc />
-            public bool Equals(KeyValuePair<string, string> x, KeyValuePair<string, string> y)
-                => string.Equals(x.Key, y.Key, StringComparison.Ordinal) && string.Equals(x.Value, y.Value, StringComparison.Ordinal);
-
-            /// <inheritdoc />
-            public int GetHashCode(KeyValuePair<string, string> pair) => HashCode.Combine(pair.Key, pair.Value);
-        }
+        private static readonly KeyValuePairComparer<string, string> OrdinalPairComparer = new(StringComparer.Ordinal, StringComparer.Ordinal);
 
         /// <summary>First character of a shield token; never produced by a configuration.</summary>
         private const char ShieldStart = '';

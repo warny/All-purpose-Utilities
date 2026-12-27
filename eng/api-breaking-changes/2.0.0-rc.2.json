@@ -71,7 +71,14 @@
     {
       "packageId": "omy.Utils.Mathematics",
       "baselineVersion": "2.0.0-rc.1",
-      "acceptedDiagnostics": []
+      "acceptedDiagnostics": [
+        {
+          "diagnosticId": "CP0001",
+          "message": "Type 'Utils.Mathematics.Expressions.ExpressionExtensionsException' exists on {baselineAssembly} but not on {candidateAssembly}",
+          "reason": "The type was declared by both omy.Utils and omy.Utils.Mathematics under the same full name. The omy.Utils declaration remains and omy.Utils.Mathematics forwards to it; the comparison does not resolve the forwarded type because it loads the assembly without its references.",
+          "migrationSection": "docs/releasing/AcceptedApiBreaks.md#expression-extensions-exception"
+        }
+      ]
     },
     {
       "packageId": "omy.Utils.OData",

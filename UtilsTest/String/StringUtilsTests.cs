@@ -2,6 +2,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Utils.Expressions;
 using Utils.String;
 
@@ -200,6 +201,68 @@ public class SplitCommaSeparatedListTests
     {
         var result = "a,(b,[c,d]),e".SplitCommaSeparatedList(',', Round, Square);
         CollectionAssert.AreEqual(new[] { "a", "(b,[c,d])", "e" }, result.ToArray());
+    }
+
+    /// <summary>The separators and the markers of an ignored part do not count, and the part is returned unchanged.</summary>
+    [TestMethod]
+    public void Split_IgnoredText_KeepsSeparatorsAndMarkersOfTheIgnoredParts()
+    {
+        var quoted = new Regex("\"[^\"]*\"");
+        var result = "\"a,b\",(c,\")\"),\"(\",d".SplitCommaSeparatedList(',', quoted, Round);
+        CollectionAssert.AreEqual(new[] { "\"a,b\"", "(c,\")\")", "\"(\"", "d" }, result.ToArray());
+    }
+
+    /// <summary>Empty values keep their place when a part is ignored.</summary>
+    [TestMethod]
+    public void Split_IgnoredText_KeepsEmptyValues()
+    {
+        var result = ",\",\",,".SplitCommaSeparatedList(',', new Regex("\"[^\"]*\""));
+        CollectionAssert.AreEqual(new[] { "", "\",\"", "", "" }, result.ToArray());
+    }
+
+    /// <summary>An ignored part is kept whole when the separator or a marker is the usual mask character.</summary>
+    [TestMethod]
+    public void Split_IgnoredText_AcceptsSpaceAsSeparatorOrMarker()
+    {
+        var quoted = new Regex("\"[^\"]*\"");
+        CollectionAssert.AreEqual(new[] { "\"a b\"", "c" }, "\"a b\" c".SplitCommaSeparatedList(' ', quoted).ToArray());
+        CollectionAssert.AreEqual(new[] { "\"a\"", "< b,c>" }, "\"a\",< b,c>".SplitCommaSeparatedList(',', quoted, new Parenthesis("< ", ">")).ToArray());
+        Assert.AreEqual(6, "<\"a b\" ".FindClosingMarker(0, new Parenthesis("<", " "), quoted));
+    }
+
+    /// <summary>A mask covers the matches only and keeps the length of the text.</summary>
+    [TestMethod]
+    public void Mask_ReplacesMatchesAndKeepsPositions()
+        => Assert.AreEqual("a ### b #", "a 123 b 4".Mask(new Regex("[0-9]+"), '#'));
+
+    /// <summary>The closing marker of the same level is found.</summary>
+    [TestMethod]
+    public void FindClosingMarker_NestedMarkers_ReturnsTheMatchingOne()
+        => Assert.AreEqual(7, "f(a,(b)))".FindClosingMarker(1, Round));
+
+    /// <summary>A marker made of several characters is read as a whole.</summary>
+    [TestMethod]
+    public void FindClosingMarker_MultiCharacterMarkers_ReturnsTheMatchingOne()
+        => Assert.AreEqual(9, "<<a<<b>>c>>d".FindClosingMarker(0, new Parenthesis("<<", ">>")));
+
+    /// <summary>The markers of an ignored part do not count.</summary>
+    [TestMethod]
+    public void FindClosingMarker_IgnoredText_SkipsItsMarkers()
+        => Assert.AreEqual(5, "(\")\"a)".FindClosingMarker(0, Round, new Regex("\"[^\"]*\"")));
+
+    /// <summary>An opening marker that is never closed gives -1.</summary>
+    [TestMethod]
+    public void FindClosingMarker_UnclosedMarker_ReturnsMinusOne()
+        => Assert.AreEqual(-1, "((a)".FindClosingMarker(0, Round));
+
+    /// <summary>The position must be that of an opening marker, and the two markers must be different.</summary>
+    [TestMethod]
+    public void FindClosingMarker_InvalidArguments_Throw()
+    {
+        Assert.ThrowsExactly<ArgumentException>(() => "a(b)".FindClosingMarker(0, Round));
+        Assert.ThrowsExactly<ArgumentException>(() => "a(b)".FindClosingMarker(-1, Round));
+        Assert.ThrowsExactly<ArgumentException>(() => "a(b)".FindClosingMarker(9, Round));
+        Assert.ThrowsExactly<ArgumentException>(() => "'b'".FindClosingMarker(0, new Parenthesis("'", "'")));
     }
 }
 

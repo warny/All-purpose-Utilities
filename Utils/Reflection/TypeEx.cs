@@ -261,8 +261,12 @@ public static class TypeEx
     }
 
     /// <summary>
-    /// Returns the generic type arguments for the specified <paramref name="baseType"/> that the current type is derived from.
+    /// Returns the generic arguments with which the current type is, derives from or implements <paramref name="baseType"/>.
     /// </summary>
+    /// <remarks>
+    /// The type itself is examined first, then its interfaces or its base types: <c>IEnumerable&lt;int&gt;</c> and
+    /// <c>List&lt;int&gt;</c> both give <c>int</c> for <c>IEnumerable&lt;&gt;</c>.
+    /// </remarks>
     /// <param name="type">The type being checked.</param>
     /// <param name="baseType">The generic base type definition.</param>
     /// <returns>An array of generic type arguments if found; otherwise, null.</returns>
@@ -270,13 +274,15 @@ public static class TypeEx
     {
         if (!baseType.IsGenericTypeDefinition) return null;
 
+        if (type.IsGenericType && type.GetGenericTypeDefinition() == baseType) return type.GetGenericArguments();
+
         if (baseType.IsInterface)
         {
             var @interface = type.GetInterfaces().FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == baseType);
             return @interface?.GetGenericArguments();
         }
 
-        for (var t = type; t is not null; t = t.BaseType)
+        for (var t = type.BaseType; t is not null; t = t.BaseType)
         {
             if (t.IsGenericType && t.GetGenericTypeDefinition() == baseType) return t.GetGenericArguments();
         }

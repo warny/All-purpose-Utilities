@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using Utils.Reflection;
 
 namespace Utils.Net.DNS;
 
@@ -14,6 +15,18 @@ internal static class DNSPacketHelpers
 {
     private static readonly ConcurrentDictionary<Type, IReadOnlyList<(DNSFieldAttribute Attribute, MemberInfo Member)>>
         _fieldCache = new();
+
+    /// <summary>Accessors of the members read or written by reflection: building one compiles its getter and its setter.</summary>
+    private static readonly ConcurrentDictionary<MemberInfo, PropertyOrFieldInfo> _accessors = new();
+
+    /// <summary>
+    /// Gets the accessor of a field or of a property.
+    /// </summary>
+    /// <param name="member">The field or the property.</param>
+    /// <returns>The accessor, shared by every caller.</returns>
+    /// <exception cref="NotSupportedException">Thrown when <paramref name="member"/> is neither a field nor a property.</exception>
+    public static PropertyOrFieldInfo GetAccessor(MemberInfo member)
+        => _accessors.GetOrAdd(member, static m => new PropertyOrFieldInfo(m));
 
     /// <summary>
     /// Retrieves all public or non-public instance fields and properties from the specified <paramref name="type"/>

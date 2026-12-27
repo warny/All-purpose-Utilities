@@ -4,15 +4,38 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-### Documentation
-
-- `Utils/Functionality.md` lists the types and functions available in `omy.Utils`, by need and by namespace.
-
 ## [2.0.0]
 
 First stable release of the synchronized `omy.Utils` product train. This section lists the changes since the
 published `2.0.0-rc.1`; `2.0.0-rc.2` was prepared but never published. Coming from 1.x, read the
 [migration guide](docs/releasing/MigrationTo2.0.md) and the [accepted API breaks](docs/releasing/AcceptedApiBreaks.md).
+
+### Fixed — `omy.Utils.Expressions.CSyntax`, `omy.Utils.Expressions.VBSyntax`
+
+- The iterator of a `foreach` (`For Each`) loop without a declared type takes the element type of a collection typed as
+  `IEnumerable<T>` itself; it was `object`.
+- Separators and brackets inside string literals, character literals and comments no longer split an argument list or a loop header:
+  `f("a,b", 1)` and `f("a(b", 1)` compile.
+
+### Added — `omy.Utils`
+
+- `StringUtils.SplitCommaSeparatedList` has an overload that ignores the matches of a pattern, such as string literals;
+  `StringUtils.FindClosingMarker` and `StringUtils.Mask` are new.
+
+### Fixed — `omy.Utils`
+
+- `TypeEx.GetGenericTypeDefinitionFor` examines the type itself when an interface is searched: `IEnumerable<int>` gives `int` for
+  `IEnumerable<>`; it gave `null`.
+
+### Changed — functions redefined outside `omy.Utils`
+
+- The other libraries reuse the functions of `omy.Utils` instead of their own copies.
+- `ExpressionExtensionsException` was declared by both `omy.Utils` and `omy.Utils.Mathematics` under the same full name, which made it
+  ambiguous. Only the first one remains; the second library forwards to it, so compiled code keeps working.
+
+### Documentation
+
+- `Utils/Functionality.md` lists the types and functions available in `omy.Utils`, by need and by namespace.
 
 ### Security — `omy.Utils.Parser` (`FileSystemGrammarSourceResolver`: allowed directories)
 - **Behavior change**: the text of a grammar could make the resolver read any file (`tokenVocab='../../x'`, an absolute path). A name

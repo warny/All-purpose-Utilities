@@ -13,6 +13,7 @@ using System.Xml.Schema;
 using System.Xml.Serialization;
 using Utils.Collections;
 using Utils.Range;
+using Utils.Reflection;
 
 namespace Utils.NumberToString
 {
@@ -2467,14 +2468,8 @@ namespace Utils.NumberToString
         /// <returns>The loadable types from <paramref name="assembly"/>.</returns>
         private static IEnumerable<Type> SafeGetTypes(Assembly assembly)
         {
-            try
-            {
-                return assembly.GetTypes();
-            }
-            catch (ReflectionTypeLoadException ex)
-            {
-                return ex.Types.OfType<Type>();
-            }
+            // Collecting the load errors keeps the types that did load.
+            return assembly.GetTypes(static _ => true, new List<Exception>());
         }
     }
 }

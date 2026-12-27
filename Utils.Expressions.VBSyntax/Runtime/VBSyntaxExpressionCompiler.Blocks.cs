@@ -1,7 +1,8 @@
 using System.Linq.Expressions;
 using System.Reflection;
-using System.Text;
+using System.Text.RegularExpressions;
 using Utils.Parser.Runtime;
+using Utils.String;
 
 namespace Utils.Expressions.VBSyntax.Runtime;
 
@@ -253,30 +254,19 @@ public sealed partial class VBSyntaxExpressionCompiler
     }
 
     /// <summary>
-    /// Splits source text on a separator while keeping nested parentheses intact.
+    /// Matches the literals and the comments of a source text: their content is neither a separator nor a delimiter.
+    /// </summary>
+    private static readonly Regex LiteralsAndComments = new(
+        """
+        "(?:[^"\r\n]|"")*"|'[^\r\n]*|/\*[\s\S]*?\*/
+        """,
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Splits source text on a separator while keeping nested parentheses, literals and comments intact.
     /// </summary>
     private static IEnumerable<string> SplitTopLevel(string content, char separator)
-    {
-        var builder = new StringBuilder();
-        int depth = 0;
-        foreach (char c in content)
-        {
-            if (c == '(') depth++;
-            else if (c == ')') depth--;
-
-            if (c == separator && depth == 0)
-            {
-                yield return builder.ToString();
-                builder.Clear();
-                continue;
-            }
-
-            builder.Append(c);
-        }
-
-        if (builder.Length > 0)
-            yield return builder.ToString();
-    }
+        => content.SplitCommaSeparatedList(separator, LiteralsAndComments, ("(", ")"));
 
     // ── Method / constructor resolution ───────────────────────────────────────
 
@@ -467,18 +457,8 @@ public sealed partial class VBSyntaxExpressionCompiler
         char open,
         char close)
     {
-        int depth = 0;
-        for (int i = openIndex; i < text.Length; i++)
-        {
-            if (text[i] == open)  depth++;
-            else if (text[i] == close)
-            {
-                depth--;
-                if (depth == 0) return i;
-            }
-        }
-
-        throw new InvalidOperationException("Unable to find matching delimiter.");
+        int closeIndex = text.FindClosingMarker(openIndex, new Parenthesis(open.ToString(), close.ToString()), LiteralsAndComments);
+        return closeIndex >= 0 ? closeIndex : throw new InvalidOperationException("Unable to find matching delimiter.");
     }
 
     // ── Type-token helper ─────────────────────────────────────────────────────

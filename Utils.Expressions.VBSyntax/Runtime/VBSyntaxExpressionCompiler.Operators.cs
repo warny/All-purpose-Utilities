@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using Utils.Objects;
 using Utils.Parser.Runtime;
 
 namespace Utils.Expressions.VBSyntax.Runtime;
@@ -527,11 +528,5 @@ public sealed partial class VBSyntaxExpressionCompiler
     /// <summary>
     /// Returns <see langword="true"/> when <paramref name="type"/> is a primitive numeric type.
     /// </summary>
-    private static bool IsNumericType(Type type)
-    {
-        Type t = Nullable.GetUnderlyingType(type) ?? type;
-        return t == typeof(byte) || t == typeof(sbyte) || t == typeof(short) || t == typeof(ushort)
-            || t == typeof(int) || t == typeof(uint) || t == typeof(long) || t == typeof(ulong)
-            || t == typeof(float) || t == typeof(double) || t == typeof(decimal);
-    }
+    private static bool IsNumericType(Type type) => NumberUtils.IsNativeNumericType(type);
 }
