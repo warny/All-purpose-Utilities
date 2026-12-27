@@ -532,7 +532,9 @@ public sealed class LexerEngine
         int count = 0;
         int total = 0;
 
-        while (quant.Max is null || count < quant.Max.Value)
+        // Nothing of the sequence follows a non-greedy quantifier that reaches this method: it stops at its minimum.
+        // MatchNonGreedyContent extends the others until what follows them matches.
+        while ((quant.Max is null || count < quant.Max.Value) && (quant.Greedy || count < quant.Min))
         {
             // Isolate each iteration so that commands from a failed attempt — or from
             // an attempt that matched zero characters — never reach the caller's list.
@@ -561,10 +563,6 @@ public sealed class LexerEngine
             actions?.AddRange(iterationActions!);
             total += inner;
             count++;
-            if (!quant.Greedy && count >= quant.Min)
-            {
-                break;
-            }
         }
 
         consumed = total;
@@ -644,6 +642,20 @@ public sealed class LexerEngine
     /// ultimately failed sequence never leaks commands into the caller's list.
     /// </summary>
     private LexerMatchResult MatchSequenceContent(TextReaderBuffer input, Sequence seq, int offset, List<Model.LexerCommand>? commands, List<LexerActionOccurrence>? actions, Rule? rule, LexerMatchIndexContext indexContext, ParserResourceBudget budget)
+        => MatchSequenceItems(input, seq, 0, offset, commands, actions, rule, indexContext, budget);
+
+    /// <summary>Matches the items of a sequence from one of them, as described by <see cref="MatchSequenceContent"/>.</summary>
+    /// <param name="input">The input to match.</param>
+    /// <param name="seq">The sequence.</param>
+    /// <param name="firstItem">The index of the first item to match.</param>
+    /// <param name="offset">The offset of this item from the current position of the input.</param>
+    /// <param name="commands">Receives the commands of the items when they all match, or null to ignore them.</param>
+    /// <param name="actions">Receives the actions of the items when they all match, or null to ignore them.</param>
+    /// <param name="rule">The rule that contains the sequence.</param>
+    /// <param name="indexContext">The hook indexes of the sequence.</param>
+    /// <param name="budget">The budget of the tokenization.</param>
+    /// <returns>Whether the items match, and the number of characters they consume.</returns>
+    private LexerMatchResult MatchSequenceItems(TextReaderBuffer input, Sequence seq, int firstItem, int offset, List<Model.LexerCommand>? commands, List<LexerActionOccurrence>? actions, Rule? rule, LexerMatchIndexContext indexContext, ParserResourceBudget budget)
     {
         // Accumulate into a local buffer so that commands from partially-matched
         // items are never visible to the caller when the sequence ultimately fails.
@@ -651,10 +663,22 @@ public sealed class LexerEngine
         var local = commands is null ? null : new List<Model.LexerCommand>();
         var localActions = actions is null ? null : new List<LexerActionOccurrence>();
         int total = 0;
-        for (int index = 0; index < seq.Items.Count; index++)
+        for (int index = firstItem; index < seq.Items.Count; index++)
         {
             RuleContent item = seq.Items[index];
             var itemIndexContext = indexContext with { ElementIndex = index };
+            if (item is Quantifier { Greedy: false } quantifier && index < seq.Items.Count - 1)
+            {
+                LexerMatchResult end = MatchNonGreedyContent(input, seq, index, quantifier, offset + total, local, localActions, rule, indexContext, budget);
+                if (!end.Matched)
+                {
+                    return new(false, 0);
+                }
+
+                total += end.Consumed;
+                break;
+            }
+
             if (!TryMatchContent(input, item, offset + total, local, localActions, rule, itemIndexContext, budget, out int part))
             {
                 return new(false, 0);
@@ -666,6 +690,59 @@ public sealed class LexerEngine
         commands?.AddRange(local!);
         actions?.AddRange(localActions!);
         return new(true, total);
+    }
+
+    /// <summary>
+    /// Matches a non-greedy quantifier and the items that follow it in its sequence: the quantifier is repeated as few times as
+    /// possible, until these items match.
+    /// </summary>
+    /// <param name="input">The input to match.</param>
+    /// <param name="seq">The sequence that contains the quantifier.</param>
+    /// <param name="index">The index of the quantifier in the sequence.</param>
+    /// <param name="quantifier">The quantifier.</param>
+    /// <param name="offset">The offset of the quantifier from the current position of the input.</param>
+    /// <param name="commands">Receives the commands of the repetitions and of the items that follow; the caller drops them on failure.</param>
+    /// <param name="actions">Receives the actions of the repetitions and of the items that follow; the caller drops them on failure.</param>
+    /// <param name="rule">The rule that contains the sequence.</param>
+    /// <param name="indexContext">The hook indexes of the sequence.</param>
+    /// <param name="budget">The budget of the tokenization.</param>
+    /// <returns>Whether the quantifier and the items that follow it match, and the number of characters they consume.</returns>
+    private LexerMatchResult MatchNonGreedyContent(TextReaderBuffer input, Sequence seq, int index, Quantifier quantifier, int offset, List<Model.LexerCommand>? commands, List<LexerActionOccurrence>? actions, Rule? rule, LexerMatchIndexContext indexContext, ParserResourceBudget budget)
+    {
+        var quantifierIndexContext = indexContext with { ElementIndex = index };
+        int total = 0;
+        for (int count = 0; ; count++)
+        {
+            // A step is charged for each attempt, so that the work of a long repetition stays bounded.
+            budget.ChargeStep();
+            if (count >= quantifier.Min)
+            {
+                LexerMatchResult end = MatchSequenceItems(input, seq, index + 1, offset + total, commands, actions, rule, indexContext, budget);
+                if (end.Matched)
+                {
+                    return new(true, total + end.Consumed);
+                }
+            }
+
+            if (count == quantifier.Max
+                || !TryMatchContent(input, quantifier.Inner, offset + total, commands, actions, rule, quantifierIndexContext, budget, out int inner))
+            {
+                return new(false, 0);
+            }
+
+            if (inner == 0)
+            {
+                // A repetition without progress (EOF) satisfies the minimum, and repeating it again would change nothing.
+                if (count >= quantifier.Min)
+                {
+                    return new(false, 0);
+                }
+
+                count = quantifier.Min - 1;
+            }
+
+            total += inner;
+        }
     }
 
     /// <summary>

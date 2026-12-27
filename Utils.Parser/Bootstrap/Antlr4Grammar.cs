@@ -110,8 +110,7 @@ public static class Antlr4Grammar
 
         // Inline block comment pattern reused in NESTED_ACTION and top-level comment rules.
         // Star(Alts(Seq("*", not-"/"), not-"*")) matches every character inside /* ... */
-        // including bare '*' not followed by '/' — without relying on non-greedy matching,
-        // which the lexer engine does not support with lookahead.
+        // including bare '*' not followed by '/' — without relying on non-greedy matching.
         var blockCommentBody = Star(Alts(
             Alt(0, Seq(Lit("*"), NegCharSet("/"))),
             Alt(1, NegCharSet("*"))));

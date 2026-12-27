@@ -1277,4 +1277,60 @@ public class LexerEngineTests
         }
     }
 
+    /// <summary>A non-greedy quantifier stops at the first position where the rest of its sequence matches.</summary>
+    [TestMethod]
+    [DataRow("'/*' .*? '*/'", "/**/", "/**/")]
+    [DataRow("'/*' .*? '*/'", "/* a */ b */", "/* a */")]
+    [DataRow("'/*' .*? '*/'", "/* a * / **/", "/* a * / **/")]
+    [DataRow("'/*' .*? '*/'", "/* a\n b */", "/* a\n b */")]
+    [DataRow("'/*' .+? '*/'", "/**/*/", "/**/*/")]
+    [DataRow("'<' .*? '=' .*? '>'", "<a=b=c>d>", "<a=b=c>")]
+    [DataRow("'x' 'y'?? 'y' 'z'", "xyyz", "xyyz")]
+    [DataRow("'x' 'y'?? 'y' 'z'", "xyz", "xyz")]
+    [DataRow("'x' ('a' | 'b')+? 'b' 'c'", "xabbc", "xabbc")]
+    [DataRow("'x' .*?", "xab", "x")]
+    [DataRow("'x' .+?", "xab", "xa")]
+    public void Lexer_NonGreedyQuantifier_StopsWhereTheRestMatches(string rule, string input, string expected)
+    {
+        Token token = TokenizeRule(rule, input)[0];
+
+        Assert.AreEqual("T", token.RuleName);
+        Assert.AreEqual(expected, token.Text);
+    }
+
+    /// <summary>A non-greedy quantifier whose following elements never match makes the rule fail.</summary>
+    [TestMethod]
+    [DataRow("'/*' .*? '*/'", "/* a")]
+    [DataRow("'x' 'y'?? 'z'", "xyyz")]
+    public void Lexer_NonGreedyQuantifierWithoutEnd_DoesNotMatch(string rule, string input)
+        => Assert.AreEqual("ERROR", TokenizeRule(rule, input)[0].RuleName);
+
+    /// <summary>The commands that follow a non-greedy quantifier are applied once, for the accepted match only.</summary>
+    [TestMethod]
+    public void Lexer_NonGreedyQuantifier_AppliesTheCommandsOfTheRule()
+    {
+        List<Token> tokens = TokenizeRule("'/*' .*? '*/' -> channel(HIDDEN)", "/* a *//* b */");
+
+        CollectionAssert.AreEqual(new[] { "/* a */", "/* b */" }, tokens.Select(static token => token.Text).ToArray());
+        Assert.IsTrue(tokens.All(static token => token.Channel == "HIDDEN"));
+    }
+
+    /// <summary>The work of a non-greedy quantifier is bounded by the lexer limits.</summary>
+    [TestMethod]
+    public void Lexer_NonGreedyQuantifier_RespectsTheStepLimit()
+    {
+        var lexer = new LexerEngine(
+            Antlr4GrammarConverter.Parse("grammar G; r : T ; T : '/*' .*? '*/' ;"),
+            null,
+            ParserResourceLimits.Default with { MaxLexerSteps = 1000 });
+
+        Assert.ThrowsExactly<ParserResourceLimitException>(() => lexer.Tokenize(new StringReader("/*" + new string('a', 5000) + "*/")).ToList());
+    }
+
+    /// <summary>Tokenizes a text with a grammar that contains one lexer rule, named T.</summary>
+    /// <param name="rule">The content of the rule.</param>
+    /// <param name="input">The text.</param>
+    /// <returns>The tokens.</returns>
+    private static List<Token> TokenizeRule(string rule, string input)
+        => new LexerEngine(Antlr4GrammarConverter.Parse($"grammar G; r : T ; T : {rule} ;")).Tokenize(new StringReader(input)).ToList();
 }

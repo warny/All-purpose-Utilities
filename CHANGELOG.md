@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed — `omy.Utils.Parser`
+
+- A non-greedy quantifier of a lexer rule is repeated until what follows it matches: `'/*' .*? '*/'` only matched comments of one
+  character. A non-greedy quantifier that ends its sequence stops at its minimum: `*?` and `??` consumed one repetition.
+
+### Fixed — `omy.Utils.Expressions.CSyntax`, `omy.Utils.Expressions.VBSyntax`, `omy.Utils.Data`
+
+- Block comments `/* ... */` are accepted in C# and Visual Basic expressions and in SQL queries.
+
 ## [2.0.0]
 
 First stable release of the synchronized `omy.Utils` product train. This section lists the changes since the

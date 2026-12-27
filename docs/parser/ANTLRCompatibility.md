@@ -57,6 +57,7 @@ These features work as in standard ANTLR4.
 | Built-in `EOF` | Matches the end of the input without consuming anything; gives an empty node in the parse tree. A declared `EOF` rule replaces it. |
 | Wildcard `.` | Matches any single character (lexer) or any single token (parser). |
 | Quantifiers `*`, `+`, `?`, `{n,m}` | All quantifier forms are supported. |
+| Non-greedy quantifiers `*?`, `+?`, `??` | In lexer rules, the element is repeated until the rest of its sequence matches, so `'/*' .*? '*/'` stops at the first `*/`. Only the elements of the same sequence count: in `('/*' .*?) '*/'`, nothing follows the quantifier inside the group and it stops at its minimum. In parser rules, the quantifier always stops as soon as its minimum is reached (one repetition for `*?`), whatever follows. |
 | Alternation `a \| b \| c` | Alternatives are tried in declaration order. |
 | Grouping `(...)` | Inline groups are supported in lexer and parser rules. |
 | Negation `~a` | Supported in lexer and parser rules. |

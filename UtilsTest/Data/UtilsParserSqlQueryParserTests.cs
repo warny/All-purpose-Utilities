@@ -45,6 +45,18 @@ public sealed class UtilsParserSqlQueryParserTests
             tokens.Select(token => token.RuleName).ToList());
     }
 
+    /// <summary>A block comment of any length is skipped, and the one that follows is separate.</summary>
+    [TestMethod]
+    public void SqlQueryGrammar_SkipsBlockComments()
+    {
+        var grammar = new CompiledGrammar(SqlQueryGrammar.Build());
+        var tokens = grammar.Tokenize("select /* the, key */ id /* from\n other **/ from accounts").ToList();
+
+        CollectionAssert.AreEqual(
+            new[] { "SELECT", "IDENTIFIER", "FROM", "IDENTIFIER" },
+            tokens.Select(token => token.RuleName).ToList());
+    }
+
     [TestMethod]
     public void SqlQueryGrammar_LexesMixedCaseWithRecursiveKeywords()
     {

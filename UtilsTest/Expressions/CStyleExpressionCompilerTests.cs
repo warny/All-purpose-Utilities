@@ -383,6 +383,8 @@ public class CSyntaxExpressionCompilerTests
     [DataRow("concat(\"a(b\", \")\")", "a(b|)")]
     [DataRow("concat(\"a\\\",b\", \"c\")", "a\",b|c")]
     [DataRow("concat(\"a\", // don't, ( split\n \"b\")", "a|b")]
+    [DataRow("concat(\"a\", /* don't, ( split */ \"b\")", "a|b")]
+    [DataRow("/* first */ concat(\"/* a */\", \"b\") /* last\n line **/", "/* a */|b")]
     public void Compile_InvocationWithSeparatorsInLiterals_KeepsEachArgument(string source, string expected)
     {
         Func<string, string, string> concat = static (left, right) => $"{left}|{right}";
