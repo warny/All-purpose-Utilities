@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Namespace Utils.NumberToString | omy.Utils Documentation </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Namespace Utils.NumberToString | omy.Utils Documentation ">
+      
+      
+      <link rel="icon" href="../favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../logo.svg" alt="All-purpose Utilities">
+            All-purpose Utilities
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Utils.NumberToString">
+
+  <h1 id="Utils_NumberToString" data-uid="Utils.NumberToString" class="text-break">Namespace Utils.NumberToString</h1>
+  <div class="markdown level0 summary"></div>
+  <div class="markdown level0 conceptual"></div>
+  <div class="markdown level0 remarks"></div>
+
+    <h3 id="classes">
+Classes
+</h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ArabicOrdinalLanguageSpecifics.html">ArabicOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Produces Arabic ordinals above nineteen, in the same indefinite short nominative form without
+the article as the configured ordinals 1–19. From 21 the unit is an ordinal agreeing in gender
+and the tens stay cardinal, joined by <code>و</code> (<code>حادٍ وعشرون</code>, feminine
+<code>حادية وعشرون</code>); round tens, one hundred, and one thousand use the cardinal word, which is
+the ordinal form in Modern Standard Arabic (<code>العشرون</code>, <code>المائة</code>, <code>الألف</code> with the
+article).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ArabicScaleLexicalFormSelector.html">ArabicScaleLexicalFormSelector</a></dt>
+      <dd><p>Chooses the form of an Arabic scale noun (e.g. ألف, &quot;thousand&quot;) from its multiplier, following
+the rule of the counted noun (تمييز العدد): the noun agrees with the last number written.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.BasqueOrdinalLanguageSpecifics.html">BasqueOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Basque ordinal domain. Euskaltzaindia, rule 203 (2025, EBO VI) §5, which supersedes rule 18 on this point: &quot;Oro
+har, ordinalak eratzeko, -garren atzizkia atxikitzen zaio zenbatzaile kardinalari&quot; (<code>bigarren</code>,
+<code>bosgarren</code>, <code>hogeita batgarren</code>, <code>milagarren</code>, <code>mila eta batgarren</code>), with the round million
+reduced to its noun (<code>milioigarren</code>, <code>bi milioigarren</code>; <code>milioi bat eta batgarren</code> for 1 000 001).
+NTS-08 validated 1–1000, NTS-28 the millions; NTS-38 corrects the round million and extends the general rule to the
+whole cardinal domain, the milliard being <code>mila milioi</code> (rules 7, 203; NTS-30F): <code>mila milioigarren</code>.
+NTS-50 opens zero, which the rule 203 table lists as <code>0. zerogarren</code>: the same general rule forms it from the
+cardinal <code>zero</code> (the older rule 7 gave only the cardinals <code>zero</code>/<code>huts</code>).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.BulgarianOrdinalLanguageSpecifics.html">BulgarianOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Produces Bulgarian ordinals. Only the last element of a compound is ordinal and, as in the
+cardinal, the conjunction <code>и</code> precedes that last element (<code>двадесет и първи</code>,
+<code>сто и първи</code>, <code>хиляда сто и втори</code>). Ordinals agree in gender: the masculine
+citation form (<code>първи</code>, <code>стотен</code>) is used for the default <code>standalone</code> value and
+for <code>masculine</code>; <code>feminine</code> and <code>neuter</code> derive <code>-а</code>/<code>-о</code>
+(<code>първа</code>, <code>първо</code>) and <code>-на</code>/<code>-но</code> (<code>стотна</code>, <code>стотно</code>).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ChineseOrdinalLanguageSpecifics.html">ChineseOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Chinese ordinal domain: the prefix <code>第</code> before the cardinal (國語辭典: &quot;用於整數數詞之前。表事物的順序或等級&quot;, before
+any integer numeral). NTS-08 validated 0–100 and the round hundreds; NTS-28 extends it to the NTS-27 cardinal
+domain with <code>零</code> and <code>一十</code>, counted by 万 (below 万亿, 10^12).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ClockTimeConversionOptions.html">ClockTimeConversionOptions</a></dt>
+      <dd><p>Controls one idiomatic clock-time conversion call.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ClockTimeFormatOptions.html">ClockTimeFormatOptions</a></dt>
+      <dd><p>Defines idiomatic clock-time rounding and position rules.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ClockTimeRule.html">ClockTimeRule</a></dt>
+      <dd><p>Defines one configurable clock-position rule.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ClockTimeRuleEntry.html">ClockTimeRuleEntry</a></dt>
+      <dd><p>XML representation of one idiomatic clock-position rule.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ClockTimeType.html">ClockTimeType</a></dt>
+      <dd><p>XML representation of idiomatic clock-time rules.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.CroatianOrdinalLanguageSpecifics.html">CroatianOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Restricts Croatian ordinals to verified forms. Croatian ordinals are produced by the declarative
+XML rules (only the last component is ordinal: <code>tisuću prvi</code>, <code>tri tisuće sedamsto
+trideset treći</code>), and the single scale units have lexical ordinals (<code>tisućiti</code>,
+<code>milijunti</code>, <code>milijarditi</code>). Every other round scale value, i.e. any multiple of 1000
+other than the verified lexical units 1 000, 1 000 000 and 1 000 000 000 (2000., 21 000.,
+2 000 000., 10^12., ...), would end with an inflected scale noun whose ordinal form was not
+verified, so this plugin rejects it instead of letting a cardinal or invented form through.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.CurrencyDefinition.html">CurrencyDefinition</a></dt>
+      <dd><p>Defines the unit and subunit names used to convert a currency amount to words.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.CurrencyNounConnector.html">CurrencyNounConnector</a></dt>
+      <dd><p>The connector between the numeral of a currency amount (unit or subunit) and the currency noun it governs (NTS-52):
+a default, then the contextual <a class="xref" href="Utils.NumberToString.CurrencyNounConnector.html#Utils_NumberToString_CurrencyNounConnector_Substitutions">Substitutions</a> that differ from it. Spanish <code>un millón de euros</code>,
+French <code>un-million d'euros</code> / <code>un-million de francs</code>, Romanian <code>douăzeci de lei</code>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.CurrencyNounConnectorRule.html">CurrencyNounConnectorRule</a></dt>
+      <dd><p>A contextual substitution of the currency noun connector (NTS-52): the text placed between the numeral of a currency
+amount and the noun it governs when every constraint of the rule is satisfied, e.g. French <code>d'</code> with no
+separator before a noun beginning with a vowel after a numeral ending on <code>million</code>: <code>un-million d'euros</code>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.CurrencyNounConnectorSubstitutionType.html">CurrencyNounConnectorSubstitutionType</a></dt>
+      <dd><p>XML element <code>&lt;Substitution&gt;</code> of <code>&lt;NounConnector&gt;</code> (NTS-52): a connector applying when every
+declared constraint holds; at least one of <a class="xref" href="Utils.NumberToString.CurrencyNounConnectorSubstitutionType.html#Utils_NumberToString_CurrencyNounConnectorSubstitutionType_TerminalScales">TerminalScales</a>, <a class="xref" href="Utils.NumberToString.CurrencyNounConnectorSubstitutionType.html#Utils_NumberToString_CurrencyNounConnectorSubstitutionType_NumberRange">NumberRange</a> and
+<a class="xref" href="Utils.NumberToString.CurrencyNounConnectorSubstitutionType.html#Utils_NumberToString_CurrencyNounConnectorSubstitutionType_BeforeNoun">BeforeNoun</a> is required.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.CurrencyNounConnectorType.html">CurrencyNounConnectorType</a></dt>
+      <dd><p>XML element <code>&lt;NounConnector&gt;</code> of <code>&lt;Currency&gt;</code> (NTS-52): the connector between the numeral of a
+currency amount and its noun, as a default and the <code>&lt;Substitution&gt;</code> children that differ from it.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.CurrencyReplacementRule.html">CurrencyReplacementRule</a></dt>
+      <dd><p>A replacement applied to the numeral of a currency amount (unit or subunit) once it is rendered, before the currency
+noun is appended (NTS-51): Italian <code>uno</code> → <code>un</code> (<code>un euro</code>). It never touches a cardinal, an ordinal
+or any other conversion.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.CurrencyReplacementType.html">CurrencyReplacementType</a></dt>
+      <dd><p>A replacement applied to the numeral of a currency amount (see <a class="xref" href="Utils.NumberToString.CurrencyType.html#Utils_NumberToString_CurrencyType_Replacements">Replacements</a>): the
+<a class="xref" href="Utils.NumberToString.ReplacementType.html">ReplacementType</a> attributes, without <code>onScale</code>, <code>onValue</code> or variant children, plus an
+optional condition on the currency noun.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.CurrencyType.html">CurrencyType</a></dt>
+      <dd><p>Holds the currency-phrase configuration of a language, used by <code>ConvertCurrency</code>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.CzechOrdinalLanguageSpecifics.html">CzechOrdinalLanguageSpecifics</a></dt>
+      <dd><p>The declined cardinals of Czech fractions (NTS-40, NTS-41). The IJP (&quot;Členění čísel, víceslovné číslovkové výrazy&quot;)
+allows three ways of declining a multi-word numeral: every part (<i>před třemi sty šedesáti pěti lety</i>, <i>bez
+tisíce osmi set čtyřiceti sedmi korun</i>), only the tens and units (<i>o milion tři sta padesát osm tisíc čtyři sta
+dvaceti třech dokladech</i>), or none (in dictation and arithmetic). This class declines every part: the strategy the
+IJP lists first, the one of the mathematical reading (E. Prandstetter, &quot;Čtení matematických značek a výrazů&quot;, Naše
+řeč 22, 1938, 78–86: <i>šedesát osm lomeno třemi sty padesáti šesti</i>), compositional, and the one NTS-39 already
+used below 1000; <code>sto</code> followed by another numeral stays undeclined (IJP &quot;Počítaný předmět po číslovkách&quot;:
+<i>ve sto dvaceti případech</i>). A <code>jeden/jedna</code> ending a compound (21, 101, 1001, a multiplier 21 000) is
+declined with the rest and agrees with what it counts, the counted noun then in the singular of the case (NTS-45, see
+<span class="xref">Utils.NumberToString.CzechOrdinalLanguageSpecifics.FinalOne(Utils.NumberToString.SlavicAdjectivalOrdinalLanguageSpecifics.FractionCase, Utils.NumberToString.CzechOrdinalLanguageSpecifics.NumeralGender)</span>).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.CzechSlovakPluralLexicalFormSelector.html">CzechSlovakPluralLexicalFormSelector</a></dt>
+      <dd><p>Chooses the form of a noun counted by a Czech or Slovak cardinal (e.g. a scale noun governed by
+its multiplier) following the Unicode CLDR cardinal plural rules of <code>cs</code> and <code>sk</code> for
+integers.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.DanishOrdinalLanguageSpecifics.html">DanishOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Produces Danish ordinals (<code>første</code>, <code>enogtyvende</code>, <code>hundrede og første</code>, <code>tusinde</code>).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.DateFormatType.html">DateFormatType</a></dt>
+      <dd><p>Holds date-format configuration for a language.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.DecimalDigitListType.html">DecimalDigitListType</a></dt>
+      <dd><p>Represents the forms of the pronounced decimal digits that differ from the default (the language's zero for 0,
+the standalone cardinal fragment for 1–9).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.DecimalDigitType.html">DecimalDigitType</a></dt>
+      <dd><p>Gives the form of one pronounced decimal digit read digit by digit (e.g. German <code>eins</code>, where the level-1
+composition text is <code>ein</code>).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.DecimalFormatOptions.html">DecimalFormatOptions</a></dt>
+      <dd><p>Formatting options for the decimal part produced by
+<a class="xref" href="Utils.NumberToString.INumberToStringConverter.html#Utils_NumberToString_INumberToStringConverter_Convert_System_Decimal_System_Int32_Utils_NumberToString_DecimalFormatOptions_System_String___">Convert(decimal, int, DecimalFormatOptions?, params string[])</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.DefaultLexicalFormSelector.html">DefaultLexicalFormSelector</a></dt>
+      <dd><p>The built-in <a class="xref" href="Utils.NumberToString.ILexicalFormSelector.html">ILexicalFormSelector</a> that reproduces the number-to-string
+converter's historical singular/plural selection: <code>&quot;singular&quot;</code> when the absolute value
+equals one, <code>&quot;plural&quot;</code> otherwise. Used automatically for any constituent that does not
+configure a different selector, so legacy Singular/Plural-only configurations are unaffected
+by the lexical-form mechanism.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.DefaultNumberToStringLanguageSpecifics.html">DefaultNumberToStringLanguageSpecifics</a></dt>
+      <dd><p>Default no-op implementation used when no language-specific finalization is configured.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.DigitListType.html">DigitListType</a></dt>
+      <dd><p>Represents a collection of digit definitions for a particular group of numbers.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.DigitType.html">DigitType</a></dt>
+      <dd><p>Describes how a specific digit should be rendered and composed within a number name.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.DutchOrdinalLanguageSpecifics.html">DutchOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Dutch ordinal domain (NTS-08). Taaladvies &quot;Aaneenschrijven van telwoorden&quot; and the Woordenlijst
+Nederlandse Taal (<code>nulde</code>, <code>tweeduizendste</code>) validate the ordinals from 0 to 999 999. NTS-31 extends
+them to every magnitude up to <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int64.maxvalue">MaxValue</a> (<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int64.minvalue">MinValue</a> is rejected by the
+engine, its absolute value not being representable): the e-ANS (rangtelwoorden) gives the scale ordinals
+(<code>miljoenste</code>, <code>miljardste</code>) and the Besluit bekendmaking spellingvoorschriften 2005, rule 6.N, the
+compounds (<code>twee miljoenste</code>, <code>twee miljoen tweehonderdduizendste</code>): the cardinal keeps its spelling and
+only its final element becomes ordinal, which the declarative pipeline forms on every value. The guard therefore
+rejects nothing; it keeps the validated domain explicit.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.FinnishOrdinalLanguageSpecifics.html">FinnishOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Finnish ordinal domain: the nominative of 0–1 999 999. NTS-08 validated 0–20, the round tens and hundreds and
+1000 (Aalto University &quot;Numeroiden taivutus&quot;, Kielitoimisto; <code>nollas</code>, NTS-12). NTS-28 added the compounds,
+one word with the ordinal marker in every part (Kielitoimiston ohjepankki: <code>viideskymmenesviides</code>,
+<code>kahdeskymmenesensimmäinen</code>). NTS-37 opened the thousands and the first million, composed by the
+configuration: the marker in every part, <code>yhdes</code>/<code>kahdes</code> inside a larger number, one space between
+groups (Kielitoimiston ohjepankki: <code>3 760. kolmastuhannes seitsemässadaskuudeskymmenes</code>,
+<code>1 000 000:s miljoonas</code>).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ForcedVariantSet.html">ForcedVariantSet</a></dt>
+      <dd><p>Represents zero or more grammatical variant dimension values that a configured lexical
+constituent (a time unit, a currency unit/subunit, a fraction denominator term, …) forces on
+the numeric fragment it governs.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.FormVariantType.html">FormVariantType</a></dt>
+      <dd><p>A variant node inside a form-producing element (<code>&lt;Replacement&gt;</code>,
+<code>&lt;OrdinalException&gt;</code>, <code>&lt;Ordinal&gt;</code>).
+Plays two roles depending on whether <a class="xref" href="Utils.NumberToString.FormVariantType.html#Utils_NumberToString_FormVariantType_Forms">Forms</a> is present:</p>
+<ul><li><span class="term">Intermediate node</span>
+    <a class="xref" href="Utils.NumberToString.FormVariantType.html#Utils_NumberToString_FormVariantType_DimensionType">DimensionType</a> + <a class="xref" href="Utils.NumberToString.FormVariantType.html#Utils_NumberToString_FormVariantType_VariantValue">VariantValue</a> add one constraint;
+    child <code>&lt;Variant&gt;</code> elements cascade further constraints.
+  </li><li><span class="term">Leaf node</span>
+    <a class="xref" href="Utils.NumberToString.FormVariantType.html#Utils_NumberToString_FormVariantType_DimensionType">DimensionType</a> + <a class="xref" href="Utils.NumberToString.FormVariantType.html#Utils_NumberToString_FormVariantType_Forms">Forms</a> provide one output form per
+    dimension value in the order declared by the matching <code>&lt;Dimension&gt;</code>
+    element. Empty entries are skipped.
+  </li></ul>
+<p>All (constraints, form) pairs are collected at load time and merged by constraint set
+into <code>OrdinalVariantRule</code> or <code>VariantRule</code> entries — no runtime changes required.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.FractionDenominatorReading.html">FractionDenominatorReading</a></dt>
+      <dd><p>The denominator of a fraction as an <a class="xref" href="Utils.NumberToString.IFractionLanguageSpecifics.html">IFractionLanguageSpecifics</a> spells it, with the variants it forces
+on the numerator. Immutable.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.FractionListType.html">FractionListType</a></dt>
+      <dd><p>Represents a collection of fractional definitions.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.FractionType.html">FractionType</a></dt>
+      <dd><p>Configures how fractional values should be rendered.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.FusionType.html">FusionType</a></dt>
+      <dd><p>Declares a morphological fusion between a digit (the <em>left</em> constituent) and the already
+built text of its lower sub-group (the <em>right</em> constituent), e.g. Italian
+<code>venti + uno → ventuno</code>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.GalicianOrdinalLanguageSpecifics.html">GalicianOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Galician ordinal domain: 1–1999. Validated by the RAG/ILG <i>Normas ortográficas e morfolóxicas do idioma
+galego</i> (2003), §16.2 (NTS-08 for 1–20, the round tens, <code>centésimo</code>, <code>milésimo</code>; NTS-28 for the
+compounds <code>vixésimo primeiro</code> …, juxtaposed with gender on the last element only, <code>centésimo
+primeira</code>) and the Dicionario da Real Academia Galega for the round hundreds (<code>ducentésimo</code> …
+<code>noninxentésimo</code>). No consulted source gives the multiples of a thousand nor the millions compounds, so
+2000 and above fail closed, as does zero.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.GeneratedScaleForm.html">GeneratedScaleForm</a></dt>
+      <dd><p>The lexical forms of one family of generated scale nouns: every scale that <a class="xref" href="Utils.NumberToString.NumberScale.html">NumberScale</a>
+names with the same suffix (<a class="xref" href="Utils.NumberToString.NumberScale.html#Utils_NumberToString_NumberScale_ScaleSuffixes">ScaleSuffixes</a> index) shares it, whatever its
+Conway prefix. Configured by <code>&lt;GeneratedScaleForm suffix=&quot;…&quot;&gt;</code> or
+<a class="xref" href="Utils.NumberToString.NumberToStringConverterOptions.html#Utils_NumberToString_NumberToStringConverterOptions_GeneratedScaleForms">GeneratedScaleForms</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.GeneratedScaleFormEntry.html">GeneratedScaleFormEntry</a></dt>
+      <dd><p>XML element <code>&lt;GeneratedScaleForm suffix=&quot;…&quot;&gt;</code> inside <code>&lt;NumberScale&gt;</code>: declares the
+suffix fragments of every scale noun the NumberScale generates with one suffix (one index of
+<code>&lt;Suffixes&gt;</code>), the selector choosing the fragment from the group multiplier, and the
+variants each fragment may force on that multiplier. Projected into
+<code>NumberToStringConverterOptions.GeneratedScaleForms</code>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.GeneratedScaleFormsType.html">GeneratedScaleFormsType</a></dt>
+      <dd><p>Holds the suffix fragments of a <a class="xref" href="Utils.NumberToString.GeneratedScaleFormEntry.html">GeneratedScaleFormEntry</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.GeneratedScaleFormValueEntry.html">GeneratedScaleFormValueEntry</a></dt>
+      <dd><p>Maps one form key of a generated scale family to its suffix fragment and to the variants it forces
+on the multiplier when selected.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.GermanNumberToStringLanguageSpecifics.html">GermanNumberToStringLanguageSpecifics</a></dt>
+      <dd><p>Applies German writing-specific finalization rules to converted numeric texts.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.GreekOrdinalLanguageSpecifics.html">GreekOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Greek ordinal domain: 1–1999. Validated by the <i>Λεξικό της Κοινής Νεοελληνικής</i> (Triantafyllides): NTS-08
+for 1–20, the round tens, the round hundreds and <code>χιλιοστός</code>; NTS-28 for the compounds, juxtaposed
+ordinals agreeing in gender (<code>εικοστή τρίτη</code>, <code>εκατοστή πρώτη</code>), composed by the configuration.
+The round thousands above one (<code>δισχιλιοστός</code> …) are not established by the dictionary, so 2000 and
+above fail closed, as does zero.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.GroupsListType.html">GroupsListType</a></dt>
+      <dd><p>Collection wrapper for <a class="xref" href="Utils.NumberToString.GroupType.html">GroupType</a> entries.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.GroupType.html">GroupType</a></dt>
+      <dd><p>Represents a numbered group of digits used when decomposing large numbers.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.HindiOrdinalLanguageSpecifics.html">HindiOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Hindi ordinal domain. Kamta Prasad Guru, <i>हिंदी व्याकरण</i> §180: पहला, दूसरा, तीसरा, चौथा, छठा, otherwise
+<code>-वाँ</code>, and (इ) above a hundred <code>-वाँ</code> on the end of the last word, whatever the number (<code>एक सौ
+तीनवाँ</code>). NTS-08 validated 0–99 999; NTS-28 extends the rule to the NTS-27 cardinal domain with लाख and करोड़
+(<code>एक लाखवाँ</code>, <code>एक करोड़वाँ</code>), to 9 999 999 999 999.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.HungarianOrdinalLanguageSpecifics.html">HungarianOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Produces Hungarian ordinals. The ordinal suffix attaches to the last morpheme of the numeral
+with vowel harmony and stem changes (<code>tizenegyedik</code>, <code>huszadik</code>, <code>századik</code>,
+<code>ezredik</code>, <code>milliomodik</code>); only the numbers 1 and 2 standing alone are suppletive
+(<code>első</code>, <code>második</code>), whereas they are regular at the end of a compound
+(<code>huszonegyedik</code>, <code>tizenkettedik</code>). Numbers up to 2000 are written as one word and
+larger ones separate their thousand groups with hyphens (<code>kétezer-egyedik</code>); a single
+million or milliard is written with <code>egy</code> (<code>egymilliomodik</code>, <code>egymillió-egyedik</code>).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.IndonesianOrdinalLanguageSpecifics.html">IndonesianOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Produces Indonesian ordinals, including suppletive <code>pertama</code> and productive
+<code>ke-</code> forms over the Indonesian cardinal system.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ItalianOrdinalLanguageSpecifics.html">ItalianOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Domain guard for Italian ordinals. Every supported value is produced by the declarative XML
+pipeline (exceptions 1-10, the <code>&lt;OrdinalStem&gt;</code> rules and the <code>-esimo</code>/<code>-esima</code>
+suffix, <code>&lt;OrdinalComposition&gt;</code> for the analytic forms and <code>&lt;OrdinalScale&gt;</code> for the
+round values from a million); this plugin never builds a form itself and only rejects the values
+whose ordinal is not established.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.JapaneseOrdinalLanguageSpecifics.html">JapaneseOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Japanese ordinal domain: the prefix <code>第</code> before the cardinal (デジタル大辞泉, 第: &quot;数を表す語に付いて、ものの順序を
+表す&quot;, before any numeral). NTS-08 validated 0–1000; NTS-28 extends it to the NTS-27 cardinal domain, counted by
+万 (to 9999兆, 10^16 − 1).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.KoreanOrdinalLanguageSpecifics.html">KoreanOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Korean ordinal domain: the prefix <code>제</code> before the Sino-Korean numeral (한글 맞춤법 제43항: <code>제삼 항</code>), with
+any numeral. NTS-08 validated 0–1000; NTS-28 extends it to the NTS-27 cardinal domain, spaced by units of 만 (to
+9999조, 10^16 − 1).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.LanguageType.html">LanguageType</a></dt>
+      <dd><p>Describes the conversion settings for a single language or culture.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.LanguageXmlModel.html">LanguageXmlModel</a></dt>
+      <dd><p>Internal XML model for a language definition. Holds the presence-sensitive
+<code>groupSize</code> attribute (plus its <code>Specified</code> companion) alongside every other
+XML member of a language so XmlSerializer can populate it directly. It is projected onto
+the public <a class="xref" href="Utils.NumberToString.LanguageType.html">LanguageType</a> after inheritance resolution.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.LexicalFormEntry.html">LexicalFormEntry</a></dt>
+      <dd><p>Maps one lexical form key (e.g. &quot;singular&quot;, &quot;attributive&quot;, &quot;few&quot;) to its localized word.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.LexicalFormSelectorConfiguration.html">LexicalFormSelectorConfiguration</a></dt>
+      <dd><p>Identifies a custom <a class="xref" href="Utils.NumberToString.ILexicalFormSelector.html">ILexicalFormSelector</a> being resolved from configuration, and
+carries the selector's own, selector-owned configuration subtree, so a selector's constructor
+can access the type name, owning language, and its configuration for diagnostics and setup.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.LexicalFormSelectorElementType.html">LexicalFormSelectorElementType</a></dt>
+      <dd><p>Declares a custom lexical-form-selector type together with its own, selector-owned
+configuration subtree. Used instead of the plain <code>formSelector</code> attribute when the
+selector needs configuration beyond its type name.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.LexicalFormSet.html">LexicalFormSet</a></dt>
+      <dd><p>Represents an immutable mapping from lexical form keys (e.g. <code>&quot;singular&quot;</code>,
+<code>&quot;plural&quot;</code>, <code>&quot;few&quot;</code>) to the localized word a configured constituent uses for that
+form.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.LexicalFormsType.html">LexicalFormsType</a></dt>
+      <dd><p>Holds named lexical form entries for a configurable constituent (e.g. a time unit).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.MalayOrdinalLanguageSpecifics.html">MalayOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Produces Malay ordinals using the Malay <code>lapan</code> cardinal stem.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.MultiplicativeEntryType.html">MultiplicativeEntryType</a></dt>
+      <dd><p>Maps a specific multiplier value to its named multiplicative form.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.MultiplicativesType.html">MultiplicativesType</a></dt>
+      <dd><p>Holds multiplicative configuration for a language (e.g. 1 → &quot;once&quot;, 2 → &quot;twice&quot;).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.NorwegianOrdinalLanguageSpecifics.html">NorwegianOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Produces Norwegian Bokmål ordinals (<code>første</code>, <code>tjueførste</code>, <code>hundre og første</code>, <code>tusende</code>).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.NumberListType.html">NumberListType</a></dt>
+      <dd><p>Collection wrapper for <a class="xref" href="Utils.NumberToString.NumberType.html">NumberType</a> records to simplify XML serialization.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.Numbers.html">Numbers</a></dt>
+      <dd><p>Represents the root configuration element that aggregates number conversion definitions for multiple languages.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.NumberScale.html">NumberScale</a></dt>
+      <dd><p>Represents the scale used for large number names (e.g., thousand, million).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.NumberScaleType.html">NumberScaleType</a></dt>
+      <dd><p>Configures the prefixes and metadata needed to build number scale names.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.NumberScaleXmlModel.html">NumberScaleXmlModel</a></dt>
+      <dd><p>Internal XML model for a number-scale definition. Carries the two presence-sensitive
+attributes (<code>firstLetterUpperCase</code> and <code>startIndex</code>) with their <code>Specified</code>
+companions. Projected onto the public <a class="xref" href="Utils.NumberToString.NumberScaleType.html">NumberScaleType</a> after resolution.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.NumbersXmlModel.html">NumbersXmlModel</a></dt>
+      <dd><p>XML deserialization root. Mirrors <a class="xref" href="Utils.NumberToString.Numbers.html">Numbers</a> but references the internal
+language model so the presence-sensitive attributes carry a <code>Specified</code> companion
+without exposing those technical members on the public configuration API.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.NumberToStringConfigurationException.html">NumberToStringConfigurationException</a></dt>
+      <dd><p>Represents configuration failures detected while compiling number-writing rules.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.NumberToStringConverter.html">NumberToStringConverter</a></dt>
+      <dd><p>Provides functionality to convert numbers to their string representation according to a specific culture or custom configuration.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.NumberToStringConverter.OrdinalVariantRule.html">NumberToStringConverter.OrdinalVariantRule</a></dt>
+      <dd><p>Associates dimension constraints with variant-specific ordinal configuration
+(exceptions, word rules, ordinal-only replacements, suffix, and removeTrailing override).
+All fields fall through to the base ordinal config when absent.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.NumberToStringConverter.ReplacementRule.html">NumberToStringConverter.ReplacementRule</a></dt>
+      <dd><p>Represents a configured replacement rule.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.NumberToStringConverter.TriggerReplace.html">NumberToStringConverter.TriggerReplace</a></dt>
+      <dd><p>A compiled text-replacement rule inside a <a class="xref" href="Utils.NumberToString.NumberToStringConverter.TriggerRule.html">NumberToStringConverter.TriggerRule</a>.
+When the trigger fires, the most specific matching variant form is selected and
+applied exactly once; <a class="xref" href="Utils.NumberToString.NumberToStringConverter.TriggerReplace.html#Utils_NumberToString_NumberToStringConverter_TriggerReplace_DefaultTo">DefaultTo</a> is used when nothing matches.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.NumberToStringConverter.TriggerReplacementForm.html">NumberToStringConverter.TriggerReplacementForm</a></dt>
+      <dd><p>Represents one conditional replacement form in a trigger.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.NumberToStringConverter.TriggerRule.html">NumberToStringConverter.TriggerRule</a></dt>
+      <dd><p>A trigger that fires at a specific position in the conversion pipeline and applies
+one or more text replacements, each optionally variant-conditioned.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.NumberToStringConverter.VariantDimension.html">NumberToStringConverter.VariantDimension</a></dt>
+      <dd><p>Declares one dimension of grammatical variation (e.g. &quot;gender&quot;) with its ordered
+set of values. The first value is the default applied when no explicit variant is requested.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.NumberToStringConverter.VariantRule.html">NumberToStringConverter.VariantRule</a></dt>
+      <dd><p>Associates a set of dimension constraints with replacement rules to apply
+when all constraints are satisfied.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.NumberToStringConverterOptions.html">NumberToStringConverterOptions</a></dt>
+      <dd><p>Holds all configuration parameters for a <a class="xref" href="Utils.NumberToString.NumberToStringConverter.html">NumberToStringConverter</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.NumberType.html">NumberType</a></dt>
+      <dd><p>Describes a fixed mapping between a numeric value and its literal representation.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.OrdinalCompositionRule.html">OrdinalCompositionRule</a></dt>
+      <dd><p>Describes an analytic ordinal: the ordinal of a value covered by <a class="xref" href="Utils.NumberToString.OrdinalCompositionRule.html#Utils_NumberToString_OrdinalCompositionRule_For">For</a> is the ordinal
+of its head (value − value mod <a class="xref" href="Utils.NumberToString.OrdinalCompositionRule.html#Utils_NumberToString_OrdinalCompositionRule_Divisor">Divisor</a>) followed by <a class="xref" href="Utils.NumberToString.OrdinalCompositionRule.html#Utils_NumberToString_OrdinalCompositionRule_Separator">Separator</a> and the
+ordinal of its tail (value mod <a class="xref" href="Utils.NumberToString.OrdinalCompositionRule.html#Utils_NumberToString_OrdinalCompositionRule_Divisor">Divisor</a>), e.g. 1010 → ordinal(1000) + &quot; &quot; +
+ordinal(10).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.OrdinalCompositionType.html">OrdinalCompositionType</a></dt>
+      <dd><p>XML element <code>&lt;OrdinalComposition for=&quot;...&quot; divisor=&quot;...&quot; separator=&quot;...&quot; /&gt;</code>: the ordinal
+of a covered value is ordinal(head) + separator + ordinal(tail), split numerically by the divisor.
+Projected into <a class="xref" href="Utils.NumberToString.OrdinalCompositionRule.html">OrdinalCompositionRule</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.OrdinalDomainGuardLanguageSpecifics.html">OrdinalDomainGuardLanguageSpecifics</a></dt>
+      <dd><p>Shared domain guard for languages whose ordinals are formed by the declarative XML pipeline but
+whose wording was only validated on part of the numeric range (NTS-08). Values inside the validated
+domain fall through to the declarative pipeline unchanged; every other value is rejected with
+<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a> instead of returning an unverified or known-wrong form.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.OrdinalExceptionType.html">OrdinalExceptionType</a></dt>
+      <dd><p>Describes a single ordinal exception that maps an integer to its ordinal text.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.OrdinalRuleType.html">OrdinalRuleType</a></dt>
+      <dd><p>Describes a word-level transformation rule for ordinal conversion: when the last
+word of a cardinal equals <a class="xref" href="Utils.NumberToString.OrdinalRuleType.html#Utils_NumberToString_OrdinalRuleType_From">From</a>, it is replaced with <a class="xref" href="Utils.NumberToString.OrdinalRuleType.html#Utils_NumberToString_OrdinalRuleType_To">To</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.OrdinalScaleRule.html">OrdinalScaleRule</a></dt>
+      <dd><p>Describes how the ordinal of a round scale value is formed: a value whose highest non-zero group is
+at a scale covered by <a class="xref" href="Utils.NumberToString.OrdinalScaleRule.html#Utils_NumberToString_OrdinalScaleRule_Scales">Scales</a> and whose lower groups are all zero (multiplier × scale
+unit, e.g. 2 000 000 = 2 × million).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.OrdinalScaleType.html">OrdinalScaleType</a></dt>
+      <dd><p>XML element <code>&lt;OrdinalScale scales=&quot;...&quot; multiplierSeparator=&quot;...&quot; /&gt;</code>: the ordinal of a
+round value at one of the covered scales is formed on the singular scale noun, the multiplier one
+being dropped. Projected into <a class="xref" href="Utils.NumberToString.OrdinalScaleRule.html">OrdinalScaleRule</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.OrdinalStemRule.html">OrdinalStemRule</a></dt>
+      <dd><p>Describes an ordinal stem rule: when the last word that receives the ordinal suffix ends with
+<a class="xref" href="Utils.NumberToString.OrdinalStemRule.html#Utils_NumberToString_OrdinalStemRule_From">From</a>, that ending is replaced with <a class="xref" href="Utils.NumberToString.OrdinalStemRule.html#Utils_NumberToString_OrdinalStemRule_To">To</a> before the suffix is appended.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.OrdinalStemType.html">OrdinalStemType</a></dt>
+      <dd><p>XML element <code>&lt;OrdinalStem from=&quot;...&quot; to=&quot;...&quot; /&gt;</code>: when the last word that receives the
+ordinal suffix ends with <a class="xref" href="Utils.NumberToString.OrdinalStemType.html#Utils_NumberToString_OrdinalStemType_From">From</a>, that ending is replaced with <a class="xref" href="Utils.NumberToString.OrdinalStemType.html#Utils_NumberToString_OrdinalStemType_To">To</a> before
+the suffix is appended. Projected into <a class="xref" href="Utils.NumberToString.OrdinalStemRule.html">OrdinalStemRule</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.OrdinalsType.html">OrdinalsType</a></dt>
+      <dd><p>Holds the complete ordinal configuration for a language: whole-number exceptions,
+word-level transformation rules, and a default suffix.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.OrdinalVariantElementType.html">OrdinalVariantElementType</a></dt>
+      <dd><p>A single <code>&lt;Variant&gt;</code> inside <code>&lt;OrdinalVariants&gt;</code>: declares one constraint
+via <a class="xref" href="Utils.NumberToString.OrdinalVariantElementType.html#Utils_NumberToString_OrdinalVariantElementType_DimensionType">DimensionType</a> + <a class="xref" href="Utils.NumberToString.OrdinalVariantElementType.html#Utils_NumberToString_OrdinalVariantElementType_VariantValue">VariantValue</a>, optional suffix/removeTrailing
+overrides, ordinal exceptions, word rules, and nested sub-variants for cascaded constraints.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.OrdinalVariants.html">OrdinalVariants</a></dt>
+      <dd><p>Container element <code>&lt;OrdinalVariants&gt;</code> that groups variant-specific ordinal override
+blocks. Each child <code>&lt;Variant&gt;</code> targets one dimension and can contain nested
+<code>&lt;Variant&gt;</code> elements to express cascaded multi-dimension constraints.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.PolishOrdinalLanguageSpecifics.html">PolishOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Handles Polish ordinal conversion for numbers 20 and above, where compound forms
+require both the tens and units components to carry ordinal endings — a transformation
+the XML word-rule engine cannot perform because it only rewrites the last word.
+Numbers 1–19 fall through to the XML pipeline (which carries full case/gender tables).
+Since NTS-08 the plugin also builds 1000–1999; since NTS-28 it builds 2000–999 999 after PWN Poradnia
+16446: the thousands stay cardinal with their agreeing noun (<code>dwa tysiące piętnasty</code>) and a round
+thousand with a multiplier of 2–99 is one word declined like <code>tysięczny</code>
+(<code>dwudziestojedentysięczny</code>). The round thousands from 100 000 and the millions fail closed: the cardinals
+are unbounded since NTS-35, the million and above are outside the validated ordinal domain.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.PolishPluralLexicalFormSelector.html">PolishPluralLexicalFormSelector</a></dt>
+      <dd><p>Chooses the form of a noun counted by a Polish cardinal (e.g. a scale noun governed by its
+multiplier) following the Unicode CLDR cardinal plural rules of <code>pl</code> for integers.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.PortugueseOrdinalLanguageSpecifics.html">PortugueseOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Portuguese ordinal domain: 1–1999. NTS-08 validated 1–20, the round tens, 100 and 1000 (Priberam). NTS-28
+added the compounds, composed from agreeing ordinals (<code>vigésimo primeiro</code>, <code>centésima quadragésima
+quinta</code>), and the round hundreds (<code>ducentésimo</code> … <code>nongentésimo</code>), after Ciberdúvidas, &quot;A forma
+por extenso de 2000.º (e de outros ordinais)&quot;, citing E. Bechara. From 2000 the sources disagree (<code>dois
+milésimo</code>, <code>dois milésimos</code>, <code>segundo milésimo</code>; <code>décimo milésimo</code> for 10 000), so those
+values fail closed, as does zero.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ReplacementsListType.html">ReplacementsListType</a></dt>
+      <dd><p>Holds a list of string replacements applied after number conversion.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ReplacementType.html">ReplacementType</a></dt>
+      <dd><p>Defines a string replacement applied to the generated number name.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.RomanianOrdinalLanguageSpecifics.html">RomanianOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Produces Romanian ordinals following DOOM (dexonline): the masculine is the article <code>al</code>,
+the cardinal, and <code>-lea</code> on its last word (<code>al doilea</code>, <code>al douăzeci și unulea</code>,
+<code>al o sutălea</code>, <code>al două sutelea</code>, <code>al o miilea</code>); the feminine is <code>a</code>, the
+cardinal, and <code>-a</code> on its last word (<code>a doua</code>, <code>a douăzeci și una</code>,
+<code>a o suta</code>, <code>a o mia</code>). One alone is suppletive (<code>primul</code>, <code>prima</code>).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.RussianOrdinalLanguageSpecifics.html">RussianOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Russian ordinal domain, after the <i>Правила русской орфографии и пунктуации</i> (2006). §133б: a composite
+ordinal is written separately and only its last part is ordinal (<code>тысяча девятьсот девяносто
+четвёртый</code>, <code>две тысячи первый</code>, <code>миллион двести тысяч сто пятый</code>); the declarative pipeline
+forms them on the NTS-27 cardinal (the configuration drops the <code>один</code> of a single million). §132б: an
+ordinal whose last part is <code>-тысячный</code> or <code>-миллионный</code> is one word with its first part in the
+genitive (<code>пятнадцатитысячный</code>, <code>шестисотмиллионный</code>); this class builds them, declined for
+gender and case, also after the millions (<code>два миллиона трёхтысячный</code>).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.RussianPluralLexicalFormSelector.html">RussianPluralLexicalFormSelector</a></dt>
+      <dd><p>Chooses the form of a noun counted by a Russian cardinal (e.g. a scale noun governed by its
+multiplier) following the Unicode CLDR cardinal plural rules of <code>ru</code> for integers.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ScaleConnectorRule.html">ScaleConnectorRule</a></dt>
+      <dd><p>A contextual substitution of the scale connector (NTS-53): the word placed between the multiplier of a scale group
+and its scale noun when every constraint of the rule is satisfied, e.g. Romanian <code>de</code> from twenty
+(<code>douăzeci de mii</code>) and no connector after a multiplier whose last two digits are one to nineteen
+(<code>o sută nouăsprezece mii</code>).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ScaleConnectorRules.html">ScaleConnectorRules</a></dt>
+      <dd><p>The connector between the multiplier of a scale group and its scale noun (NTS-53): a default, then the contextual
+<a class="xref" href="Utils.NumberToString.ScaleConnectorRules.html#Utils_NumberToString_ScaleConnectorRules_Substitutions">Substitutions</a> that differ from it. Romanian, after the Academy grammar (GALR 2005): <code>de</code> from
+twenty (<code>douăzeci de mii</code>, <code>o sută douăzeci de mii</code>) except after a multiplier whose last two digits are one
+to nineteen (<code>o sută nouăsprezece mii</code>).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ScaleConnectorSubstitutionType.html">ScaleConnectorSubstitutionType</a></dt>
+      <dd><p>XML element <code>&lt;Substitution&gt;</code> of <code>&lt;ScaleConnector&gt;</code> (NTS-53): a connector applying when every
+declared constraint holds; at least one of <a class="xref" href="Utils.NumberToString.ScaleConnectorSubstitutionType.html#Utils_NumberToString_ScaleConnectorSubstitutionType_NumberRange">NumberRange</a> and <a class="xref" href="Utils.NumberToString.ScaleConnectorSubstitutionType.html#Utils_NumberToString_ScaleConnectorSubstitutionType_Scales">Scales</a> is required.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ScaleConnectorType.html">ScaleConnectorType</a></dt>
+      <dd><p>XML element <code>&lt;ScaleConnector&gt;</code> of <code>&lt;Language&gt;</code> (NTS-53): the connector between the multiplier
+of a scale group and its scale noun, as a default and the <code>&lt;Substitution&gt;</code> children that differ from it.
+It refines the legacy <code>scaleConnector</code>/<code>scaleConnectorThreshold</code> attributes, which act as its last
+declared substitution.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ScaleFormEntry.html">ScaleFormEntry</a></dt>
+      <dd><p>XML element <code>&lt;ScaleForm scale=&quot;…&quot;&gt;</code> inside <code>&lt;NumberScale&gt;</code>: declares the named
+lexical forms of one scale noun (e.g. the Arabic dual/plural/accusative forms of &quot;thousand&quot;) and
+the selector choosing which form the group multiplier governs. Projected into
+<code>NumberToStringConverterOptions.ScaleForms</code> and <code>ScaleFormSelectors</code>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ScaleScopedGroups.html">ScaleScopedGroups</a></dt>
+      <dd><p>Digit tables used to render the <em>multiplier</em> of the scales covered by <a class="xref" href="Utils.NumberToString.ScaleScopedGroups.html#Utils_NumberToString_ScaleScopedGroups_OnScale">OnScale</a>
+(e.g. the &quot;two&quot; of &quot;two thousand&quot;), for languages whose multiplier of a scale noun is built with a
+different grammar than the standalone cardinal. Every other value, including the units chunk (scale 0),
+is rendered with the default <a class="xref" href="Utils.NumberToString.NumberToStringConverterOptions.html#Utils_NumberToString_NumberToStringConverterOptions_Groups">Groups</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ScandinavianOrdinalLanguageSpecifics.html">ScandinavianOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Shared productive ordinal formation for the Scandinavian languages (Danish, Norwegian Bokmål,
+Swedish). Below one hundred the whole number is a single ordinal word (Danish
+<code>enogtyvende</code>, Norwegian <code>tjueførste</code>, Swedish <code>tjugoförsta</code>); above one hundred
+only the part below one hundred becomes ordinal and follows the cardinal of the round part
+(<code>hundrede og første</code>), while an exact round number ordinalizes its last scale word
+(<code>tusinde</code>, <code>tusende</code>, <code>miljonte</code>).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ScandinavianOrdinalLanguageSpecifics.ScaleWords.html">ScandinavianOrdinalLanguageSpecifics.ScaleWords</a></dt>
+      <dd><p>Describes the words of one thousand-power scale.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.SlavicAdjectivalOrdinalLanguageSpecifics.html">SlavicAdjectivalOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Shared ordinal formation for Slavic languages whose ordinals are adjectives agreeing in gender
+and case. A language decomposes a number into an optional cardinal prefix and one or more
+ordinal components given in their masculine nominative citation form; every ordinal component
+is then declined for the requested gender and case.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.SlovakOrdinalLanguageSpecifics.html">SlovakOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Produces Slovak ordinals. Tens and units are ordinal (<code>dvadsiaty prvý</code>); hundreds and
+thousands of a compound stay cardinal, fused with a following unit (<code>stoprvý</code>,
+<code>dvetisícdruhý</code>) and separate before tens (<code>päťsto dvadsiaty ôsmy</code>). Declined for gender
+(<code>mužský</code>, <code>ženský</code>, <code>stredný</code>) and case with the long hard (<code>-ý</code>), the
+short hard (<code>-y</code>, rhythmic law after a long syllable: <code>piaty</code>) and the soft (<code>-í</code>)
+adjective paradigms. Values from one million upwards (except one million itself) and round or
+compound thousands above 9999 are declined because their written forms were not verified.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.SpanishOrdinalLanguageSpecifics.html">SpanishOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Spanish ordinal domain. Validated by the RAE/ASALE <i>Diccionario panhispánico de dudas</i>, &quot;ordinales&quot;
+(NTS-08 for 1–29, the round tens, 100 and 1000; NTS-28 for the rest): §1 table and §2–§3, the complex
+ordinals juxtapose the simple ones (<code>trigésimo primero</code>, <code>centésimo trigésimo cuarto</code>), the
+round hundreds are simple (<code>ducentésimo</code>), the thousands and millions prefix the multiplying
+cardinal (<code>dosmilésimo</code>, <code>quinientosmilésimo</code>, <code>dosmillonésimo</code>, <code>milmillonésimo</code>). The
+configuration composes them; this guard admits the cardinal domain, 1–999 999 999 999 (no <code>billón</code>), except
+the round thousands and millions whose multiplier the DPD does not show soldered: a multiplier ending in
+<code>uno</code> (21, 31, 101 …, apocope undetermined), a multiplier written in several words (150 <code>ciento
+cincuenta</code>, 2000 <code>dos mil</code>, 1001 <code>mil uno</code>) and, in the feminine, a hundreds multiplier
+(<code>doscientas</code>). From 10^9 the head is a round value of <code>millón</code> whose multiplier spans the pair
+(NTS-30F, <code>pairedScalesFrom</code>): <code>mil</code> is one word (<code>milmillonésimo</code>, DPD §2d, NTS-38), every other
+multiplier from 1000 is not. Zero fails closed. A composed value is checked part by part, so a rejected round part
+rejects the whole ordinal.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.SpecialHourEntry.html">SpecialHourEntry</a></dt>
+      <dd><p>Declares a literal word or phrase replacing the numeral hour fragment for one specific hour
+of the day when rendering Convert(TimeOnly)/Convert(DateTime) (e.g. &quot;midnight&quot; for hour 0,
+&quot;noon&quot; for hour 12).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.SpecialHourRule.html">SpecialHourRule</a></dt>
+      <dd><p>Declares a literal word or phrase that replaces the numeral hour fragment for one specific
+hour of the day (e.g. &quot;midnight&quot; for hour 0, &quot;noon&quot; for hour 12) when rendering a time-of-day
+value via <a class="xref" href="Utils.NumberToString.NumberToStringConverter.html#Utils_NumberToString_NumberToStringConverter_Convert_System_TimeOnly_System_String___">Convert(TimeOnly, params string[])</a> or the time portion
+of <a class="xref" href="Utils.NumberToString.NumberToStringConverter.html#Utils_NumberToString_NumberToStringConverter_Convert_System_DateTime_System_String___">Convert(DateTime, params string[])</a>. Never applies to
+<a class="xref" href="Utils.NumberToString.NumberToStringConverter.html#Utils_NumberToString_NumberToStringConverter_Convert_System_TimeSpan_System_String___">Convert(TimeSpan, params string[])</a>: a duration's hour count is
+not a time of day.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.StaticNamesType.html">StaticNamesType</a></dt>
+      <dd><p>Holds the static names mapped to particular scales.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.SuffixesType.html">SuffixesType</a></dt>
+      <dd><p>Describes the suffixes appended to scale names.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.SwedishOrdinalLanguageSpecifics.html">SwedishOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Produces Swedish ordinals (<code>första</code>, <code>tjugoförsta</code>, <code>hundraförsta</code>, <code>tusende</code>).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.TimeUnitEntry.html">TimeUnitEntry</a></dt>
+      <dd><p>Describes a single time unit (hour, minute, second) with its singular and plural forms.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.TimeUnitsType.html">TimeUnitsType</a></dt>
+      <dd><p>Holds time-unit configuration for a language (hours, minutes, seconds).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.TriggerReplaceType.html">TriggerReplaceType</a></dt>
+      <dd><p>A text-replacement rule inside a <a class="xref" href="Utils.NumberToString.TriggerType.html">TriggerType</a>.
+Selects the most specific matching variant form, or <a class="xref" href="Utils.NumberToString.TriggerReplaceType.html#Utils_NumberToString_TriggerReplaceType_To">To</a> as the unconditional default.
+Uses the same <a class="xref" href="Utils.NumberToString.FormVariantType.html">FormVariantType</a> nesting as <code>Replacement</code>, <code>Ordinal</code>, and
+<code>OrdinalException</code>: leaf nodes provide positional <code>forms</code> or a single <code>value</code>;
+intermediate nodes add dimension constraints via <code>type</code>+<code>variant</code>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.TriggerType.html">TriggerType</a></dt>
+      <dd><p>A trigger that fires at a specific point in the conversion pipeline and applies
+text replacements, each optionally selecting a form based on active variant values.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.UkrainianOrdinalLanguageSpecifics.html">UkrainianOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Produces Ukrainian ordinals. Only the last component of a compound is ordinal and follows the
+cardinal of the preceding part (<code>двадцять перший</code>, <code>сто перший</code>,
+<code>тисяча перший</code>); it is declined for gender (<code>чоловічий</code>, <code>жіночий</code>,
+<code>середній</code>) and case with the hard (<code>-ий</code>) and soft (<code>-ій</code>) adjective
+paradigms. Round thousands, millions and milliards are one word with the multiplier in the genitive
+(<code>двохтисячний</code>, <code>шістдесятип'ятимільйонний</code>, <code>двохмільярдний</code>; NTS-28, Правопис 2019 §38) for
+the multipliers 1–89 except a final <code>один</code> after the tens; the other round multipliers are declined.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.UkrainianPluralLexicalFormSelector.html">UkrainianPluralLexicalFormSelector</a></dt>
+      <dd><p>Chooses the form of a noun counted by a Ukrainian cardinal (e.g. a scale noun governed by its
+multiplier) following the Unicode CLDR cardinal plural rules of <code>uk</code> for integers.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.VariantDimensionType.html">VariantDimensionType</a></dt>
+      <dd><p>Declares one dimension of grammatical variation for a language (e.g. &quot;gender&quot; or &quot;case&quot;)
+together with its ordered set of values. The first value is the default when no explicit
+variant is requested.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.VariantsType.html">VariantsType</a></dt>
+      <dd><p>Holds the complete variant configuration for a language: the declared dimensions
+and the list of variant rules.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.VariantType.html">VariantType</a></dt>
+      <dd><p>Describes a morphological variant: one dimension constraint expressed as explicit
+<code>type</code> (dimension name) and <code>variant</code> (dimension value) attributes, plus
+replacement rules and optional nested sub-variants for cascaded constraints.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.VietnameseOrdinalLanguageSpecifics.html">VietnameseOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Vietnamese ordinal domain: <code>thứ</code> + cardinal, with the forms <code>thứ nhất</code> and <code>thứ tư</code> (vtudien,
+Việt-Việt: thứ &quot;Đặt trước số từ để chỉ thứ tự&quot;, before any numeral). NTS-08 validated 0–999; NTS-28 extends the
+rule to the NTS-27 cardinal domain (to 999 999 999 999). Since NTS-30 the cardinal reads a whole zero class between
+two non-zero classes (<code>năm mươi triệu không nghìn một trăm linh hai</code>, SGK Toán 4), so these ordinals are
+formed (<code>thứ một triệu không nghìn không trăm linh năm</code>). Two consecutive internal zero classes (5 000 000 001,
+<code>năm tỷ không triệu không nghìn …</code>) are read class by class by deduction from the textbook method, no example
+attesting them: their ordinal fails closed.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.WolofOrdinalLanguageSpecifics.html">WolofOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Domain guard for Wolof ordinals. Every supported value is produced by the declarative XML pipeline
+(the suppletive <code>bu njëkk</code> for 1 and the <code>-éel</code> suffix on the last element of the
+cardinal otherwise); this plugin never builds a form itself and only rejects the values whose
+ordinal is not established.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.YearFormatOptions.html">YearFormatOptions</a></dt>
+      <dd><p>Immutable year-format options that drive <a class="xref" href="Utils.NumberToString.NumberToStringConverter.html#Utils_NumberToString_NumberToStringConverter_ConvertYear_System_Int32_">ConvertYear(int)</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.YearFormatSplitRangeType.html">YearFormatSplitRangeType</a></dt>
+      <dd><p>Describes a range of years for which the split-at-hundreds algorithm applies in <a class="xref" href="Utils.NumberToString.YearFormatType.html">YearFormatType</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.YearFormatType.html">YearFormatType</a></dt>
+      <dd><p>Configures the year-format algorithm used by <a class="xref" href="Utils.NumberToString.NumberToStringConverter.html#Utils_NumberToString_NumberToStringConverter_ConvertYear_System_Int32_">ConvertYear(int)</a>.
+When present, years within any declared <a class="xref" href="Utils.NumberToString.YearFormatType.html#Utils_NumberToString_YearFormatType_SplitRanges">SplitRanges</a> are split at the hundreds boundary.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ZeroOrdinalUnsupportedLanguageSpecifics.html">ZeroOrdinalUnsupportedLanguageSpecifics</a></dt>
+      <dd><p>Shared domain guard for languages whose productive ordinal suffix or prefix would mechanically
+form an ordinal of zero that no consulted source attests (NTS-14: Catalan &quot;zeroè&quot;; NTS-20: Ewe
+&quot;naneke o&quot; + &quot;-lia&quot;; Wolof uses <a class="xref" href="Utils.NumberToString.WolofOrdinalLanguageSpecifics.html">WolofOrdinalLanguageSpecifics</a>). Zero is rejected with <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a>, like the
+languages without any zero formation (NTS-12); every other value falls through to the
+declarative ordinal pipeline unchanged. Builds no text and finalizes nothing.</p>
+</dd>
+    </dl>
+    <h3 id="structs">
+Structs
+</h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.LexicalFormContext.html">LexicalFormContext</a></dt>
+      <dd><p>Carries the numeric value and active grammatical variant query an <a class="xref" href="Utils.NumberToString.ILexicalFormSelector.html">ILexicalFormSelector</a>
+uses to choose a form key.</p>
+</dd>
+    </dl>
+    <h3 id="interfaces">
+Interfaces
+</h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.IFractionLanguageSpecifics.html">IFractionLanguageSpecifics</a></dt>
+      <dd><p>Optional language extension for <a class="xref" href="Utils.NumberToString.NumberToStringConverter.html#Utils_NumberToString_NumberToStringConverter_ConvertFraction_System_Numerics_BigInteger_System_Numerics_BigInteger_System_String___">ConvertFraction(BigInteger, BigInteger, params string[])</a>
+and the fraction form of <code>Convert(Number)</code>, for languages whose fractions are not &quot;numerator, connector,
+denominator cardinal&quot;. The language supplies only what the declarative configuration cannot express: the
+denominator word or phrase, in the form governed by the numerator (Ukrainian <code>одна третя</code> /
+<code>дві третіх</code>, Czech <code>jedna třetina</code> / <code>dvě třetiny</code> / <code>pět třetin</code>), and the variants that
+denominator imposes on the numerator (the feminine of <code>одна</code>, <code>dvě</code>).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ILexicalFormSelector.html">ILexicalFormSelector</a></dt>
+      <dd><p>Chooses which named lexical form of a configured constituent (e.g. a time unit) applies to
+a given numeric value and grammatical context.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.INumberToStringConverter.html">INumberToStringConverter</a></dt>
+      <dd><p>Converts numeric values into a formatted string representation while exposing
+the largest supported number for validation purposes.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.INumberToStringLanguageSpecifics.html">INumberToStringLanguageSpecifics</a></dt>
+      <dd><p>Defines language-specific post-processing behavior applied after number-to-text conversion.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.IOrdinalLanguageSpecifics.html">IOrdinalLanguageSpecifics</a></dt>
+      <dd><p>Provides language-specific ordinal conversion for cases where ordinal formation
+cannot be expressed through the XML configuration alone (e.g. languages with
+complex morphological agreement or root-pattern transformations).</p>
+</dd>
+    </dl>
+    <h3 id="enums">
+Enums
+</h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ClockAmountDirection.html">ClockAmountDirection</a></dt>
+      <dd><p>Specifies how a minute amount is measured from its reference.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ClockHourForm.html">ClockHourForm</a></dt>
+      <dd><p>Specifies how a clock hour placeholder is rendered.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.DecimalReadingMode.html">DecimalReadingMode</a></dt>
+      <dd><p>Selects how <a class="xref" href="Utils.NumberToString.INumberToStringConverter.html#Utils_NumberToString_INumberToStringConverter_Convert_System_Decimal_System_Int32_Utils_NumberToString_DecimalFormatOptions_System_String___">Convert(decimal, int, DecimalFormatOptions?, params string[])</a> reads the
+decimal part of a number. A caller <a class="xref" href="Utils.NumberToString.DecimalFormatOptions.html#Utils_NumberToString_DecimalFormatOptions_DecimalSuffix">DecimalSuffix</a> takes precedence over every mode.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.DuplicateCulturePolicy.html">DuplicateCulturePolicy</a></dt>
+      <dd><p>Specifies how registration handles a culture already present in the global registry.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.NumberToStringConverter.TriggerAt.html">NumberToStringConverter.TriggerAt</a></dt>
+      <dd><p>Specifies when a <a class="xref" href="Utils.NumberToString.NumberToStringConverter.TriggerRule.html">NumberToStringConverter.TriggerRule</a> fires in the conversion pipeline.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ReplacementScope.html">ReplacementScope</a></dt>
+      <dd><p>Defines how a replacement should be applied to the converted value.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.ScaleMultiplierPosition.html">ScaleMultiplierPosition</a></dt>
+      <dd><p>Position of a scale multiplier relative to the scale noun it multiplies.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.NumberToString.SlavicAdjectivalOrdinalLanguageSpecifics.Gender.html">SlavicAdjectivalOrdinalLanguageSpecifics.Gender</a></dt>
+      <dd><p>Grammatical gender index used by the ending tables.</p>
+</dd>
+    </dl>
+
+
+</article>
+
+        <div class="contribution d-print-none">
+        </div>
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          All-purpose Utilities — Apache 2.0
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

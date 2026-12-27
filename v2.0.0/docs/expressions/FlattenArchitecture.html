@@ -1,0 +1,1571 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Flatten rules of ExpressionTransformer | omy.Utils Documentation </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Flatten rules of ExpressionTransformer | omy.Utils Documentation ">
+      
+      
+      <link rel="icon" href="../../favicon.ico">
+      <link rel="stylesheet" href="../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../public/main.css">
+      <meta name="docfx:navrel" content="../../toc.html">
+      <meta name="docfx:tocrel" content="../../toc.html">
+      
+      <meta name="docfx:rel" content="../../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/warny/All-purpose-Utilities/blob/master/docs/expressions/FlattenArchitecture.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../index.html">
+            <img id="logo" class="svg" src="../../logo.svg" alt="All-purpose Utilities">
+            All-purpose Utilities
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+
+      <div class="content">
+        <div class="actionbar">
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="flatten-rules-of-expressiontransformer">Flatten rules of <code>ExpressionTransformer</code></h1>
+
+<p>Status: infrastructure (PR A), used since PR B by the built-in <code>ExpressionSimplifier</code> for its linear additive chains (see
+<a href="SimplifierFlatten.html">SimplifierFlatten.md</a>). <code>ExpressionIntegration&lt;T&gt;</code> declares one for its
+products and quotients (§22), <code>ExpressionDerivation&lt;T&gt;</code> none. The measurements of §19 are those of PR A, taken when no shipped transformer declared one. Since the dispatcher
+mission, a flatten rule may also receive a <code>FlattenRuleDispatcher</code> that runs the signature rules its group covers (§21).</p>
+<h2 id="1-motivation">1. Motivation</h2>
+<p><code>System.Linq.Expressions</code> represents <code>a + (b + (c - (d + e)))</code> as nested binary nodes. <code>ExpressionTransformer</code> processes
+each of them separately: a recursive descent into the operands, the rules of the node, structural comparisons, rebuilds and,
+for the simplifier, a canonicalization per level. On long additive or multiplicative chains this costs a stack frame set
+per level and, in the simplifier, repeated work on the same sub-chains.</p>
+<p>A <em>flatten rule</em> asks for the whole chain at once, as an ordered array of operands, before the chain is traversed. The
+mechanism is opt-in per transformer type, uses the existing rule plan (no second rule engine), and is available to any
+transformer, including user-defined ones.</p>
+<h2 id="2-declarations">2. Declarations</h2>
+<pre><code class="lang-csharp">// Simplified forms: one couple, at most one unary operator, bound to the couple (FirstGroup).
+[Flatten(ExpressionType.Add, ExpressionType.Subtract, ExpressionType.Negate)]
+protected Expression? Additions(FlattenedTerm[] terms) { … }
+
+[Flatten(ExpressionType.Multiply, ExpressionType.Divide)]
+protected Expression? Multiplications(Expression source, FlattenedTerm[] terms) { … }
+
+// Advanced form: couples associated by index, unary operators declared one by one with their binding.
+[Flatten([ExpressionType.Add, ExpressionType.Multiply], [ExpressionType.Subtract, ExpressionType.Divide])]
+[FlattenUnary(ExpressionType.Negate, UnaryOperatorBinding.OperandGroup)]
+protected Expression? Both(FlattenedTerm[] terms) { … }
+</code></pre>
+<h3 id="21-the-model">2.1 The model</h3>
+<p>The engine knows no operator. A declaration states, for a chain, a <strong>context with two values</strong> (initial or inverted) and how
+each declared operator passes it to its operands:</p>
+<table>
+<thead>
+<tr>
+<th>Role</th>
+<th>Operands</th>
+<th>Context passed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>direct binary operation</td>
+<td>left, right</td>
+<td>unchanged, unchanged</td>
+</tr>
+<tr>
+<td>inverse binary operation</td>
+<td>left, right</td>
+<td>unchanged, <strong>inverted</strong></td>
+</tr>
+<tr>
+<td>unary operator</td>
+<td>operand</td>
+<td><strong>inverted</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Two inversions cancel out. Every operand of the chain becomes a term whose operation is the direct operation of the couple
+when the context reaching it is the initial one, its inverse operation otherwise. Nothing else is applied: no
+associativity, commutativity, neutral element or reordering is assumed (part A, the structural extraction); what a
+declaration means mathematically, and whether a rewriting is valid, belongs to the rules that receive the chain (part B).</p>
+<p>Constructors of <code>FlattenAttribute</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Constructor</th>
+<th>Declares</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Flatten(direct)</code></td>
+<td>one couple without inverse: every term carries <code>direct</code></td>
+</tr>
+<tr>
+<td><code>Flatten(direct, inverse)</code></td>
+<td>one couple</td>
+</tr>
+<tr>
+<td><code>Flatten(direct, inverse, unaryOperator)</code></td>
+<td>one couple and one unary operator bound with <code>FirstGroup</code></td>
+</tr>
+<tr>
+<td><code>Flatten(direct[], inverse[])</code></td>
+<td>the couples <code>(direct[i], inverse[i])</code>; <code>inverse</code> may be empty (direct operations alone)</td>
+</tr>
+</tbody>
+</table>
+<p><code>FlattenUnaryAttribute(operation, binding)</code> is repeatable and completes any form; <code>[Flatten(Add, Subtract)]</code> with
+<code>[FlattenUnary(Negate, FirstGroup)]</code> is the same declaration as <code>[Flatten(Add, Subtract, Negate)]</code>. The former <code>params</code>
+constructor (<code>Flatten(params ExpressionType[])</code>, never released) is removed: kept beside the new ones, <code>[Flatten(Subtract, Add)]</code> would have silently bound to the two-argument overload and changed meaning.</p>
+<h3 id="22-couples-and-unary-bindings">2.2 Couples and unary bindings</h3>
+<p>The couples of a declaration are <strong>independent chains</strong>: their terms are never mixed, and a node of one couple is an operand
+of a chain of another, offered as a chain of its own when the traversal reaches it. Each unary operator has its own binding
+(<code>UnaryOperatorBinding</code>):</p>
+<ul>
+<li><strong><code>FirstGroup</code></strong>: the operator belongs to the first couple of the declaration. It roots a chain of that couple whatever its
+operand (<code>-x</code> gives <code>[Subtract x]</code> with <code>[Flatten(Add, Subtract, Negate)]</code>, the historical result), is crossed by that
+couple's chains only, and is an operand of the chains of the other couples.</li>
+<li><strong><code>OperandGroup</code></strong>: the operator belongs to the couple its <strong>operand alone</strong> identifies: a crossed binary operator of a
+couple, a <code>FirstGroup</code> operator (its couple), or another <code>OperandGroup</code> operator whose own operand is decided the same way.
+An operand that identifies no couple (a leaf, a call, an undeclared operator) attaches the operator to none: it roots no
+chain (historical behavior) and is an operand of any chain that reaches it.</li>
+</ul>
+<p>With <code>[Flatten([Add, Multiply], [Subtract, Divide])]</code> and <code>[FlattenUnary(Negate, OperandGroup)]</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Chains offered</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-(a * b)</code></td>
+<td><code>/a /b</code></td>
+</tr>
+<tr>
+<td><code>-(a + b)</code></td>
+<td><code>-a -b</code></td>
+</tr>
+<tr>
+<td><code>a * -(b / c)</code></td>
+<td><code>*a /b *c</code></td>
+</tr>
+<tr>
+<td><code>a * -x</code></td>
+<td><code>*a *(-x)</code> (not <code>*a /x</code>)</td>
+</tr>
+<tr>
+<td><code>a * -(b + c)</code></td>
+<td><code>*a *(-(b + c))</code>, then <code>-b -c</code> (never merged)</td>
+</tr>
+<tr>
+<td><code>-x</code>, <code>-(-x)</code></td>
+<td>none</td>
+</tr>
+</tbody>
+</table>
+<p>The group of a node is a function of its subtree and of the declarations only, so the dispatch is deterministic; the walk
+down a prefix of <code>OperandGroup</code> operators is iterative and counted (§15).</p>
+<h3 id="23-validation">2.3 Validation</h3>
+<p>Everything is validated once, when the dispatch plan of the transformer type is built (its first construction). An invalid
+rule makes the constructor throw <code>InvalidOperationException</code> naming the rule:</p>
+<ul>
+<li>no couple; direct and inverse arrays of different lengths;</li>
+<li>a direct or inverse operation that is not a node type of <code>BinaryExpression</code>, a unary operator that is not a node type of
+<code>UnaryExpression</code>, an unknown binding, a unary operator without an inverse operation;</li>
+<li>an operator declared twice by one rule (in two couples, or by the simplified constructor and by <code>FlattenUnary</code>);</li>
+<li>two rules sharing an operator of a couple without declaring the same couple, with the same unary operators and bindings;</li>
+<li>a dispatch that would be ambiguous: a unary operator bound with <code>FirstGroup</code> to one couple and declared for any other
+couple (with either binding). A unary operator bound with <code>OperandGroup</code> may be shared by several couples and
+configurations, since its operand attaches each node to one couple: an operator does not intrinsically belong to one
+family;</li>
+<li>a <code>FlattenUnaryAttribute</code> on a method declaration that carries no <code>FlattenAttribute</code>, a static or generic method, a wrong
+parameter list or return type, a method that also carries an <code>ExpressionSignatureAttribute</code>, a parameter carrying one.</li>
+</ul>
+<p>The shapes accepted are exactly those of the framework nodes (binary or unary); the developer is responsible for the
+algebraic meaning of what they declare.</p>
+<p><strong>Inheritance.</strong> <code>FlattenAttribute</code> is inherited by overrides. The <code>FlattenUnaryAttribute</code>s belong to the method declaration
+that carries the effective (most derived) <code>FlattenAttribute</code>: an override that declares nothing keeps the whole
+configuration of its base, an override that declares a new <code>FlattenAttribute</code> replaces it entirely (the unary operators of
+the overridden declaration are never merged), and an override that declares only <code>FlattenUnaryAttribute</code>s is rejected.
+Reflection exposes only the base definition of an override, so the override levels are found by walking the base types,
+once, when the plan is built.</p>
+<h3 id="24-knowledge-removed-from-the-engine">2.4 Knowledge removed from the engine</h3>
+<table>
+<thead>
+<tr>
+<th>Before</th>
+<th>Now</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>FlattenFamily</code>, <code>FamilyOf</code>, <code>FlattenGroup.IsAdditive</code></td>
+<td>none: a group is a declared couple</td>
+</tr>
+<tr>
+<td><code>FlattenOperatorCount</code>, <code>FlattenOperatorIndex</code> (five fixed slots)</td>
+<td>an index by node type value, built from the declarations</td>
+</tr>
+<tr>
+<td>validation of the two families (<code>Add</code>/<code>Subtract</code>/<code>Negate</code>, <code>Multiply</code>/<code>Divide</code>)</td>
+<td>validation of the node shapes (binary/unary) only</td>
+</tr>
+<tr>
+<td><code>Extract</code>: <code>Subtract</code>/<code>Divide</code> invert their right operand, <code>Negate</code> inverts</td>
+<td>each crossed node applies its descriptor (arity, inverted operands)</td>
+</tr>
+<tr>
+<td>term operations <code>Add</code>/<code>Subtract</code>/<code>Multiply</code>/<code>Divide</code> chosen by family</td>
+<td>the direct or inverse operation of the couple</td>
+</tr>
+<tr>
+<td><code>IsCrossedByChain</code>, the root test and <code>RebuildFlattenedChainCore</code> by family</td>
+<td>one function, the group of a node (§2.2)</td>
+</tr>
+</tbody>
+</table>
+<p>What remains in the engine is the table of the framework node shapes (which node types are those of <code>BinaryExpression</code> or
+<code>UnaryExpression</code>, used to validate the declarations), and <code>CanFlattenThrough</code> (§10), a structural condition that reads no
+node type. The built-in simplifier keeps its own <code>Add</code>/<code>Subtract</code> checks: they are business rules of part B.</p>
+<h3 id="25-rules">2.5 Rules</h3>
+<ul>
+<li>Three signatures: <code>(FlattenedTerm[] terms)</code>, <code>(Expression source, FlattenedTerm[] terms)</code> and
+<code>(Expression source, FlattenedTerm[] terms, FlattenRuleDispatcher dispatcher)</code> (§21); the return type is assignable to
+<code>Expression</code>. <code>source</code> is the original, untransformed root of the chain. Any other shape, a generic rule, or a constraint
+on a parameter fails the construction of the transformer.</li>
+<li>A non-<code>null</code> result is the result of the root node. <code>null</code> declines (§13; §21.5 for a group whose rules receive the
+dispatcher).</li>
+<li>The attributes are <code>sealed</code> and are a request for a representation, <strong>not a permission</strong>: they never allow a rule to drop,
+repeat, merge or move an evaluation.</li>
+</ul>
+<h2 id="3-flattenedterm">3. <code>FlattenedTerm</code></h2>
+<pre><code class="lang-csharp">public readonly record struct FlattenedTerm(ExpressionType Operation, Expression Operand, int SourceIndex);
+</code></pre>
+<ul>
+<li><code>Operand</code> is the <strong>raw</strong> operand: the very node of the source tree, not prepared and not transformed. A shared node
+appears once per occurrence.</li>
+<li><code>Operation</code> is the direct or the inverse operation of the chain's couple, after the context of the crossed operators is
+propagated (§2.1). The first operand has an explicit operation too.</li>
+<li><code>SourceIndex</code> is the position of the operand in the source, left to right, from 0.</li>
+</ul>
+<p>Each rule receives its own copy of the array.</p>
+<h2 id="4-discovery-and-indexing">4. Discovery and indexing</h2>
+<p><code>BuildPlan</code> scans the instance methods of the transformer type once, as before. A method carrying <code>FlattenAttribute</code> becomes
+a rule of kind <code>InvocationKind.Flattened</code> in the same <code>TransformPlan</code>; the methods carrying an
+<code>ExpressionSignatureAttribute</code> are collected in the same order as before, into the same per-node-type buckets.</p>
+<p><code>FlattenAttribute</code> does <strong>not</strong> derive from <code>ExpressionSignatureAttribute</code>. A derived attribute would be read by
+<code>GetCustomAttributes&lt;ExpressionSignatureAttribute&gt;</code>, would not be one of the four known-safe attribute types and would
+therefore become a candidate of every node-type bucket, with a single <code>ExpressionType</code> and a <code>Match</code> meaningless for a
+chain; the trace identity, the audited-rule cache and the bucket index all assume one operator per rule. A separate rule
+kind in the same plan leaves all of that untouched.</p>
+<p>Flatten rules are grouped by couple: a rule joins the group of each couple it declares. Rules that share an operator of a
+couple must declare the same couple with the same unary operators and bindings, so every binary operator belongs to at most
+one group, a chain has one definition per transformer, and it is extracted once whatever the number of rules that receive
+it. The plan holds one descriptor per declared node type (indexed by its value): its arity, the operands whose context it
+inverts, and its group (or, for an <code>OperandGroup</code> operator, the groups that declare it). Nothing reads an attribute after
+the plan is built.</p>
+<p>A transformer without flatten rules pays one boolean field read per <code>TransformCore</code> call (§19).</p>
+<h2 id="5-priority-and-order-of-invocation">5. Priority and order of invocation</h2>
+<p>For a transformer that declares flatten rules, <code>TransformCore(e)</code> proceeds as follows.</p>
+<ol>
+<li><code>e</code> is a <strong>chain root</strong> when it belongs to a group (§2.2): a framework <code>BinaryExpression</code>/<code>UnaryExpression</code> of a declared
+operator, that the transformer accepts to cross (§10), attached to a couple by its declaration or by its operand, and
+that is not a node of a chain being processed after a refusal (§13). Otherwise the node is processed historically.</li>
+<li>The admission of the chain (<code>FlattenAdmission</code>, an engine-internal hook) is asked on the raw root. By default it is the
+effect gate (<code>AllowsRules</code>, always open for a user transformer). A transformer of the <code>Utils</code> assembly may decide by
+itself which chains its rules treat: the built-in simplifier admits its linear chains only, with an iterative test that
+implies what the gate guarantees (PR B). A chain that is not admitted is not extracted: its root goes to the historical
+path, and the chains below it are offered when the traversal reaches them.</li>
+<li>The chain is extracted (§6) and given to the rules of its group <strong>in declaration order</strong> (the order of
+<code>Type.GetMethods</code>, as for signature rules).</li>
+<li>The first non-<code>null</code> result is the result of <code>e</code>: no signature rule and no <code>FinalizeExpression</code> runs on the chain, except
+those a rule runs itself through its dispatcher (§21) or by calling <code>TransformCore</code>.</li>
+<li>If every rule declines, the chain is processed historically (§13); for a group whose rules receive the dispatcher, without
+the signature rules the group covers (§21.5).</li>
+</ol>
+<p>A single operation of the group (<code>a + b</code>, <code>a * b</code>) is a chain of two terms: no minimum depth is required.</p>
+<p>So the flatten rules of a chain run <strong>before</strong> every signature rule of every node of the chain, and before any operand is
+prepared. This order is forced by the purpose (signature rules need prepared children) and concerns only transformers that
+opted in.</p>
+<p>A chain is rooted at the first of its nodes reached by <code>TransformCore</code>. A rule that accepts a chain decides what it
+transforms next; a nested chain (inside a call, a lambda, an operator that is not crossed) is a chain of its own, offered
+when the traversal reaches it.</p>
+<h2 id="6-extraction">6. Extraction</h2>
+<p><code>FlattenedChain.Extract</code> walks the raw tree from the root with an explicit work stack (pre-order, left operand first): no
+recursion on the chain, whatever its depth or shape. A node that belongs to the chain's group is recorded as crossed and its
+operands are pushed with the context its descriptor states; any other node becomes a term carrying the operation of the
+context that reaches it. The operand of a crossed <code>OperandGroup</code> operator decided its group, so it is crossed without
+walking its prefix again (the extraction stays linear). The walk reads only framework operator nodes: an operand is never
+inspected.</p>
+<h2 id="7-complexity">7. Complexity</h2>
+<p>For a chain of <code>n</code> operands made of binary operators (<code>2n − 1</code> nodes):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Extraction</td>
+<td><code>2n − 1</code> nodes examined, each once; O(n) time and memory</td>
+</tr>
+<tr>
+<td>Structural budget</td>
+<td><code>2n − 1</code> visits</td>
+</tr>
+<tr>
+<td>Transformation budget</td>
+<td>1 visit for the chain</td>
+</tr>
+<tr>
+<td>Stack</td>
+<td>constant</td>
+</tr>
+<tr>
+<td>Faithful reconstruction (§12)</td>
+<td>O(n), iterative; one more extraction</td>
+</tr>
+<tr>
+<td>Fallback after a refusal (§13)</td>
+<td>the historical traversal, plus a constant per crossed node (the positional link)</td>
+</tr>
+</tbody>
+</table>
+<p>These bounds cover the infrastructure only. A rule that sorts, compares or re-transforms its terms adds its own cost, and a
+declined chain keeps the historical cost, including its recursion depth.</p>
+<p>Deciding the group of an <code>OperandGroup</code> operator walks its prefix of such operators down to the first other node: one
+structural visit per node walked. Inside a chain, and in the fallback of a declined chain, each prefix is walked once. A
+prefix that identifies no couple (<code>-(-(…x))</code>) roots no chain and is processed historically, and each of its levels walks
+the rest of it again: quadratic in its depth, bounded by the validated depth (<code>MaxDepth</code>, so at most about
+<code>MaxDepth² / 2</code> = 131,072 structural visits by default) and counted in <code>MaxStructuralVisits</code>. No cache is kept. Declarations
+without <code>OperandGroup</code> operators walk nothing.</p>
+<h2 id="8-historical-additive-declaration">8. Historical additive declaration</h2>
+<p>With <code>[Flatten(Add, Subtract, Negate)]</code>: a <code>Subtract</code> inverts the context of its right operand, a <code>Negate</code> inverts it for its
+operand, inversions compose.</p>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Terms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>a + (b - (c + d))</code></td>
+<td><code>+a +b -c -d</code></td>
+</tr>
+<tr>
+<td><code>a - (b - c)</code></td>
+<td><code>+a -b +c</code></td>
+</tr>
+<tr>
+<td><code>-(a + b - c)</code></td>
+<td><code>-a -b +c</code></td>
+</tr>
+<tr>
+<td><code>-(-a)</code></td>
+<td><code>+a</code></td>
+</tr>
+<tr>
+<td><code>-(a - (b - c))</code></td>
+<td><code>-a +b -c</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="9-historical-multiplicative-declaration">9. Historical multiplicative declaration</h2>
+<p>With <code>[Flatten(Multiply, Divide)]</code>: a <code>Divide</code> inverts the context of its right operand. These results, and those of §8,
+follow from the declarations alone; the same engine gives, for example, <code>Subtract a</code>, <code>Add b</code>, <code>Subtract c</code> for
+<code>a + (b + c)</code> with <code>[Flatten(Subtract, Add)]</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Terms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>a / (b / c)</code></td>
+<td><code>*a /b *c</code></td>
+</tr>
+<tr>
+<td><code>(a / b) * c</code></td>
+<td><code>*a /b *c</code></td>
+</tr>
+<tr>
+<td><code>(a * b) / (c * d)</code></td>
+<td><code>*a *b /c /d</code></td>
+</tr>
+</tbody>
+</table>
+<p>This is a <strong>symbolic</strong> view. It does not state that another grouping computes the same value: integer division truncates,
+floating-point rounding and overflow depend on the association, and intermediate results can become infinite or zero. The
+two first rows have the same terms and different results in general. Extraction and the permission to regroup are
+separate: a rule that only inspects the chain, or that transforms the operands and keeps the grouping (§12), needs no
+proof; a rule that reassociates must establish validity for the operand types itself.</p>
+<h2 id="10-boundaries">10. Boundaries</h2>
+<p>The chain crosses a node only when all of the following hold; otherwise the node is an operand, kept intact.</p>
+<ul>
+<li>It is a framework <code>BinaryExpression</code> or <code>UnaryExpression</code> (type tests only; an extension node is never read).</li>
+<li>It belongs to the chain's group (§2.2): its node type is declared for that couple, or, for an <code>OperandGroup</code> operator, its
+operand identifies that couple. <code>AddChecked</code>, <code>SubtractChecked</code>, <code>NegateChecked</code>, <code>MultiplyChecked</code>, <code>Power</code> and every
+other operator have their own node types: they are crossed only when declared themselves.</li>
+<li><code>CanFlattenThrough(node)</code> accepts it. The default accepts only an ordinary intrinsic operator: no operator method (so no
+user-defined operator and no <code>decimal</code>, whose operators are methods) and a result type that is, by reference, one of
+<code>double</code>, <code>float</code>, <code>int</code>, <code>uint</code>, <code>long</code>, <code>ulong</code>, <code>short</code>, <code>ushort</code> (so no lifted/nullable operator and no user <code>Type</code>
+object).</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Node inside a chain</th>
+<th>Default behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>user-defined operator, <code>decimal</code> operator</td>
+<td>operand</td>
+</tr>
+<tr>
+<td>lifted (nullable) operator</td>
+<td>operand</td>
+</tr>
+<tr>
+<td>checked operator, <code>Power</code>, conversion</td>
+<td>operand</td>
+</tr>
+<tr>
+<td>method call, invocation, member access, conditional</td>
+<td>operand</td>
+</tr>
+<tr>
+<td>lambda, quote, block, try</td>
+<td>operand (its content is reached only by the historical traversal, which opens the scope)</td>
+</tr>
+<tr>
+<td>extension node</td>
+<td>operand, never read</td>
+</tr>
+<tr>
+<td>integer division</td>
+<td>crossed (the terms are symbolic, §9)</td>
+</tr>
+<tr>
+<td>shared sub-tree</td>
+<td>crossed or operand like any node, once per occurrence</td>
+</tr>
+</tbody>
+</table>
+<p><code>CanFlattenThrough</code> is <code>internal virtual</code>: only a transformer of the <code>Utils</code> assembly can widen it (the simplifier may reuse
+its <code>IsOrdinaryBinaryArithmetic</code>/<code>IsOrdinaryUnaryNegate</code> classification in PR B). It grants the structural crossing only,
+never a permission to reassociate. There is no public extension point at this stage.</p>
+<p>Double negations (S5A-10) are not a chain matter: the simplifier's flatten rule declares <code>Add</code> and <code>Subtract</code> only, so a
+negation is an operand of its chains, and the terms it collects already carry their sign (<code>CollectAdditiveTerms</code> flips it at
+each ordinary negation). A lone <code>-(-t)</code> is removed by the finalization of the <code>Negate</code> node and by the builder every
+simplifier rule uses for the negations it creates (<code>SimplifierFlatten.md</code> §17); the engine's extraction is unchanged.</p>
+<h2 id="11-provenance">11. Provenance</h2>
+<p>The engine keeps, for each extracted chain, the root, every crossed node (with its node type, operator method, result type
+and lifting, which are the node's own) and their pre-order positions, hence the original grouping. This structure
+(<code>FlattenedChain</code>) is internal; the public surface is <code>FlattenedTerm[]</code> and the source node.</p>
+<h2 id="12-faithful-reconstruction">12. Faithful reconstruction</h2>
+<pre><code class="lang-csharp">protected Expression RebuildFlattenedChain(Expression source, IReadOnlyList&lt;Expression&gt; operands)
+</code></pre>
+<p>Rebuilds the chain rooted at <code>source</code> with one new operand per term, in <code>SourceIndex</code> order: the same operator nodes
+(<code>MakeBinary</code>/<code>MakeUnary</code> with the original method, lifting and type) and the <strong>same parentheses</strong>. With the original
+operands it returns <code>source</code> itself. It is iterative and re-extracts the chain (counted, §15). A rule that transforms each
+operand and keeps the association, for example a term-wise derivation, uses it instead of rebuilding from the signs, which
+would lose the distinction between <code>(a / b) * c</code> and <code>a / (b / c)</code>.</p>
+<p><code>source</code> must be the root of a chain of the transformer (<code>ArgumentException</code> otherwise, and for a wrong operand count); an
+operand whose type does not fit its operator fails in the expression factory.</p>
+<h2 id="13-declining-null">13. Declining (<code>null</code>)</h2>
+<p>When every rule of the group returns <code>null</code>, the transformer processes the root exactly as it does without flatten rules:
+<code>PrepareExpression</code> on the children, the signature rules, <code>FinalizeExpression</code>, in the historical order, with the historical
+recursion. The fallback does not extract the chain again from its own nodes, and it identifies them <strong>by position, not by
+reference</strong>: when a node of the declined chain prepares a child that the chain also crosses, the engine leaves a link (per
+thread, naming the transformer and the child) that the first <code>TransformCore</code> call on that child, made during its
+<code>PrepareExpression</code>, consumes; that call continues the declined chain. The link is restored in a <code>finally</code>. No table of
+nodes is kept.</p>
+<p>Consequences:</p>
+<ul>
+<li><strong>Nothing is prepared twice.</strong> The engine prepares no operand before or during the flatten rules, so the fallback is the
+first and only preparation. Exceptions and user-code calls of the preparation are not moved.</li>
+<li><strong>The rules run once per chain</strong>, not once per level.</li>
+<li><code>PrepareExpression</code> keeps its meaning for every transformer: it is not replaced by a transformation of the inner nodes
+(in <code>ExpressionDerivation</code>, <code>PrepareExpression</code> does not differentiate).</li>
+<li>The depth gain exists only for a chain that a rule accepts.</li>
+<li>A chain inside an operand of the declined chain is still offered when the traversal reaches it, <strong>including another
+occurrence of a node object the declined chain crosses</strong>: in <code>s + Abs(s)</code> with <code>s = a + b</code>, the <code>s</code> under the call is a
+chain of its own, exactly as a structurally equal but distinct node would be. The result never depends on whether a
+sub-tree is shared. (A node object crossed twice by the same chain, <code>s + s</code>, is part of that chain at both positions.)</li>
+<li>A <code>PrepareExpression</code> override that does not call <code>TransformCore</code> on the child it receives simply leaves the link unused.</li>
+<li>Invoking a flatten rule is opt-in behavior in itself: a rule with side effects has them even when it declines.</li>
+</ul>
+<p>A rule that accepts is responsible for its operands (it calls <code>TransformCore</code> on those it wants transformed, in the order it
+chooses). A rule must not call <code>TransformCore(source)</code>: the root would be offered to it again.</p>
+<p>When the group holds a rule that receives the dispatcher, the same fallback runs <strong>without the signature rules of the crossed
+nodes</strong> (§21.5): those rules are the group's, and they already ran under the rule's control. The positional link carries that
+choice down the chain.</p>
+<h2 id="14-preparation-of-the-operands">14. Preparation of the operands</h2>
+<p>None by the infrastructure (decision recorded for this PR): terms are raw. A memoized preparation of the leaves was
+rejected because it would add state and could change the order of transformations.</p>
+<h2 id="15-budgets-and-stack-guards">15. Budgets and stack guards</h2>
+<ul>
+<li>Extraction: one structural visit per node examined (<code>ConsumeStructuralVisit</code>, which also checks the stack), plus one per
+node of a prefix of <code>OperandGroup</code> operators walked to decide a group (§7).</li>
+<li>A chain given to its rules: one transformation visit, counted before the first rule.</li>
+<li><code>RebuildFlattenedChain</code>: one more extraction. Called outside an operation, it starts one with the transformer's limits.</li>
+<li>The fallback counts its historical visits; a declined chain therefore costs the historical traversal plus one
+transformation visit and <code>2n − 1</code> structural visits, once.</li>
+<li><code>MaxDepth</code> and <code>MaxNodes</code> are validated when the operation starts (<code>ExpressionShapeValidator</code>, before any rule): a chain
+deeper than the limit is still refused, even if a flatten rule would have accepted it without recursion. Two different
+quantities must not be confused: the <strong>depth the budget accepts</strong> (<code>MaxDepth</code>, 512 by default) is unchanged by flatten
+rules; what an accepted chain reduces is the <strong>execution stack actually used</strong> by the transformation. Flatten rules do not
+raise the first; they only make the second independent of the chain's depth.</li>
+<li><code>ExpressionResourceLimitException</code> and <code>InsufficientExecutionStackException</code> are never caught, never wrapped when they
+cross a flatten rule, and never turned into a result.</li>
+</ul>
+<p>The budgets of an opt-in transformer are therefore <strong>not</strong> identical to those of the same transformer without flatten rules:
+it can reach a limit earlier. A transformer without flatten rules has identical counters.</p>
+<h2 id="16-tracing">16. Tracing</h2>
+<p>Inside a tracing scope, for a transformer that declares flatten rules:</p>
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Level</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ChainFlattened</code> (new kind)</td>
+<td>Detailed</td>
+<td>the chain rooted at <code>Input</code> was extracted</td>
+</tr>
+<tr>
+<td><code>RuleCandidate</code></td>
+<td>Detailed</td>
+<td>a flatten rule is about to receive the chain</td>
+</tr>
+<tr>
+<td><code>RuleApplied</code></td>
+<td>Standard</td>
+<td>the rule returned a result; the treatment's exit reports <code>RuleApplied</code></td>
+</tr>
+<tr>
+<td><code>RuleRejected</code> (<code>Declined</code>)</td>
+<td>Detailed</td>
+<td>the rule returned <code>null</code></td>
+</tr>
+<tr>
+<td><code>RuleRejected</code> (<code>EffectGate</code>)</td>
+<td>Detailed</td>
+<td>the effect gate refused the root</td>
+</tr>
+<tr>
+<td><code>RuleRejected</code> (<code>ChainNotAdmitted</code>)</td>
+<td>Detailed</td>
+<td>the transformer did not admit the chain (PR B: a chain of the built-in simplifier that is not linear)</td>
+</tr>
+<tr>
+<td><code>TransformFailed</code></td>
+<td>Standard</td>
+<td>an exception left the treatment; <code>Rule</code> is the flatten rule that was running</td>
+</tr>
+</tbody>
+</table>
+<p><code>ExpressionTransformRuleInfo.FlattenedNodeTypes</code> lists the operators of a flatten rule (<code>DeclaredNodeType</code> is the first
+one); flatten rules are numbered separately in <code>DeclarationIndex</code>. Tracing adds no call to user code and changes no
+decision. No event changes for a transformer without flatten rules.</p>
+<p>Each call of a <code>FlattenRuleDispatcher</code> is a treatment of its own (<code>TransformEnter</code>/<code>TransformExit</code>), requested by the running
+flatten rule, holding the rule events of the traversal (<code>RuleCandidate</code>, <code>RuleRejected</code>, <code>RuleApplied</code>); it has no <code>Finalize</code>
+event (a dispatch does not finalize). When no rule applies, its exit reports the node unchanged.</p>
+<h2 id="17-security">17. Security</h2>
+<ul>
+<li>Extraction runs no user code: only framework operator nodes are read (<code>NodeType</code>, <code>Method</code> compared with <code>null</code>, <code>Type</code>
+compared by reference). Extension nodes (ETC R4) and custom reflection objects (A10-B) are operands that are never
+inspected; an operator carrying a user <code>MethodInfo</code> is never crossed.</li>
+<li>A chain never crosses a lexical scope (lambda, conversion lambda, block, catch) or a quote.</li>
+<li>Operator methods, <code>Type</code> objects and operand references are preserved by the reconstruction.</li>
+<li>No global mutable state: the plan is immutable per transformer type; the fallback link is one per-thread value, restored
+in <code>finally</code>.</li>
+</ul>
+<h2 id="18-compatibility">18. Compatibility</h2>
+<ul>
+<li>A transformer type without flatten rules is unchanged: same rules, order, exceptions, preparations, counters and traces.</li>
+<li>A plan belongs to a concrete type. A subclass inherits the flatten rules of its base; a subclass that adds one opts in for
+itself only.</li>
+<li><code>ExpressionDerivation&lt;T&gt;</code> declares none, <code>ExpressionIntegration&lt;T&gt;</code> one private rule (§22). Since PR B the built-in <code>ExpressionSimplifier</code>
+declares one <strong>private</strong> rule, which a derived simplifier does not inherit (a plan is built from the methods the concrete
+type sees: the private methods of a base type are not among them).</li>
+<li>New public API: <code>FlattenAttribute</code>, <code>FlattenedTerm</code>, <code>ExpressionTransformer.RebuildFlattenedChain</code>,
+<code>ExpressionTransformRuleInfo.FlattenedNodeTypes</code>, <code>ExpressionTransformEventKind.ChainFlattened</code>; since PR B,
+<code>ExpressionRuleRejection.ChainNotAdmitted</code>; with the declarative model, <code>FlattenUnaryAttribute</code> and
+<code>UnaryOperatorBinding</code>, and the constructors of §2.1 replace <code>FlattenAttribute(params ExpressionType[])</code> (unreleased);
+with the dispatcher, the delegate <code>FlattenRuleDispatcher</code> and the third rule signature (§21).</li>
+<li>The declarations of the repository keep their results: <code>[Flatten(Add, Subtract)]</code> (the simplifier) and
+<code>[Flatten(Add, Subtract, Negate)]</code>, <code>[Flatten(Multiply, Divide)]</code> give exactly the terms of §8 and §9.</li>
+<li><code>FlattenedNodeTypes</code> lists the couples in index order, then the unary operator of the simplified constructor, then the
+<code>FlattenUnaryAttribute</code> operators by node type value (the metadata order of repeated attributes is not specified).</li>
+</ul>
+<h2 id="19-measurements">19. Measurements</h2>
+<p>Machine: i7-12700KF, Windows 11, .NET 9. BenchmarkDotNet 0.14.0, in-process, 8 warmups, 20 iterations, memory diagnoser,
+affinity <code>0x14</code>, high priority, one process per variant and round. Variants: A = <code>master</code> <code>a925436a</code>, B = a copy of A's
+binaries (A/A control), C = this branch. The test transformer <code>copy</code> recurses into every child and copies every node (the
+smallest possible work per node, so the most sensitive to the infrastructure); <code>decline</code>, <code>accept</code> and <code>extract</code> are
+subclasses of it with flatten rules.</p>
+<h3 id="191-transformers-without-flatten-rules">19.1 Transformers without flatten rules</h3>
+<p>Measured in processes that run no flatten transformer (median of the round means):</p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>A (<code>master</code>)</th>
+<th>B (A/A)</th>
+<th>C (branch)</th>
+<th>Allocated</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ExpressionSimplifier</code>, <code>x * 2 + sin(y)</code> (3 rounds)</td>
+<td>4.410 µs</td>
+<td>+0.6 %</td>
+<td>+1.2 %</td>
+<td>identical</td>
+</tr>
+<tr>
+<td><code>ExpressionSimplifier</code>, left sum of 16 parameters (3 rounds)</td>
+<td>1,595 µs</td>
+<td>+0.5 %</td>
+<td>+1.8 %</td>
+<td>identical</td>
+</tr>
+<tr>
+<td><code>ExpressionDerivation&lt;double&gt;</code>, <code>x²·sin(x) + 3x − exp(2x)/x</code> (3 rounds)</td>
+<td>303.2 µs</td>
+<td>+1.4 %</td>
+<td>+1.7 %</td>
+<td>identical</td>
+</tr>
+<tr>
+<td><code>copy</code>, left chain of 16 operands (2 rounds)</td>
+<td>1.189 / 1.288 µs</td>
+<td>—</td>
+<td>1.203 / 1.184 µs</td>
+<td>identical</td>
+</tr>
+<tr>
+<td><code>copy</code>, left chain of 256 operands (2 rounds)</td>
+<td>22.02 / 23.85 µs</td>
+<td>—</td>
+<td>22.36 / 21.86 µs</td>
+<td>identical</td>
+</tr>
+<tr>
+<td><code>copy</code>, balanced chain of 256 operands (2 rounds)</td>
+<td>18.96 / 19.06 µs</td>
+<td>—</td>
+<td>18.51 / 18.82 µs</td>
+<td>identical</td>
+</tr>
+</tbody>
+</table>
+<p>No difference beyond the A/A spread, and identical allocations: the historical path costs one field read.</p>
+<p>These rows were measured while the flatten entry called by <code>TransformCore</code> was marked <code>NoInlining</code>. The attribute was then
+removed (review: no demonstrated gain) and the cases measured again, three rounds, A against C, without an A/A control:
+simplifier −2.8 % and 0.0 %, derivation +0.2 %, <code>copy</code> +1.8 % (16 operands), +0.5 % (left, 256) and +4.0 % (balanced, 256),
+allocations identical; the A/A spread of the <code>copy</code> cases in the campaigns above is ±7 %. In a mixed process, <code>copy</code> on the
+left chain of 256 operands took 23.9 µs after the flatten cases, against 22.7 µs alone (+5 %).</p>
+<p><strong>A process that mixes both kinds of transformers.</strong> In the three-round campaign (with the <code>NoInlining</code> entry) where the same process also ran the flatten
+subclasses of <code>copy</code>, the <code>copy</code> cases were 5 % to 28 % slower than on <code>master</code> (A/A: −7 % to +1 %), with identical
+allocations, and the simplifier and derivation cases 3 % slower (A/A: −1.5 % to −3.6 %). This is not a cost of the added
+code: the same binaries measured alone show no difference (table above), and with dynamic PGO disabled
+(<code>DOTNET_TieredPGO=0</code>) <code>copy</code> takes the same time alone (37.6 / 36.8 µs) and after the flatten cases (37.6 / 36.2 µs). The
+engine methods shared by all transformers are compiled once per process, from the profile of whatever ran first; a process
+that runs flatten transformers before historical ones on a hot path can therefore see the historical ones slower.</p>
+<h3 id="192-opt-in-transformers">19.2 Opt-in transformers</h3>
+<p>Against <code>copy</code> on the same tree, same process, three rounds (median; the rounds agree within a few points, except <code>accept</code> on 16 operands, −3 % to −16 %):</p>
+<table>
+<thead>
+<tr>
+<th>Tree</th>
+<th><code>decline</code> (rules always return <code>null</code>)</th>
+<th><code>accept</code> (transform each operand, faithful rebuild)</th>
+<th><code>extract</code> (the rule returns a constant)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>left, 16 operands</td>
+<td>+56 % time, +70 % allocated</td>
+<td>−10 %, +100 %</td>
+<td>−73 %, −30 %</td>
+</tr>
+<tr>
+<td>left, 256</td>
+<td>+55 %, +60 %</td>
+<td>−35 %, +74 %</td>
+<td>−82 %, −40 %</td>
+</tr>
+<tr>
+<td>right, 256</td>
+<td>+57 %, +36 %</td>
+<td>−32 %, +26 %</td>
+<td>−81 %, −64 %</td>
+</tr>
+<tr>
+<td>balanced, 256</td>
+<td>+55 %, +38 %</td>
+<td>−23 %, +29 %</td>
+<td>−78 %, −62 %</td>
+</tr>
+<tr>
+<td>multiplicative, 256</td>
+<td>+62 %, +60 %</td>
+<td>−33 %, +74 %</td>
+<td>−81 %, −40 %</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>A declined chain is not free.</strong> It pays the extraction (lists of terms, one array) and the rule invocation on top of the
+unchanged historical traversal: about +55 % time on a transformer that does almost nothing per node. The absolute cost is
+about 55 ns and 80 B per operand; it weighs less on a transformer whose rules do real work. A transformer should declare
+a flatten rule only for chains it mostly accepts.</li>
+<li><strong>An accepted chain</strong> is faster than the historical traversal (no per-level rule dispatch, preparation or finalization) but
+allocates more in this benchmark, because the rule builds an operand array and <code>RebuildFlattenedChain</code> extracts the chain
+a second time.</li>
+<li><strong>Extraction alone</strong> costs about a fifth of the historical traversal.</li>
+</ul>
+<h3 id="193-growth-exact-counts">19.3 Growth (exact counts)</h3>
+<p>For every shape (left, right, balanced, alternating <code>+</code>/<code>−</code>, multiplicative, shared DAG) and every size from 8 to 4,096
+operands (DAG: 3 to 12 levels, up to 8,191 logical nodes), with <code>n</code> operands:</p>
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Transformation visits</th>
+<th>Structural visits</th>
+<th>Flatten invocations</th>
+<th><code>PrepareExpression</code> calls</th>
+<th><code>FinalizeExpression</code> calls</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>copy</code> (historical)</td>
+<td><code>2n − 1</code></td>
+<td>none</td>
+<td>—</td>
+<td><code>2n − 2</code></td>
+<td><code>2n − 1</code></td>
+</tr>
+<tr>
+<td><code>decline</code></td>
+<td><code>2n</code></td>
+<td><code>2n − 1</code></td>
+<td>1</td>
+<td><code>2n − 2</code></td>
+<td><code>2n − 1</code></td>
+</tr>
+<tr>
+<td><code>accept</code></td>
+<td><code>n + 1</code></td>
+<td><code>4n − 2</code></td>
+<td>1</td>
+<td>0</td>
+<td><code>n</code></td>
+</tr>
+<tr>
+<td><code>extract</code></td>
+<td>1</td>
+<td><code>2n − 1</code></td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>One flatten invocation per chain in every case, including the shared DAG. The result of <code>decline</code> and <code>accept</code> has the same
+<code>2n − 1</code> nodes as the source. Stack: a chain of 100,000 operands of every shape is extracted, given to its rule and rebuilt on
+a 256 KiB thread (security tests); the same chain, declined, ends with the controlled <code>Stack</code> refusal of the historical
+recursion.</p>
+<h3 id="194-not-measured">19.4 Not measured</h3>
+<p>The one-time cost of building the plan of a transformer type (one more reflection scan, for static methods, and an
+attribute test per method) was not measured.</p>
+<h2 id="20-future-uses-not-part-of-pr-a">20. Future uses (not part of PR A)</h2>
+<ul>
+<li><strong>Simplifier (PR B, done for the linear additive chains).</strong> See <a href="SimplifierFlatten.html">SimplifierFlatten.md</a>: one private
+additive rule on <code>Add</code> and <code>Subtract</code>, the default <code>CanFlattenThrough</code>, exact compatibility of the results. Open: the
+chains that are not linear (repeated terms, calls, powers, negations, subtracted groups), the multiplicative chains.</li>
+<li><strong>Derivation.</strong> Term-wise derivation of a sum with <code>RebuildFlattenedChain</code>; n-ary product rule with prefix and suffix
+products (sharing <code>Expression</code> objects does not share evaluations).</li>
+<li><strong>Integration (products done, §22).</strong> Extraction of the factors that are constant with respect to the integration parameter.
+Term-wise integration of flat sums is still open. No general product rule.</li>
+<li>C3 on the flattened representation, advanced regrouping and automatic factoring are out of scope until the architecture
+is validated.</li>
+</ul>
+<h2 id="21-rule-dispatcher">21. Rule dispatcher</h2>
+<p>A flatten rule declared <code>Expression? Rule(Expression source, FlattenedTerm[] terms, FlattenRuleDispatcher dispatcher)</code>
+receives, with its chain, a delegate that applies to one node the <strong>signature rules its group covers</strong>. The rule organizes
+the work (which operands it transforms, in which order, which nodes it rebuilds and hands to the dispatcher); the elementary
+rules stay the <code>[ExpressionSignature]</code> methods, with their attributes and contracts.</p>
+<pre><code class="lang-csharp">public delegate bool FlattenRuleDispatcher(Expression node, out Expression? result);
+</code></pre>
+<h3 id="211-audit-and-decisions">21.1 Audit and decisions</h3>
+<table>
+<thead>
+<tr>
+<th>Point of the existing engine</th>
+<th>Finding</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>TransformPlan</code> buckets</td>
+<td>for a node type, <code>GetCandidates</code> is exactly the ordered list the traversal evaluates, wildcard and custom-attribute rules included (they are in every bucket)</td>
+<td>the group's selection <strong>is</strong> those buckets: the same arrays, attached to the group when the plan is built (no second index, no reflection at run time)</td>
+</tr>
+<tr>
+<td><code>TryTransform</code></td>
+<td>the loop mixes the candidate source with the shared conditions</td>
+<td>split: an overload takes the candidates; the traversal passes <code>GetCandidates(e.NodeType)</code>, the dispatcher its group's bucket; one implementation of matching, first-parameter check, <code>CheckParameter</code>, the three invocation shapes, fast invokers, exception contract, admission and trace events</td>
+</tr>
+<tr>
+<td><code>Single</code>/<code>ExpressionArray</code> rules returning <code>null</code></td>
+<td>a result in the traversal (the node becomes <code>null</code>), unlike a <code>Positional</code> <code>null</code>, which declines</td>
+<td>kept: the delegate returns <code>bool</code> and the result separately, so a <code>null</code> result is reported as a result</td>
+</tr>
+<tr>
+<td><code>TransformPlan</code> shared per type</td>
+<td>an instance method cannot be bound in the plan</td>
+<td>the dispatchers live in the instance, one slot per group, created on first use and published by compare-and-swap (concurrent first uses keep one delegate)</td>
+</tr>
+<tr>
+<td><code>TransformDeclinedChainNode</code></td>
+<td>runs every signature rule of the declined chain's nodes</td>
+<td>kept for the old signatures; a group with a dispatcher rule falls back <strong>without</strong> its covered rules (§21.5, user decision)</td>
+</tr>
+<tr>
+<td>two-term chains</td>
+<td>already extracted (<code>a + b</code> is a chain of two terms)</td>
+<td>pinned by a test</td>
+</tr>
+<tr>
+<td><code>FlattenAdmission</code></td>
+<td>refuses a chain before extraction (simplifier: non-linear chains)</td>
+<td>unchanged: a refused chain is not a declined one and keeps the historical path, signature rules included</td>
+</tr>
+</tbody>
+</table>
+<h3 id="212-coverage-matrix">21.2 Coverage matrix</h3>
+<p>For each operator a group declares, the dispatcher's candidates are the plan's bucket of that node type:</p>
+<table>
+<thead>
+<tr>
+<th>Group operator</th>
+<th>Candidates</th>
+<th>Order</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>direct operation (<code>Add</code>)</td>
+<td><code>GetCandidates(Add)</code>: rules declared on <code>Add</code>, wildcard rules, rules of custom attributes</td>
+<td>declaration order (<code>GetMethods</code>)</td>
+</tr>
+<tr>
+<td>inverse operation (<code>Subtract</code>)</td>
+<td><code>GetCandidates(Subtract)</code></td>
+<td>idem</td>
+</tr>
+<tr>
+<td>unary operator (<code>FirstGroup</code> or <code>OperandGroup</code>)</td>
+<td><code>GetCandidates(Negate)</code></td>
+<td>idem</td>
+</tr>
+<tr>
+<td>any other node</td>
+<td>rejected with <code>ArgumentException</code> (type tests first: an extension node is never read)</td>
+<td>–</td>
+</tr>
+</tbody>
+</table>
+<p>A rule declaring several couples receives, for each chain, the dispatcher of that chain's group: an operator of another
+couple is rejected. Two rules of one group share one selection (one group, one dispatcher per instance). An
+<code>OperandGroup</code> unary operator shared by two groups is in both selections (the same bucket). A custom method attribute keeps
+its <code>Match</code> calls (it is evaluated for every candidate node, as in the traversal); a custom parameter attribute is still
+constructed on demand by <code>CheckParameter</code>, never cached. An override is in the plan once (its own body runs), a hidden
+method and the hiding one are both in it, as in the traversal.</p>
+<h3 id="213-semantics-of-a-call">21.3 Semantics of a call</h3>
+<ul>
+<li><strong>Input: a prepared node.</strong> The dispatcher prepares nothing, transforms no operand, extracts no chain and calls no flatten
+rule: the rule hands it a node whose operands it already treated. A node handed twice is dispatched twice.</li>
+<li><strong>Output.</strong> <code>true</code> and the rule's result when a rule produced one; <code>false</code> when no candidate matches, every candidate
+declines, or the transformer's effect gate refuses the node (<code>AllowsRules</code>, then the audited rules outside the gate, as in
+the traversal). The node is never finalized: the rule decides what to do with it (keep it, call <code>FinalizeExpression</code>, …).</li>
+<li><strong>Budgets and stack.</strong> One transformation visit and one stack check per call, as for a node of the traversal; a refusal
+propagates unwrapped, as from any rule.</li>
+<li><strong>Re-entry.</strong> A dispatched rule that calls <code>TransformCore</code> starts an ordinary transformation, which may root chains of its
+own. The delegate itself never re-activates the flatten rule.</li>
+<li><strong>Boundaries.</strong> A quote the transformer treats as a boundary (ETC R4, C-05) runs no rule, even handed to the dispatcher.</li>
+<li><strong>Lifetime.</strong> A dispatcher may be kept: called outside an operation it starts one with the instance's limits.</li>
+<li><strong>Concurrency.</strong> Each operation of an instance uses that instance's dispatcher; concurrent operations share it and its
+state is immutable (the delegate and the group).</li>
+</ul>
+<h3 id="214-recognition-admission-refusal-decline-fallback">21.4 Recognition, admission, refusal, decline, fallback</h3>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Treatment</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the node belongs to no group (§2.2)</td>
+<td>historical dispatch</td>
+</tr>
+<tr>
+<td>the node roots a chain, but <code>FlattenAdmission</code> refuses it</td>
+<td>not extracted; historical path <strong>with</strong> the signature rules (a refusal is not a decline: the rules never ran)</td>
+</tr>
+<tr>
+<td>a signature rule refuses inside a dispatch (declines, constraint fails, gate)</td>
+<td>the next candidate, as in the traversal; <code>false</code> when none applies</td>
+</tr>
+<tr>
+<td>every flatten rule of the group returns <code>null</code></td>
+<td>§21.5</td>
+</tr>
+<tr>
+<td>the rule wants the historical treatment of a sub-expression</td>
+<td>it calls <code>TransformCore</code> on it (a new transformation)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="215-declining-a-chain-of-a-dispatcher-group">21.5 Declining a chain of a dispatcher group</h3>
+<p>When every rule of a group that holds a dispatcher rule returns <code>null</code>, the chain is processed as in §13 (children prepared
+in order, nodes rebuilt, <code>FinalizeExpression</code>, positional link), <strong>but the signature rules do not run on the crossed nodes of
+the chain</strong>: they are the group's covered rules, which the rule already ran (or chose not to run) through its dispatcher. The
+operands of the chain are prepared as usual, so their own rules run; a sub-chain under an operand is a chain of its own. There
+is no loop: the fallback never offers the declined chain's nodes to the flatten rules again, and the dispatcher never calls
+them. The groups of the old signatures keep §13 unchanged.</p>
+<h3 id="216-simplifier">21.6 Simplifier</h3>
+<p><code>ExpressionSimplifier.FlattenAdditiveChain</code> receives the dispatcher. The anchored chain's fallback
+(<code>TransformSegmentLevelByLevel</code>, used when the prepared anchor turns inert or is rewritten) runs each level of the segment
+through it: the node rebuilt from its prepared operands as the traversal rebuilds it, the additive signature rules through
+the dispatcher, then <code>FinalizeExpression</code> when none applies. This is what <code>TransformCoreWithPreparedOperands</code> did, through the
+same candidates and admission; the results, user calls, exceptions and budgets are unchanged (S5 byte-identical). The only
+observable difference is in a trace: each level is a dispatch treatment without a <code>Finalize</code> event, the finalization being
+called by the rule.</p>
+<p>The rule still never declines, so the fallback of §21.5 does not concern it. Linear chains run no signature rule (by
+construction none applies at any level), and chains the admission refuses keep the historical path: they never reach the
+rule, so there is no double treatment to remove in the simplifier. Migrating them to the dispatcher (an iterative
+level-by-level emulation inside the rule) would change the trace structure, the per-node budgets and the known-refusal
+tables of mission C1 for no gain in results; it is left out, as is a multiplicative flatten rule, which would change S5
+results.</p>
+<h3 id="217-measurements">21.7 Measurements</h3>
+<p>Harness <code>DispBench</code> (kept with the mission data, not in the repository): BenchmarkDotNet 0.14.0, in-process, 8 warmups, 20
+iterations, memory diagnoser, affinity <code>0x14</code>, high priority, <code>master</code> <code>3266684f</code> (<em>base</em>) and the branch rotated
+base/branch/base/branch, so that each variant has its own A/A control. Three rounds: round 1 on the first version, round 2
+after the closure fix below, round 3 on the final code while another process loaded the machine at about 80 % (every case
+about 50 % slower, A/A ±4 to ±11 %): round 3 only confirms that no difference exceeds its noise.</p>
+<p><strong>Deterministic counters</strong> (smallest accepted budget by bisection through the public limits, and rule calls), identical on
+base and branch for every common case, and on the final code:</p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>Transform visits</th>
+<th>Structural visits</th>
+<th>Rule calls</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>no flatten, <code>a + b</code>, six rules decline</td>
+<td>3</td>
+<td>1</td>
+<td>6</td>
+</tr>
+<tr>
+<td>no flatten, 16-term sum, six rules decline at each level</td>
+<td>31</td>
+<td>1</td>
+<td>90</td>
+</tr>
+<tr>
+<td>simplifier, linear <code>x0 + … + x11</code></td>
+<td>13</td>
+<td>80</td>
+<td>1</td>
+</tr>
+<tr>
+<td>simplifier, anchored <code>F() + x1 + … + x31</code></td>
+<td>33</td>
+<td>125</td>
+<td>1</td>
+</tr>
+<tr>
+<td>simplifier, refused chain of 8 products</td>
+<td>277</td>
+<td>2,202</td>
+<td>112</td>
+</tr>
+<tr>
+<td>simplifier, mixed tree</td>
+<td>38</td>
+<td>61</td>
+<td>11</td>
+</tr>
+<tr>
+<td>dispatch of <code>a + b</code> (chain + dispatch), first / sixth / no rule applies</td>
+<td>2</td>
+<td>3</td>
+<td>1 / 6 / 6</td>
+</tr>
+<tr>
+<td>rule transforming 4 / 64 operands, rebuilding, dispatching the root</td>
+<td>6 / 66</td>
+<td>14 / 254</td>
+<td>6</td>
+</tr>
+<tr>
+<td>old-signature rule declining a 16-term sum (historical fallback)</td>
+<td>32</td>
+<td>31</td>
+<td>90</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Plan construction</strong> (median of 200 builds of the private <code>BuildPlan</code>): rule set 44.1 → 44.0 µs, constrained set 46.7 → 45.5
+µs, <code>ExpressionSimplifier</code> 456 → 446 µs; dispatching transformers 43–44 µs. Attaching the buckets to the groups is not
+measurable. <strong>First call</strong> in a fresh process (9 alternated launches, anchored chain of 32 terms): 74.8 ms on base, 74.1 ms
+on the branch (median); the first call is JIT-dominated on both.</p>
+<p><strong>Time and allocations</strong> (rounds 1 and 2, quiet machine):</p>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Base</th>
+<th>Branch</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. no flatten, <code>a + b</code>, rules decline</td>
+<td>426 ns, 136 B</td>
+<td>443–479 ns, 136 B</td>
+<td>within A/A (±2 %) to +4 %</td>
+</tr>
+<tr>
+<td>1. no flatten, first rule applies / sixth</td>
+<td>133 / 399 ns</td>
+<td>143–160 / 412–454 ns</td>
+<td>first-rule case +7 to +10 % (about 10 ns) on rounds 1–2, before the hot path was restored (below); round 3 within noise</td>
+</tr>
+<tr>
+<td>1. no flatten, 16-term sum</td>
+<td>6.56 µs, 2,040 B</td>
+<td>6.44–6.81 µs, 2,040 B</td>
+<td>±1 %</td>
+</tr>
+<tr>
+<td>8. no flatten, constrained parameters</td>
+<td>2.02 µs, 992 B</td>
+<td>2.13–2.18 µs, 992 B</td>
+<td>+5 to +7 % on rounds 1–2 (same cause); round 3 +3.7 % for an A/A of ±11 %</td>
+</tr>
+<tr>
+<td>simplifier: linear 12 / anchored 32 / refused 8 / mixed</td>
+<td>4.43 / 6.36 / 337 / 14.8 µs</td>
+<td>−1 to +2 %</td>
+<td>allocations identical after the closure fix</td>
+</tr>
+<tr>
+<td>2. dispatch of <code>a + b</code>, no rule applies</td>
+<td>–</td>
+<td>450 ns, 336 B</td>
+<td>the traversal of the same node: 426 ns, 136 B</td>
+</tr>
+<tr>
+<td>5. dispatch, first rule applies</td>
+<td>–</td>
+<td>174 ns</td>
+<td>traversal: 133 ns (the chain extraction and the flatten rule invocation are the difference)</td>
+</tr>
+<tr>
+<td>6. dispatch, sixth rule applies</td>
+<td>–</td>
+<td>459 ns</td>
+<td>traversal: 399 ns</td>
+</tr>
+<tr>
+<td>7. dispatch, every rule declines</td>
+<td>–</td>
+<td>450 ns</td>
+<td>as path 2</td>
+</tr>
+<tr>
+<td>3. / 4. operands transformed, chain rebuilt, root dispatched: 4 / 64 terms</td>
+<td>–</td>
+<td>815 ns / 5.31 µs, 1,064 / 15,464 B</td>
+<td></td>
+</tr>
+<tr>
+<td>old-signature fallback, 16-term sum</td>
+<td>7.41 µs (branch build, unchanged path)</td>
+<td></td>
+<td>+13 % over the transformer without flatten: extraction plus one rule call, as in §19</td>
+</tr>
+<tr>
+<td>8. constrained parameters through the dispatcher</td>
+<td>–</td>
+<td>2.16 µs, 1,168 B</td>
+<td>traversal: 2.02 µs, 992 B</td>
+</tr>
+</tbody>
+</table>
+<p>Two findings, fixed on the branch:</p>
+<ul>
+<li><strong>A closure allocated on every flatten rule call</strong> (+32 B on every simplifier case of round 1): the lambda that creates a
+dispatcher captured the <code>group</code> parameter, and C# allocates the closure of a captured parameter at the entry of its method,
+even when the cached delegate is returned. The creation moved to a method of its own: allocations identical to base on
+every case of round 2.</li>
+<li><strong>The hot path of every transformer</strong> carried an extra <code>withRules</code> parameter on <code>TransformPrepared</code> (rounds 1 and 2: about
++10 ns on the smallest cases). <code>TransformPrepared</code> is restored to its <code>master</code> body, the declined chain of a dispatcher group
+uses <code>TransformPreparedWithoutRules</code>, and the finalization is shared by an inlined helper; the candidate overload of
+<code>TryTransform</code> is reached through an aggressively inlined wrapper. Round 3 shows no difference beyond its noise; a quiet
+campaign on the final code was not possible in this session.</li>
+</ul>
+<p><strong>Dispatcher invocation.</strong> The rules keep their <code>MethodInvoker</code> fast path (no compiled expression was introduced). The
+dispatcher adds one delegate call, a scan of the group's declared operators (at most a handful) and, under tracing, a treatment
+frame; its cost over the traversal of an already prepared node is the extraction and invocation of the flatten rule, about
+40 ns on <code>a + b</code>.</p>
+<h2 id="22-integration-of-products">22. Integration of products</h2>
+<p><code>ExpressionIntegration&lt;T&gt;</code> declares <code>[Flatten(Multiply, Divide)]</code> (<code>ExpressionIntegration.Products.cs</code>). The rules of one operator saw two
+operands, so only a numeric constant next to the integrand was extracted: <code>a * x</code>, <code>x * x</code>, <code>(a * x) / b</code> and <code>1 / (2 * x)</code> were
+refused, and the answer depended on the parentheses. The rule reads the whole chain:</p>
+<ol>
+<li><strong>Constants.</strong> A factor that does not read the integration variable leaves the integral, multiplied or divided, in source order.</li>
+<li><strong>Powers.</strong> <code>x</code>, <code>-x</code>, <code>x ** c</code>, <code>Pow(x, c)</code> and <code>Sqrt(x)</code> add their exponents; the result is <code>x ** (n + 1) / (n + 1)</code>, or <code>Log(Abs(x))</code>.</li>
+<li><strong>One function.</strong> One other factor <code>f(x)</code>, or <code>1 / f(x)</code>, is given to the other rules.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Before</th>
+<th>Now (simplified)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>a * x</code>, <code>2 * (a * x)</code></td>
+<td>refused</td>
+<td><code>(a * (x ** 2)) / 2</code>, <code>(2 * (a * (x ** 2))) / 2</code></td>
+</tr>
+<tr>
+<td><code>x * x</code>, <code>x * (3 * x)</code></td>
+<td>refused</td>
+<td><code>(x ** 3) / 3</code>, <code>(3 * (x ** 3)) / 3</code></td>
+</tr>
+<tr>
+<td><code>sin(x) * a * 2</code></td>
+<td>refused</td>
+<td><code>-2 * (a * cos(x))</code></td>
+</tr>
+<tr>
+<td><code>(a * x) / b</code>, <code>a / x</code>, <code>1 / (2 * x)</code></td>
+<td>refused</td>
+<td><code>(a * (x ** 2)) / (2 * b)</code>, <code>a * log(abs(x))</code>, <code>log(abs(x)) / 2</code></td>
+</tr>
+</tbody>
+</table>
+<p>An expression that does not read the variable at all (<code>a * b</code>, <code>sin(a)</code>) is integrated as a constant too.</p>
+<p><strong>Conditions.</strong> A constant is extracted only when <code>ExpressionBehaviorAnalysis</code> reports it deterministic and without side effect: a random
+number or an unknown user method is refused, a method declared <code>[Deterministic]</code> is accepted. At most one fractional exponent is
+gathered (<code>sqrt(x) * sqrt(x)</code> is <code>NaN</code> for a negative <code>x</code>). <code>x / x</code> counts as <code>1</code>, as in the simplifier. A user extension node is never visited.</p>
+<p><strong>Compatibility.</strong> The pairs the rules of one operator treated (<code>2 * x</code>, <code>x / 2</code>, <code>3 / x</code>) are declined and keep their tree. The source is not
+simplified first: the simplifier factors <code>x ** 2 + x</code> into <code>x * (1 + x)</code>, which has no rule.</p>
+<p><strong>Limits.</strong> Still refused: the product of two functions (<code>x * sin(x)</code>, by parts), a power of the variable times a sum that reads it
+(<code>x * (x + 1)</code>), a function of <code>a * x</code> with a symbolic <code>a</code> (it needs <code>a != 0</code>), a function of <code>x * 2</code> in this order. <code>decimal</code> operators are
+methods, which a chain does not cross.</p>
+<h2 id="s5a-05-note">S5A-05 note</h2>
+<p>The finalization of the reassociation rules (<code>SimplifierFlatten.md</code> §18) reuses <code>CollectAdditiveTerms</code> and
+<code>CanonicalizeAdditiveTerms</code> on the rebuilt difference. It does not go through the engine's extraction and adds no flatten rule:
+a rebuilt node is not a source chain, and its terms are already prepared.</p>
+<h2 id="additive-sign-audit-note">Additive sign audit note</h2>
+<p>The sign of an additive term is carried by the flag of <code>CollectAdditiveTerms</code>, which every flatten family reuses. The audit of
+<code>SimplifierFlatten.md</code> §20 found the analysis consistent. The reconstruction keeps two canonical placements of a negative
+coefficient. Unifying them needs the level canonicalization to reach the whole-chain factoring first (§20.4); the engine's
+extraction is unchanged.</p>
+<p><code>SimplifierFlatten.md</code> §25 adds a constraint on any future normalization of that placement. A level canonicalization is
+collected again by its parent (<code>TransformDeclinedChainNode</code>, the children of a refused root, <code>TransformGroupedLevelByLevel</code>,
+<code>RunPrefixLevels</code>), which inverts the signs of a subtracted group, while a flatten family collects the same terms flat from the
+raw chain. Both give one structure only if the normalization commutes with that inversion (<code>ν ∘ N ∘ ν = ν ∘ N</code>): a partial one
+(V1b, C1, C2) does not, a complete one (positive coefficients, or the sign carried by the coefficient) does. The engine
+is unchanged: no &quot;collected by the parent&quot; state was added.</p>
+<p><code>SimplifierFlatten.md</code> §26 (K/N/F) keeps that architecture. The orientation of a negated sum and of a factored product is decided
+on the terms an additive parent collects, so a level and the flat collection of the same leaves give one structure, without any
+&quot;collected by the parent&quot; state and without a second pass: the negation of a sum holding a subtracted term is finalized as its
+opposite canonical sum (in <code>FinalizeExpression</code> and at the rules that build a negation without transforming it), and a subtracted
+product of a mixed sum is rebuilt in the canonicalization. The transformer is unchanged; §26.10 records why no local history of
+the states of a level was added (no cycle exists within one call, the measured cycles are between public calls).</p>
+<p><code>SimplifierFlatten.md</code> §27 (F3) adds no engine hook either. Once F has oriented the subtracted products, the canonicalization
+relates the added products whose single sum factors are opposite (a three-valued relation, <code>Same</code>, <code>Opposite</code>, <code>Different</code>, decided
+on the prepared sums, never an equality) and merges their coefficients, so a group oriented by a level and met again by its parent
+gives the structure the flat collection gives. No state crosses levels, no second pass runs, and the comparer's own simplifications
+merge nothing (as the binary finishing of §23).</p>
+<h2 id="c3c-consistency-note">C3c consistency note</h2>
+<p>The boundary finishing of <code>SimplifierFlatten.md</code> §21 adds one engine hook, <code>ExpressionTransformer.FinishRefusedChain</code>
+(<code>internal virtual</code>, a no-op in the base class), called by <code>TransformWithFlatten</code> once per refused chain root that no node of the
+same group is transforming. The engine marks the extent of such a root with a thread-static flag (<code>WithinRefusedChain</code>), set
+while the root is transformed historically and cleared while a node of no flatten group is transformed, so the boundary needs no
+parent pointer and is exact for shared nodes: it is a position in the traversal, like the link of a declined chain. The
+extraction, the admission contract and the dispatcher are unchanged; the built-in simplifier gives the result of the boundary to
+the global factoring when it is a factorable chain.</p>
+<h2 id="m4-suffix-note">M4 suffix note</h2>
+<p>The suffix finishing of <code>SimplifierFlatten.md</code> §22 adds no hook and no state: inside <code>FinishRefusedChain</code>, the built-in simplifier
+searches the right spine of a result that stays refused for its longest factorable suffix, factors it, and runs the prefix nodes
+again through <code>TransformLevel</code> with the dispatcher of the chain's group (<code>ExpressionTransformer.FlattenRuleDispatcherOf</code>, an
+internal accessor of the per-instance dispatcher cache), the refused-chain marker set while it does, so that the nodes those
+levels build are not boundaries. A transformer without flatten groups, or a node of no group, gets no dispatcher and keeps its
+result.</p>
+<h2 id="mission-b-binary-pair-note">Mission B binary pair note</h2>
+<p>The binary pair finishing of <code>SimplifierFlatten.md</code> §23 adds no hook either. Inside <code>FinishRefusedChain</code>, after the whole-chain
+test (M1) and the suffix finishing (M4), the built-in simplifier searches the right spine of a result that stays refused for the
+deepest node a binary factoring rule of the next call may change (the last pair, or a group of identical terms the last
+canonicalization rebuilt), transforms that node again through <code>PrepareExpression</code> with the refused-chain marker set (the
+treatment the traversal gives a crossed operand of a refused chain: admission, rules, finalization), and runs the prefix nodes
+above it through <code>TransformLevel</code> with the group's dispatcher, the loop M4 already uses (<code>RunPrefixLevels</code>). Its search reads type
+tests, runtime reflection objects and raw structure only; a simplification made by the comparer for a factor probe
+(<code>ComparisonMemoDepth &gt; 0</code>) is never finished. <code>RefusedBinaryFinishingDisabled</code> (thread-static, audits and tests) gives back the
+result of <code>master</code> <code>7664b9ca</code>.</p>
+<h2 id="multiplicative-dag-note">Multiplicative DAG note</h2>
+<p>The multiplicative DAG bounds of <code>SimplifierFlatten.md</code> §24 add no hook. The factorable product test of the built-in simplifier
+(<code>IsFactorableProduct</code>, reached from <code>IsFactorableChain</code> through each term) walks at most 64 product occurrences, then decides the
+term over its distinct product nodes (<code>IsFactorableSharedProduct</code>: one structural visit per distinct node, calls and occurrences
+memoized by reference, the decision of the walk of the occurrences for every tree and every term within the shared-revisit
+allowance, a refusal beyond it). <code>CollectMultiplicativeFactors</code> consumes one structural visit per expanded product. The
+extraction, the admission contract, the dispatcher and the boundary hook are unchanged; <code>MultiplicativeDagGuardDisabled</code>
+(thread-static, audits and tests) gives back the result of <code>master</code> <code>01f7a453</code>.</p>
+<h2 id="nan-fold-note-mission-nan"><code>NaN</code> fold note (mission NAN)</h2>
+<p>The <code>NaN</code> fold of <code>SimplifierFlatten.md</code> §28 adds no engine hook. The flatten paths keep calling <code>FoldNaNOperand</code> on the child
+results they build (<code>TransformLevel</code>, the spine and grouped-quotient walks), and the additive and multiplicative canonicalizations
+of the built-in simplifier, which those paths reach for a flattened chain, absorb a <code>NaN</code> term themselves under the instance's
+<code>NaNFoldingMode</code> (<code>TryAbsorbAdditiveNaN</code>, <code>TryAbsorbMultiplicativeNaN</code>), so no symbolic identity of a canonicalization (monomial
+merges, cancellations, factorings, F3) ever sees a <code>NaN</code> term. The refusal records live in the operation's metadata table, which
+the flatten paths already share; the extraction, the admission contract and the dispatcher are unchanged.</p>
+<h2 id="dual-sign-convention-note-mission-dual">Dual sign convention note (mission DUAL)</h2>
+<p>The dual sign convention of <code>SimplifierFlatten.md</code> §29 adds no engine hook and no flatten state. It is one step of
+<code>CanonicalizeAdditiveTerms</code> (after the merges, the factorings, F2 and F3, before <code>IsNegatedSum</code>, the keys and the sort), so every
+path that reaches a canonicalization applies it the same way: the admitted families (linear, factorable, grouped quotient chains),
+the boundary of refused chains (<code>FinishRefusedChain</code>, the M4 suffix and the binary finishing of mission B), the level by level
+treatment, <code>CanonicalizeReassociation</code> and the rebuilds from prepared operands. No &quot;definitive level&quot; or &quot;collected by the parent&quot;
+flag exists (architecture A of §25.8 stays rejected): the convention commutes with the inversion of a group, so a group collected
+flat, simplified on its own then collected, subtracted, negated then subtracted, or shared between parents gives one structure.
+The order of the canonical terms compares an added product with a negative admitted coefficient as its magnitude subtracted (a
+key derived in O(1) from the term's own key), which keeps the order, and the cost, the flatten paths had for subtracted chains. The
+extraction, the admission contract and the dispatcher are unchanged; <code>DualSignConventionDisabled</code> (thread-static, audits and
+tests) gives back the result of <code>master</code> <code>faad13a2</code>.</p>
+<h2 id="global-multiplicative-normalization-note-mission-flatten-mult-global">Global multiplicative normalization note (mission FLATTEN-MULT-GLOBAL)</h2>
+<p><code>SimplifierFlatten.md</code> §37 declares the second flatten group of the built-in simplifier, <code>[Flatten(Multiply, Divide)]</code>
+(<code>FlattenMultiplicativeChain</code>, two-parameter rule: a declined chain keeps its signature rules). The engine receives no knowledge of
+multiplications, powers or signs; two generic changes:</p>
+<ul>
+<li><strong>The refused chain state is per group.</strong> The flag <code>WithinRefusedChain</code> of the C3c note is now the group of the refused chain
+(<code>_refusedChainGroup</code>): a node of another group, like a node of no group, is outside the refused chain (<code>TransformOutsideRefusedChain</code>
+clears the state and, for the root of another group's chain, continues with its admission), so a sum inside a refused product, or a
+product inside a refused sum, is still the boundary of its own chain. With one group the state is exactly the former flag. The
+internal accessors are <code>RefusedChainState</code> (opaque, saved and restored by the entry points) and <code>RefusedChainStateOf(node)</code>;
+<code>WithinRefusedChain</code> stays for the tests that check its restoration (setting it to <code>true</code> installs a group of no plan).
+<code>FinishRefusedChain</code> is called for the boundary of a refused chain of any group.</li>
+<li><strong><code>TryExtractFlattenedChain</code> (internal).</strong> Extracts the chain of any node with the very extraction of the rules (crossings,
+inversions, operand order, every occurrence of a shared node, one structural visit per node), for a transformer of this assembly
+that must read a chain it did not receive as a root: the simplifier reads the base of a power or the operand of a negation with it,
+so the inversions are never computed outside the engine.</li>
+</ul>
+<p>No public API changes. Neither <code>Power</code> nor <code>Negate</code> is declared: a power is analyzed by the simplifier (base and exponent have
+different roles), a negation is a sign, never an inversion.</p>
+<h2 id="sub-flatten-cache-mission-flatten-subcache-cachesubflattenattribute">Sub-flatten cache (mission FLATTEN-SUBCACHE, <code>CacheSubFlattenAttribute</code>)</h2>
+<p>A flatten rule may declare the groups whose extractions it wants kept while it runs:</p>
+<pre><code class="lang-csharp">[Flatten(ExpressionType.Add, ExpressionType.Subtract)]
+[CacheSubFlatten(ExpressionType.Multiply)]
+private Expression? FlattenAdditiveChain(Expression source, FlattenedTerm[] terms, FlattenRuleDispatcher dispatcher)
+</code></pre>
+<p><strong>Declaration.</strong> <code>CacheSubFlattenAttribute(ExpressionType operation)</code> is repeatable and names a group by its <strong>direct</strong> operation, as
+the <code>FlattenAttribute</code> of that group declares it; the association of the direct and inverse operations is never repeated. It is
+resolved once every group of the plan is built (<code>ResolveSubFlattenGroups</code>), so the order in which the methods are discovered never
+matters. The plan is refused (an <code>InvalidOperationException</code> when the transformer is constructed) for a declaration on a method without
+<code>FlattenAttribute</code> at the same override level, on a static method, naming an inverse operation, a unary operator, an operation no group
+declares, the rule's own group (whose chain it already receives) or a group twice. Inheritance follows <code>FlattenUnaryAttribute</code>: the
+declarations of the level that carries the effective <code>FlattenAttribute</code> are the only ones read; an override without attributes keeps
+them, an override redeclaring <code>[Flatten]</code> without <code>[CacheSubFlatten]</code> has none, a level adding <code>[CacheSubFlatten]</code> alone is refused.
+A dependency is a retention, never an execution: reciprocal declarations (<code>Add</code> retaining <code>Multiply</code> and <code>Multiply</code> retaining <code>Add</code>)
+would only retain both groups while either rule runs, nothing is extracted because of them, so they are allowed; a dependency on the
+rule's own group is refused as useless.</p>
+<p><strong>Activation and lifetime.</strong> The declared groups are retained while the rule runs (a <code>SubFlattenScope</code> disposed in a <code>finally</code>) and,
+since the levels of a refused chain are the same treatment of the same chain, while a refused chain of the rule's group is treated level
+by level and finished (<code>TransformRefusedChainBoundary</code>). (An explicit activation entry point without any consumer was removed by mission
+FLATTEN-SUBCACHE-FINAL.) The cache lives in the session of the public operation (<code>Session.SubFlattenCache</code>), created by
+the outermost activation of the plan and dropped when it ends; a nested activation of the same plan shares it (its entries stay until
+the outermost activation ends); every nested public operation detaches it in <code>Session.Enter</code> and restores it in <code>Session.Exit</code>, so an
+independent simplification, a comparison started by a rule or a re-entrant call from user code never read their caller's entries; a
+transformer of another plan joining the operation installs a cache of its own for its duration. Without any active declaration nothing
+is allocated, and no table is allocated before a first entry.</p>
+<p><strong>Keys and reuse.</strong> An entry is keyed by the node's identity within one group of one plan (the plan holds the crossing rules,
+<code>CanFlattenThrough</code> included, so a cache never serves another transformer type). Every extraction goes through one access,
+<code>GetOrExtractFlattenedChain</code>: at a chain root, for the internal extraction (<code>TryExtractFlattenedChain</code>, now a read-only span) and for the
+reconstruction (<code>RebuildFlattenedChain</code>). An extraction with its provenance answers a simple request; a request for the provenance
+replaces a simple entry. A retained extraction is an analysis, never a transformation result nor an admission decision: every occurrence
+of a shared node is still a term (<code>p * p</code> keeps four terms), and every effect, user-code and budget check still runs on the node.</p>
+<p><strong>Immutability.</strong> A retained terms array is never handed to a rule: every rule receives a copy when the extraction is retained (the path
+without cache keeps giving the engine's own array to the last rule). Internal consumers read the terms through a read-only span.</p>
+<p><strong>Budgets and bounds.</strong> A reuse costs one structural visit for the lookup and one per term read, so a reused extraction of a DAG keeps the
+order of its occurrences and the protections against exponential inputs keep their effect; only the crossed nodes are not walked again.
+One cache retains at most 4,096 extractions, 65,536 terms in all; past a bound an extraction is still
+made and used, only not retained.</p>
+<p><strong>No business data.</strong> The cache keeps extractions only. The opaque consumer annotations introduced with it (the built-in simplifier
+stored there the analyses of its factored terms) were removed by mission FLATTEN-SUBCACHE-FINAL (<code>SimplifierFlatten.md</code> §39): no
+analysis was ever reused by node identity, every term the factoring analyses being a new node; the analysis is kept by its monomial.</p>
+<p><strong>Diagnostics.</strong> Opt-in counters (<code>ExpressionTransformer.CacheStatistics</code>): physical extractions and their nodes, requests, hits, misses,
+stores, refusals, provenance requests and upgrades, scope activations, caches created, array copies. The trace events keep
+their meaning: <code>ChainFlattened</code> is reported for a chain root whether its extraction was physical or reused. The switch
+<code>ExpressionTransformer.SubFlattenCacheDisabled</code> (audits and tests) ignores every scope.</p>
+<h2 id="pair-rules-mission-flatten-mult-groups">Pair rules (mission FLATTEN-MULT-GROUPS)</h2>
+<p>A flatten rule extracts its chain's terms and their orientations; until this mission, the signature rules of its group met two
+terms only when the binary tree made them the operands of one node. The engine now describes, for a group whose declaration has a
+binary inverse operator, which of its signature rules can be offered <strong>pairs of distant operands</strong>, from the declarations alone.
+Generic: no operator, method or identity is known to the engine; the simplifier decides which operands it offers and what a result
+means (<code>SimplifierFlatten.md</code> §40).</p>
+<p><strong>Classification</strong> (<code>ExpressionTransformer.FlattenPairRules</code>, built once per plan and group, immutable, shared by every instance of the
+type). Every rule of the plan's buckets of the direct and of the inverse operator is one of:</p>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Declaration</th>
+<th>Offered pairs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>selective</td>
+<td>positional <code>(node, left, right)</code> rule, a method signature of a type shipped with the engine, both operand parameters narrowed by a framework node class or a known signature attribute (<code>ExpressionSignature</code>, <code>ExpressionCallSignature</code>, <code>ConstantNumeric</code>, <code>ReturnType</code>)</td>
+<td>only the pairs whose operands fit both slots</td>
+</tr>
+<tr>
+<td>generic</td>
+<td>at least one operand parameter of type <code>Expression</code> without attribute</td>
+<td>none: every operand fits that slot, so no preselection narrows it; a consumer covers its role by its own treatment</td>
+</tr>
+<tr>
+<td>unselectable</td>
+<td>a custom signature attribute (on the method or a parameter), another invocation shape</td>
+<td>none, and the preselection is <strong>not complete</strong> (<code>IsComplete</code>): a consumer keeps its historical treatment</td>
+</tr>
+</tbody>
+</table>
+<p>A custom attribute may run user code and keep state: it is never constructed nor called to build or use the preselection (ETC A-10;
+<code>CustomAttributes_AreNeverCalled</code>). At most 64 selective rules per operator (bit masks).</p>
+<p><strong>Fits.</strong> <code>FlattenPairFit(rules, operand, operation, slot, ref undetermined)</code> is the bit mask of the selective rules of <code>operation</code>
+whose <code>slot</code> parameter may accept the operand, one structural visit per rule, the rule never invoked. It is <strong>not</strong> the dispatch's
+parameter check (review R2 of #741): a known signature is not a pure predicate, so the preselection (<code>PreselectParameter</code>) decides only
+what it can decide without observable effects, and the dispatch keeps its own checks:</p>
+<table>
+<thead>
+<tr>
+<th>Signature</th>
+<th><code>Match</code> reads</th>
+<th>Preselection</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ExpressionSignature</code></td>
+<td>the node type of a framework node</td>
+<td><code>Match</code> (an extension node is rejected before)</td>
+</tr>
+<tr>
+<td><code>ReturnType</code></td>
+<td><code>IsAssignableFrom</code> between runtime types</td>
+<td><code>Match</code></td>
+</tr>
+<tr>
+<td><code>ExpressionCallSignature</code></td>
+<td>the method after its provenance check (A-10), then its declaring type</td>
+<td><code>Match</code>; a <code>DynamicMethod</code> (runtime provenance, no declaring type: <code>Match</code> throws) is rejected</td>
+</tr>
+<tr>
+<td><code>ConstantNumeric</code></td>
+<td><code>Convert.ToDouble</code> of the boxed value</td>
+<td>a non-constant is rejected; a <code>null</code>, primitive, non-numeric or non-convertible value goes to <code>Match</code> (pure); a convertible numeric value of a user type is <strong>undetermined</strong></td>
+</tr>
+</tbody>
+</table>
+<p>A cleared bit is a certain incompatibility (the dispatch's check would fail, or the rule could never apply); a set bit is a candidate;
+an undetermined fit tells the consumer not to pair the operand at all, so no conversion runs and no pair the historical dispatch would
+not have formed reaches a rule (<code>UserNumericConstants_AreNeverConvertedByThePreselection</code>, <code>UserNumericConstants_AreConvertedOnlyByTheDispatch</code>,
+<code>DynamicMethods_AreRejectedWithoutException</code>). An extension node fits no narrowed slot and is never read (ETC R4). A custom attribute
+is never constructed nor called: its rule is unselectable.</p>
+<p><strong>Dispatch.</strong> <code>TryApplyFlattenPairRules(rules, operation, left, right, mask, out result)</code> builds <code>left op right</code> and hands it to the
+shared dispatch over the subset of the mask, in plan order (<code>DispatchWithinOperation</code>): one transformation visit, a stack check, the
+effect gate and the audited admission, the invocation shapes and exception contract, the trace treatment. Nothing is prepared or
+finalized; the first rule that produces a result decides. Only inside an operation.</p>
+<p><strong>What does not change.</strong> The public <code>FlattenRuleDispatcher</code> and its signature; <code>TakesOverCoveredRules</code> (a multiplicative rule that does
+not receive the dispatcher keeps the historical treatment of its declined chains, signature rules included); the buckets, the order and
+the conditions of the traversal. The API is internal: <code>TransformRule</code> stays private (the description exposes <code>MethodInfo</code> lists for
+inventories and tests).</p>
+<p>Tests: <code>ExpressionTransformerFlattenPairRulesTests</code> (classification, custom attributes, fits, shared dispatch, ownership by plan).</p>
+<h2 id="powers-note-mission-flatten-power">Powers note (mission FLATTEN-POWER)</h2>
+<p><code>SimplifierFlatten.md</code> §41. No change of the engine and no public API change: <code>Power</code> is still not declared, a power is analyzed by the
+simplifier, and the three changes use the existing entries.</p>
+<ul>
+<li><strong>L-21.</strong> The conversion rules of the <code>Pow</code> calls (<code>Math.Pow</code>, <code>double.Pow</code> and the <code>INumber</code> power) build the power node on the
+arguments the call prepared and run its rules through <code>TransformCoreWithPreparedOperands</code>, the entry the pair rules and the merges
+already use, instead of <code>TransformCore</code>, which prepared the arguments a second time.</li>
+<li><strong>L-16b.</strong> A raw ordinary inert power of a fractional or symbolic exponent is an atomic leaf of the multiplicative walk under the same
+condition as a raw call (<code>AdmitsRawCalls</code>: a complete preselection of the group, so no signature rule of the levels is lost), and is
+prepared once by the analysis. The pair rules of the group are not offered powers: the merges of one base stay a treatment of the
+normal form (<code>MergeEqualBasePowers</code>), with the rule's comparison (<code>MultiplicationBasesEqual</code>) and the rule's arithmetic on prepared
+operands.</li>
+<li><strong>L-20.</strong> The observed comparison memo (P15) is a structure of the simplifier; its admission of the predefined operator methods reads
+their provenance through <code>ExpressionReflectionProvenance</code> before any member of the method.</li>
+<li><strong>Review (§41.10).</strong> The merge of one base is a single treatment of the normal form: <code>MergeEqualBasePowers</code> classifies and merges
+once, <code>RebuildMultiplicativeNormalForm</code> only reads the form (no second classification, no fixed-point loop). The walk of the merged
+exponents (<code>WalkExponentPieces</code>) is iterative, charged one structural visit per node and bounded by <code>ExponentWalkMaxNodes</code>; it
+decides in the same pass the linear path and the exactness of the integer part. A merge result that is not a power of its base is
+offered once to the equal atomic factors and to the group's pair rules (<code>MergeAndPairAtomicFactors</code>), the entry of #741; no new
+engine entry, no public API change.</li>
+</ul>
+<h2 id="convergence-note-mission-m1--convergence">Convergence note (mission M1 — CONVERGENCE)</h2>
+<p><code>SimplifierFlatten.md</code> §42. No change of the engine (<code>ExpressionTransformer</code>), no new structure, cache or fixed-point loop, and no public
+API change; the responsibilities stay where they were:</p>
+<ul>
+<li><strong>Finishing of a rebuilt division (R2).</strong> <code>FinishDivision</code> still refuses to re-prepare an operand holding a special constant
+(<code>FinishesRebuilt</code>, <code>HoldsSpecialConstant</code> unchanged); when it declines and the divisor is the constant <code>1</code>, it applies the existing
+rule <code>DivideWithZeroOrOne</code> to the division it built, a rule of the same node on operands that are already prepared.</li>
+<li><strong>Phase A of the factorable family (R3).</strong> The term analysis recognizes the reciprocal <code>1 / d</code> that <code>PowerByZeroOrOne</code> prepares from
+<code>d ** -1</code> (<code>AdditiveTermFamily.Reciprocal</code>); <code>MergeIdenticalMonomials</code> merges it and rebuilds <code>c / d</code>. Phase B (<code>FactoringAnalysis</code>)
+is not offered reciprocals: the linear quotients stay the business of their own families (§15, §16).</li>
+<li><strong>K, the coefficient of a binary factoring (KM, L-19).</strong> <code>ShapeFactoredCoefficient</code> is the single walk of the coefficient: one
+iterative pass decides the <code>added</code> condition and the K admission, charged one structural visit per node, memoized by reference past
+its bounded part. Small inert composite terms (the domain of <code>HasFewExtractionNodes</code>, proven inert, never while user code is reachable)
+are admitted with the order-and-merge finishing only (<code>AdditiveFactoring.Monomials</code>), never with a common-factor search, and refused
+when a sum factor is also a sub-sum of the coefficient. The quotient numerators built by a rule (L-17) stay outside K.</li>
+</ul>
+<h2 id="factoring-completeness-note-mission-m2--factoring-completeness">Factoring completeness note (mission M2 — FACTORING-COMPLETENESS)</h2>
+<p><code>SimplifierFlatten.md</code> §43. No change of the engine (<code>ExpressionTransformer</code>), no second factoring engine, no relaxed admission of the
+factorable family, no new cache and no public API change; every change completes an existing structure, with its internal switch:</p>
+<ul>
+<li><strong>K, the coefficient of a binary factoring (H).</strong> <code>CanonicalizeFactoredCoefficient</code> searches the common factors it left to the next
+call (<code>AdditiveFactoring.CommonFactors</code> or <code>MergedFactors</code>, within the K bounds and the 32-node bound of <code>HasFewExtractionNodes</code>), and
+merges the <code>c * (sum)</code> pairs of the coefficient and of the residue sums its global factoring builds (<code>MergeCoefficientPairsOfASum</code>,
+only inside K: a chain keeps the level-by-level result).</li>
+<li><strong>Phase B of the factorable family (D, B).</strong> <code>FindBestCandidate</code> may offer a common divisor of the coefficients of a whole chain
+(<code>TryFindCommonDivisor</code>, never on a part of a chain, never on a linear chain); <code>FactoringAnalysis</code> holds atomic bases (inert runtime calls,
+inert sums) with their integer multiplicities, and the admission accepts an integer power of a factorable call.</li>
+<li><strong>Composite groups (E, G).</strong> <code>FinishDispersedSumFactor</code> is the directed recognition of the target architecture (<code>GlobalFactoringAudit.md</code>
+§H.2): it only matches the dispersed terms of a sum factor (one exact ratio) and hands the coefficient to <code>CanonicalizeAdditiveTerms</code>
+(<code>CommonFactors</code>) and the product to <code>BuildCanonicalProduct</code>. It runs at the boundary of a refused chain, at the end of a whole factorable
+chain and at the end of K, never in a comparer simplification, bounded per invocation (16 chain terms, sums of 8 terms). It reduces the
+KM sub-sum guard of M1 (<code>HasSpineSumFactor</code>) to the sums it cannot take over.</li>
+<li><strong>Composite power bases and inverse bases (M2b).</strong> <code>MergeEqualBasePowers</code> first recognizes, in the atoms of the form, the dispersed
+occurrences of the product or quotient base of an atomic power (<code>RecognizeCompositePowerBases</code>) and gives back what no group takes; the
+factorable family reads the inverse factors <code>1 / d ** k</code> of the quotient expansion as multiplicities of <code>1 / d</code>
+(<code>IsInverseMultiplicity</code>), admits linear quotients only beside a composite quotient of the same divisor, and admits integer powers of small sums with their
+sum factors (<code>IsFactorableSumPower</code>), regrouped by E before the factoring.</li>
+<li><strong>Canonical signs (M3).</strong> The construction sites of a negation (<code>BuildNegation</code>, <code>BuildOrientedNegation</code>, the finalization of <code>Negate</code>)
+let a negative leading coefficient absorb it after N and F; the normal form cancels a negative inverted coefficient with another sign.</li>
+<li><strong>Opt-in families.</strong> Under <code>LinearChainDivisorEnabled</code> the linear family factors the divisor of its coefficients
+(<code>TryFactorLinearChainDivisor</code>, whole chains only); under <code>PolynomialFactoringEnabled</code> the admission first tries a polynomial projection
+of the chain (<code>TryAdmitPolynomialChain</code>) and the flatten rule returns its factored form. Both are off by default (<code>SimplifierFlatten.md</code>
+§46.2, §47).</li>
+</ul>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/docs/expressions/FlattenArchitecture.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          All-purpose Utilities — Apache 2.0
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

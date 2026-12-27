@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Migrating the package family to 2.0.0 | omy.Utils Documentation </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Migrating the package family to 2.0.0 | omy.Utils Documentation ">
+      
+      
+      <link rel="icon" href="../../favicon.ico">
+      <link rel="stylesheet" href="../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../public/main.css">
+      <meta name="docfx:navrel" content="../../toc.html">
+      <meta name="docfx:tocrel" content="../../toc.html">
+      
+      <meta name="docfx:rel" content="../../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/warny/All-purpose-Utilities/blob/master/docs/releasing/MigrationTo2.0.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../index.html">
+            <img id="logo" class="svg" src="../../logo.svg" alt="All-purpose Utilities">
+            All-purpose Utilities
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+
+      <div class="content">
+        <div class="actionbar">
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="migrating-the-package-family-to-200">Migrating the package family to 2.0.0</h1>
+
+<p>This is a coordinated major-version release. All product-train <code>omy.Utils*</code> references should be upgraded together; remove mixed 1.x, preview, and 2.0.0 references among them. Internal dependencies between product-train packages are exact at <code>2.0.0</code>. <code>omy.Utils.Collections</code> is the current exception: it is intentionally excluded from the product train and remains independently versioned at <code>0.0.1</code> - do not &quot;fix&quot; a mixed <code>omy.Utils.Collections</code> reference by pulling it to <code>2.0.0</code>.</p>
+<h2 id="families">Families</h2>
+<ul>
+<li><strong>Core:</strong> review the detailed <a href="../api/omy.Utils-1.2.1-to-2.0.0-rc.1.html"><code>omy.Utils</code> 1.2.1 audit</a>, including removed expression/number formatting APIs, enumerable overloads, nullability, and embedded DateFormula resources.</li>
+<li><strong>IO and serialization, Networking, Data, Imaging and fonts, Geography, Mathematics, OData, Dependency injection, Virtual machine, and Number formatting:</strong> recompile against the candidate and review the generated package-specific ApiCompat report. The manifest records the verified latest stable baseline: mostly 1.2.1, OData and OData.Generators 0.0.1, VirtualMachine 0.1.0, and first-candidate baselines for unpublished packages. <code>omy.Utils.Collections</code> is not part of this release at all - see the note above.</li>
+<li><strong>Reflection:</strong> compare against the latest published 1.2.1 package and account for the isolated worker behavior already documented in the changelog.</li>
+<li><strong>Parser:</strong> these packages establish their first public candidate baseline and remain governed by the parser production support contract.</li>
+<li><strong>Source generators:</strong> reference generators as analyzers with <code>ReferenceOutputAssembly=&quot;false&quot;</code>; do not reference their implementation assemblies directly.</li>
+</ul>
+<p>ApiCompat findings are accepted only for this coordinated major release and remain visible in <code>artifacts/reports/public-api-comparison.*</code>. Validate application-specific behavior before production deployment.</p>
+<h2 id="reviewed-api-compatibility-changes">Reviewed API compatibility changes</h2>
+<p>The repository-wide ApiCompat run against verified latest stable packages reports the following accepted major-version incompatibility counts: Core 132; IO 6; XML 1; Net 24; Data 3; Fonts 49; Imaging 7; Geography 23; Reflection 3; Mathematics 19; OData 10; VirtualMachine 7; OData generators 3; IO serialization generators 4; and dependency-injection generators 3. DependencyInjection runtime is binary compatible in the automated comparison. NumberToString and parser packages establish first candidate baselines. <code>omy.Utils.Collections</code> is outside the product train's <code>packages</code> array entirely, so this gate does not run against it.</p>
+<p>Each accepted diagnostic is pinned by diagnostic ID and exact message in <code>eng/api-breaking-changes/2.0.0.json</code>. The human-review inventory in <a href="AcceptedApiBreaks.html">Accepted API breaks</a> groups the exact removed or incompatible surface by package and links every acceptance back to its package section. New diagnostics, stale acceptances, and missing migration anchors all fail the gate. The counts include removed types/members and changed signatures or constraints; they are not behavioral guarantees or rename inference. The package-specific raw reports under <code>artifacts/api-compat</code> and structured <code>public-api-comparison.json</code> are the authoritative review inputs; consumers must recompile and exercise their own usage.</p>
+<h2 id="core-read-only-collections">Core read-only collections</h2>
+<p>The numeric classification tables under <code>Utils.Objects.Types</code> changed from mutable <code>Type[]</code> values
+to immutable <code>IReadOnlyList&lt;Type&gt;</code> values. Use collection operations directly; for example,
+<code>type.In(Types.Number)</code> may become <code>Types.Number.Contains(type)</code>. If an API specifically requires an
+array, materialize an explicit copy with <code>Types.Number.ToArray()</code>.</p>
+<p><code>ConstantNumericAttribute.Values</code> changed from <code>double[]</code> to <code>IReadOnlyList&lt;double&gt;?</code>. Use <code>Count</code>
+instead of <code>Length</code>, retain the existing null handling, and call <code>ToArray()</code> only when a mutable copy
+is genuinely required.</p>
+<p><a id="utils-range-complement"></a></p>
+<h2 id="utilsrange-rangest-complement-removed">Utils.Range: Ranges&lt;T&gt; complement removed</h2>
+<p><code>Ranges&lt;T&gt;.Complement(Ranges&lt;T&gt;)</code> and its <code>~</code> operator are removed, and <code>Ranges&lt;T&gt;</code> no longer
+implements <code>System.Numerics.IBitwiseOperators&lt;Ranges&lt;T&gt;, Ranges&lt;T&gt;, Ranges&lt;T&gt;&gt;</code> (a prerequisite for
+declaring <code>~</code>). Both members were a public stub that unconditionally threw <code>NotImplementedException</code>
+in 1.x: <code>Ranges&lt;T&gt;</code> is only constrained by <code>IComparable&lt;T&gt;</code>, and <code>IRange&lt;T&gt;</code> carries no notion of a
+domain, a minimum/maximum value, or infinite bounds, so a complement relative to &quot;the entire domain&quot;
+cannot be computed for an arbitrary <code>Ranges&lt;T&gt;</code> — an empty instance would not even have a domain to
+recover it from. No internal code or test in the repository called either member. <code>Union</code> (<code>|</code>),
+<code>Intersect</code> (<code>&amp;</code>), <code>SymmetricDifference</code> (<code>^</code>), and <code>Except</code> (<code>-</code>) are unaffected and remain declared
+directly on <code>Ranges&lt;T&gt;</code> even without the <code>IBitwiseOperators</code> interface. <code>IntRange&lt;T&gt;.Complement()</code>
+and its <code>~</code> operator are unaffected: that type's nullable endpoints explicitly represent <code>±∞</code>, so its
+complement (<code>Except(FullRange, this)</code>) is well-defined and unchanged.</p>
+<p><a id="utils-io-serialization-2"></a></p>
+<h2 id="utilsio-serialization-and-stream-changes">Utils.IO serialization and stream changes</h2>
+<p>Version 2.0 intentionally removes the legacy <code>StreamCopier</code>, <code>StreamValidator</code>, <code>BaseDecoderStream</code>, <code>ReadArray</code>, and <code>WriteVariableLengthString</code> signatures listed in the versioned API-breaking-change manifest. Consumers should migrate to the bounded/configurable overloads described by the current API documentation rather than restore 1.x shims.</p>
+<p><code>StreamCopier</code> now validates targets when they are registered, through any constructor, <code>Add</code>, <code>Insert</code>, or the indexer setter. Null, non-writable, self, and duplicate target references are rejected; duplicate identity is reference-based (<code>ReferenceEquals</code>), not <code>Equals</code>. After disposal the target list remains inspectable but is frozen: <code>CanWrite</code> becomes <code>false</code>, <code>IsReadOnly</code> becomes <code>true</code>, and every mutating member throws <code>ObjectDisposedException</code>. Consumers relying on the previous permissive registration or on the post-dispose list being cleared or freely mutable must update accordingly.</p>
+<p><code>BaseEncoderStream</code> now validates <code>maxDataWidth</code> (must be -1 or positive) and <code>indent</code> (must be non-negative) at construction, throwing <code>ArgumentOutOfRangeException</code> instead of accepting invalid values or failing later. Wrapping no longer emits a trailing separator/indent after the last line, and padding/filler characters now participate in the configured line width like any other encoded character; consumers matching wrapped output against a fixed string should re-check it. Unsupported <code>BaseEncoderStream</code> operations (<code>Position</code> setter, <code>Read</code>, <code>Seek</code>, <code>SetLength</code>) now throw <code>NotSupportedException</code> instead of <code>InvalidOperationException</code>, consistent with the stream's advertised <code>CanRead</code>/<code>CanSeek</code> capabilities.</p>
+<p><code>ReaderWriterGenerator</code> is now an <code>IIncrementalGenerator</code>. Generated extension methods no longer use a type's simple name: their deterministic name contains the namespace, containing types, metadata arity, and a stable FNV-1a suffix. Call sites must use the newly generated method name visible in IntelliSense.</p>
+<p>Runtime reader converters require an exact result type. A converter returning an interface or base class is not used for a concrete <code>Read&lt;T&gt;</code> because it cannot guarantee <code>T</code>. Writers may use a base/interface converter; the most specific applicable registration wins and equal-specificity candidates are rejected.</p>
+<p><code>PartialStream</code> serializes reads, writes, position changes, seeking, and length changes through one sync/async-compatible gate. Bounds are evaluated while holding that gate, async wait and I/O honor cancellation, failed writes do not advance the logical position, and each operation restores the underlying stream position.</p>
+<h2 id="omyutilsnet-protocol-clients">omy.Utils.Net protocol clients</h2>
+<p>Use <code>SmtpPath</code> and <code>SmtpMailOptions</code> for SMTP envelopes, handle <code>ProtocolResponseException</code> for negative responses, and recreate a client after <code>ProtocolSessionPoisonedException</code>. POP3 STAT sizes are <code>long</code>; NNTP <code>NewNewsAsync</code> returns message-id strings; and <code>NextAsync</code> returns null only for response 421. Prefer the new <code>TextReader</code>/<code>TextWriter</code> streaming overloads for large payloads.</p>
+<h2 id="numbertostring-rule-precedence">NumberToString rule precedence</h2>
+<p>Version 2.0 removes declaration order as an implicit tie-breaker. Add <code>priority=&quot;100&quot;</code> (or another intentional signed <code>xs:int</code> value) when compatible rules have equal canonical specificity. Ordinal variants and trigger forms select the greatest specificity and then greatest priority. Cumulative variants apply the least specific and lowest-priority rules first.</p>
+<p>Programmatic trigger forms must migrate from <code>(Constraints, To)</code> tuples to <code>NumberToStringConverter.TriggerReplacementForm</code>. <code>VariantRule</code> and <code>OrdinalVariantRule</code> constructors accept an optional final <code>priority</code> argument. Configurations inherited through <code>baseOn</code> retain parent priorities; parent and child candidates are validated together and no implicit override occurs.</p>
+<h3 id="forcedvariants-nts-04--additive-with-one-french-output-correction">ForcedVariants (NTS-04) — additive, with one French output correction</h3>
+<p>A configured lexical constituent (a time unit, a currency unit/subunit, a fraction
+denominator term) can now force grammatical variant dimensions (e.g. gender) on the
+numeric fragment it governs, without the caller supplying them — see the
+&quot;ForcedVariants&quot; section of <code>Utils.NumberToString/README.md</code> for the full precedence
+and locality contract. The new public surface is purely additive: the existing
+<code>NumberToStringConverterOptions.TimeUnits</code> tuple shape and <code>CurrencyDefinition</code>'s
+existing properties are unchanged; <code>TimeUnitForcedVariants</code>, <code>FractionForcedVariants</code>,
+<code>CurrencyDefinition.UnitForcedVariants</code>/<code>SubunitForcedVariants</code>, and the new
+<code>ForcedVariantSet</code> type default to an empty set that is behaviorally identical to
+pre-2.0 output. No <code>AcceptedApiBreaks.md</code> entry is required.</p>
+<p>The one intentional <strong>output change</strong> is a grammatical correction to the built-in
+French time-unit configuration: <code>hour</code>/<code>minute</code>/<code>second</code> (all feminine nouns) now
+declare <code>forceVariants=&quot;gender=feminin&quot;</code>. <code>fr.Convert(new TimeSpan(1, 0, 0))</code> changes
+from <code>&quot;un heure&quot;</code> to the grammatically correct <code>&quot;une heure&quot;</code>, and <code>fr.Convert(TimeSpan.FromHours(21))</code>
+changes from <code>&quot;vingt et un heures&quot;</code> to <code>&quot;vingt et une heures&quot;</code>, without the caller
+passing <code>gender=feminin</code> explicitly. Callers that previously worked around the defect
+by passing <code>gender=feminin</code> themselves are unaffected — the explicit variant still
+produces the same, now-correct, result. <code>fr.Convert(1)</code> and <code>fr.Convert(21)</code> (ordinary
+cardinals, no time unit involved) remain masculine by default.</p>
+<p><code>ForcedVariantSet.Create</code> — introduced in this same rc, not previously published —
+takes <code>params IEnumerable&lt;(string Dimension, string Value)&gt;</code> rather than an array-typed
+<code>params (string, string)[]</code>; existing tuple-literal call sites (<code>Create((&quot;gender&quot;, &quot;feminin&quot;))</code>)
+are source-compatible. <code>ForcedVariantSet</code> dimension aliases (a language's declared
+<code>localName</code>, e.g. French <code>genre</code>) are now canonicalized to the dimension's canonical
+name before use; a forced set that mixed a canonical name and its alias for the same
+dimension (previously silently inert) is now rejected deterministically.</p>
+<p>Portuguese, Galician, Catalan, and Spanish (<code>PT</code>, <code>GL</code>, <code>CA</code>, <code>ES</code>) gain built-in
+<code>Convert(TimeSpan)</code>/<code>Convert(TimeOnly)</code> support (<code>SupportsTimeConversion</code> becomes
+<code>true</code>). PT/GL/CA use the same <code>forceVariants=&quot;gender=...&quot;</code> pattern on their feminine
+<code>hour</code> unit; <code>minute</code>/<code>second</code> remain masculine by default. Spanish additionally
+declares a new <code>form</code> variant dimension (<code>standalone</code>/<code>attributive</code>) so its masculine
+attributive numeral apocope (&quot;uno&quot;→&quot;un&quot;, &quot;veintiuno&quot;→&quot;veintiún&quot;) applies correctly to
+both count 1 and compound counts (21, 31, …) — see the &quot;Lexical form selection /
+ForcedVariants (NTS-05)&quot; note below. These are new capabilities, not behavior changes
+to existing output.</p>
+<h3 id="lexical-form-selection-nts-05--additive">Lexical form selection (NTS-05) — additive</h3>
+<p>New public extension point: <code>ILexicalFormSelector</code>, <code>LexicalFormContext</code>,
+<code>LexicalFormSet</code>, <code>DefaultLexicalFormSelector</code>, <code>LexicalFormSelectorConfiguration</code>,
+and <code>NumberToStringConverter.RegisterLexicalFormSelector</code>/
+<code>NumberToStringConverterOptions.TimeUnitForms</code>/<code>TimeUnitFormSelectors</code> — lets a
+configured time unit choose among more than two named word forms (e.g. a future
+Russian &quot;час&quot;/&quot;часа&quot;/&quot;часов&quot;) via a selector resolved at most once per distinct
+selector type, during configuration loading, never during <code>Convert(...)</code>. A unit may
+optionally pass selector-specific settings via a structured
+<code>&lt;LexicalFormSelector type=&quot;...&quot;&gt;&lt;Configuration&gt;...&lt;/Configuration&gt;&lt;/LexicalFormSelector&gt;</code>
+XML element (the core library never interprets <code>&lt;Configuration&gt;</code>'s content); units
+needing no configuration keep using the concise <code>formSelector=&quot;...&quot;</code> attribute.
+<code>NumberToStringConverter.TimeUnitForms</code>/<code>TimeUnitFormSelectors</code> report the <em>effective</em>
+state for every configured time unit (synthesized singular/plural and
+<code>DefaultLexicalFormSelector</code> for units with no override). Every unit that configures no
+selector uses the built-in default (today's exact singular/plural behavior), so no
+existing configuration or output changes. See the &quot;Lexical form selection&quot; section of
+<code>Utils.NumberToString/README.md</code> and <code>Utils.NumberToString/DONE-2026-08-25(1).md</code>/
+<code>DONE-2026-08-25(2).md</code>. Spanish does not use this mechanism — its time-unit fix is a
+<code>ForcedVariants</code> addition (see above), not a lexical-form-selector one.</p>
+<p><a id="omy-utils-expression-engine-etc-r1b-r1c"></a></p>
+<h2 id="expression-engine-scalar-traversal-faithful-reconstruction-side-effect-safety-and-structural-equality-etc-r1br1c">Expression engine: scalar traversal, faithful reconstruction, side-effect safety and structural equality (ETC R1b/R1c)</h2>
+<p>These are behavior changes of <code>ExpressionTransformer</code>, <code>ExpressionSimplifier</code> and <code>ExpressionComparer</code>; no public signature
+changed. The full record (decisions C-01, C-03, C-04, C-06, findings ETC-03 to ETC-15, measurements) is in
+<code>Utils/TODO-2026-10-27-etc-expression-tree-coverage-roadmap.md</code>.</p>
+<ul>
+<li><strong>Faithful unary and lambda reconstruction (C-01).</strong> Every transformer, every <code>ExpressionSimplifier</code> subclass and the
+protected <code>CopyExpression</code>/<code>ReplaceArguments</code> helpers now keep a unary operator or conversion <code>Method</code>, a typed <code>Throw</code>'s
+type, and a lambda's delegate type, name and tail-call flag. A subclass that relied on the former loss (for example a
+custom negation silently becoming the predefined one) observes the original operator again.</li>
+<li><strong>Newly traversed families (C-03).</strong> Member access (receiver), <code>TypeIs</code>/<code>TypeEqual</code>, <code>New</code> (arguments), <code>NewArrayInit</code>/
+<code>NewArrayBounds</code> (elements or bounds) are traversed and rebuilt with their metadata; <code>Default</code> is an explicit leaf. A
+<code>PrepareExpression</code> override is called on those children (in <code>ExpressionVisitor</code> order), rules declared on those node types
+receive the prepared children, and <code>FinalizeExpression</code> receives a non-empty child list for them. <code>CopyExpression</code> applies
+its arity contract to <code>MemberAccess</code> (one child for an instance member, none for a static one).</li>
+<li><strong>Scalar substitution.</strong> <code>ReplaceArguments</code> enters member receivers, type tests, creation arguments and array elements;
+invocations of lambdas whose body uses those families can be inlined. Binders (nested lambdas, blocks, catch, switch) are
+unchanged until R2.</li>
+<li><strong>Side-effect safety (C-06).</strong> The simplifier no longer drops, merges, repeats or reorders an operand that is not proven
+inert: assignments and increments, throws, user methods (only an explicit allow-list of total <code>Math</code>/<code>MathF</code>/<code>double</code>/
+<code>float</code> functions is inert), property getters, constructors and allocations, custom operators, invocations, checked
+arithmetic, integer and decimal division, decimal arithmetic (overflow), array access, casts and unknown or extension
+nodes. For example <code>f(x) + f(x)</code> keeps both calls, <code>(v = 5) * 0</code> keeps the assignment, the decimal sum <code>2m*x + 3m*x</code> is no
+longer factored, and a sum keeps such terms in source order after its regrouped inert terms. Results that used to
+rely on those rewrites are now less reduced but evaluate exactly like the source.</li>
+<li><strong>Structural equality (C-04).</strong> <code>ExpressionComparer</code> compares and hashes conditionals, invocations, type tests, defaults,
+creations (constructor, arguments, members) and array creations structurally, with the usual parameter binding; such
+trees, which were always unequal unless they were the same instance, can now be equal keys of a
+<code>Dictionary&lt;Expression, …&gt;</code>/<code>HashSet&lt;Expression&gt;</code>. Structural equality does not make two allocations or two calls
+interchangeable: the simplifier still keeps both.</li>
+</ul>
+<h2 id="expression-engine-binding-scopes-control-flow-and-capture-avoiding-substitution-etc-r2">Expression engine: binding scopes, control flow and capture-avoiding substitution (ETC R2)</h2>
+<p>Behavior changes of <code>ExpressionTransformer</code>, <code>ExpressionSimplifier</code> and <code>ExpressionComparer</code>; no public signature changed.
+The full record is in <code>Utils/TODO-2026-10-27-etc-expression-tree-coverage-roadmap.md</code> (§5, §9 &quot;R2 result&quot;).</p>
+<ul>
+<li><strong>Newly traversed families (C-03 extended).</strong> <code>Block</code>, <code>Try</code> (with its <code>CatchBlock</code>s), <code>Switch</code> (with its <code>SwitchCase</code>s),
+<code>Loop</code>, <code>Goto</code> and <code>Label</code> are traversed and rebuilt with their metadata (variables and their identity, explicit result
+type, handler test types and variables, filters, finally versus fault, comparison method, case and test order, label
+targets — never recreated —, jump kinds); <code>RuntimeVariables</code> keeps its variables (they must stay parameters) and
+<code>DebugInfo</code> is an explicit leaf. A <code>PrepareExpression</code> override is called on block and catch variables (which must stay
+<code>ParameterExpression</code>s, as lambda parameters already had to, otherwise <code>InvalidCastException</code>) and on every child, in
+structural order; rules declared on those node types receive the documented positional children, and
+<code>FinalizeExpression</code> receives them too. Block and catch bodies go through <code>PrepareExpression</code>, not the direct lambda-body
+descent, so a transformer whose <code>PrepareExpression</code> is the identity leaves them as they are. <code>CopyExpression</code> applies its
+arity contract to <code>Try</code>, <code>Switch</code>, <code>Goto</code>, <code>Label</code>, <code>RuntimeVariables</code> and <code>DebugInfo</code> (an explicit list of the wrong
+length throws <code>ArgumentException</code>).</li>
+<li><strong>Capture-avoiding substitution (ETC-03).</strong> <code>ReplaceArguments</code> now replaces free occurrences inside nested lambdas,
+conversion lambdas, blocks, catch handlers, switches, loops, jumps and labels. A binder redeclaring a replaced parameter
+hides it; a binder declaration that a replacement would capture is renamed to a fresh parameter (same type, by-reference
+flag and name). Replacing a runtime variable by anything but another parameter throws <code>NotSupportedException</code> (C-07). A
+quoted expression is still never entered (C-05, kept in R4 whatever <code>SimplifyQuotedExpressions</code>).</li>
+<li><strong>Invocation inlining.</strong> Lambda invocations whose bodies contain nested lambdas, blocks, catch handlers or switches can be
+inlined when the analysis proves it safe (same argument eligibility as before: constants, defaults and parameter reads);
+a variable argument read inside a nested closure, after an effect, or bodies with loops, jumps, labels, runtime variables
+or quotes still keep the invocation.</li>
+<li><strong>Structural equality and hashing.</strong> <code>ExpressionComparer</code> compares the families above with a lexical binding model:
+block and catch variables are bound by position (alpha-equivalence), labels by a bijection per lambda body (names never
+count); debug information is not semantic. Two such trees, always unequal before unless they were the same instance, can
+now be equal keys of a <code>Dictionary&lt;Expression, …&gt;</code>/<code>HashSet&lt;Expression&gt;</code>. Structural equality still does not make two
+blocks, tries, switches or loops interchangeable: the simplifier treats them as observable and keeps every evaluation.</li>
+<li><strong>Canonical ordering.</strong> Block and catch variables are bound scopes for the simplifier's canonical ordering, so block-local
+terms are ordered by binding position (for example <code>{ u = …; v = …; v + u }</code> now simplifies its last statement to <code>u + v</code>).</li>
+<li><strong>Validation of shared DAGs.</strong> The input validation of every expression operation no longer unfolds a shared subtree
+once per use when the node limit is above 65,536: a heavily shared DAG (for example <code>e = e + e</code> repeated 40 times) used
+to make a call with <code>ExpressionResourceLimits.Unlimited</code> or a very high <code>MaxNodes</code> run practically forever; it is now
+decided in linear time (and not validated at all under <code>Unlimited</code>, which cannot refuse anything). The default limits,
+the counted quantities (logical occurrences, depth) and the refusal kinds are unchanged; the observed value of such a
+refusal is now the exact (saturated) count, and when a large input exceeds both limits the reported kind may be <code>Depth</code>
+where it was <code>Nodes</code>.</li>
+</ul>
+<h2 id="expression-engine-initializers-and-index-accesses-etc-r3">Expression engine: initializers and index accesses (ETC R3)</h2>
+<p>Behavior changes of <code>ExpressionTransformer</code>, <code>ExpressionSimplifier</code> and <code>ExpressionComparer</code>; no public signature changed.
+The full record is in <code>Utils/TODO-2026-10-27-etc-expression-tree-coverage-roadmap.md</code> (§9 &quot;R3 result&quot;).</p>
+<ul>
+<li><strong>Newly traversed families (C-03 extended).</strong> <code>MemberInit</code> (with its <code>MemberAssignment</code>, <code>MemberMemberBinding</code> and
+<code>MemberListBinding</code> bindings), <code>ListInit</code> (with its <code>ElementInit</code>s) and <code>Index</code> (array element or indexer) are traversed
+and rebuilt with their metadata: constructor, members, binding kinds, binding and initializer order, the exact <code>Add</code>
+method of every initializer (never rediscovered from the argument types), the indexer, the type, and the writability of
+an index access used as an assignment target. A <code>PrepareExpression</code> override is called on the creation (which must stay a
+<code>NewExpression</code>, otherwise <code>InvalidCastException</code>), on every binding value and initializer argument, and on the receiver
+and arguments of an index access, in structural order. Rules declared on those node types and <code>FinalizeExpression</code>
+receive the flattened positional children: the creation, then the expressions of the bindings in declaration order (a
+nested member binding contributes its own bindings' expressions, a list binding its initializers' arguments); the
+creation, then the initializers' arguments; the receiver (when present), then the index arguments. A transformer whose
+<code>PrepareExpression</code> is the identity leaves these children as they are. <code>CopyExpression</code> applies its arity contract to the
+three families: a list of the wrong length, a first child that is not a <code>NewExpression</code> of the same type, a value that
+does not fit its member, an argument that does not fit its <code>Add</code> method, or an index access that would change type throws
+<code>ArgumentException</code>. No constructor, setter, getter, <code>Add</code> method or indexer accessor is ever run by the engine.</li>
+<li><strong>Substitution.</strong> <code>ReplaceArguments</code> replaces free occurrences inside binding values, nested bindings, <code>Add</code> arguments, and
+the receiver and arguments of index accesses, with the capture-avoiding rules of R2 (these families declare nothing).</li>
+<li><strong>Invocation inlining.</strong> Lambda invocations whose bodies contain initializations or index accesses can be inlined when the
+analysis proves it safe (same argument eligibility as before). Every setter, getter, <code>Add</code> call and indexer accessor
+counts as user code, so a variable argument read after one of them keeps the invocation.</li>
+<li><strong>Structural equality, hashing and canonical keys.</strong> <code>ExpressionComparer</code> compares and hashes the three families
+structurally (creation, bindings in order with their kind and member, initializers in order with their <code>Add</code> method,
+indexer, receiver, arguments), with the usual parameter binding; two such trees, always unequal before unless they were
+the same instance, can now be equal keys of a <code>Dictionary&lt;Expression, …&gt;</code>/<code>HashSet&lt;Expression&gt;</code>. Structural equality does
+not make two initializations or two indexer reads interchangeable: the simplifier treats them as observable and keeps
+every construction, assignment, <code>Add</code> call and access, in order.</li>
+</ul>
+<h2 id="expression-engine-dynamic-operations-extension-nodes-quoted-expressions-and-lambda-copies-etc-r4">Expression engine: dynamic operations, extension nodes, quoted expressions and lambda copies (ETC R4)</h2>
+<p>Behavior changes of <code>ExpressionTransformer</code>, <code>ExpressionSimplifier</code> and <code>ExpressionComparer</code>, and one new public property,
+<code>ExpressionSimplifier.SimplifyQuotedExpressions</code>. The full record is in
+<code>Utils/TODO-2026-10-27-etc-expression-tree-coverage-roadmap.md</code> (§9 &quot;R4 result&quot;).</p>
+<ul>
+<li><p><strong>Quoted expressions are no longer simplified by default (C-05).</strong> Before R4, every simplifier rewrote the lambda inside a
+<code>Quote</code> node (<code>Quote(x =&gt; x * 1)</code> became <code>Quote(x =&gt; x)</code>), although a quote is data for its consumer (a query provider, a
+translator). A quote is now a strict boundary of <code>ExpressionSimplifier</code>: the very same <code>Quote</code> instance is kept wherever it
+appears, no rule (built-in or declared by a derived simplifier on <code>ExpressionType.Quote</code>) runs on it, and
+<code>FinalizeExpression</code> does not receive it. To keep the previous rewriting, opt in when creating the simplifier:</p>
+<pre><code class="lang-csharp">var simplifier = new ExpressionSimplifier
+{
+    SimplifyQuotedExpressions = true
+};
+</code></pre>
+<p>The quoted lambda is then simplified like any lambda (delegate type, name, tail call, parameters, labels and captured
+variables kept). The property is init-only: an instance applies one policy to every call, nested or concurrent. The
+option never changes substitution (<code>ReplaceArguments</code> and invocation inlining never enter a quote) nor
+<code>ExpressionTransformer</code> subclasses that are not simplifiers, which keep traversing quotes. Because the public
+<code>ExpressionComparer</code> simplifies with the default policy, <code>Equals(Quote(x =&gt; x * 1), Quote(x =&gt; x))</code> is now <code>false</code>; two
+structurally equal quotes are still equal.</p>
+</li>
+<li><p><strong>Dynamic operations are traversed (C-03 extended).</strong> The arguments of a <code>DynamicExpression</code> are prepared in order (a
+<code>PrepareExpression</code> override is called on each), passed to rules and <code>FinalizeExpression</code> as positional children, and the
+node is rebuilt through <code>DynamicExpression.Update</code>: the same binder instance and the exact delegate type are kept; the
+binder is never invoked and no call site is created. <code>CopyExpression</code> applies its arity contract (a wrong number of
+children, or an argument that does not fit the delegate, throws <code>ArgumentException</code>). <code>ReplaceArguments</code> substitutes inside
+the arguments. <code>ExpressionComparer</code> compares dynamic operations structurally: the binder by identity (its own <code>Equals</code> and
+<code>GetHashCode</code> are never called; two binder instances are never equal), the delegate type, then the arguments in order. A
+dynamic operation stays observable for the simplifier: it is never cancelled, merged, dropped or reordered.</p>
+</li>
+<li><p><strong>Extension nodes are strictly opaque.</strong> A node of a class outside the framework expression object model (any user
+subclass of <code>Expression</code>) is recognized by type tests only. The engine never reads its <code>NodeType</code> or <code>Type</code>, never calls
+<code>CanReduce</code>, <code>Reduce</code>, <code>VisitChildren</code>, <code>Accept</code>, <code>Equals</code>, <code>GetHashCode</code> or <code>ToString</code>. Consequences for subclasses:
+<strong>no rule runs on an extension node any more</strong>, not even a rule declared on <code>ExpressionType.Extension</code> or a wildcard rule
+(rule dispatch had to read the virtual <code>NodeType</code>); handle your own node types in a <code>FinalizeExpression</code> override, which
+still receives them with an empty child list. <code>CopyExpression</code> keeps an extension node for an empty child list and throws
+<code>ArgumentException</code> for any other list (it used to ignore the list). <code>ExpressionComparer</code> equates an extension node only
+with itself (under binders that bind the same declarations) and hashes it by identity: two distinct instances are never
+equal, and their hash no longer depends on <code>NodeType</code>/<code>Type</code>. Framework factories rebuilding a supported parent of an
+extension node (for example <code>Expression.Add</code> when its other operand changed) still read the node's <code>Type</code> and <code>NodeType</code>,
+as when the tree was built.</p>
+</li>
+<li><p><strong><code>CopyExpression</code> of a lambda (C-02 completed).</strong> The positional children of a lambda are its parameter declarations, in
+order (the list <code>FinalizeExpression</code> receives; the body is never a child). The same declarations keep the node; other
+parameters of the same types and by-reference flags alpha-rename it (capture-avoiding; delegate type, name and tail call
+kept); a wrong length, a node that is not a parameter, another type or by-reference flag, a duplicate, a renaming that would
+capture a free variable of the body, or one that cannot reach an occurrence inside a quote or an extension node throws
+<code>ArgumentException</code>. It used to return the lambda unchanged whatever the list.</p>
+</li>
+</ul>
+<h2 id="expression-engine-closure-audit-corrections-after-etc-r4">Expression engine: closure-audit corrections (after ETC R4)</h2>
+<ul>
+<li><strong>Invocations writing through a value-type parameter are no longer inlined (AUD-01).</strong> A parameter of a structure type is
+a copy of its argument. When the invoked lambda assigns or increments a field or an indexer element of that parameter,
+passes such a field by reference, or calls a mutating method, getter or indexer of a non-<code>readonly</code> structure on it, the
+simplifier now keeps the invocation. It used to substitute the argument, so the write reached the caller's variable (or a
+constant's temporary) and <code>Simplify</code> changed the result. Reads, <code>readonly</code> members, <code>readonly</code> structures (every primitive
+numeric type, <code>decimal</code>, <code>DateTime</code>…) and writes through a reference-type parameter are still inlined.</li>
+<li><strong>Dynamic operations no longer block lambda copies (AUD-02).</strong> The free-variable walk treated a <code>DynamicExpression</code> as an
+opaque extension node: <code>CopyExpression</code> refused to alpha-rename a lambda whose body holds a dynamic operation, and the
+substitution renamed declarations a replacement holding one did not mention. The walk now enters the arguments of a
+dynamic operation (never its binder).</li>
+<li><strong>Factoring a difference by 1 no longer loops (AUD-03, S5 P17).</strong> <code>Simplify(c * (y - 1))</code>, <code>c * (1 - y)</code> with <code>c</code> other
+than ±1, <code>(1 - y) / (1 / y)</code> and <code>a * x + (1 - a) * x</code> used to fail with a stack overflow, then (since the resource limits)
+with an <code>ExpressionResourceLimitException</code> of kind <code>Stack</code>. They now return a simplified tree. The forms that held a
+spurious factor 1 change: <code>y - 1</code> gives <code>(0 - 1) + y</code> (like <code>y - 2</code> gives <code>(0 - 2) + y</code>) instead of <code>(y - 1) * 1</code>,
+<code>1 - y</code> gives <code>1 + (0 - y)</code> instead of <code>(1 - y) * 1</code>; the values are unchanged.</li>
+</ul>
+<h2 id="expression-engine-decimal-division-exceptions-s5-p18b">Expression engine: decimal division exceptions (S5 P18b)</h2>
+<p>Behavior changes of <code>ExpressionSimplifier</code> (and of <code>ExpressionComparer</code>, which simplifies first); no public signature changed.
+Both restore the C-06 promise that an exception the evaluation can raise is kept. The record is in
+<code>Utils/TODO-2026-11-04-s5-simplifier-deep-audit.md</code> (S5A-03, S5A-13).</p>
+<ul>
+<li><strong>Nested decimal divisions are no longer reassociated (S5A-03).</strong> <code>1m / (b / 3m)</code>, <code>a / (b / 3m)</code> and <code>(a / 0.5m) / b</code> are
+kept as written. They used to become <code>3m / b</code>, <code>(3m * a) / b</code> and <code>a / (0.5m * b)</code>, which underflow or overflow at other
+inputs than the source: the rewrite removed a <code>DivideByZeroException</code> (<code>b = 1e-28</code>), or added one or an <code>OverflowException</code>.
+<code>double</code> and <code>float</code> nested divisions are still reassociated (IEEE division never throws).</li>
+<li><strong>A decimal division by a constant of magnitude below 1 may throw (S5A-13).</strong> <code>a / 0.5m</code> (likewise a remainder) is no longer
+treated as unable to throw: it overflows near <code>decimal.MaxValue</code>. Rewrites that would drop, merge or move it are skipped, so
+<code>(a / 0.5m) - (a / 0.5m)</code> is kept and still throws <code>OverflowException</code> at <code>a = decimal.MaxValue</code> instead of returning <code>0</code>. A
+constant divisor of magnitude 1 or more (<code>a / 2m</code>, <code>a / -1m</code>) is still inert.</li>
+</ul>
+<h2 id="expression-engine-doubleround-overloads-s5a-02">Expression engine: <code>double.Round</code> overloads (S5A-02)</h2>
+<p>Bug fix of <code>ExpressionSimplifier</code> (and of <code>ExpressionComparer</code>, which simplifies first); no public signature changed.
+<code>double.Round(x, digits)</code>, <code>double.Round(x, mode)</code> and <code>double.Round(x, digits, mode)</code> used to make <code>Simplify</code> throw
+<code>InvalidOperationException</code> (&quot;The method Round could not be located on System.Double&quot;); they are now kept with their own method
+and arguments (the arguments are still simplified, none is converted to <code>double</code>). The other <code>double</code> calls the conversion rules
+match, <code>double.Round(x)</code> included, are unchanged. A derived simplifier calling a <code>*ConversionMath</code> rule directly with a source
+node that is not a <code>double</code> call keeps the historical lookup and its exception. The record is in
+<code>Utils/TODO-2026-11-04-s5-simplifier-deep-audit.md</code> (re-audit of 2026-11-18).</p>
+<h2 id="expression-engine-arithmetic-exceptions-deferred-to-evaluation-s5a-04">Expression engine: arithmetic exceptions deferred to evaluation (S5A-04)</h2>
+<p>Intentional behavior change of <code>ExpressionSimplifier</code> (and of <code>ExpressionComparer</code>, which simplifies first), under <strong>every</strong>
+policy (<code>ExpressionSimplifierOptions.Default</code> and any explicit one); no public signature and no option changed. Constant folding
+no longer evaluates an arithmetic operation that throws:</p>
+<ul>
+<li>An integral or <code>decimal</code> division by a constant zero (<code>i / 0</code>, <code>1 / 0</code>, <code>1m / 0m</code>), <code>int.MinValue / -1</code>, <code>long.MinValue / -1</code>
+and a <code>decimal</code> addition, subtraction, multiplication or division that overflows (<code>decimal.MaxValue * 2m</code>) used to make
+<code>Simplify</code> throw <code>DivideByZeroException</code> or <code>OverflowException</code> (wrapped in <code>TargetInvocationException</code> when raised by a rule).
+<code>Simplify</code> now returns, and the failing operation stays in the tree, with its operator, method, type and place: it raises the
+same exception when, and only if, it is evaluated.</li>
+<li>The exception therefore moves back from simplification time to evaluation time. A node the source never evaluates (a branch
+of <code>?:</code>, the right operand of <code>&amp;&amp;</code>, <code>||</code> or <code>??</code>, a switch case or default, a caught try body, a catch body, a filter, an
+uninvoked lambda) no longer makes simplification fail; a node that is always evaluated throws when the compiled tree runs.</li>
+<li>Code that relied on <code>Simplify</code> to detect such trees must now compile and evaluate them, or inspect the result.</li>
+<li>Unchanged: successful folds (same constant, type and bits), IEEE-754 folds (<code>float</code>, <code>double</code>), and every exception that is
+not an arithmetic exception of a fold: invalid engine usage (<code>ArgumentException</code>, <code>InvalidOperationException</code>), resource
+limits (<code>ExpressionResourceLimitException</code>, the execution-stack guard), user code (custom operators, conversions, methods,
+extension nodes, the <code>Equals</code> of an opaque constant the comparer calls) and derived simplifiers' own rules.</li>
+<li>Derived simplifiers calling <code>DivideWithZeroOrOne</code>, <code>AdditionOfConstants</code>, <code>SubstractionOfConstants</code>,
+<code>MultiplicationOfConstants</code> or <code>DivisionOfConstants</code> directly receive <code>null</code> (declined) instead of the exception.</li>
+</ul>
+<p>The record is in <code>Utils/TODO-2026-11-04-s5-simplifier-deep-audit.md</code> (S5A-04, disposition of 2026-11-18) and
+<code>docs/expressions/SimplificationPolicies.md</code> §2.3.</p>
+<h2 id="expression-engine-negated-dividend-of-a-signed-integral-division-c3a-01-c-09">Expression engine: negated dividend of a signed integral division (C3A-01, C-09)</h2>
+<p>Behavior change of <code>ExpressionSimplifier</code> (and of <code>ExpressionComparer</code>); no public signature changed. <code>(-t) / u</code> is kept as
+written for <code>short</code>, <code>int</code> and <code>long</code> instead of becoming <code>-(t / u)</code>, which returned the opposite quotient when <code>t</code> evaluates
+to <code>MinValue</code> (<code>int.MinValue / 2</code>: <code>1073741824</code> instead of <code>-1073741824</code>). The mirror <code>t / (-u)</code> was already kept for these
+types (C-06). <code>float</code>, <code>double</code> and <code>decimal</code> still give <code>-(t / u)</code>. The record is in
+<code>docs/expressions/ArchitectureC-Audit.md</code> §8.5.</p>
+<h2 id="expression-engine-orientation-of-factorings-and-negated-sums-knf">Expression engine: orientation of factorings and negated sums (K/N/F)</h2>
+<p>Behavior change of <code>ExpressionSimplifier</code> (and of <code>ExpressionComparer</code>, which simplifies first); no public signature and no option
+changed. Some simplified trees have another, equivalent shape:</p>
+<ul>
+<li>A numeric factor is extracted as its magnitude, then takes the sign left outside: <code>-2*x + -2*y</code> still gives <code>-2 * (x + y)</code>, and
+<code>(-2*x) - (-2*y)</code> gives <code>2 * ((0 - x) + y)</code> instead of <code>-2 * ((0 - y) + x)</code>.</li>
+<li>A factored product of a sum holding both signs is an added term: <code>a - 2*(c - d)</code> gives <code>a + (2 * ((0 - c) + d))</code>, and
+<code>-(2 * (c - d))</code> gives <code>2 * ((0 - c) + d)</code>.</li>
+<li>The negation of a sum holding a subtracted term is distributed: <code>-(x - y)</code>, <code>-1 * (x - y)</code> and <code>(-q) - (d - 2*c)</code> give flat sums
+(<code>(0 - x) + y</code>); a negated sum of added terms (<code>-(x + y)</code>) is kept.</li>
+<li>A small factored coefficient of added terms is ordered and merged at once: <code>a*s + b*s + c*s</code> gives <code>s * (a + (b + c))</code>.</li>
+</ul>
+<p>Code that compares simplified trees by their text or structure may need new expected values; the values computed are the same
+(signed zeros apart, the S3 latitude). The record is in <code>docs/expressions/SimplifierFlatten.md</code> §26.</p>
+<p>Products of opposite sum factors (F3) are merged as well: <code>(4 * (y - x)) + (2 * (x - y))</code> gives <code>2 * ((0 - x) + y)</code> and
+<code>x*(x - 1) + x*(1 - x)</code> gives <code>0</code>, where 1.x kept both terms; <code>((q - t) - t) + t</code> with <code>t = 2*(x - y)</code> gives the structure of
+<code>q - t</code> again. <code>ExpressionComparer</code> does not identify such a source with its merged result (its own simplification merges
+nothing, as for the binary finishing): compare simplified trees. The record is in <code>docs/expressions/SimplifierFlatten.md</code> §27.</p>
+<h2 id="expression-engine-dual-sign-convention-mission-dual">Expression engine: dual sign convention (mission DUAL)</h2>
+<p>Behavior change of <code>ExpressionSimplifier</code> (and of <code>ExpressionComparer</code>, which simplifies first); no public signature and no option
+changed. Inside a simplified sum, the sign of a subtracted product with a numeric coefficient is carried by the coefficient:</p>
+<ul>
+<li><code>a - 2*x</code> gives <code>a + (-2 * x)</code> (1.x: <code>a + (0 - (2 * x))</code>); <code>a - (-2*x)</code> gives <code>a + (2 * x)</code>; <code>a + -(2*x)</code> and <code>a + (-2)*x</code> give the
+same tree; <code>0 - 2*x</code> gives <code>-2 * x</code> (1.x: <code>-(2 * x)</code>). A chain of subtracted products is a chain of added products with negative
+coefficients, in the order of the magnitudes: <code>x - 3*y - 4*z</code> gives <code>x + ((-3 * y) + (-4 * z))</code> (1.x:
+<code>x + ((0 - (3 * y)) + (0 - (4 * z)))</code>).</li>
+<li>Terms without such a coefficient keep their form (<code>a - x</code> gives <code>(0 - x) + a</code>, <code>a - x/y</code> keeps <code>0 - (x / y)</code>); so do <code>decimal</code>,
+unsigned, nullable and checked products, custom operators, and terms that call user code or may throw.</li>
+<li>The constant of a lone product or quotient carries its sign too, as <code>-(4)</code> gives <code>-4</code>: <code>-(2*x)</code> gives <code>-2 * x</code>, <code>-(-2*x)</code> gives <code>2 * x</code>,
+<code>-(x/2)</code> gives <code>x / -2</code>, <code>-(3/x)</code> gives <code>-3 / x</code>, and <code>a - x/2</code> gives <code>a + (x / -2)</code> (1.x: the negation, or <code>0 - (x / 2)</code>), for <code>decimal</code>
+as well. Without a constant the negation keeps its place (<code>-(x*y)</code>, <code>-(x/y)</code>). See <code>docs/expressions/SimplifierFlatten.md</code> §45.1.</li>
+<li>A sum whose terms all carry their sign in a coefficient is no longer rebuilt as a negated sum: <code>-(3*x) - 4*y</code> gives
+<code>(-3 * x) + (-4 * y)</code> (1.x: <code>-((3 * x) + (4 * y))</code>).</li>
+<li>A class derived from <code>ExpressionSimplifier</code> keeps the 1.x additive forms (<code>0 - (2 * x)</code>).</li>
+<li>A tree holding a constant whose comparison may call user code (a value of a type overriding <code>Equals</code> or <code>GetHashCode</code>, a record,
+a structure other than a primitive, a numeric-like or convertible reference type) keeps the 1.x additive forms, nested and re-entrant simplifications included, so the calls of
+that constant's <code>Equals</code> during a simplification are exactly those of 1.x (number, order, receiver, argument, exception). A
+closure or a plain <code>object</code> constant is not user code and takes the new forms.</li>
+</ul>
+<p>The values, types, exceptions and evaluation order are unchanged (bit for bit on <code>float</code> and <code>double</code>, modular on the integers).
+Code that compares simplified trees by their text or structure may need new expected values, and the public comparer now
+identifies sums that differ only by the placement of such a sign (<code>x + (-2 * y)</code> and <code>x + -(2 * y)</code>). The record is in
+<code>docs/expressions/SimplifierFlatten.md</code> §29.</p>
+<h2 id="expression-engine-injectable-transformation-tracing-additive">Expression engine: injectable transformation tracing (additive)</h2>
+<p>New public API in <code>Utils.Expressions</code>, without behavior change for code that does not use it: <code>ExpressionTransformTracing</code>
+(<code>Begin(tracer, detail)</code> opens a disposable <code>ExpressionTraceScope</code>), <code>IExpressionTransformTracer</code>,
+<code>ExpressionTransformEvent</code> and its enumerations, <code>ExpressionTransformRuleInfo</code>, the bounded <code>ExpressionTraceCollector</code>,
+<code>ExpressionTraceFormatter</code>, <code>ExpressionTraceExporter</code> (indented text, JSON) and <code>ExpressionTraceCycleAnalyzer</code>. The full
+record is in <code>Utils/TODO-2026-10-27-etc-expression-tree-coverage-roadmap.md</code> (§9 &quot;Engine tracing&quot;).</p>
+<ul>
+<li>A scope is ambient per execution context (<code>AsyncLocal</code>): it traces the operations started inside it, on this flow and in
+the tasks it starts, never concurrent operations elsewhere, and never through a field of a shared simplifier. It is read
+once per outermost operation; an operation running when the scope is disposed keeps reporting to it until it returns.</li>
+<li>Tracing never changes a result, the work performed (transformation and structural visits are identical) or the
+exception thrown. One visible difference: an exception leaving a <strong>traced</strong> outermost operation is rethrown with
+<code>ExceptionDispatchInfo</code>, so its stack trace carries the &quot;End of stack trace from previous location&quot; marker.</li>
+<li>A tracer that throws is detached (<code>ExpressionTraceScope.TracerException</code>), and a tracer cannot call the engine from its
+callback (the call throws <code>InvalidOperationException</code> before it starts, which detaches the tracer). Export and analyze
+the events outside the callback.</li>
+<li>Events whose delivery is deferred (the stack was too short to call the tracer, typically while a stack refusal unwinds)
+wait in a bounded list; beyond it they are dropped and counted on <code>ExpressionTraceScope.UndeliveredEvents</code>, leaving a gap
+in the sequence numbers. The resource refusal and the root failure are always kept.</li>
+</ul>
+<h2 id="expression-engine-simplification-policies-consumed-s5-p18-architecture-c">Expression engine: simplification policies consumed (S5 P18 Architecture C)</h2>
+<p><code>ExpressionSimplifier.Options</code> (Architecture B) had no effect; it is now consumed by the zero and one identities. No public
+signature changed, and the default policy (<code>ExpressionSimplifierOptions.Default</code>, or any equal value) gives exactly the previous
+results, so code that does not set <code>Options</code> is unaffected, and so is <code>ExpressionComparer.Default</code>.</p>
+<ul>
+<li>Under any other policy, <code>F() * 1</code>, <code>F() / 1</code>, <code>0 - F()</code>, <code>F() ^ 1</code>, <code>F() * -1</code> and similar identities apply even when the
+operand is not inert (they change no evaluation), and <code>t * 0</code>, <code>0 * t</code>, <code>0 / t</code>, <code>t ^ 0</code>, <code>0 ^ t</code>, <code>1 ^ t</code> drop <code>t</code> when the
+policy lets its evaluation be discarded (for example a partial integer division without arithmetic preservation, a
+<code>[Deterministic]</code> method under <code>TrustDeclarations</code> without user-code preservation). Unknown code and side effects are never
+dropped. Code that set a non-default <code>Options</code> while it had no effect now gets these rewrites.</li>
+<li>An integral or <code>decimal</code> division of a non-inert operand by a constant zero no longer throws while simplifying under such a
+policy (it is left to the evaluation); under the default it never reached the rule.</li>
+<li>Rules declared by a derived simplifier are unaffected (they keep the historical admission).</li>
+</ul>
+<h2 id="expression-engine-nan-fold-policy-mission-nan">Expression engine: <code>NaN</code> fold policy (mission NAN)</h2>
+<p>A new axis, <code>ExpressionSimplifierOptions.NaNFoldingMode</code> (<code>ExpressionNaNFoldingMode</code>: <code>Conservative</code>, the default,
+<code>Mathematical</code>, <code>Aggressive</code>), decides how far the <code>NaN</code> fold may drop the operand a <code>NaN</code> absorbs. It is additive: no signature
+changed. One behavior of the default changes on purpose:</p>
+<ul>
+<li><strong>Default (<code>Conservative</code>).</strong> An ordinary <code>double</code>/<code>float</code> <code>+ - * /</code> with a <code>NaN</code> operand, or an ordinary sum or product holding a
+<code>NaN</code> term, now folds whenever the absorbed operands may be discarded under the other axes of the policy, not only when the
+historical whitelist accepted them: <code>NaN + x ^ y</code>, <code>NaN + Math.Sin(x)</code>, <code>NaN * (double)i</code>, <code>NaN + checked(x + x)</code>, a clock read
+or a block over local variables now give <code>NaN</code>, at the first call (reassociations and rebuilt nodes included: <code>NaN - (10 + R)</code>
+needed up to five calls). Side effects, unknown code and preserved exceptions are still kept, with their order. A <code>NaN</code>
+produced by the simplification (<code>0 / 0</code>, <code>Infinity - Infinity</code>, <code>0 * Infinity</code>) propagates the same way before a symbolic
+identity can hide it (<code>0 ^ (x^-2 + (-1)^0.5)</code> now gives <code>NaN</code>, the source's value, instead of <code>0</code>). <code>ExpressionComparer.Default</code>
+follows the default: <code>NaN + Math.Sin(x)</code> now equals <code>NaN</code> for it, and hashes accordingly.</li>
+<li><strong><code>Mathematical</code></strong> also drops admissible deterministic functions that may throw (trusted partial functions such as
+<code>Math.Round(x, digits)</code>; <code>[Deterministic]</code> methods under <code>TrustDeclarations</code>), whatever <code>ExceptionPreservation</code> says, but never
+their observable or throwing arguments, a possibly null receiver, side effects or unknown code.</li>
+<li><strong><code>Aggressive</code></strong> drops whatever a <code>NaN</code> absorbs, including side effects, assignments, unknown calls, allocations and every
+exception: the simplified tree is no longer behaviorally equivalent to its source when it runs. The engine still runs no user
+code while simplifying and keeps its resource limits.</li>
+<li>Changing only <code>NaNFoldingMode</code> does not change the admission of any other rule (the instance keeps the historical admission);
+<code>AggressiveSimplification</code> keeps its contract. A power is never folded (<code>NaN ^ 0</code> is <code>1</code>).</li>
+</ul>
+<p><a id="omy-utils-fonts-2"></a></p>
+<h2 id="expression-engine-factored-coefficients-finished-in-one-call-mission-sign-p3">Expression engine: factored coefficients finished in one call (mission SIGN-P3)</h2>
+<p>Behavior change of the built-in <code>ExpressionSimplifier</code>; no public signature and no option changed.</p>
+<ul>
+<li>When a binary factoring builds a coefficient whose two terms are products sharing a further factor, that factor is extracted in the
+same call: <code>2 * (z * (1 + x)) - 2 * (z * x)</code> gives <code>2 * z</code> and <code>(2 * (y * (a + b))) + (2 * (y * (c + d)))</code> gives
+<code>2 * (y * (a + (b + (c + d))))</code>. A first call used to return the partially factored form (<code>2 * ((0 - (z * x)) + (z * (1 + x)))</code>) and
+only a second call reached the result. Code that compares the result of one call structurally may see the finished form, which is the
+form the second call already gave.</li>
+<li>Built-in simplifier only, inert operands only, <code>short</code>, <code>int</code>, <code>long</code>, <code>float</code>, <code>double</code> (never <code>decimal</code>), coefficient pairs of at
+most 32 nodes and at most four nested factors; pairs of opposite sum factors are left to the F3 merge, and operations that can run user
+code keep the previous result. Values are those of the previous second call (the same factoring).</li>
+</ul>
+<h2 id="expression-engine-opposite-coefficients-factored-mission-sign-p1">Expression engine: opposite coefficients factored (mission SIGN-P1)</h2>
+<p>Behavior change of the built-in <code>ExpressionSimplifier</code>; no public signature and no option changed.</p>
+<ul>
+<li>A sum of two products whose direct coefficients are exact opposites is factored like the equivalent difference:
+<code>(-2 * x) + 2 * (1 + x)</code> gives <code>2</code>, <code>(-2 * (x + y)) + 2 * (x + z)</code> gives <code>2 * ((0 - y) + z)</code>, <code>a + (-2 * x) + 2 * (y / z)</code> gives
+<code>a + (2 * ((0 - x) + (y / z)))</code>. These sources kept their unfactored sum before; <code>-(2 * x) + 2 * (1 + x)</code> and <code>2 * (1 + x) - 2 * x</code>
+already gave <code>2</code>. Code that compares simplified trees structurally may see the factored form.</li>
+<li>Same domain as the dual sign convention (<code>short</code>, <code>int</code>, <code>long</code>, <code>float</code>, <code>double</code>; ordinary unchecked products; no <code>decimal</code>,
+unsigned, nullable, checked or custom operator), inert operands only; derived simplifiers and operations that can run user code keep
+the previous result. Floating-point values are those of the equivalent difference (the reassociation latitude of the
+symbolic-equivalence contract, as before for that difference).</li>
+</ul>
+<h2 id="expression-engine-algebraic-decisions-without-user-equality-mission-oce-i">Expression engine: algebraic decisions without user equality (mission OCE-I)</h2>
+<p>Behavior change of <code>ExpressionSimplifier</code>; <code>ExpressionComparer</code> keeps its public behavior. No public signature and no option
+changed.</p>
+<ul>
+<li>The algebraic decisions of a simplification (merging, cancelling and factoring equal terms, <code>t + (-t)</code>, the bases of a power,
+<code>sin²(x) + cos²(x)</code> and <code>sin(x) / cos(x)</code>) no longer call the <code>Equals</code> or <code>GetHashCode</code> of constant values. Two opaque constants
+(a value that is not a native number, <code>null</code>, a <code>string</code>, a <code>bool</code>, a <code>char</code> or an enumeration value) are the same value for these
+decisions only when they are the same object. Two objects equal by their own <code>Equals</code> (a business equality comparing an
+identifier, a record, a boxed integer or <code>decimal</code> in two distinct boxes) are two values: <code>m1.Value - m2.Value</code> with <code>m1.Equals(m2)</code>
+but different values was simplified to <code>0</code> in 1.x, it now keeps the difference; <code>x * m1.Value + x * m2.Value</code>,
+<code>m1.Value * m2.Value</code>, <code>sin²(m1.Value) + cos²(m2.Value)</code> likewise keep their value. Reads of one object still merge.</li>
+<li>Consequently a simplification no longer runs that code: a throwing, stateful, logging or re-entrant <code>Equals</code> of a constant is not
+called while simplifying, and its exception no longer comes out of <code>Simplify</code> (nothing is swallowed: the call is not made). The
+1.x number and order of those calls are not kept.</li>
+<li>The trees of a sum holding such a constant now take the forms of the dual sign convention like any other sum (<code>x - 3*y</code> gives
+<code>x + (-3 * y)</code>); the 1.x additive forms are kept only when the tree holds code a simplification may still run: a numeric-like or
+convertible value (<code>IConvertible</code>, <code>INumber&lt;T&gt;</code>), a reflection object that is not the runtime's, an extension node.</li>
+<li>A node whose metadata (method, member, constructor, indexer, <code>Type</code>) is a user reflection object is never treated as equal to
+another one in those decisions, even when it is the same object.</li>
+<li><code>ExpressionComparer.Default.Equals</code> and <code>GetHashCode</code>, <code>ExpressionComparer.Create(...)</code> and <code>ExpressionUtils.Equals</code> are unchanged:
+they still simplify their operands with the 1.x relation and compare and hash constants with their own <code>Equals</code> and
+<code>GetHashCode</code> (so <code>Equals(m1.Value - m2.Value, 0)</code> is still <code>true</code>). That relation is a comparison, not a proof that two trees can
+replace each other. A public <code>Simplify</code> called from a constant's <code>Equals</code> during a public comparison is a simplification and
+follows the new behavior.</li>
+</ul>
+<p>Values, types, exceptions of the evaluation and evaluation order are unchanged or corrected (the 42 wrong cases of the audit matrix
+are fixed). The record is in <code>docs/expressions/SimplifierFlatten.md</code> §31 and <code>docs/expressions/OpaqueConstantEqualityArchitecture.md</code>
+§13.</p>
+<h2 id="expression-engine-expressionoptimiser-safety-audit-a10-c">Expression engine: <code>ExpressionOptimiser</code> safety audit (A10-C)</h2>
+<p>Behavior changes of <code>ExpressionOptimiser</code>; one additive constructor <code>ExpressionOptimiser(ExpressionResourceLimits)</code> and the
+property <code>ResourceLimits</code>. The full record (rule matrix, reproducers, limits) is in <code>docs/expressions/ExpressionOptimiser.md</code>.</p>
+<ul>
+<li><strong>Only exact identities.</strong> <code>x * 0 -&gt; 0</code> applies only to non-lifted integral products whose dropped operand is proven
+discardable (<code>F() * 0</code>, <code>(v = 5) * 0</code>, <code>(10 / i) * 0</code> are kept; lifted, <code>float</code>/<code>double</code> and <code>decimal</code> products by zero are
+kept). <code>x + 0</code>, <code>x - 0</code>, <code>x * 1</code>, <code>x / 1</code> and <code>-(-x)</code> no longer remove a custom operator method, and <code>x + 0.0</code> is kept
+(<code>-0.0 + 0.0</code> is <code>+0.0</code>): use <code>x + (-0.0)</code> or <code>x - 0.0</code>, which are removed. <code>decimal</code> identities are no longer applied.</li>
+<li><strong>Exact result types.</strong> A rewritten node always has the type of its source: <code>bool?</code> short circuits, explicitly typed
+conditionals and blocks, and blocks ending with <code>Empty()</code> keep their type (some of them threw or changed the enclosing
+lambda before).</li>
+<li><strong>Opaque and dynamic nodes, quotes.</strong> Extension nodes are passed through without any call into them; a dynamic
+operation stays a <code>DynamicExpression</code> (it was reduced to a call-site invocation); a quoted expression is not rewritten.</li>
+<li><strong>Resource limits.</strong> <code>new ExpressionOptimiser()</code> validates its input against <code>ExpressionResourceLimits.Default</code> (depth 512,
+50,000 logical nodes) and counts its work: a larger trusted tree needs
+<code>new ExpressionOptimiser(ExpressionResourceLimits.Unlimited)</code>. A hostile input ends with an
+<code>ExpressionResourceLimitException</code> instead of a stack overflow.</li>
+</ul>
+<h2 id="utilsfonts-hostile-font-parsing-hardening">Utils.Fonts hostile-font parsing hardening</h2>
+<p><code>TrueTypeFont.ParseFont</code>/<code>ParseFontAsync</code> now accept an optional <code>TrueTypeFontParsingOptions</code>
+governing a <code>FontValidationMode</code> (<code>Strict</code>, the default, or <code>Permissive</code>), explicit resource limits
+(font/table size, table count, <code>cmap</code> subtable count, composite-glyph depth/component/point
+budgets), and stream-ownership (<code>LeaveOpen</code>). Strict mode rejects any structural anomaly by throwing
+<code>FontParseException</code>; permissive mode records <code>FontDiagnostic</code>s on <code>TrueTypeFont.Diagnostics</code> and
+continues whenever doing so remains memory-safe -- resource-limit violations always throw in both
+modes. Fonts that previously loaded silently despite duplicate table tags, checksum mismatches,
+malformed <code>cmap</code> subtables, or out-of-range composite glyph references now fail fast by default;
+pass <code>FontValidationMode.Permissive</code> to restore a best-effort parse. <code>TrueTypeFontParsingOptions.MaximumFontBytes</code>
+defaults to 64 MiB and cannot be configured above <code>uint.MaxValue</code> (4 GiB) -- SFNT table
+offsets/lengths are themselves unsigned 32-bit fields, so this library never supports a larger font
+regardless of this setting; a value above that ceiling throws <code>ArgumentOutOfRangeException</code>
+immediately when constructing the options.</p>
+<p>Several <code>short</code>-typed members were widened to their correct unsigned/wider wire type and are 2.0
+breaks requiring recompilation: see the &quot;Second audit pass&quot; entry under
+<a href="AcceptedApiBreaks.html#omy-utils-fonts"><code>omy.Utils.Fonts</code></a> for the full list, including the
+<code>GlyphCompound.getGlyphIndex</code> → <code>GetGlyphIndex</code> rename and the <code>CmapTable.CMaps</code>/
+<code>GlyphCompound.Instructions</code> immutability changes. This also includes <code>CmapSubtable.PlatformID</code> and
+<code>PlatformSpecificID</code>, which now use <code>ushort</code> to match their unsigned 16-bit wire fields.</p>
+<p>The static <code>FontSupport</code> name, charset, and encoding tables now expose <code>IReadOnlyList&lt;string&gt;</code> or
+<code>IReadOnlyList&lt;int&gt;</code> rather than mutable arrays. Continue to use indexing and enumeration, replace
+<code>Length</code> with <code>Count</code>, and make any required mutable copy explicit, for example:</p>
+<pre><code class="lang-csharp">var copy = FontSupport.StdNames.ToArray();
+</code></pre>
+<p><a id="omy-utils-parser-resource-limits"></a></p>
+<h2 id="utilsparser-resource-limits-and-stack-guards-s-06">Utils.Parser: resource limits and stack guards (S-06)</h2>
+<p>Tokenization, parsing and parse-tree compilation now run under <code>ParserResourceLimits.Default</code> and an always-on
+execution-stack guard. Inputs that stay within the limits are parsed exactly as before (same tokens, trees, spans and
+diagnostics). Inputs that exceed them, which previously ended the process with a stack overflow (deep nesting) or ran
+unbounded work, now throw <code>ParserResourceLimitException</code>; it derives from <code>InvalidOperationException</code>, is never an
+<code>ErrorNode</code>, and names the exceeded <code>Kind</code>, the <code>Phase</code> (<code>Lexer</code>, <code>Parser</code>, <code>TreeCompilation</code>), the configured <code>Limit</code>,
+the attempted value (<code>Observed</code>) and the input <code>Offset</code>. Callers of <code>CompiledGrammar.Parse</code>, generated <code>Parse</code> methods,
+<code>Antlr4GrammarConverter</code> and the CSyntax/VBSyntax front ends that must handle hostile input should catch it next to
+their existing syntax-error handling.</p>
+<p>Trusted callers that need larger inputs construct their engines with explicit limits, for example
+<code>new CompiledGrammar(XGrammar.Build(), ParserRuntimeFeaturePolicy.Default, ParserResourceLimits.Unlimited)</code> or
+<code>ParserResourceLimits.Default with { MaxParseDepth = 10_000 }</code>; the stack guard cannot be disabled. The engines also
+release their registry state when each parse ends. No existing signature changed. Defaults and measurements:
+<code>docs/parser/ParserResourceSafety.md</code>.</p>
+<p><a id="omy-utils-parser-concurrent-compiled-grammar"></a></p>
+<h2 id="utilsparser-concurrent-use-of-a-shared-compiledgrammar-issue-709">Utils.Parser: concurrent use of a shared <code>CompiledGrammar</code> (issue #709)</h2>
+<p><code>CompiledGrammar.Parse</code> and <code>CompiledGrammar.Tokenize</code> now run every call on a private <code>LexerEngine</code> / <code>ParserEngine</code>
+pair, over grammar-invariant tables prepared once by the constructor. One <code>CompiledGrammar</code> (including the generated
+static <code>XGrammar.Grammar</code>, <code>XGrammar.Parse</code> and <code>XGrammar.Tokenize</code> facades and the CSyntax/VBSyntax front ends) can
+therefore be shared by concurrent and re-entrant calls under <code>ParserRuntimeFeaturePolicy.Default</code>; callers that
+serialized access with a lock or created one grammar per thread only to work around the defect can drop that
+workaround. Sequential results are unchanged and no signature changed.</p>
+<p>Still caller-owned: a policy whose components keep mutable state (<code>StackParserRuleInvocationFrameManager</code>, a recording
+<code>IParserRuntimeObserver</code>, a policy returned by a generated <code>CreateRuntimePolicy(executionContext)</code>), the execution
+context passed to <code>ParseWithEmbeddedCode(input, executionContext)</code>, and directly constructed <code>LexerEngine</code> /
+<code>ParserEngine</code> instances. Use one of each per concurrent operation unless you make them thread-safe yourself.
+<code>ParseWithEmbeddedCode(string)</code> already creates a fresh context per call. Details: <code>docs/parser/RuntimeStateOwnership.md</code>
+(ownership table) and <code>docs/parser/ParserResourceSafety.md</code> section 7.</p>
+<p><a id="omy-utils-expressions-operator-chains"></a></p>
+<h2 id="utilsexpressionscsyntax--vbsyntax-binary-operator-chains-issue-711">Utils.Expressions.CSyntax / VBSyntax: binary operator chains (issue #711)</h2>
+<p>Binary operator chains of three or more operands now fold left-associatively in both compilers, with each operator
+applied to the operands it separates: <code>x - 10 - 1</code> is <code>(x - 10) - 1</code>, <code>x * 2 / 4 * 3</code> is <code>((x * 2) / 4) * 3</code>, and
+VBSyntax <code>(x + 1) * (x - 1) / 2</code> divides by 2 instead of multiplying by 2. Previously such chains were grouped from
+the right (<code>x - (10 - 1)</code>), so expressions written like this computed different values; review stored formulas whose
+results were adjusted to the former behavior. Two-operand expressions, parenthesized expressions and <code>^</code> / <code>**</code>
+(still right-associative) are unchanged. VBSyntax no longer negates an identifier or literal whose name starts with
+<code>Not</code> (for example <code>Nothing</code>). No signature changed.</p>
+<p><a id="omy-utils-expressions-vbsyntax-numeric-promotion"></a></p>
+<h2 id="utilsexpressionsvbsyntax-symmetric-numeric-promotion-and-real-division">Utils.Expressions.VBSyntax: symmetric numeric promotion and real division</h2>
+<p>Mixed numeric operands are promoted to the type of higher rank in <code>Byte &lt; Int16 &lt; Int32 &lt; Int64 &lt; Single &lt; Double</code>,
+whichever side they are on, for <code>+</code>, <code>-</code>, <code>*</code>, <code>Mod</code> and comparisons; <code>/</code> always produces a <code>Double</code>. Expressions such
+as <code>10 - x</code> (<code>x</code> a <code>Double</code>), <code>3 / 4</code> or <code>7 * 5 / 2 * 3</code> now compute <code>7.5</code>, <code>0.75</code> and <code>52.5</code> instead of <code>8</code>, <code>0</code> and
+<code>51</code>, and their compiled types change accordingly (<code>Double</code> instead of <code>Int32</code>). A typed delegate such as <code>Func&lt;int&gt;</code>
+still compiles (the body is converted to the return type), but the <code>Double</code> result is truncated once at the end
+instead of after each integer division (<code>7 * 5 / 2 * 3</code> gives <code>52</code> instead of <code>51</code>). Mixed-type comparisons that used
+to throw now compile, and <code>2 = 2.5</code> with constant operands is <code>False</code>. Mixing <code>SByte</code>, <code>UInt16</code>, <code>UInt32</code>, <code>UInt64</code> or
+<code>Decimal</code> with another numeric type now throws <code>NotSupportedException</code>: convert one operand explicitly to the type
+you want (operations between two operands of the same such type are unchanged). A nullable operand on either side
+now keeps the result nullable. Arithmetic between two <code>Byte</code> operands (which used to throw) returns an <code>Int32</code>.</p>
+<p><a id="omy-utils-simplifier-options"></a></p>
+<h2 id="expression-engine-one-options-object-for-the-simplifier">Expression engine: one options object for the simplifier</h2>
+<p><code>ExpressionSimplifierOptions</code> now also holds <code>PolynomialFactoring</code>, <code>CommonDivisorFactoring</code> (both off by default),
+<code>SimplifyQuotedExpressions</code> and <code>ResourceLimits</code>, and <code>new ExpressionSimplifier(options)</code> accepts it. Results are unchanged unless an
+option is set. One source-breaking case: <code>new ExpressionSimplifier(new() { MaxDepth = 100 })</code>, where the limits were written without
+their type name, now means the options; write <code>new ExpressionSimplifier(new ExpressionResourceLimits { MaxDepth = 100 })</code>.</p>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/docs/releasing/MigrationTo2.0.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          All-purpose Utilities — Apache 2.0
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

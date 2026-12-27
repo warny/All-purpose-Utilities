@@ -1,0 +1,1865 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Simplification policies — design note (S5 P18 Architecture B) | omy.Utils Documentation </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Simplification policies — design note (S5 P18 Architecture B) | omy.Utils Documentation ">
+      
+      
+      <link rel="icon" href="../../favicon.ico">
+      <link rel="stylesheet" href="../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../public/main.css">
+      <meta name="docfx:navrel" content="../../toc.html">
+      <meta name="docfx:tocrel" content="../../toc.html">
+      
+      <meta name="docfx:rel" content="../../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/warny/All-purpose-Utilities/blob/master/docs/expressions/SimplificationPolicies.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../index.html">
+            <img id="logo" class="svg" src="../../logo.svg" alt="All-purpose Utilities">
+            All-purpose Utilities
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+
+      <div class="content">
+        <div class="actionbar">
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="simplification-policies--design-note-s5-p18-architecture-b">Simplification policies — design note (S5 P18 Architecture B)</h1>
+
+<p>Status: public configuration (Architecture B), <strong>consumed by the zero and one identities since Architecture C, stages C1 and
+C2</strong> (§8), <strong>and by the <code>NaN</code> fold since stage C2b</strong> (§9), <strong>which has its own axis, <code>NaNFoldingMode</code>, since mission NAN</strong> (§18).
+The default policy keeps the historical rule admission; since mission NAN its <code>NaN</code> fold drops every operand whose evaluation may
+be discarded (§18.2), which the historical whitelist did not. The canonicalization, the other rules, the comparer and the
+inlining do not consult the policy otherwise.
+Base of B: <code>master</code> <code>f4bb85ec</code> (after PR #682, A-10). Architecture C: audit and plan in
+<a href="ArchitectureC-Audit.html">ArchitectureC-Audit.md</a>.</p>
+<p>Related notes: <a href="BehaviorAnalysis.html">BehaviorAnalysis.md</a> (Architecture A: the classification and the permissions it
+prepared), <a href="A10-ReflectionProvenance.html">A10-ReflectionProvenance.md</a> (trust in reflection metadata).</p>
+<h2 id="1-api">1. API</h2>
+<pre><code class="lang-csharp">namespace Utils.Expressions;
+
+public enum ExpressionTrustPolicy { Verified = 0, TrustDeclarations = 1 }      // was internal (P18-A)
+
+[Flags]
+public enum ExpressionExceptionPreservation
+{
+    None = 0, Arithmetic = 1, Runtime = 2, UserCode = 4,
+    All = Arithmetic | Runtime | UserCode,
+}
+
+public sealed record ExpressionSimplifierOptions
+{
+    public static ExpressionSimplifierOptions Default { get; }
+    public ExpressionTrustPolicy TrustPolicy { get; init; }                        // Verified
+    public bool AggressiveSimplification { get; init; }                            // false
+    public ExpressionExceptionPreservation ExceptionPreservation { get; init; }    // All
+    public ExpressionNaNFoldingMode NaNFoldingMode { get; init; }                  // Conservative (mission NAN, §18)
+    public bool PolynomialFactoring { get; init; }                                 // false (SimplifierFlatten.md §47)
+    public bool CommonDivisorFactoring { get; init; }                              // false (SimplifierFlatten.md §46)
+    public bool SimplifyQuotedExpressions { get; init; }                           // false
+    public ExpressionResourceLimits? ResourceLimits { get; init; }                 // null: those of the constructor
+}
+
+// One method per property, with its name; each returns a copy. The bool ones default to true.
+public static class ExpressionSimplifierOptionsExtensions
+{
+    public static ExpressionSimplifierOptions PolynomialFactoring(this ExpressionSimplifierOptions options, bool value = true);
+    // … TrustPolicy, AggressiveSimplification, ExceptionPreservation, NaNFoldingMode, CommonDivisorFactoring,
+    //   SimplifyQuotedExpressions, ResourceLimits
+}
+
+public enum ExpressionNaNFoldingMode { Conservative = 0, Mathematical = 1, Aggressive = 2 }   // mission NAN
+
+// Utils.Mathematics.Expressions
+public partial class ExpressionSimplifier
+{
+    public ExpressionSimplifier(ExpressionSimplifierOptions options);
+    public ExpressionSimplifierOptions Options { get; init; }                      // ExpressionSimplifierOptions.Default
+}
+</code></pre>
+<p>The writings below are equivalent:</p>
+<pre><code class="lang-csharp">new ExpressionSimplifier(new() { PolynomialFactoring = true, CommonDivisorFactoring = true });
+new ExpressionSimplifier(new ExpressionSimplifierOptions().PolynomialFactoring().CommonDivisorFactoring(true));
+new ExpressionSimplifier { Options = new() { PolynomialFactoring = true, CommonDivisorFactoring = true } };
+new ExpressionSimplifier(ExpressionSimplifierOptions.Default with { PolynomialFactoring = true, CommonDivisorFactoring = true });
+</code></pre>
+<p>Example with a policy:</p>
+<pre><code class="lang-csharp">var simplifier = new ExpressionSimplifier(ExpressionResourceLimits.Default)
+{
+    Options = new ExpressionSimplifierOptions
+    {
+        TrustPolicy = ExpressionTrustPolicy.TrustDeclarations,
+        ExceptionPreservation = ExpressionExceptionPreservation.Runtime | ExpressionExceptionPreservation.UserCode,
+    },
+};
+
+Expression simplified = simplifier.Simplify(e);
+</code></pre>
+<p>Choices:</p>
+<ul>
+<li><strong>A constructor and an <code>init</code> property.</strong> The constructor taking the options has a higher overload priority
+(<code>OverloadResolutionPriority</code>) than the one taking the limits, so <code>new(…)</code> without a type name means the options, and a literal
+<code>null</code> stays unambiguous. A caller that wrote <code>new ExpressionSimplifier(new() { MaxDepth = … })</code> must now name
+<code>ExpressionResourceLimits</code>. The property works with the limits constructor and on derived simplifiers. <code>null</code> is refused.</li>
+<li><strong>One object for every option</strong> (owner's decision; it held the policy axes only before). <code>SimplifyQuotedExpressions</code> of the
+simplifier and its limits constructor remain; a value set on the simplifier's own quote property wins over the options, and limits
+in the options win over the constructor's. The factorings, the quotes and the limits are not rewrite permissions: they never move
+a rule outside the effect gate.</li>
+<li><strong>Chained methods are extension methods</strong>, because a type cannot declare a property and a method of the same name; the compiler
+chooses the method when the name is called, as with <code>Count</code> and <code>Count()</code>. The options are immutable: keep the returned value.</li>
+<li><strong>Immutable, validated record.</strong> The <code>init</code> accessors validate (<code>ArgumentOutOfRangeException</code> for an undefined trust policy
+or a flag outside <code>All</code>), so a <code>with</code> copy is validated too. Value equality makes policies comparable (a future memo key).</li>
+<li><strong>Frozen at construction.</strong> The simplifier keeps the reference it was given in a read-only field; there is no static,
+ambient policy (the factorings are published to the static rules for the duration of a call, restored when it ends, and never
+reach a nested simplifier nor the public comparer). Nested, re-entrant and concurrent calls on an instance apply the same policy; two instances
+never share one implicitly.</li>
+<li><strong><code>ExpressionTrustPolicy</code> made public</strong> instead of a new enum: its two values and their meaning are those of P18-A and will
+not change in C.</li>
+<li><strong>Preservation flags rather than relaxation flags</strong>, as requested: <code>All</code> (preserve everything) is the default. Its zero value
+<code>None</code> is the least conservative one; the options default to <code>All</code>, so only an explicit choice reaches <code>None</code>.</li>
+</ul>
+<h2 id="2-the-three-axes">2. The three axes</h2>
+<h3 id="21-declaration-trust-trustpolicy">2.1 Declaration trust (<code>TrustPolicy</code>)</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>Verified</code> (default)</th>
+<th><code>TrustDeclarations</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>[Deterministic]</code> declaration</td>
+<td>treated as unknown code (<code>Effective</code> widens the flags to <code>UnknownCode</code>)</td>
+<td>trusted for what it promises: deterministic, no ambient state, no side effect</td>
+</tr>
+<tr>
+<td>Exceptions of declared code</td>
+<td>–</td>
+<td>still <code>MayThrowUserCode</code></td>
+</tr>
+<tr>
+<td>Allocation, argument state</td>
+<td>–</td>
+<td>still <code>Allocates</code> / <code>ReadsMutableState</code> when the signature allows it</td>
+</tr>
+<tr>
+<td>Undeclared, unverified code</td>
+<td>unknown</td>
+<td>unknown</td>
+</tr>
+<tr>
+<td>Aggressive simplification</td>
+<td>not implied</td>
+<td>not implied</td>
+</tr>
+</tbody>
+</table>
+<p>The audit of <code>Effective</code> found one non-conservative corner: it tested <code>policy == Verified</code>, so an undefined enum value reaching
+the internal permissions behaved as <code>TrustDeclarations</code>. It now tests <code>policy != TrustDeclarations</code> (any other value is
+verified). No current caller passes an undefined value; the public options refuse one.</p>
+<h3 id="22-aggressive-simplification-aggressivesimplification">2.2 Aggressive simplification (<code>AggressiveSimplification</code>)</h3>
+<p>Distinguish three things:</p>
+<ol>
+<li><strong>No proof</strong> about an expression (<code>Unknown</code>, side effects, declarations not trusted): no policy makes it rewritable.</li>
+<li><strong>A deliberately non-conservative transformation</strong> (this axis): the rewrite is correct for the value, but changes an
+identity or timing guarantee the conservative mode keeps.</li>
+<li><strong>An incorrect transformation</strong> (introducing an exception, evaluating at simplification time, dropping a side effect,
+breaking the IEEE/domain contract): forbidden whatever the policy.</li>
+</ol>
+<p>Relaxed by the axis (on analyzed code only):</p>
+<ul>
+<li><strong>Allocation identity and count</strong>: an evaluation that allocates may be dropped, merged, repeated or moved (two boxes may
+become one, an unused array may disappear).</li>
+<li><strong>Nondeterministic values without side effects</strong>: a clock read may be merged, repeated or moved (<code>Now - Now</code> may become <code>0</code>),
+provided it raises no preserved exception category.</li>
+</ul>
+<p>Kept, whatever its value: side effects; unknown code (it never becomes &quot;verified&quot;, and nothing runs user code to find out);
+the preserved exception categories (only §2.3 decides them); declarations (only §2.1 decides them); the order of a
+mutable-state read relative to the side effects around it; the absence of introduced exceptions; no exception raised during
+simplification; the S3 symbolic contract (IEEE and domain-sensitive identities as today). Unknown expressions are unaffected.</p>
+<h3 id="23-exception-preservation-exceptionpreservation">2.3 Exception preservation (<code>ExceptionPreservation</code>)</h3>
+<p>A preserved category may not disappear nor be observed in another order. A category left out lifts one obstacle only: a
+future rule may, under its explicit conditions, drop the evaluation or move it among other movable evaluations. The other
+guarantees remain (side effects, allocation, determinism, mutable-state ordering, unknown code).</p>
+<p>The five operations of the brief:</p>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Governed by</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Drop an exception (<code>t * 0 -&gt; 0</code> with a throwing <code>t</code>)</td>
+<td>the category (<code>CanDiscard</code>)</td>
+<td></td>
+</tr>
+<tr>
+<td>2. Change the order of two exceptions</td>
+<td>the category (<code>CanReorder</code>)</td>
+<td>each moved evaluation must be movable, and so must every evaluation it crosses (contextual)</td>
+</tr>
+<tr>
+<td>3. Repeat an expression that may throw</td>
+<td>nothing for a deterministic one, locally</td>
+<td>it throws on its first evaluation either way; a nondeterministic one (aggressive only) must raise no preserved category; the position of the first evaluation must not move (else 2 applies, §3.6)</td>
+</tr>
+<tr>
+<td>4. Merge several evaluations</td>
+<td>as 3, locally</td>
+<td>a merge that also moves the surviving occurrence, or that keeps a later occurrence instead of the first, is a reorder (2); §3.6</td>
+</tr>
+<tr>
+<td>5. Move an exception from run time to simplification time</td>
+<td>never</td>
+<td>constant folding must not evaluate a throwing operation; not a policy dimension</td>
+</tr>
+<tr>
+<td>(Introduce an exception)</td>
+<td>never</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Known deviation (S5A-04, open on 2026-11-18, fixed the same day).</strong> Operation 5 was not enforced: a throwing constant fold
+(an integral or decimal zero divisor in <code>DivideWithZeroOrOne</code>, <code>MinValue / -1</code> and decimal overflows in <code>FoldConstants</code>) raised
+its exception while simplifying, under every policy, including in conditional branches, short-circuit operands, <code>??</code>, switch
+bodies, try and catch bodies, filters and uninvoked lambdas, where the source does not evaluate the node.</p>
+<p><strong>Disposition (2026-11-18, mission &quot;deferred arithmetic exceptions&quot;).</strong> Operation 5 is enforced for every policy: arithmetic
+constant folding never raises an arithmetic exception itself. A fold that would throw <code>DivideByZeroException</code> or
+<code>OverflowException</code> declines (<code>FoldConstants</code> catches exactly these two around the evaluation of its primitive folder), the zero
+divisor identity declines, and the rules that a declined constant pair would reach next (<code>AdditionOfEqualsElements</code>, the
+commutation <code>x * c -&gt; c * x</code>) decline on a pair of constants, so the failing operation stays as built, in its place, and raises
+its exception when, and only if, it is evaluated. This needs no contextual evaluation metadata and no policy dimension: it is
+independent of <code>ExceptionPreservation</code>, which keeps governing operations 1 to 4 (a category left out may still let an
+independently authorized rule drop an unfolded throwing node, as for any other throwing evaluation). Exceptions that are not
+arithmetic exceptions of a fold are unaffected and stay visible: invalid engine usage, resource limits and the stack guard, user
+code, derived simplifiers' own rules. Record: <code>Utils/TODO-2026-11-04-s5-simplifier-deep-audit.md</code>, S5A-04 disposition.</p>
+<p>The three categories suffice: operations 1 and 2 are the only ones that change whether or when a category is observed, 3 and 4
+reduce to them, and 5 is never allowed. A finer &quot;operation kind&quot; dimension (for example, allowing reordering but not dropping)
+has no demonstrated need; if C ever needs one, it would be a new, restrictive option whose default keeps today's meaning of a
+cleared category, so this API would not change meaning.</p>
+<p><code>Unknown</code> never becomes admissible by clearing categories: it always carries <code>SideEffects</code> and <code>Unknown</code>, which no policy lifts.</p>
+<h2 id="3-permissions">3. Permissions</h2>
+<p><code>ExpressionBehaviorPermissions</code> (internal) answers, for one evaluation's <code>ExpressionBehavior</code>, under a policy:
+<code>CanDiscard</code>, <code>CanRepeat</code>, <code>CanReorder</code>. The P18-A overloads taking an <code>ExpressionTrustPolicy</code> remain and mean &quot;the default
+policy with this trust&quot;; the new overloads take an <code>ExpressionSimplifierOptions</code>. One private core per permission.</p>
+<h3 id="31-table--which-flag-forbids-which-permission">3.1 Table — which flag forbids which permission</h3>
+<table>
+<thead>
+<tr>
+<th>Flag (after <code>Effective</code>)</th>
+<th>Discard</th>
+<th>Repeat / merge</th>
+<th>Reorder</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SideEffects</code></td>
+<td>always</td>
+<td>always</td>
+<td>always</td>
+</tr>
+<tr>
+<td><code>Unknown</code> (with every flag)</td>
+<td>always</td>
+<td>always</td>
+<td>always</td>
+</tr>
+<tr>
+<td><code>ReliesOnDeclaration</code> under <code>Verified</code></td>
+<td>always (widened to unknown)</td>
+<td>always</td>
+<td>always</td>
+</tr>
+<tr>
+<td><code>Allocates</code></td>
+<td>unless aggressive</td>
+<td>unless aggressive</td>
+<td>unless aggressive</td>
+</tr>
+<tr>
+<td><code>Nondeterministic</code></td>
+<td>never</td>
+<td>unless aggressive</td>
+<td>unless aggressive</td>
+</tr>
+<tr>
+<td><code>MayThrowArithmetic</code></td>
+<td>if <code>Arithmetic</code> preserved</td>
+<td>only with <code>Nondeterministic</code> under aggressive, if preserved</td>
+<td>if <code>Arithmetic</code> preserved</td>
+</tr>
+<tr>
+<td><code>MayThrowRuntime</code></td>
+<td>if <code>Runtime</code> preserved</td>
+<td>idem, <code>Runtime</code></td>
+<td>if <code>Runtime</code> preserved</td>
+</tr>
+<tr>
+<td><code>MayThrowUserCode</code></td>
+<td>if <code>UserCode</code> preserved</td>
+<td>idem, <code>UserCode</code></td>
+<td>if <code>UserCode</code> preserved</td>
+</tr>
+<tr>
+<td><code>ReadsMutableState</code></td>
+<td>never (local)</td>
+<td>never (local; contextual condition below)</td>
+<td>never (local; contextual condition below)</td>
+</tr>
+</tbody>
+</table>
+<p>Under <code>ExpressionSimplifierOptions.Default</code> the table gives exactly the P18-A permissions (tested on all 512 flag
+combinations).</p>
+<h3 id="32-priority-rules">3.2 Priority rules</h3>
+<ol>
+<li><code>Effective</code> first: an untrusted declaration becomes unknown code.</li>
+<li>Imperative obstacles (<code>SideEffects</code>, <code>Unknown</code>) refuse every permission under every policy.</li>
+<li>Then each remaining flag is an obstacle unless the policy lifts it (allocation and nondeterminism by the aggressive axis,
+each exception flag by its category).</li>
+</ol>
+<p>Every rule has the form &quot;a flag forbids&quot;, so the permissions are <strong>monotone</strong> (tested over 512 behaviors × 32 policies):
+an extra flag never adds a permission; <code>Verified</code> is never more permissive than <code>TrustDeclarations</code>; preserving one more
+category never adds one; disabling aggressive simplification never adds one.</p>
+<h3 id="33-local-not-contextual">3.3 Local, not contextual</h3>
+<p>Reading mutable state is allowed by every permission. A permission says the evaluation itself may be dropped, repeated or
+moved; it does not say that its context allows it. Determinism is &quot;same state, same outcome&quot;: <code>CanRepeat</code> on <code>a[0]</code> does not
+make <code>a[0] + (a[0] = 1, 0) + a[0]</code> mergeable. Before merging, repeating or moving an evaluation that reads mutable state, a
+rule must also prove that no evaluation with side effects, and no unknown code, runs between the occurrences or across the
+move, as <code>SplitPinnedTerms</code> does today. A move is allowed only among evaluations that are themselves movable. No policy relaxes
+this condition.</p>
+<h3 id="34-the-toeffects-bridge">3.4 The <code>ToEffects</code> bridge</h3>
+<p><code>ToEffects(behavior, ExpressionTrustPolicy)</code> is kept as it was: the gate's <code>ExpressionEffects</code> have no notion of nondeterminism
+or exception categories, so the bridge cannot express the aggressive and exception axes and stays as strict as the default
+there. A rule that honors those axes must ask the permissions with the options, not the bridged effects.</p>
+<h3 id="35-canrepeat-covers-two-different-operations">3.5 <code>CanRepeat</code> covers two different operations</h3>
+<p><code>CanRepeat</code> is a local permission to <strong>change the number of evaluations</strong> (at least one remains). It covers two operations that
+are not interchangeable, and it is not a sufficient proof for either of them:</p>
+<ul>
+<li><strong>Merging</strong> several evaluations into one (<code>t + t -&gt; 2 * t</code>): occurrences that could differ in the source now share one
+value. For a deterministic evaluation in an unchanged state they agree anyway; for a nondeterministic one (aggressive only), two
+clock reads become one snapshot.</li>
+<li><strong>Duplicating</strong> one evaluation (inlining an argument used twice): one value of the source becomes several evaluations. For a
+nondeterministic one, a value the source used consistently (<code>c - c</code> with <code>c = Now</code>, always <code>0</code>) may now differ between its
+uses (<code>Now - Now</code>), a different and stronger change than a merge.</li>
+</ul>
+<p>So C must check, for the exact transformation, the values (consistency of the uses of one evaluation, snapshot of several),
+the position of the surviving or added evaluations (§3.6) and the context (§3.3), instead of reading <code>CanRepeat</code> as &quot;this rewrite
+is safe&quot;. A rule may impose a stricter condition than the permission (for example refuse to duplicate a nondeterministic
+evaluation even under aggressive simplification); it may never impose a weaker one.</p>
+<h3 id="36-combined-transformations">3.6 Combined transformations</h3>
+<p>A transformation that combines dropping, merging, duplicating or moving must satisfy <strong>every permission corresponding to the
+modifications it actually makes</strong>, for each evaluation it affects, plus the contextual conditions of §3.3:</p>
+<table>
+<thead>
+<tr>
+<th>The transformation…</th>
+<th>Permissions required for the affected evaluation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>drops it</td>
+<td><code>CanDiscard</code></td>
+</tr>
+<tr>
+<td>changes its number of evaluations, the first one staying in place</td>
+<td><code>CanRepeat</code></td>
+</tr>
+<tr>
+<td>changes its number of evaluations and moves the first (or keeps a later occurrence instead of the first)</td>
+<td><code>CanRepeat</code> and <code>CanReorder</code></td>
+</tr>
+<tr>
+<td>moves it</td>
+<td><code>CanReorder</code>, and every evaluation it crosses is movable</td>
+</tr>
+<tr>
+<td>drops some occurrences and keeps others</td>
+<td><code>CanRepeat</code> (count) and <code>CanReorder</code> if the kept one is not the first</td>
+</tr>
+</tbody>
+</table>
+<p>Example: merging two deterministic evaluations that may throw is admissible locally (<code>CanRepeat</code>: the first one throws under
+the same conditions); a merge that also places the surviving evaluation after another one changes the order of exceptions and
+needs <code>CanReorder</code>, which a preserved category refuses. Likewise, an evaluation that reads mutable state may be merged only if
+no side effect separates the occurrences, whatever its permissions. Choosing a single permission (<code>CanRepeat</code> alone) for a
+combined rewrite is a defect of the rule, not a policy decision.</p>
+<h2 id="4-guarantees-of-architecture-b-historical-see-8-for-what-c-changed">4. Guarantees of Architecture B (historical; see §8 for what C changed)</h2>
+<ul>
+<li>The simplifier stored the options and never read them: no rule, gate (<code>AllowsRules</code>), <code>SplitPinnedTerms</code>,
+<code>CanonicalizesOperator</code>, <code>FinalizeExpression</code>, comparer, canonical key, memo or inlining decision changed.</li>
+<li><code>ExpressionComparer.Default</code> and the comparer's internal simplifier are unchanged (default options). <strong>Still true after C.</strong></li>
+<li>No new analysis ran during simplification and no user code ran because of the options.</li>
+<li>Resource consumption was identical (same transformation and structural visits; same refusals; same stack guard). <strong>Still
+true after C for the default policy.</strong></li>
+</ul>
+<p>Tests (category <code>S5-P18B</code>, also run by the ETC Debug job; the corpus tests were adapted by C, see §8):</p>
+<ul>
+<li><code>UtilsTest/Mathematics/Expressions/Coverage/ExpressionSimplifierOptionsTests</code> (Unit): defaults on every constructor; setting
+at construction; invalid values (direct and <code>with</code>); independence of the axes; the permission matrix (equivalence with P18-A
+under the default, imperative obstacles, monotonicity, the exact relaxation contract, category mapping, undefined trust
+policy); permissions of analyzed expressions (trusted function, partial function, integer division, array length, clock,
+boxing, declared, unknown, assignment); for all 32 policies × exact, exact with quotes, derived: the hand corpus (lying
+declaration, declared and unknown calls, traced order, shared DAG, integer division, checked overflow, throw, custom operators
+and conversions, invoked lambda, closure, quote, clock, algebra) and 150 generated trees of every family but extensions give
+the default tree (debug view and node sharing), the same user calls during simplification, and the same values, exceptions,
+traced effects and call counts when run; 60 trees with extension nodes give the same engine reads and keep the same
+instances; custom constants see the same <code>Equals</code>/<code>GetHashCode</code> calls in the same order; parallel instances with different
+policies and a shared instance do not contaminate each other; a re-entrant simplification with another policy gives the
+default result.</li>
+<li><code>UtilsTest.Security/Expressions/ExpressionSimplifierOptionsSecurityTests</code> (Security): immutability (init-only properties,
+read-only fields, no mutable static state, init-only simplifier property, <code>with</code> leaves the original intact); for six
+policies, exact and derived: identical transformation and structural visits and refusal exactly one visit below; input
+validation (depth, nodes) before recursion; controlled <code>Stack</code> refusal of a 100,000-call chain on a 256 KiB stack and a usable
+thread afterwards; joining a running operation without loosening it.</li>
+</ul>
+<h2 id="5-limitations">5. Limitations</h2>
+<ul>
+<li>Only the zero and one identities (Architecture C, stages C1 and C2, §8) and the <code>NaN</code> fold (stage C2b, §9) consume the
+options; the canonicalization, the factoring and merging rules and the inlining do not yet.</li>
+<li><code>ExpressionComparer</code> always simplifies with the default policy (its internal instance is not configurable).</li>
+<li>The permissions inherit the P18-A classification and its known gaps: the <code>Pow</code> omission (conservative; fixed since), and the A10-B, A10-C,
+L-1, L-2 findings (see the A-10 note).</li>
+<li><code>TrustDeclarations</code> trusts the author: a lying declaration (<code>[Deterministic]</code> on a counter) would be merged under C. This is
+the documented purpose of the axis, and the reason it is off by default.</li>
+</ul>
+<h2 id="6-preparation-of-architecture-c">6. Preparation of Architecture C</h2>
+<p>Integration points (status after stages C1 and C2 in the last column; the detailed plan is in
+<a href="ArchitectureC-Audit.html">ArchitectureC-Audit.md</a> §6):</p>
+<table>
+<thead>
+<tr>
+<th>Point</th>
+<th>Before C</th>
+<th>C would</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ExpressionSimplifier.AllowsRules</code></td>
+<td>operands inert by <code>ExpressionEffectAnalysis</code></td>
+<td>ask, per rule, the permissions of the operation the rule performs (drop, merge, move), with <code>Options</code> — <strong>done for the zero and one identities (C1, C2)</strong></td>
+</tr>
+<tr>
+<td><code>SplitPinnedTerms</code></td>
+<td>non-inert terms pinned</td>
+<td>pin terms that are not <code>CanReorder</code>, plus the contextual check of §3.3</td>
+</tr>
+<tr>
+<td><code>CanonicalizesOperator</code></td>
+<td>no reassociation of <code>decimal</code></td>
+<td>allow it when <code>Arithmetic</code> is not preserved</td>
+</tr>
+<tr>
+<td><code>IsEliminableFloatingOperand</code> (NaN fold)</td>
+<td>narrow whitelist</td>
+<td><code>CanDiscard</code></td>
+</tr>
+<tr>
+<td>Identities whose own operator may throw</td>
+<td>keep the exception</td>
+<td>consult the category of the operator's own exception</td>
+</tr>
+<tr>
+<td><code>InvocationInliningAnalysis</code></td>
+<td>evaluation count and order of arguments</td>
+<td><code>CanRepeat</code>/<code>CanReorder</code> of each argument</td>
+</tr>
+<tr>
+<td><code>FinalizeExpression</code></td>
+<td>none</td>
+<td>none expected</td>
+</tr>
+<tr>
+<td><code>ExpressionComparer</code></td>
+<td>default simplifier</td>
+<td>a comparer bound to a policy, or the default kept explicitly</td>
+</tr>
+</tbody>
+</table>
+<p>Problems to solve before activation (status after C2 in bold):</p>
+<ol>
+<li><strong>Per-rule effect declarations.</strong> The gate is coarse (operands inert or not). Each rule must declare which evaluations it
+drops, merges or moves, so the right permission is asked; otherwise a relaxed policy over-applies. <strong>Solved by audited rules
+that check their own permissions (§8); only the zero and one identities are audited.</strong></li>
+<li><strong>Cost.</strong> <code>ExpressionBehaviorAnalysis</code> costs about 40 ns plus 12–25 ns per node per call; asking it at every rule on every
+node would be quadratic. C needs a per-operation, reference-keyed behavior memo inside the resource session (and the visit
+budget must count it).</li>
+<li><strong>Policy-keyed caches.</strong> The comparison memos (S5 P9, P15), the factor cache (P3) and the comparer's simplification must be
+keyed by policy, or kept on the default; a nested simplification with another policy joins the running session today. The
+value equality of <code>ExpressionSimplifierOptions</code> makes it usable in a key, but it is not a sufficient key: every cache must also
+include whatever else influences its result — the lexical scope context (bound parameters, binder frames), the resource
+session it lives in (entries must not outlive or cross sessions), and the simplifier instance or runtime type when a derived
+simplifier or <code>SimplifyQuotedExpressions</code> changes the rules.</li>
+<li><strong>Contextual ordering.</strong> The local permissions must be combined with a proof that no side effect or unknown code runs between
+merged occurrences or across a move (§3.3); <code>SplitPinnedTerms</code> is the model.</li>
+<li><strong>Correctness items first.</strong> P18b (S5A-03, S5A-13: decimal division exceptions) and the <code>Pow</code> omission change what is
+classified as throwing; A10-B must be fixed before any policy widens comparisons of nodes holding reflection objects.
+<strong>P18b and <code>Pow</code> are separate pull requests (#684, #685), not prerequisites of C2 (the audit, §4, explains why); A10-B is
+avoided by invariant I-1 (permissions before any comparison) rather than fixed.</strong></li>
+<li><strong>Contract decision.</strong> Enabling any axis changes results and user-call counts; C needs its own compatibility entry (as C-05
+and C-06 had). <strong>Decided on 2026-11-05: the default stays strictly historical; the conservative improvements of the default
+go to a separate pull request with the compatibility entry C-08 (§8).</strong></li>
+</ol>
+<h2 id="7-measurements">7. Measurements</h2>
+<p>Windows 11, .NET 9, Release; <code>master</code> <code>f4bb85ec</code> against the branch, plus a copy of the <code>master</code> binary as A/A control;
+10 rounds of alternating processes (rotating order), each case a median of 9 batches after a 1.5 s global warm-up; table =
+median over the 10 processes. Internal permissions are called through compiled delegates (same harness on both sides).</p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th style="text-align: right;">master</th>
+<th style="text-align: right;">branch</th>
+<th style="text-align: right;">Δ</th>
+<th style="text-align: right;">A/A</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>new ExpressionSimplifier()</code></td>
+<td style="text-align: right;">39.9 ns</td>
+<td style="text-align: right;">39.6 ns</td>
+<td style="text-align: right;">−0.8 %</td>
+<td style="text-align: right;">−4.0 %</td>
+</tr>
+<tr>
+<td><code>new ExpressionSimplifier(limits)</code></td>
+<td style="text-align: right;">38.7 ns</td>
+<td style="text-align: right;">40.2 ns</td>
+<td style="text-align: right;">+3.9 %</td>
+<td style="text-align: right;">+0.8 %</td>
+</tr>
+<tr>
+<td><code>new ExpressionSimplifier { Options = … }</code></td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">see below</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td><code>new ExpressionSimplifierOptions { … }</code></td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">4.7 ns</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td>read <code>simplifier.Options</code></td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">4.7 ns (delegate overhead included)</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td><code>CanDiscard</code>/<code>CanRepeat</code>/<code>CanReorder</code> (trust overload)</td>
+<td style="text-align: right;">6.0 / 6.1 / 6.4 ns</td>
+<td style="text-align: right;">6.2 / 6.1 / 6.0 ns</td>
+<td style="text-align: right;">+3 / 0 / −6 %</td>
+<td style="text-align: right;">+3 / +3 / −3 %</td>
+</tr>
+<tr>
+<td>same, options overload</td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">9.3 / 7.9 / 9.4 ns</td>
+<td style="text-align: right;">+2–3 ns</td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td><code>Simplify</code> <code>x*2 + sin(y)</code></td>
+<td style="text-align: right;">8.67 µs</td>
+<td style="text-align: right;">8.79 µs (options: 8.71)</td>
+<td style="text-align: right;">+1.4 % (+0.5 %)</td>
+<td style="text-align: right;">+1.6 %</td>
+</tr>
+<tr>
+<td><code>Simplify</code> 12-term sum</td>
+<td style="text-align: right;">3.66 ms</td>
+<td style="text-align: right;">3.69 ms (3.66)</td>
+<td style="text-align: right;">+0.7 % (0.0 %)</td>
+<td style="text-align: right;">+1.2 %</td>
+</tr>
+<tr>
+<td><code>Simplify</code> <code>(x+1)*(x+1) - x*x</code></td>
+<td style="text-align: right;">38.1 µs</td>
+<td style="text-align: right;">39.1 µs (38.7)</td>
+<td style="text-align: right;">+2.6 % (+1.6 %)</td>
+<td style="text-align: right;">+2.7 %</td>
+</tr>
+<tr>
+<td><code>Simplify</code> <code>f(x)+f(x)-f(x)</code> (user calls)</td>
+<td style="text-align: right;">5.43 µs</td>
+<td style="text-align: right;">5.43 µs (5.36)</td>
+<td style="text-align: right;">0.0 % (−1.1 %)</td>
+<td style="text-align: right;">+3.4 %</td>
+</tr>
+<tr>
+<td><code>Simplify</code> <code>2f(x) + 2f(y)*0</code></td>
+<td style="text-align: right;">10.19 µs</td>
+<td style="text-align: right;">10.25 µs (10.11)</td>
+<td style="text-align: right;">+0.6 % (−0.8 %)</td>
+<td style="text-align: right;">+0.7 %</td>
+</tr>
+<tr>
+<td><code>Simplify</code> 200 nested negations</td>
+<td style="text-align: right;">1.28 ms</td>
+<td style="text-align: right;">1.27 ms (1.27)</td>
+<td style="text-align: right;">−1.1 % (−1.2 %)</td>
+<td style="text-align: right;">+0.5 %</td>
+</tr>
+<tr>
+<td><code>Simplify</code> 200 nested user calls</td>
+<td style="text-align: right;">196 µs</td>
+<td style="text-align: right;">194 µs (195)</td>
+<td style="text-align: right;">−1.1 % (−0.5 %)</td>
+<td style="text-align: right;">−1.1 %</td>
+</tr>
+<tr>
+<td><code>Simplify</code> shared DAG (10 levels)</td>
+<td style="text-align: right;">35.9 ms</td>
+<td style="text-align: right;">36.3 ms (36.1)</td>
+<td style="text-align: right;">+1.2 % (+0.6 %)</td>
+<td style="text-align: right;">−0.9 %</td>
+</tr>
+</tbody>
+</table>
+<p>Every <code>Simplify</code> difference, with or without explicit options, is inside the A/A spread of the same campaign: the options are
+stored, never read on the simplification path.</p>
+<p><strong>Open measurement: construction with explicit options.</strong> Construction with an explicit <code>Options</code> measured 88.9 ns in this
+harness (stable over the 10 processes, about +125 % against 39.6 ns without), while an isolated micro-benchmark gives 41–47 ns
+against 39–40 ns (<code>{ SimplifyQuotedExpressions = true }</code>: 40 ns). The added code (one validated reference store over a
+field initializer) does not explain the harness value; a benchmark, JIT or object-lifetime artifact is plausible but not
+demonstrated. This note therefore does <strong>not</strong> conclude that the explicit-options construction has no extra cost: the harness
+value stands as measured, unexplained. Construction is not on the simplification path, so it does not block B; it should be
+re-measured (for example with BenchmarkDotNet and a disassembly of both paths) before C relies on per-call simplifier instances.</p>
+<p>The options overloads of the permissions cost 2–3 ns more than the trust overloads (three property reads and the aggressive branch); they have no caller yet.</p>
+<h2 id="8-architecture-c-stages-c1-and-c2--the-zero-and-one-identities-consume-the-policy">8. Architecture C, stages C1 and C2 — the zero and one identities consume the policy</h2>
+<p>Audit, decisions and plan: <a href="ArchitectureC-Audit.html">ArchitectureC-Audit.md</a>.</p>
+<h3 id="81-admission">8.1 Admission</h3>
+<ul>
+<li><strong>Historical admission (unchanged).</strong> A node's rules run when its operands are inert (<code>AllowsRules</code>, ETC R1b, C-06).</li>
+<li><strong>Default policy: historical admission alone.</strong> <code>ExpressionSimplifier.UsesHistoricalAdmission</code> is <code>true</code> when <code>Options</code> equals
+<code>ExpressionSimplifierOptions.Default</code> by value: results, user calls, exceptions and resource consumption are those of <code>master</code>
+before C (the S5 campaigns give byte-identical files), and so are the answers of <code>ExpressionComparer.Default</code>.</li>
+<li><strong>Any other policy: audited rules outside the gate.</strong> When the gate refuses a node, the dispatch (<code>ExpressionTransformer.TryTransform</code>)
+asks <code>AllowsAuditedRulesOutsideGate</code> once; if it allows, only the rules <code>IsAuditedRule</code> lists run, each with the thread-static
+flag <code>RuleRunsOutsideGate</code> set for its call (and the rules it calls directly), cleared for every node transformed meanwhile
+(<code>TransformPrepared</code>), restored on failure. Every other candidate is traced as rejected by the effect gate.</li>
+<li><strong>Audited rules.</strong> The ten overloads of <code>AdditionWithZero</code>, <code>SubstractionWithZero</code>, <code>MultiplicationWithZeroOrOne</code>,
+<code>DivideWithZeroOrOne</code>, <code>DivideWithZero</code>, <code>PowerOfZeroOrOne</code> and <code>PowerByZeroOrOne</code> declared by <code>ExpressionSimplifier</code>,
+identified by method handle: a derived simplifier's own rules, even one hiding an audited rule with <code>new</code>, keep the
+historical admission.</li>
+</ul>
+<p>Leaving the historical mode is not a relaxation of an axis: any non-default policy, whatever its axes, also enables the rewrites
+that change no evaluation (category A of the audit), because they are correct under every policy. Each axis still relaxes only
+its own flags of the permission table (§3.1).</p>
+<h3 id="82-what-each-audited-rule-checks-outside-the-gate">8.2 What each audited rule checks outside the gate</h3>
+<table>
+<thead>
+<tr>
+<th>Rewrite</th>
+<th>Evaluations changed</th>
+<th>Check</th>
+<th>Operator</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>t + 0</code>, <code>0 + t</code>, <code>t - 0</code>, <code>0 - t -&gt; -t</code>, <code>t * ±1</code>, <code>±1 * t</code>, <code>t / 1</code>, <code>t / -1 -&gt; -t</code> (not signed integral), <code>t ^ 1</code>, <code>t ^ -1 -&gt; 1 / t</code>, <code>t ^ -n -&gt; 1 / t^n</code></td>
+<td>none</td>
+<td>none</td>
+<td>none of these can throw (<code>decimal</code> included); <code>MinValue * -1</code> and <code>-MinValue</code> wrap alike</td>
+</tr>
+<tr>
+<td><code>t * 0</code>, <code>0 * t</code>, <code>0 / t</code> (IEEE), <code>t ^ 0</code>, <code>0 ^ t</code>, <code>1 ^ t</code></td>
+<td><code>t</code> dropped</td>
+<td><code>CanDiscard(Analyze(t), Options)</code> before anything compares or keys <code>t</code></td>
+<td><code>* 0</code>, IEEE division and <code>Math.Pow</code> never throw</td>
+</tr>
+<tr>
+<td>integral or <code>decimal</code> <code>t / 0</code></td>
+<td>–</td>
+<td>declines: no exception while simplifying, the dividend still runs first</td>
+<td>–</td>
+</tr>
+</tbody>
+</table>
+<p>The dropped operand is analyzed out of its lexical context, which is conservative, by <code>ExpressionBehaviorAnalysis</code> under the
+instance's own limits, joining the running operation through its internal entry (no nested operation, no second validation of
+the operand; its visits are counted there, and the structural budget and the stack guard bound it, rebuilt operands included).</p>
+<h3 id="83-examples">8.3 Examples</h3>
+<p>With <code>F</code> an unannotated user method, <code>S</code> a <code>[Deterministic]</code> method, <code>i</code>, <code>j</code> integers:</p>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Default</th>
+<th><code>TrustDeclarations</code></th>
+<th><code>AggressiveSimplification</code></th>
+<th><code>ExceptionPreservation = Runtime \| UserCode</code></th>
+<th><code>TrustDeclarations</code>, preserve <code>Arithmetic \| Runtime</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>F(x) * 1</code></td>
+<td>kept</td>
+<td><code>F(x)</code></td>
+<td><code>F(x)</code></td>
+<td><code>F(x)</code></td>
+<td><code>F(x)</code></td>
+</tr>
+<tr>
+<td><code>F(x) * 0</code></td>
+<td>kept</td>
+<td>kept</td>
+<td>kept</td>
+<td>kept</td>
+<td>kept</td>
+</tr>
+<tr>
+<td><code>S(x) * 0</code></td>
+<td>kept</td>
+<td>kept (user-code exceptions preserved)</td>
+<td>kept</td>
+<td>kept (declaration not trusted)</td>
+<td><code>0</code></td>
+</tr>
+<tr>
+<td><code>(i / j) * 0</code></td>
+<td>kept</td>
+<td>kept</td>
+<td>kept</td>
+<td><code>0</code></td>
+<td>kept</td>
+</tr>
+<tr>
+<td><code>Stopwatch.GetTimestamp() * 0</code></td>
+<td>kept</td>
+<td><code>0</code></td>
+<td><code>0</code></td>
+<td><code>0</code></td>
+<td><code>0</code></td>
+</tr>
+<tr>
+<td><code>F(i) / 0</code></td>
+<td>kept (no exception while simplifying)</td>
+<td>kept</td>
+<td>kept</td>
+<td>kept</td>
+<td>kept</td>
+</tr>
+</tbody>
+</table>
+<p>A clock read is nondeterministic but has no side effect: B's table forbids repeating or moving it without aggressive
+simplification, never dropping it. Note that the default canonicalization already reduces <code>F(x) + 0</code> to <code>F(x)</code>.</p>
+<h3 id="84-guarantees-kept-under-every-policy">8.4 Guarantees kept under every policy</h3>
+<p>No side effect or unknown code is dropped; no exception is added, and none is moved to simplification time; an exception
+disappears only with a dropped evaluation of a category the policy does not preserve; no evaluation is duplicated, merged or
+moved by C2; no user code runs because of the policy (the dropped operand is analyzed, never evaluated; a custom reflection
+object is unknown code, read no more than by the historical path); the resource limits, the visit budgets and the stack guard
+apply to the analysis.</p>
+<p>Tests (category <code>S5-P18C</code>, also run by the ETC Debug job):</p>
+<ul>
+<li><code>UtilsTest/Mathematics/Expressions/Coverage/ExpressionSimplifierPolicyRulesTests</code> (Unit): historical admission exactly for the
+default-equal policies, the exact audited set (inherited, never derived or hiding); the six dropping identities × 12 operand
+families (unknown, declared, lying declaration, integer division, checked conversion, unboxing, two throws, clock, allocation,
+assignment, local block) × 32 policies, exact and derived, against the permission matrix and a family-by-family expectation;
+evaluation counts; exceptions removed only when their category is not preserved; the evaluation-preserving identities on
+<code>double</code>, <code>int</code>, <code>decimal</code> × 32 policies with values and call counts (<code>MinValue</code> and overflow cases included); the zero divisor;
+derived and hiding rules; the scope of the admission flag (nested transformation, resource refusal); nested simplifications by
+another instance of another policy, started from a rule or from an extension node's user code (each gets its own admission;
+the analysis of an audited rule reads no member of the opaque node); the instance limits of the analysis; the README example.</li>
+<li><code>ExpressionSimplifierOptionsTests</code> (Unit, adapted): default-equal policies give the historical tree, calls and outcomes on the
+hand corpus and 150 generated trees; every other policy keeps the guarantees above on them (no exception added, traced effects
+in order, values except where the default's value is not finite, lying calls only fewer and only under trust without
+user-code preservation); extension nodes keep their instances and reads; concurrency compares each policy with itself.</li>
+<li><code>UtilsTest.Security/Expressions/ExpressionSimplifierPolicyRulesSecurityTests</code> (Security): impersonating reflection objects are
+never dropped and read no member the historical path does not read; the analysis is counted in the budget (refusal exactly one
+visit below); the pathological nesting <code>((F() * 0) * 0) … * 0</code> stays bounded (quadratic structural work, linear
+transformation work); a 100,000-level nesting ends with a <code>Stack</code> refusal on a 256 KiB stack; user code of an impersonating
+method running another simplification of another policy, including while an audited rule runs with the admission flag set
+(the flag is per thread: the nested operation clears it for its own nodes and finds it unchanged afterwards).</li>
+</ul>
+<h3 id="85-measurements">8.5 Measurements</h3>
+<p>BenchmarkDotNet 0.14.0 (in-process emit toolchain, 8 warm-up and 20 measured iterations, <code>MemoryDiagnoser</code>), Windows 11,
+.NET 9, Release, unlimited resource limits, Intel i7-12700KF. Four variants built from separate worktrees: <code>master</code> <code>d16ae332</code>,
+PR #685 (<code>132a866c</code>), this branch (<code>dfe7efac</code>), and a copy of the <code>master</code> binary as A/A control; one process per variant and
+round, the order rotated each round; table = median of the round means (3 rounds; 6 rounds for the shared DAG, the zero chain
+and the negations, re-measured alone). <code>F</code> is an unannotated user method; the relaxed policy is <code>AggressiveSimplification</code>.</p>
+<p><strong>The processes are pinned to two performance cores</strong> (affinity on logical processors 2 and 4, high priority). The i7-12700KF is
+a hybrid processor: a process, or a phase of it, scheduled on an efficiency core runs about twice slower. Without the pinning
+the same <code>master</code> binary measured 1.15 µs or 2.0 µs, 5.9 ms or 13.2 ms, from one process to the next, which made every
+campaign bimodal. The earlier hand-written campaigns of this stage (which reported a default within +1.6 % to +4.8 %, recorded
+then as an open measurement) were not pinned; they are superseded by this one.</p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>Policy</th>
+<th style="text-align: right;">master</th>
+<th style="text-align: right;">#686</th>
+<th style="text-align: right;">Δ</th>
+<th style="text-align: right;">A/A</th>
+<th style="text-align: right;">#685 Δ</th>
+<th>Allocated master → #686</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>x*2 + sin(y)</code></td>
+<td>default</td>
+<td style="text-align: right;">4.23 µs</td>
+<td style="text-align: right;">4.26 µs</td>
+<td style="text-align: right;">+0.8 %</td>
+<td style="text-align: right;">+1.2 %</td>
+<td style="text-align: right;">+0.6 %</td>
+<td>4,297 B → 4,297 B</td>
+</tr>
+<tr>
+<td>12-term sum</td>
+<td>default</td>
+<td style="text-align: right;">1.336 ms</td>
+<td style="text-align: right;">1.305 ms</td>
+<td style="text-align: right;">−2.4 %</td>
+<td style="text-align: right;">+1.8 %</td>
+<td style="text-align: right;">+0.7 %</td>
+<td>identical</td>
+</tr>
+<tr>
+<td><code>(x+1)*(x+1) - x*x</code></td>
+<td>default</td>
+<td style="text-align: right;">18.6 µs</td>
+<td style="text-align: right;">17.6 µs</td>
+<td style="text-align: right;">−5.5 %</td>
+<td style="text-align: right;">−0.1 %</td>
+<td style="text-align: right;">+0.1 %</td>
+<td>identical</td>
+</tr>
+<tr>
+<td><code>f(x)+f(x)-f(x)</code></td>
+<td>default</td>
+<td style="text-align: right;">3.23 µs</td>
+<td style="text-align: right;">3.25 µs</td>
+<td style="text-align: right;">+0.5 %</td>
+<td style="text-align: right;">+1.6 %</td>
+<td style="text-align: right;">−3.9 %</td>
+<td>identical</td>
+</tr>
+<tr>
+<td><code>2f(x) + 2f(y)*0</code></td>
+<td>default</td>
+<td style="text-align: right;">4.68 µs</td>
+<td style="text-align: right;">4.68 µs</td>
+<td style="text-align: right;">0.0 %</td>
+<td style="text-align: right;">+0.8 %</td>
+<td style="text-align: right;">−1.6 %</td>
+<td>identical</td>
+</tr>
+<tr>
+<td><code>(x+y)^2</code></td>
+<td>default</td>
+<td style="text-align: right;">1.89 µs</td>
+<td style="text-align: right;">1.84 µs</td>
+<td style="text-align: right;">−3.0 %</td>
+<td style="text-align: right;">−0.7 %</td>
+<td style="text-align: right;">−0.2 %</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>200 nested negations (6 rounds)</td>
+<td>default</td>
+<td style="text-align: right;">787 µs</td>
+<td style="text-align: right;">757 µs</td>
+<td style="text-align: right;">−3.8 %</td>
+<td style="text-align: right;">−4.8 %</td>
+<td style="text-align: right;">−1.0 %</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>200 nested user calls</td>
+<td>default</td>
+<td style="text-align: right;">119.9 µs</td>
+<td style="text-align: right;">119.7 µs</td>
+<td style="text-align: right;">−0.2 %</td>
+<td style="text-align: right;">+2.8 %</td>
+<td style="text-align: right;">+0.3 %</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>shared DAG, 10 levels (6 rounds)</td>
+<td>default</td>
+<td style="text-align: right;">5.23 ms</td>
+<td style="text-align: right;">5.28 ms</td>
+<td style="text-align: right;">+0.8 %</td>
+<td style="text-align: right;">+0.3 %</td>
+<td style="text-align: right;">−1.3 %</td>
+<td>identical</td>
+</tr>
+<tr>
+<td><code>((F(x)*0)*0)…</code> 100 levels (6 rounds)</td>
+<td>default</td>
+<td style="text-align: right;">5.19 ms</td>
+<td style="text-align: right;">5.17 ms</td>
+<td style="text-align: right;">−0.5 %</td>
+<td style="text-align: right;">−0.5 %</td>
+<td style="text-align: right;">−0.1 %</td>
+<td>identical</td>
+</tr>
+<tr>
+<td><code>F(x) + 0</code> / <code>F(x) * 1</code> / <code>F(x) * 0</code></td>
+<td>default</td>
+<td style="text-align: right;">1.10 / 1.15 / 1.15 µs</td>
+<td style="text-align: right;">1.12 / 1.15 / 1.13 µs</td>
+<td style="text-align: right;">+1.8 / 0.0 / −1.5 %</td>
+<td style="text-align: right;">+2.7 / +4.0 / +3.5 %</td>
+<td style="text-align: right;">−2 to −3 %</td>
+<td>identical</td>
+</tr>
+<tr>
+<td><code>(i/j) * 0</code></td>
+<td>default</td>
+<td style="text-align: right;">710 ns</td>
+<td style="text-align: right;">696 ns</td>
+<td style="text-align: right;">−2.0 %</td>
+<td style="text-align: right;">+2.2 %</td>
+<td style="text-align: right;">+0.7 %</td>
+<td>identical</td>
+</tr>
+<tr>
+<td><code>F(x) + 0</code></td>
+<td>relaxed</td>
+<td style="text-align: right;">1.10 µs</td>
+<td style="text-align: right;">1.64 µs</td>
+<td style="text-align: right;">+50 %</td>
+<td style="text-align: right;">+3.0 %</td>
+<td style="text-align: right;">−2.4 %</td>
+<td>592 B → 600 B</td>
+</tr>
+<tr>
+<td><code>F(x) * 1</code></td>
+<td>relaxed</td>
+<td style="text-align: right;">1.15 µs</td>
+<td style="text-align: right;">1.00 µs</td>
+<td style="text-align: right;">−13 %</td>
+<td style="text-align: right;">+3.2 %</td>
+<td style="text-align: right;">−1.8 %</td>
+<td>800 B → 536 B</td>
+</tr>
+<tr>
+<td><code>F(x) * 0</code> (drop refused)</td>
+<td>relaxed</td>
+<td style="text-align: right;">1.15 µs</td>
+<td style="text-align: right;">1.40 µs</td>
+<td style="text-align: right;">+22 %</td>
+<td style="text-align: right;">+3.1 %</td>
+<td style="text-align: right;">−1.7 %</td>
+<td>800 B → 1,200 B</td>
+</tr>
+<tr>
+<td><code>(i/j) * 0</code> (drop refused: runtime exceptions kept)</td>
+<td>relaxed</td>
+<td style="text-align: right;">703 ns</td>
+<td style="text-align: right;">913 ns</td>
+<td style="text-align: right;">+30 %</td>
+<td style="text-align: right;">+2.8 %</td>
+<td style="text-align: right;">+1.6 %</td>
+<td>768 B → 1,104 B</td>
+</tr>
+<tr>
+<td><code>((F(x)*0)*0)…</code> 100 levels</td>
+<td>relaxed</td>
+<td style="text-align: right;">5.06 ms</td>
+<td style="text-align: right;">5.07 ms</td>
+<td style="text-align: right;">+0.2 %</td>
+<td style="text-align: right;">−1.7 %</td>
+<td style="text-align: right;">−1.2 %</td>
+<td>1.87 MB → 1.91 MB (+2.2 %)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Default policy.</strong> No measurable cost: every difference is within −5.5 % to +1.8 %, the A/A control within −4.8 % to +4.0 %,
+the allocations are identical to the byte (a few bytes of rounding on the largest cases), and the shared DAG, which looked like
+the largest regression in the unpinned campaigns, is +0.8 % against an A/A of +0.3 % over 6 rounds. The default path gained one
+thread-static read per transformed node (<code>TransformPrepared</code>) and one integer test per candidate rule; they are below the
+resolution of this campaign. PR #685 is within −3.9 % to +1.9 % of <code>master</code> on every case.</p>
+<p><strong>Relaxed policy.</strong> A node refused by the gate where an audited rule applies costs about 0.25–0.55 µs more and up to 400 bytes:
+the audited rules run (with their reflection invocation), a refused drop runs the behavior analysis (at the time of this
+measurement a validation and a walk of the operand; the walk alone since the internal entry of §8.2), and <code>F(x) + 0</code> re-transforms its operand (<code>AdditionWithZero</code> returns <code>TransformCore(left)</code>, finding S5A-07) where the
+default reduces it by the canonicalization alone. When the rewrite shortens the tree (<code>F(x) * 1</code>), the simplification is faster
+and allocates less. The pathological nesting of products by zero stays at +0.2 % in time and +2.2 % in allocations at 100
+levels: its quadratic structural work (see the security test) is small next to the transformation work.</p>
+<h2 id="9-architecture-c-stage-c2b--the-nan-fold-consumes-the-policy">9. Architecture C, stage C2b — the <code>NaN</code> fold consumes the policy</h2>
+<blockquote>
+<p><strong>Superseded by mission NAN (§18).</strong> The two paths below, the whitelist as the only decision of the default, the inert
+arithmetic step and the presence-based refusal shortcut no longer exist; the decision is <code>CanAbsorbIntoNaN</code> under the
+<code>NaNFoldingMode</code> axis, and nested refusals are records of the operation. The measurements of §9.6 describe C2b.</p>
+</blockquote>
+<h3 id="91-two-paths">9.1 Two paths</h3>
+<p>IEEE-754 makes <code>+</code>, <code>-</code>, <code>*</code> and <code>/</code> return <code>NaN</code> when an operand is <code>NaN</code>, so <code>t + NaN -&gt; NaN</code> is numerically exact whatever <code>t</code>
+is; the only question is whether the evaluation of <code>t</code> may be dropped. The fold (S5 P11b) runs after the rules of every prepared
+node, at the three places it always ran: the root of an operation (<code>TransformWithinBoundary</code>), every prepared node
+(<code>PrepareExpression</code>) and every lambda body (<code>RebuildLambdaExpression</code>, so a body that is not prepared on its own is folded too).</p>
+<ul>
+<li><strong>Historical path, the default policy's only one</strong> (<code>FoldNaNOperandHistorical</code>, the former <code>FoldNaNOperand</code> unchanged): <code>t</code> is
+dropped only when the static whitelist <code>IsEliminableFloatingOperand</code> proves it is made of constants, parameters, ordinary
+negations and ordinary IEEE <code>+ - * /</code> of <code>double</code>/<code>float</code>. No behavior analysis runs, so results, visits and allocations are
+those of PR #686 (the S5 campaigns are byte-identical).</li>
+<li><strong>Policy path, every other policy</strong> (<code>FoldNaNOperandWithPolicy</code>), chosen by <code>UsesHistoricalAdmission</code> of the instance, never by
+the thread-static <code>RuleRunsOutsideGate</code> (the fold runs in whatever rule context prepared the node, and a nested simplification
+by another instance applies its own policy). Its checks, from the cheapest:
+<ol>
+<li>the historical recognition, unchanged: a <code>NaN</code> operand (<code>TryGetNaNOperand</code>: the constant, its ordinary negation, <code>c - NaN</code>),
+one of the four operators, <code>IsOrdinaryBinaryArithmetic</code> (no custom, lifted, nullable or checked operator, no <code>Power</code>);</li>
+<li>the whitelist: accepted operands are dropped without analysis. This fast path is sound under every policy: what it accepts
+has no behavior flag at all (a parameter read, a constant, IEEE arithmetic that cannot throw), and <code>CanDiscard</code> only tests
+for flags;</li>
+<li>an operand that is itself a <code>NaN</code> operation (<code>IsNaNOperation</code>) is kept: inert, it keeps the historical decision of step 4;
+otherwise its own fold was refused (§9.5). Testing it first spares the inert walk of step 4, which would descend every
+level of <code>NaN + (NaN * (… F()))</code>;</li>
+<li>inert arithmetic (<code>IsInertArithmetic</code>, such as <code>x ^ y</code>) keeps the historical decision, so that the S5 P16 reuse of the
+comparer's simplified forms (<code>EqualsKeepingSimplifiedForms</code>), which assumes that preparing an inert operand again builds the
+default's tree, stays valid;</li>
+<li>an operand that directly evaluates a <code>NaN</code> node the policy left unfolded is refused without analysis
+(<code>HoldsRefusedNaNFold</code>, §9.5);</li>
+<li>otherwise <code>t</code>, and <code>t</code> alone, is analyzed: <code>ExpressionBehaviorPermissions.CanDiscard(ExpressionBehaviorAnalysis.AnalyzeWithinOperation(t, ResourceLimits), Options)</code>, the internal entry that joins the running operation without validating <code>t</code> again (§8.2).</li>
+</ol>
+</li>
+</ul>
+<p>The fold drops one evaluation and does nothing else: it merges, duplicates and moves nothing, so <code>CanDiscard</code> is the only
+permission involved, and the <code>NaN</code> constant returned is the operand's own (its payload and type are kept).</p>
+<h3 id="92-newly-admitted-operands">9.2 Newly admitted operands</h3>
+<p>With <code>F</code> an unannotated user method, <code>S</code> a <code>[Deterministic]</code> method, <code>i</code> an <code>int</code>, <code>o</code> an <code>object</code>; &quot;kept&quot; means the
+<code>NaN</code> node stays as it is.</p>
+<table>
+<thead>
+<tr>
+<th>Operand <code>t</code> of <code>NaN + t</code></th>
+<th>Default</th>
+<th>Other policies</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>x</code>, <code>x * y + 1</code></td>
+<td><code>NaN</code></td>
+<td><code>NaN</code> (whitelist)</td>
+</tr>
+<tr>
+<td><code>x ^ y</code> (inert)</td>
+<td>kept</td>
+<td>kept (historical decision, §9.1 step 4)</td>
+</tr>
+<tr>
+<td><code>Math.Sin(x)</code>, <code>Math.Abs(x ^ y)</code>, <code>(float)x</code></td>
+<td>kept</td>
+<td><code>NaN</code></td>
+</tr>
+<tr>
+<td><code>Stopwatch.GetTimestamp()</code> converted</td>
+<td>kept</td>
+<td><code>NaN</code> (nondeterministic, but dropping it is allowed, §8.3)</td>
+</tr>
+<tr>
+<td>block with a local assignment, invoked lambda over total functions</td>
+<td>kept</td>
+<td><code>NaN</code></td>
+</tr>
+<tr>
+<td><code>(double)new[] { x }.Length</code></td>
+<td>kept</td>
+<td><code>NaN</code> with <code>AggressiveSimplification</code> and runtime exceptions not preserved</td>
+</tr>
+<tr>
+<td><code>(double)(10 / i)</code>, checked conversion</td>
+<td>kept</td>
+<td><code>NaN</code> when arithmetic exceptions are not preserved</td>
+</tr>
+<tr>
+<td><code>(double)o</code> (unboxing)</td>
+<td>kept</td>
+<td><code>NaN</code> when runtime exceptions are not preserved</td>
+</tr>
+<tr>
+<td><code>throw &lt;constant&gt;</code></td>
+<td>kept</td>
+<td><code>NaN</code> when user-code exceptions are not preserved</td>
+</tr>
+<tr>
+<td><code>throw new E()</code></td>
+<td>kept</td>
+<td>kept (constructor: unknown code)</td>
+</tr>
+<tr>
+<td><code>S(x)</code></td>
+<td>kept</td>
+<td><code>NaN</code> under <code>TrustDeclarations</code> without user-code exception preservation</td>
+</tr>
+<tr>
+<td><code>F(x)</code>, <code>w = x</code>, <code>h.Value</code>, a custom operator, an extension node</td>
+<td>kept</td>
+<td>kept</td>
+</tr>
+</tbody>
+</table>
+<h3 id="93-guarantees-kept-under-every-policy">9.3 Guarantees kept under every policy</h3>
+<p>Only <code>float</code> and <code>double</code> and the four operators fold; a custom, lifted, nullable or checked operator and <code>Power</code> never do. No
+side effect, unknown code, opaque node or custom reflection object is dropped; an exception disappears only with a dropped
+evaluation whose category the policy does not preserve; an allocation only under aggressive simplification; nothing is added,
+repeated or moved. The analysis never runs the analyzed tree, reads no member of an opaque node (it is classified by its class)
+and none of a custom reflection object (§9.4); it joins the running operation under the instance's limits, so its visits count
+in <code>MaxStructuralVisits</code> and its recursion in the stack guard. A disabled quote stays a strict boundary.</p>
+<h3 id="94-reflection-reads">9.4 Reflection reads</h3>
+<p>On the same trees and policies (default, aggressive, trust, no exception preserved, permissive; exact and derived simplifiers;
+nine <code>NaN</code> shapes around an impersonation of <code>Math.Sin</code> and around a recording extension node, including nested refusals and a
+lambda body), PR #686 and C2b read <strong>exactly the same members, in the same order</strong>, with the same outcomes (180 sequences
+compared): C2b introduces no reflection read. The reads that a non-default policy adds over the default are pre-existing, from
+C1/C2: on <code>t / NaN</code> only, two more node type reads (<code>ReturnType</code> of the impersonating method, <code>Type</code> of the extension node),
+because the audited zero/one rules rebuild the division; the other members read are the same (L-1 of the A-10 note).</p>
+<h3 id="95-nested-refusals">9.5 Nested refusals</h3>
+<p>Without steps 3 and 5, a nesting of refused folds analyzes at every level the whole operand below it, that is the levels already
+refused: <code>NaN + (NaN * (NaN + … F()))</code> added <code>n² + n</code> structural visits (65,792 at n = 256, on top of the 96,649 of the default),
+and <code>NaN + S * (NaN + S * (… F()))</code>, linear under the default, became quadratic (+657,920 at n = 256). Steps 3 and 5 rely on
+monotonicity: the behavior of an ordinary method-less IEEE operation is the union of its operands' flags, and <code>CanDiscard</code> only
+tests the absence of flags, so an operand that is, or directly evaluates, a refused <code>NaN</code> node cannot be discarded either. A <code>NaN</code>
+node still present, fully simplified and not inert has been through the policy path of this instance and was refused (or a
+node it directly evaluates was, by induction). A <code>NaN</code> node rebuilt after its own preparation has not been through the fold:
+the shortcut may then keep a fold the analysis would allow, a missed simplification, never an unsound one (the S5 campaigns under
+the permissive policy, 1,000 seeds, give byte-identical results with and without the shortcut; the unit test <code>NestedRefusal_DecidesAsTheAnalysis</code>
+checks the decision against the analysis on every family and policy). With it, both nestings cost the default's visits plus one
+analysis of the bottom level (+2 and +20 structural visits at every depth).</p>
+<h3 id="96-measurements">9.6 Measurements</h3>
+<p>PR #686 (<code>30046b86</code>, &quot;base&quot;) and C2b were built side by side and measured under strictly identical configurations: same trees,
+same policies (the default, and the permissive policy <code>TrustDeclarations</code> + <code>AggressiveSimplification</code> + no exception preserved;
+the aggressive policy gives the same counts as the permissive one on these families), one process per variant pinned to two
+performance cores (affinity <code>0x14</code>, high priority). Visits are the engine's counters (<code>TransformVisits</code>, <code>StructuralVisits</code>) and
+are deterministic; times are medians of a growth probe, indicative only. The families:</p>
+<ul>
+<li>A: <code>((x*y + 1)*y + 1)…</code>, Horner, no <code>NaN</code>;</li>
+<li>B: <code>NaN + Abs(NaN + Abs(… Sin(x)))</code>;</li>
+<li>C: <code>NaN + (NaN * (NaN + (… F(x))))</code>, nested refused folds;</li>
+<li>D: <code>NaN + S * (NaN + S * (… F(x)))</code>, with <code>S</code> a shared chain of 16 <code>Sin</code>/<code>Cos</code>;</li>
+<li>E: <code>NaN + { v = x; v = Sin(v) * 2; … ; v }</code>, a block of <code>n</code> statements.</li>
+</ul>
+<p><strong>Historical anomalies (pre-existing on #686, outside C2b).</strong> Family A grows as about n^3.8 under every policy, identically on
+both builds (the power-combination probe of <code>MultiplicationOfEqualsElements</code>, finding S5A-15). Family B is exponential under the
+default (<code>AdditionOfEqualsElements</code> and <code>FactorEqualityProbe</code> compare a constant other than 1 with the call at every level,
+2^(n+2) − 4 comparer simplifications, finding S5A-14), identically on both builds. Family C is already quadratic in structural
+visits under the default (the comparer probes of each level walk the levels below). Their correction (P19d of the S5 tracking)
+is not part of C2b. P19d (2026-11-10) fixed A and B by retaining the comparison memo across the comparison sessions of one
+operation (<a href="ArchitectureC-Audit.html">ArchitectureC-Audit.md</a> §8.3): Horner at n = 64 takes 8,388 visits and is accepted by the
+default limits, <code>constabs</code> grows quadratically. When both versions complete, the results are the same; the reduced work can let
+an operation that the resource limits refused before complete now.</p>
+<table>
+<thead>
+<tr>
+<th>A (no <code>NaN</code>)</th>
+<th>n = 8</th>
+<th>16</th>
+<th>32</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>transform visits, every policy, base = C2b</td>
+<td>1,176</td>
+<td>6,004</td>
+<td>30,188</td>
+</tr>
+<tr>
+<td>structural visits, every policy, base = C2b</td>
+<td>7,388</td>
+<td>81,004</td>
+<td>1,138,284</td>
+</tr>
+<tr>
+<td>time (ms), permissive, base / C2b</td>
+<td>0.85 / 0.85</td>
+<td>6.7 / 6.6</td>
+<td>72.8 / 72.2</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>B</th>
+<th>n = 4</th>
+<th>8</th>
+<th>12</th>
+<th>16</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>structural visits, default, base = C2b</td>
+<td>435</td>
+<td>8,519</td>
+<td>139,003</td>
+<td>2,227,887</td>
+</tr>
+<tr>
+<td>structural visits, permissive, base</td>
+<td>435</td>
+<td>8,519</td>
+<td>139,003</td>
+<td>2,227,887</td>
+</tr>
+<tr>
+<td>structural visits, permissive, C2b (the tree folds to <code>NaN</code>)</td>
+<td>55</td>
+<td>103</td>
+<td>151</td>
+<td>199</td>
+</tr>
+<tr>
+<td>time (µs), permissive, base / C2b</td>
+<td>344 / 75</td>
+<td>1,204 / 31</td>
+<td>19,371 / 43</td>
+<td>318,351 / 55</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>C</th>
+<th>n = 8</th>
+<th>16</th>
+<th>32</th>
+<th>64</th>
+<th>128</th>
+<th>256</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>structural visits, default, base = C2b</td>
+<td>53</td>
+<td>289</td>
+<td>1,337</td>
+<td>5,737</td>
+<td>23,753</td>
+<td>96,649</td>
+</tr>
+<tr>
+<td>structural visits, permissive, base</td>
+<td>53</td>
+<td>289</td>
+<td>1,337</td>
+<td>5,737</td>
+<td>23,753</td>
+<td>96,649</td>
+</tr>
+<tr>
+<td>structural visits, permissive, C2b</td>
+<td>55</td>
+<td>291</td>
+<td>1,339</td>
+<td>5,739</td>
+<td>23,755</td>
+<td>96,651</td>
+</tr>
+<tr>
+<td>transform visits, every policy, base = C2b</td>
+<td>18</td>
+<td>34</td>
+<td>66</td>
+<td>130</td>
+<td>258</td>
+<td>514</td>
+</tr>
+<tr>
+<td>allocated bytes, permissive, base / C2b</td>
+<td>12,472 / 12,528</td>
+<td>24,792 / 24,848</td>
+<td>49,432 / 49,488</td>
+<td>98,712 / 98,768</td>
+<td>197,272 / 197,328</td>
+<td>394,392 / 394,448</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Overhead introduced by C2b.</strong> On C, +2 structural visits and +56 bytes at every depth (one analysis of the bottom level), with
+the same transform visits; on D, +20 structural visits and +56 bytes at every depth, against 398,610 visits at n = 256; on E, the
+fold is newly allowed and costs one linear analysis (n + 2 structural visits, +568 bytes) while the result shrinks from 1,544
+nodes to 1. A first version of the policy path tested <code>IsInertArithmetic</code> before recognizing a nested <code>NaN</code> operation: that walk
+is not counted in the visits but descended every level of C, so C at n = 100 cost +26 % under the permissive policy
+(BenchmarkDotNet); testing the <code>NaN</code> operation first (§9.1 step 3) removed it. No memo is needed.</p>
+<p>BenchmarkDotNet 0.14.0 (in-process, 8 warmups, 20 iterations, memory diagnoser), three rounds in rotated order, base, an A/A
+copy of the base binaries and C2b; the median of the round means:</p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>A/A vs base</th>
+<th>C2b vs base</th>
+<th>Allocated, base → C2b</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>default, 13 cases (A64, B8, C100, D32, E64, <code>NaN + t</code>, …)</td>
+<td>−13.6 % to +0.2 %</td>
+<td>−11.9 % to +0.9 %</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>permissive <code>NaN + x</code> (whitelist)</td>
+<td>−0.3 %</td>
+<td>+0.2 %</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>permissive C100, D32</td>
+<td>−1.7 %, −5.4 %</td>
+<td>+0.6 %, −5.7 %</td>
+<td>+51 B</td>
+</tr>
+<tr>
+<td>permissive A64</td>
+<td>−1.2 %</td>
+<td>+1.1 %</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>permissive <code>NaN + F(x)</code> (refused after analysis)</td>
+<td>−0.9 %</td>
+<td>+5.4 % (+81 ns)</td>
+<td>+51 B</td>
+</tr>
+<tr>
+<td>permissive <code>NaN + clock</code>, <code>NaN + (double)(10 / i)</code> (folded after analysis)</td>
+<td>−1.0 %, −1.6 %</td>
+<td>+7.7 %, +8.6 % (+121, +130 ns)</td>
+<td>+51 B</td>
+</tr>
+<tr>
+<td>permissive E64</td>
+<td>−2.8 %</td>
+<td>+6.4 %</td>
+<td>+573 B</td>
+</tr>
+<tr>
+<td>permissive B8</td>
+<td>−3.5 %</td>
+<td>−97.7 % (1.25 ms → 29 µs)</td>
+<td>1.2 MB → 34 KB</td>
+</tr>
+</tbody>
+</table>
+<p>The base rounds of this campaign were the slowest (the A/A spread is skewed negative): under the default every C2b case is
+within the A/A spread, with identical allocations. Under the permissive policy the only cost is the analysis itself, about
+80–130 ns and 51 bytes per analyzed operand, paid only where the whitelist refuses the operand.</p>
+<h3 id="97-per-operation-memo-of-the-inert-classification-studied-not-kept">9.7 Per-operation memo of the inert classification (studied, not kept)</h3>
+<p>Step 3 of §9.1 tests <code>IsInertArithmetic</code> on the operand at every level, and that walk is not counted in the visits. On a nesting
+whose operand is inert arithmetic at every level, the harness family <code>nanpow</code>, <code>NaN + (NaN + (… x0) ^ 2) ^ 2</code>, every level walks
+the whole operand again: the walk examines <code>2n² + n</code> nodes (136, 528, 2,080, 8,256 at n = 8, 16, 32, 64), a quadratic
+term. A memo of the classification was implemented and measured on <code>ecfacda4</code>, then withdrawn; the patch is not kept in the
+repository.</p>
+<p><strong>What was built.</strong> A table <code>Dictionary&lt;Expression, bool&gt;</code> keyed by reference identity (<code>ReferenceEqualityComparer.Instance</code>, never
+<code>ExpressionComparer</code> nor the nodes' or constants' <code>Equals</code>), held by the thread's <code>ExpressionResourceBudget</code> session, created on
+the first classification and dropped when the outermost operation exits. Only <code>IsInertArithmetic</code> was memoized, through a new
+cached entry point used by <code>FoldNaNOperandWithPolicy</code> and <code>HoldsRefusedNaNFold</code>; the historical walk kept its callers. It stored
+every intermediate node and the negative results. Every examined node consumed one structural visit (none on a table hit). A
+node was stored only when its classification read no metadata that user code can supply: a node type that is not a runtime type
+(<code>TypeDelegator</code>, L-2), a user <code>MethodInfo</code> (A10-B), or an operand whose <code>Type</code> is not stored (<code>IsLifted</code> reads <code>Left.Type</code>,
+L-1) left its result uncached, never turned into <code>false</code>.</p>
+<p><strong>Classification work, permissive policy</strong> (nodes examined by the walk, base → memo; results, transform visits and the default
+policy identical on all 94 measured rows):</p>
+<table>
+<thead>
+<tr>
+<th>Family</th>
+<th>n</th>
+<th>base</th>
+<th>memo</th>
+<th>table entries</th>
+<th>structural visits, base → memo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nanpow</code></td>
+<td>8 / 16 / 32 / 64</td>
+<td>136 / 528 / 2,080 / 8,256</td>
+<td>31 / 63 / 127 / 255</td>
+<td>15 / 31 / 63 / 127</td>
+<td>12,679,500 → 12,679,755 (n = 64)</td>
+</tr>
+<tr>
+<td><code>nanpow</code> with <code>Add</code> levels (M3)</td>
+<td>8 / 64</td>
+<td>152 / 8,384</td>
+<td>33 / 257</td>
+<td>16 / 128</td>
+<td>13,039,106 → 13,039,363 (n = 64)</td>
+</tr>
+<tr>
+<td>shared DAG <code>NaN * (x_k * S)</code> (G)</td>
+<td>2 / 20</td>
+<td>141 / 8,205</td>
+<td>71 / 719</td>
+<td>35 / 359</td>
+<td>211,579 → 212,298 (n = 20)</td>
+</tr>
+<tr>
+<td><code>nanpow</code> over an opaque leaf (U)</td>
+<td>256</td>
+<td>98,432</td>
+<td>98,432 (65,536 uncacheable)</td>
+<td>0</td>
+<td>394,752 → 493,184</td>
+</tr>
+<tr>
+<td>D (method-call left operand)</td>
+<td>256</td>
+<td>1,532</td>
+<td>1,532 (766 uncacheable)</td>
+<td>0</td>
+<td>398,630 → 400,162</td>
+</tr>
+<tr>
+<td>A, B, C, E, K</td>
+<td>all</td>
+<td>0 or 1 per tree</td>
+<td>unchanged</td>
+<td>—</td>
+<td>+0 to +16</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Why it was withdrawn.</strong> The quadratic term is real but negligible: at n = 64 the walk's 8,256 nodes sit next to 12.7 million
+structural visits that every policy, the default included, spends in the comparer probes of <code>AdditionOfEqualsElements</code> (the
+mechanism of S5A-14/S5A-15), and <code>nanpow</code> takes 907 ms under the default and the permissive policy alike. BenchmarkDotNet 0.14.0
+(in-process, 8 warmups, 20 iterations, memory diagnoser, affinity <code>0x14</code>, high priority), three rounds in rotated order of the
+base, an A/A copy of its binaries and the memo; the median of the round means:</p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>A/A vs base</th>
+<th>memo vs base</th>
+<th>Allocated, base → memo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>permissive <code>nanpow</code> 8 / 16 / 32</td>
+<td>+2.7 % / −0.8 % / +0.3 %</td>
+<td>+2.4 % / −0.6 % / −0.8 %</td>
+<td>+993 B / +2,079 B / +4,628 B</td>
+</tr>
+<tr>
+<td>permissive M3 32, G10</td>
+<td>−1.5 %, −0.5 %</td>
+<td>−0.3 %, −2.3 %</td>
+<td>+4,628 B, +10,189 B</td>
+</tr>
+<tr>
+<td>permissive <code>NaN + x ** y</code> (two-node operand)</td>
+<td>+2.9 %</td>
+<td>+5.1 % (+135 ns, stable over the three rounds)</td>
+<td>+215 B (the table)</td>
+</tr>
+<tr>
+<td>aggressive <code>NaN + x ** y</code></td>
+<td>+1.3 %</td>
+<td>+6.5 %</td>
+<td>+215 B</td>
+</tr>
+<tr>
+<td>permissive U64, U256 (uncacheable)</td>
+<td>−1.0 %, −1.4 %</td>
+<td>+8.8 %, +8.9 %</td>
+<td>+0, +113 B</td>
+</tr>
+<tr>
+<td>permissive C100 / default C100</td>
+<td>+4.1 % / +2.1 %</td>
+<td>+11.0 % / +10.8 %</td>
+<td>identical (bimodal: base rounds 794–892 µs, memo 828–920 µs; the default path does not reach the memo)</td>
+</tr>
+<tr>
+<td>default, other 8 cases</td>
+<td>−1.0 % to +1.8 %</td>
+<td>−1.1 % to +2.2 %</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>permissive and aggressive, other 12 cases</td>
+<td>−2.0 % to +3.1 %</td>
+<td>−1.8 % to +3.0 %</td>
+<td>identical, except aggressive <code>nanpow</code> 16 (+2,079 B)</td>
+</tr>
+</tbody>
+</table>
+<p>No case gains beyond the A/A spread. Small trees pay the table's allocation and a lookup per examined node, and the trust checks
+plus the counted visits cost about 9 % on uncacheable trees. Following the decision rule of the study (keep only a net benefit
+with no regression on small trees or memory), the memo is not shipped: <code>IsInertArithmetic</code> stays an uncounted, unmemoized walk.
+The study is worth redoing after P19d, when the comparer probes no longer dominate these families; the harness family <code>nanpow</code>
+stays for that purpose. <strong>After P19d (2026-11-10):</strong> <code>nanpow</code> takes 602 / 2,218 / 8,522 visits and 2.6 / 15.7 / 66 ms at
+n = 16 / 32 / 64 (907 ms at 64 before), identically under the default and the permissive policy, so the walk's 8,256 nodes at
+n = 64 are now of the same order as the whole simplification. Redoing the study is a separate decision; P19d does not ship the memo.</p>
+<h2 id="10-a-rewrite-that-needs-no-permission-double-negations-s5a-10">10. A rewrite that needs no permission: double negations (S5A-10)</h2>
+<p><code>-(-t) -&gt; t</code> (ordinary, non-lifted, unchecked negations only, <code>IsOrdinaryUnaryNegate</code> on both nodes) is performed by the
+finalization of the <code>Negate</code> node and by the builder of every negation a rule creates, under <strong>every</strong> policy and outside the
+effect gate, like the additive canonicalization that already absorbed the signs of its terms (<code>a + -(-f())</code> gave <code>a + f()</code>).
+It consults no permission because it uses none: the two operators evaluate nothing but <code>t</code>, so <code>t</code> is still evaluated once, at
+the same place, with the same value and exceptions; nothing is dropped, repeated, merged or moved, whatever <code>t</code> is (pure, reading
+or writing state, throwing, allocating, unknown, declared deterministic). <code>CanDiscard</code>, <code>CanRepeat</code>, <code>CanMerge</code> and <code>CanMove</code> are
+therefore not asked, the trust policy and the exception categories cannot change the result, and no policy cache changed. Checked,
+lifted and user negations, and a conversion between the two negations, keep every node under every policy. Tests:
+<code>ExpressionSimplifierDoubleNegationTests</code> (six policies, six operand families, call logs), proof in <code>SimplifierFlatten.md</code> §17.6.</p>
+<h2 id="11-finalization-of-rebuilt-forms-s5a-05-needs-no-new-permission">11. Finalization of rebuilt forms (S5A-05) needs no new permission</h2>
+<p>The two corrections of <code>SimplifierFlatten.md</code> §18 stay inside the existing admissions. The finalization of an unfinished
+reassociation (<code>CanonicalizeReassociation</code>) is the additive canonicalization of the rebuilt difference: it runs where the rule
+ran, inside the effect gate, pins every term that is not inert, dispatches no rule and folds nothing to <code>NaN</code>. A difference
+holding a <code>NaN</code> term is kept as built, so the policy-dependent <code>NaN</code> fold (§9) sees its operand where it saw it before, under
+every policy. A product added twice becomes <code>2 * product</code> only inside the gate, on inert operands: the merge of two evaluations of
+an inert product, the permission <code>AdditionOfEqualsElements</code> already used for its common factor. An observable <code>F()</code> keeps both
+evaluations (<code>ExpressionSimplifierS5A05FinalizationTests</code>). No policy cache, audited rule list or permission changed.</p>
+<h2 id="12-constant-negations-s5a-05-pr-b">12. Constant negations (S5A-05 PR B)</h2>
+<p>The fold of an ordinary negation of a numeric constant (<code>SimplifierFlatten.md</code> §19) evaluates nothing but a boxed constant of a
+primitive type and cannot throw, so it needs no permission. It applies under every policy, outside the effect gate, like the
+removal of a double negation (§10).</p>
+<h2 id="13-additive-sign-normalization-audit">13. Additive sign normalization (audit)</h2>
+<p>The sign normalizations measured in <code>SimplifierFlatten.md</code> §20 need no permission: they rewrite inert terms only, with exact
+identities, and evaluate nothing new. None of them is shipped. They are rejected for convergence (§20.3), not for semantics or
+policies.</p>
+<p>The partial normalization V1b + C1 measured in <code>SimplifierFlatten.md</code> §25 needs no permission either: it rewrites inert terms
+only (pinned terms untouched), and C1 removes a negation and changes a constant, which evaluate nothing, so it may run outside the
+effect gate under every policy. It is rejected for canonicity (the structure depends on the association), not for semantics or
+policies; the engine is unchanged.</p>
+<p>The K/N/F corrections of <code>SimplifierFlatten.md</code> §26 need no permission either. They rewrite inert terms only: the orientation of a
+negated sum refuses a sum holding a term that is not inert or a <code>NaN</code> constant, and the canonicalization they reuse pins every
+term that is not inert; the orientation of a factor negates a factor and a residue sum (exact for the admitted types, the
+signed-zero latitude of every canonical <code>0 - t</code> apart); the finishing of a factored coefficient only canonicalizes atomic terms.
+They evaluate nothing new, so they run identically under every policy (<code>ExpressionSimplifierFactoringSignSecurityTests</code> checks
+the values, evaluation logs and exceptions under four policies).</p>
+<p>The recognition of opposite sum factors (F3, <code>SimplifierFlatten.md</code> §27) needs no permission either: it relates inert terms only
+(the pinned ones were split off), by type tests, raw hashes and raw structural equalities, refuses checked, lifted, decimal,
+unsigned and custom arithmetic, every <code>NaN</code> and non-finite coefficient, and merges coefficients with the folding identical
+monomials use. It evaluates nothing, so it runs identically under every policy (<code>ExpressionSimplifierOppositeFactorSecurityTests</code>).</p>
+<h2 id="14-level-and-whole-chain-factoring-c3c-consistency">14. Level and whole-chain factoring (C3c consistency)</h2>
+<p>The boundary finishing of <code>SimplifierFlatten.md</code> §21 needs no permission and no new admission: the result of a refused chain is
+factored only when the factorable family admits it, whose terms are all inert under every policy, exactly as the next call
+admitted it. A result holding a pinned term, an observable call or a non-finite constant is returned as is. Comparing coefficients
+by magnitude rewrites <code>(-c)*t</code> as <code>-(c*t)</code> (exact in every type) on inert terms only. The coefficient of a binary factoring made of
+two single terms is canonicalized inside the effect gate, where the factoring rule ran. The policy tests of the mission
+(<code>ExpressionSimplifierFactoringConsistencyTests.ObservableCalls_KeepTheirEvaluations_UnderEveryPolicy</code>) keep every evaluation.</p>
+<h2 id="15-suffixes-of-refused-chains-m4">15. Suffixes of refused chains (M4)</h2>
+<p>The suffix finishing of <code>SimplifierFlatten.md</code> §22 needs no permission and no new admission either. The factored suffix is
+admitted by the factorable family, whose terms are inert under every policy (parameters, finite constants, ordinary products, at
+most one inert runtime call of the allow-list per term); the quotients, the calls that are not inert and every pinned term stay
+outside it, and a pinned term, placed last by the canonicalization, ends the spine, so no suffix ever crosses it. The prefix is
+prepared and run through the rules of its levels under the effect gate, as on the next call. The policy tests
+(<code>ExpressionSimplifierRefusedSuffixFactoringTests.ObservableCalls_KeepTheirEvaluations_UnderEveryPolicy</code>) keep every evaluation and
+its order under the default, aggressive, exception-free and trusting policies; an integral division by a parameter, which may
+throw, is pinned and keeps its exception.</p>
+<h2 id="16-binary-factorings-of-refused-chains-mission-b">16. Binary factorings of refused chains (mission B)</h2>
+<p>The binary pair finishing of <code>SimplifierFlatten.md</code> §23 needs no permission and no new admission: it transforms again, with the
+historical rules of the policy's own dispatcher and under the effect gate, a node the next call would have transformed, then the
+levels above it. A term that is not inert is pinned by the canonicalization, so it never belongs to a group or to a pair the
+rules may merge; an integral division by a parameter, which may throw, is pinned too and keeps its exception (<code>int.MinValue / -1</code>
+included). The candidate holds runtime reflection objects only (S5 A-10), so <code>TrustDeclarations</code> and <code>Verified</code> see exactly the
+nodes the default policy sees, and no impersonating declaration is trusted or rebuilt by the finishing. The comparer's own
+simplifications are not finished, so the factors the rules see as equal are those of <code>master</code>. The policy tests
+(<code>ExpressionSimplifierBinaryFactoringFinalizationTests.ObservableCalls_KeepTheirEvaluations_UnderEveryPolicy</code>) keep every
+evaluation, its order, the values and the exceptions of <code>F()*x + F()*y</code>, <code>F()*x - F()*y</code>, <code>x/F() + y/F()</code>, <code>F()*(x+y)</code> and of
+throwing calls inside shared factors, under the default, <code>Verified</code>, <code>TrustDeclarations</code>, aggressive and exception-free policies.</p>
+<h2 id="17-multiplicative-dag-resource-bounds">17. Multiplicative DAG resource bounds</h2>
+<p>The bounds of <code>SimplifierFlatten.md</code> §24 need no permission: they only decide, in fewer visits, whether a term belongs to the
+factorable family, and count the factor collection against the structural budget. A shared product is never treated as one
+evaluation (a compiled tree evaluates it once per occurrence): the calls of a term are counted once per occurrence, as before, and
+a product whose occurrences multiply is refused by the family and left to the levels, which transform it occurrence by
+occurrence under the effect gate of the policy. The provenance of a call is checked before any of its members is read (S5 A-10)
+and the type tests come first (ETC R4), so <code>Verified</code> and <code>TrustDeclarations</code> see the nodes the default policy sees.</p>
+<h2 id="18-mission-nan--the-nan-fold-has-its-own-policy">18. Mission NAN — the <code>NaN</code> fold has its own policy</h2>
+<p>The owner of the project validated three levels of <code>NaN</code> fold. They form a fourth axis of <code>ExpressionSimplifierOptions</code>, read by
+the <code>NaN</code> fold alone. Implementation and measurements: <a href="SimplifierFlatten.html">SimplifierFlatten.md</a> §28.</p>
+<h3 id="181-api">18.1 API</h3>
+<pre><code class="lang-csharp">public enum ExpressionNaNFoldingMode { Conservative = 0, Mathematical = 1, Aggressive = 2 }
+
+public sealed record ExpressionSimplifierOptions
+{
+    // …
+    public ExpressionNaNFoldingMode NaNFoldingMode { get; init; }   // Conservative; ArgumentOutOfRangeException otherwise
+}
+</code></pre>
+<p>Immutable, validated by its <code>init</code> accessor (a <code>with</code> copy too), part of the record's equality and hash, frozen in the instance at
+construction like the other axes. <code>UsesHistoricalAdmission</code> is computed on the options with <code>NaNFoldingMode</code> reset to
+<code>Conservative</code>: an instance that only changes this axis keeps the historical admission of every other rule
+(<code>NaNFoldingMode_DoesNotChangeOtherRuleAdmissions</code>). <code>AggressiveSimplification</code> keeps its contract; <code>CanDiscard</code> is unchanged.</p>
+<pre><code class="lang-csharp">// Conservative (default): drops what the other axes let be discarded.
+new ExpressionSimplifier().Simplify(NaN + Math.Sin(x));                    // NaN
+new ExpressionSimplifier().Simplify(NaN + F(x));                           // NaN + F(x)
+
+// Mathematical: also drops admissible deterministic functions that may throw.
+new ExpressionSimplifier { Options = new() { NaNFoldingMode = ExpressionNaNFoldingMode.Mathematical } }
+    .Simplify(NaN + Math.Round(x, digits));                                // NaN
+new ExpressionSimplifier { Options = new() { NaNFoldingMode = ExpressionNaNFoldingMode.Mathematical,
+                                              TrustPolicy = ExpressionTrustPolicy.TrustDeclarations } }
+    .Simplify(NaN + S(x));                                                 // NaN ([Deterministic] S, even if it throws)
+
+// Aggressive: drops anything the NaN absorbs; F(x) no longer runs.
+new ExpressionSimplifier { Options = new() { NaNFoldingMode = ExpressionNaNFoldingMode.Aggressive } }
+    .Simplify(NaN + F(x));                                                 // NaN
+</code></pre>
+<h3 id="182-order-of-the-decision-canabsorbintonan">18.2 Order of the decision (<code>CanAbsorbIntoNaN</code>)</h3>
+<ol>
+<li>Recognition (no permission involved): an ordinary, method-less, unchecked, non-lifted <code>double</code>/<code>float</code> <code>+ - * /</code> with a <code>NaN</code>
+operand (the constant, its negation, or a candidate operation of two constants one of which is <code>NaN</code>), or an ordinary sum or
+product holding a <code>NaN</code> constant term or factor, explicit or produced by the aggregation of constants. Never <code>Power</code>,
+remainders, comparisons, conversions, <code>Min</code>/<code>Max</code> or other functions, custom, lifted, nullable or checked operators.</li>
+<li><code>Aggressive</code>: the operand may be dropped. Nothing is analyzed.</li>
+<li>A refusal this instance recorded in the running operation for the operand (or for a <code>NaN</code> node it directly evaluates) is
+final (§18.5).</li>
+<li>The historical whitelist (constants, parameters, IEEE <code>+ - * /</code>, negations) accepts without analysis.</li>
+<li>The ordinary permission: <code>CanDiscard(AnalyzeWithinOperation(t), Options)</code>.</li>
+<li><code>Mathematical</code>, when step 5 refused and the effective flags hold no side effect and no unknown code: the derogation walk
+(§18.4).</li>
+<li>Otherwise the operand is kept and the refusal recorded.</li>
+</ol>
+<p>The decision is asked before the rules of a prepared node (built-in type: <code>TryShortCircuitPrepared</code>, so that no rule distributes
+the <code>NaN</code> into a node it does not finish), after them (a node the finalization keeps, the root, a prepared operand, a lambda body,
+the flatten paths), and for each term or factor of a floating-point sum or product holding a <code>NaN</code> (the canonicalizations).</p>
+<h3 id="183-matrix-other-axes-at-their-defaults-checked-by-evaluation-in-expressionsimplifiernanpolicytests">18.3 Matrix (other axes at their defaults; checked by evaluation in <code>ExpressionSimplifierNaNPolicyTests</code>)</h3>
+<table>
+<thead>
+<tr>
+<th>Other operand</th>
+<th>Conservative</th>
+<th>Mathematical</th>
+<th>Aggressive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>numeric constant, parameter</td>
+<td>fold</td>
+<td>fold</td>
+<td>fold</td>
+</tr>
+<tr>
+<td>inert arithmetic (<code>x ^ y</code> included)</td>
+<td>fold</td>
+<td>fold</td>
+<td>fold</td>
+</tr>
+<tr>
+<td>widening conversion, checked floating-point addition</td>
+<td>fold</td>
+<td>fold</td>
+<td>fold</td>
+</tr>
+<tr>
+<td>total trusted function (<code>Sin</code>, <code>Abs</code>, <code>Exp</code>, <code>Sqrt</code>)</td>
+<td>fold</td>
+<td>fold</td>
+<td>fold</td>
+</tr>
+<tr>
+<td>nondeterministic read without effect (clock)</td>
+<td>fold</td>
+<td>fold</td>
+<td>fold</td>
+</tr>
+<tr>
+<td>trusted partial function (<code>Math.Round(x, i)</code>)</td>
+<td>refuse</td>
+<td>fold</td>
+<td>fold</td>
+</tr>
+<tr>
+<td><code>[Deterministic]</code> function, <code>TrustDeclarations</code></td>
+<td>refuse</td>
+<td>fold</td>
+<td>fold</td>
+</tr>
+<tr>
+<td><code>[Deterministic]</code> function, <code>Verified</code></td>
+<td>refuse</td>
+<td>refuse</td>
+<td>fold</td>
+</tr>
+<tr>
+<td>unknown function, unknown getter, delegate invocation</td>
+<td>refuse</td>
+<td>refuse</td>
+<td>fold</td>
+</tr>
+<tr>
+<td>assignment, call with an observable effect</td>
+<td>refuse</td>
+<td>refuse</td>
+<td>fold</td>
+</tr>
+<tr>
+<td>observable or unknown argument of a pure function</td>
+<td>refuse</td>
+<td>refuse</td>
+<td>fold</td>
+</tr>
+<tr>
+<td>argument raising a preserved exception (<code>S((double)(10 / i))</code>)</td>
+<td>refuse</td>
+<td>refuse</td>
+<td>fold</td>
+</tr>
+<tr>
+<td>possibly null receiver of a deterministic method (runtime preserved)</td>
+<td>refuse</td>
+<td>refuse</td>
+<td>fold</td>
+</tr>
+<tr>
+<td>allocation (array, boxed result)</td>
+<td>refuse</td>
+<td>refuse (fold with <code>AggressiveSimplification</code> and the exception lifted)</td>
+<td>fold</td>
+</tr>
+<tr>
+<td>throw, integral division, checked narrowing conversion</td>
+<td>refuse</td>
+<td>refuse</td>
+<td>fold</td>
+</tr>
+<tr>
+<td>opaque extension node</td>
+<td>refuse</td>
+<td>refuse</td>
+<td>fold (never read nor reduced)</td>
+</tr>
+</tbody>
+</table>
+<p>The other axes keep their effect under <code>Conservative</code> and <code>Mathematical</code>: <code>ExceptionPreservation</code> without <code>Arithmetic</code> folds the
+integral division, <code>AggressiveSimplification</code> lifts allocations, <code>TrustDeclarations</code> makes declarations facts. <code>Mathematical</code>
+overrides <code>ExceptionPreservation</code> for the exceptions of the called member only; <code>Aggressive</code> overrides every axis for the absorbed
+operand.</p>
+<h3 id="184-the-mathematical-derogation">18.4 The mathematical derogation</h3>
+<p>An aggregated classification cannot tell whether the exception of <code>S((double)(10 / i))</code> comes from <code>S</code> or from its argument. The
+walk (<code>CanDiscardMathematically</code>) classifies the call structure node by node with the classifications the analysis itself uses
+(<code>ExpressionMethodBehaviors.Classify</code>, <code>ExpressionBehaviorRules.IntrinsicBinary</code>/<code>IntrinsicUnary</code>): a call, an operator method or a
+conversion method is admitted when its own classification is discardable, or when it is an admissible deterministic function
+(under the trust policy: no side effect, no unknown code, no nondeterminism, no allocation unless <code>AggressiveSimplification</code>;
+exceptions of any category lifted). Its receiver and arguments are walked the same way; an intrinsic operator keeps its own
+exceptions (an integral division is never derogated); a possibly null receiver keeps its runtime exception unless the category is
+not preserved; any other node family (member read, block, lambda, conditional…) needs the ordinary permission for its whole
+subtree. Each node is visited once and charged to the structural budget; no function is executed to check it; the provenance check
+of A-10 applies (an impersonating method is unknown code). Review P1.1/P1.3: a method-bearing node keeps what its
+site does besides calling the method, under the ordinary permission (<code>ExpressionBehaviorRules.UnaryMethodSite</code>/<code>BinaryMethodSite</code>,
+shared with the analysis): the unwrapping of a nullable operand by a lifted conversion not lifted to null (<code>(double)m</code>, <code>m</code> of type
+<code>S?</code>) is a runtime exception of the site, never derogated, and a user short-circuit (<code>AndAlso</code>/<code>OrElse</code> over a user <code>&amp;</code>/<code>|</code>, which
+also calls <code>op_False</code>/<code>op_True</code>) is unknown code. The walk is a short dispatch over named handlers
+(<code>CanDiscardMethodCallMathematically</code>, <code>CanDiscardBinaryMathematically</code>, <code>CanDiscardUnaryMathematically</code>), each stating the
+obligations of its node family.</p>
+<p>Determinism alone is not enough: a <code>[Deterministic]</code> function next to an assignment of the same block is kept. In a flat sum each
+term is asked on its own, so <code>NaN + (S(x) + (w = x))</code> gives <code>NaN + (w = x)</code> under <code>Mathematical</code>.</p>
+<h3 id="185-records-of-refusals">18.5 Records of refusals</h3>
+<p>C2b assumed that a <code>NaN</code> node still present had been refused (<code>HoldsRefusedNaNFold</code>). A node a rule rebuilds after its own
+preparation contradicts it (gen#3391). A refusal is now recorded in the operation's metadata table (<code>ExpressionMetadataTable</code>, a dictionary of its own created by the first refusal, so that an operation without one allocates nothing more), owned by the deciding instance: the same node under the same policy is refused in constant time for the
+rest of the public call, a node without a record is analyzed, and no other instance (the comparer's included) reads it. The
+monotonicity argument of §9.5 still makes a recorded refusal final for any operand that evaluates the node. The records live as long
+as the resource session of the public operation and are released with it. Review P2.3: a record is keyed by the pair
+(node, instance), so another instance (the comparer's simplifier, the only other one in an operation; a nested public operation starts
+with an empty table) neither reads nor overwrites it, and it is read and written only when the decision is about the node's own
+operands (a finalization handed other prepared operands decides without records). Review P2.2: the whitelist fast path visits at most
+64 nodes (<code>EliminableWhitelistVisits</code>), then the charged analysis decides, so the uncharged work per decision is constant whatever the
+sharing of the operand.</p>
+<h3 id="186-guarantees-under-every-mode">18.6 Guarantees under every mode</h3>
+<p>The modes relax what runs when the simplified tree runs, never the safety of the engine while it simplifies: no user code is run
+to decide, no member of an opaque node or of a custom reflection object is read beyond what the conservative mode reads, the
+input is validated and the visit and stack budgets apply, a dropped operand's control flow cannot break compilation (a label
+inside an operand cannot be the target of a jump from outside it). The comparer (<code>ExpressionComparer.Default</code>) always simplifies
+with the default policy: <code>NaN + F(x)</code> never equals <code>NaN</code> for it, whatever instance ran before. The <code>effects</code> campaign under a
+non-conservative mode accepts a difference only when the simplified evaluation returns <code>NaN</code> without exception and its evaluation
+log is a subsequence of the source's (<code>nan-absorbed</code>).</p>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/docs/expressions/SimplificationPolicies.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          All-purpose Utilities — Apache 2.0
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

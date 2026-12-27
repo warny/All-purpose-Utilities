@@ -1,0 +1,1545 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Parser Resource Safety (S-06: ETC-16 / ETC-18) | omy.Utils Documentation </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Parser Resource Safety (S-06: ETC-16 / ETC-18) | omy.Utils Documentation ">
+      
+      
+      <link rel="icon" href="../../favicon.ico">
+      <link rel="stylesheet" href="../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../public/main.css">
+      <meta name="docfx:navrel" content="../../toc.html">
+      <meta name="docfx:tocrel" content="../../toc.html">
+      
+      <meta name="docfx:rel" content="../../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/warny/All-purpose-Utilities/blob/master/docs/parser/ParserResourceSafety.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../index.html">
+            <img id="logo" class="svg" src="../../logo.svg" alt="All-purpose Utilities">
+            All-purpose Utilities
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+
+      <div class="content">
+        <div class="actionbar">
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="parser-resource-safety-s-06-etc-16--etc-18">Parser Resource Safety (S-06: ETC-16 / ETC-18)</h1>
+
+<h2 id="purpose">Purpose</h2>
+<p>Canonical reference for the resource safety of <code>Utils.Parser</code> before an expression tree exists: recursion depth and
+execution-stack safety (ETC-16), bounded work, bounded node and state growth, and allocation volume (ETC-18). The
+expression-tree engine budgets of the ETC roadmap (<code>ExpressionResourceLimits</code>) do not cover parsing.</p>
+<p>Raw measurements: <code>tests/ExpressionResourceProbe/results/2026-11-19/</code> (probe: <code>tests/ExpressionResourceProbe/ParserProbe.cs</code>).</p>
+<h2 id="1-recursive-call-graph">1. Recursive call graph</h2>
+<p>Every recursive path of the runtime goes through one of the following cycles. Method names are those of
+<code>Utils.Parser/Runtime</code>.</p>
+<h3 id="parser-parserengine">Parser (<code>ParserEngine</code>)</h3>
+<pre><code>C1  rule recursion
+    ParseRule
+      -&gt; TryParseScheduledAlternatives                 (also ParseLeftRecursiveRule for the seed)
+           -&gt; SchedulingPreparation.Prepare             (non-recursive: probes, descriptors, metadata)
+           -&gt; AlternativeScheduler.Run
+                -&gt; parseAlternative lambda
+                     -&gt; ScheduledAlternativeExecutor.Execute
+                          -&gt; parseAlternative lambda
+                               -&gt; TryParseContent -&gt; ContentParsers[type]
+                                    -&gt; TryParseSequence / TryParseQuantifier / TryParseNegation -&gt; TryParseContent ...
+                                    -&gt; TryParseRuleRef -&gt; ParseParserRuleReference -&gt; ParseRule        (cycle)
+
+C2  content nesting inside one rule (no rule invocation)
+    TryParseContent -&gt; TryParseSequence | TryParseQuantifier | TryParseNegation | TryParseAlternative -&gt; TryParseContent
+    TryParseContent -&gt; TryParseAlternation -&gt; TryParseScheduledAlternatives -&gt; ... -&gt; TryParseContent
+
+C3  direct left recursion
+    ParseRule -&gt; ParseLeftRecursiveRule -&gt; TryExtendLeft (loop)
+      -&gt; TryParseRecursiveAlternative -&gt; TryParseLeftRecursiveTail
+           -&gt; ParseParserRuleReference -&gt; ParseRule      (right operand: bypasses TryParseContent)
+           -&gt; TryParseContent                            (other tail items)
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Cycle</th>
+<th>Consumes a token per level?</th>
+<th>Same rule re-entered?</th>
+<th>State acquired per level</th>
+<th>Released in <code>finally</code>?</th>
+<th>Recursion without rule depth?</th>
+<th>Repeated by failed branches?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C1</td>
+<td>no (rule chains and zero-width rules recurse without consuming)</td>
+<td>only blocked at the same token position (<code>_activeRuleFrames</code>)</td>
+<td><code>_activeRuleFrames</code> entry, invocation frame, rule-call policy context, execution-state snapshots, registry/memo/look-ahead entries</td>
+<td>frame entry, invocation frame (<code>Exit</code>), rule-call policy (<code>AfterRuleCall</code>): yes; registry entries: kept until the parse ends</td>
+<td>no</td>
+<td>yes: every alternative is attempted; rule results are memoized per (rule, position, precedence, state key)</td>
+</tr>
+<tr>
+<td>C2</td>
+<td>no</td>
+<td>no rule involved</td>
+<td>execution-state snapshots, per-sequence visited-state set</td>
+<td>snapshots restored on failure</td>
+<td><strong>yes</strong></td>
+<td>yes (inline content is not memoized)</td>
+</tr>
+<tr>
+<td>C3</td>
+<td>the tail usually consumes an operator; the right operand re-enters <code>ParseRule</code></td>
+<td>yes, at a later position</td>
+<td>as C1</td>
+<td>as C1</td>
+<td>no</td>
+<td>yes (every recursive alternative is attempted at each extension)</td>
+</tr>
+</tbody>
+</table>
+<p><code>_activeRuleFrames</code> detects re-entry of the same rule at the same token position only. It bounds neither ordinary
+recursion where successive invocations advance (<code>'(' e ')'</code>), nor recursion through different rule names, nor C2.</p>
+<h3 id="lexer-lexerengine">Lexer (<code>LexerEngine</code>)</h3>
+<pre><code>L1  MatchLongest -&gt; TryMatchContent -&gt; ContentMatchers[type]
+      -&gt; MatchSequenceContent | MatchAlternationContent | MatchAlternativeContent | MatchQuantifierContent
+         | MatchNegationContent | MatchRuleRefContent -&gt; TryMatchContent              (cycle)
+</code></pre>
+<p><code>_activeRuleRefs</code> blocks the same lexer rule at the same character offset only: a recursive lexer rule such as
+<code>NEST : '(' NEST? ')' ;</code> recurses once per input character.</p>
+<h3 id="parse-tree-consumers">Parse-tree consumers</h3>
+<pre><code>T1  ParseTreeCompiler.Visit -&gt; Visit (one level per tree level)
+T2  ParseTreeNavigator.Descendants -&gt; child.Descendants (one nested iterator per tree level)
+</code></pre>
+<h3 id="guard-placement">Guard placement</h3>
+<p>Every parser cycle (C1, C2, C3) contains <code>ParseRule</code> or <code>TryParseContent</code>; every lexer cycle contains
+<code>TryMatchContent</code>; T1 contains <code>Visit</code>. Between two consecutive passes through these methods, the number of frames is a
+constant of the runtime (at most the C1 chain above, about a dozen frames), independent of the grammar and of the input.
+These methods are therefore the guarded recursion boundaries. Non-guarded recursive helpers (<code>ContainsPredicateOrAction</code>,
+<code>FindPrecedenceLevel</code>, <code>ParserLookaheadProbe.ProbeContent</code>, structural prefix extraction) recurse over the grammar AST
+only, never over input, and never follow parser rule references.</p>
+<h2 id="2-baseline-before-s-06">2. Baseline (before S-06)</h2>
+<p>Environment: base <code>e0013a11</code>, Windows 11 Pro 10.0.26300 x64 (i7-12700KF, 20 logical CPUs, 64 GB), WSL2 Ubuntu (same
+machine) for Linux, .NET 8.0.34 runtime (probe target <code>net8.0</code>, <code>Utils.Parser</code> targets <code>net8.0</code>), SDK 11.0.100, Release
+unless stated, default thread stacks (Windows main thread 1 MiB, Linux main thread 8 MiB) and dedicated 256 KiB threads.</p>
+<h3 id="etc-16-nesting">ETC-16: nesting</h3>
+<p>Largest size completed before the process was terminated by a stack overflow (the next size of the campaign crashed;
+sizes 5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 300, 500, 1000, 2000, ...):</p>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Win main</th>
+<th>Win pool</th>
+<th>Win 256 KiB</th>
+<th>Win Debug main</th>
+<th>Linux main</th>
+<th>Linux 256 KiB</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>P-csyntax-parens</code> (pairs)</td>
+<td>15</td>
+<td>15</td>
+<td>&lt; 5</td>
+<td>15</td>
+<td>100</td>
+<td>&lt; 5</td>
+</tr>
+<tr>
+<td><code>P-csyntax-unary</code> (operators)</td>
+<td>200</td>
+<td>200</td>
+<td>20</td>
+<td>150</td>
+<td>1000</td>
+<td>30</td>
+</tr>
+<tr>
+<td><code>P-vbsyntax-parens</code></td>
+<td>15</td>
+<td>15</td>
+<td>&lt; 5</td>
+<td>10</td>
+<td>100</td>
+<td>&lt; 5</td>
+</tr>
+<tr>
+<td><code>P-vbsyntax-unary</code></td>
+<td>200</td>
+<td>200</td>
+<td>20</td>
+<td>150</td>
+<td>1000</td>
+<td>25</td>
+</tr>
+<tr>
+<td><code>P-g-unary</code> (<code>e : '-' e</code>)</td>
+<td>200</td>
+<td>200</td>
+<td>30</td>
+<td>150</td>
+<td>1000</td>
+<td>40</td>
+</tr>
+<tr>
+<td><code>P-g-rulechain</code> (3 rules/level)</td>
+<td>75</td>
+<td>75</td>
+<td>10</td>
+<td>50</td>
+<td>500</td>
+<td>15</td>
+</tr>
+<tr>
+<td><code>P-g-quantifier</code></td>
+<td>100</td>
+<td>100</td>
+<td>15</td>
+<td>75</td>
+<td>500</td>
+<td>20</td>
+</tr>
+<tr>
+<td><code>P-g-alternation</code> (inline)</td>
+<td>100</td>
+<td>100</td>
+<td>15</td>
+<td>75</td>
+<td>500</td>
+<td>15</td>
+</tr>
+<tr>
+<td><code>P-g-leftrec</code> (parenthesized)</td>
+<td>200</td>
+<td>200</td>
+<td>30</td>
+<td>150</td>
+<td>1000</td>
+<td>40</td>
+</tr>
+<tr>
+<td><code>P-g-epsilon</code> (zero-width levels)</td>
+<td>200</td>
+<td>200</td>
+<td>30</td>
+<td>150</td>
+<td>1000</td>
+<td>40</td>
+</tr>
+<tr>
+<td><code>P-g-lexrec</code> (lexer recursion)</td>
+<td>500</td>
+<td>500</td>
+<td>100</td>
+<td>500</td>
+<td>2000</td>
+<td>100</td>
+</tr>
+<tr>
+<td><code>P-g-ambiguous</code> (tokens, <code>parse</code>)</td>
+<td>100 (misc campaign, 1000 crashed)</td>
+<td>-</td>
+<td>-</td>
+<td>-</td>
+<td>-</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<p>Every family ends with an uncatchable stack overflow; no family ends with a controlled exception. One CSyntax
+parenthesis level costs about 12 rule invocations (rule depth 73 at 5 pairs, 193 at 15) and roughly 50 KB of stack; a
+plain right-recursive rule level costs about 4 KB on Windows Release.</p>
+<h3 id="etc-18-flat-sums">ETC-18: flat sums</h3>
+<p><code>x0 + x1 + ... + x(n-1)</code>, Windows Release, fresh grammar per process:</p>
+<table>
+<thead>
+<tr>
+<th>Terms</th>
+<th>Characters</th>
+<th>Operation</th>
+<th>Time (ms)</th>
+<th>Allocated</th>
+<th>Live after parse</th>
+<th>Peak working set</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1,000</td>
+<td>6,887</td>
+<td>CSyntax tokenize</td>
+<td>55</td>
+<td>34 MB</td>
+<td>0.3 MB</td>
+<td>57 MB</td>
+</tr>
+<tr>
+<td>1,000</td>
+<td>6,887</td>
+<td>CSyntax parse</td>
+<td>523</td>
+<td>274 MB</td>
+<td>23 MB</td>
+<td>90 MB</td>
+</tr>
+<tr>
+<td>20,000</td>
+<td>168,887</td>
+<td>CSyntax tokenize</td>
+<td>706</td>
+<td>682 MB</td>
+<td>5.6 MB</td>
+<td>69 MB</td>
+</tr>
+<tr>
+<td>20,000</td>
+<td>168,887</td>
+<td>CSyntax parse</td>
+<td>4,842</td>
+<td>5,436 MB</td>
+<td>437 MB</td>
+<td>595 MB</td>
+</tr>
+<tr>
+<td>20,000</td>
+<td>168,887</td>
+<td>CSyntax compile</td>
+<td>5,994</td>
+<td>5,861 MB</td>
+<td>439 MB</td>
+<td>602 MB</td>
+</tr>
+<tr>
+<td>20,000</td>
+<td>168,887</td>
+<td>VBSyntax parse</td>
+<td>4,332</td>
+<td>4,589 MB</td>
+<td>390 MB</td>
+<td>556 MB</td>
+</tr>
+<tr>
+<td>20,000</td>
+<td>168,887</td>
+<td>VBSyntax compile</td>
+<td>7,982</td>
+<td>4,655 MB</td>
+<td>392 MB</td>
+<td>553 MB</td>
+</tr>
+</tbody>
+</table>
+<p>Allocation and retained memory are linear in the input (about 32 KB allocated and 2.6 KB retained per character for
+CSyntax parse); tokenization alone allocates about 4 KB per character. For the 20,000-term CSyntax parse (40,000
+tokens) the engine performed 300,036 rule invocations and 1,140,099 alternative attempts, and retained 300,036 memo
+results, 1,060,095 visited-state keys, 560,059 continuation entries and 1,080,089 look-ahead entries until the next
+parse on the same engine (about 3 million entries, about 145 bytes each). Cumulative allocation (5.4 GB) is an order of
+magnitude above the live peak (0.6 GB working set).</p>
+<h2 id="3-resource-limits-s-06-design">3. Resource limits (S-06 design)</h2>
+<h3 id="public-surface">Public surface</h3>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ParserResourceLimits</code> (immutable record)</td>
+<td>Eight positive limits, <code>Default</code>, <code>Unlimited</code>, validated <code>init</code> setters (<code>ArgumentOutOfRangeException</code> below 1).</td>
+</tr>
+<tr>
+<td><code>ParserResourceLimitException : InvalidOperationException</code></td>
+<td>Controlled refusal: <code>Kind</code>, <code>Phase</code>, <code>Limit</code>, <code>Observed</code> (first attempted value over the limit, or the recursion depth for <code>Stack</code>), <code>Offset</code> (input character offset when known). No input text.</td>
+</tr>
+<tr>
+<td><code>ParserResourceLimitKind</code></td>
+<td><code>InputCharacters</code>, <code>Tokens</code>, <code>LexerSteps</code>, <code>LexerDepth</code>, <code>ParseDepth</code>, <code>ParserSteps</code>, <code>ParseNodes</code>, <code>RetainedStates</code>, <code>Stack</code>.</td>
+</tr>
+<tr>
+<td><code>ParserResourcePhase</code></td>
+<td><code>Lexer</code>, <code>Parser</code>, <code>TreeCompilation</code>.</td>
+</tr>
+<tr>
+<td><code>LexerEngine(definition, policy, limits)</code>, <code>ParserEngine(definition, policy, limits)</code>, <code>CompiledGrammar(definition, policy, limits)</code></td>
+<td>Additive constructors; every existing constructor keeps its signature and uses <code>ParserResourceLimits.Default</code>. Each type exposes <code>ResourceLimits</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Generated grammars (<code>XGrammar.Grammar</code>, <code>Parse</code>, <code>ParseWithEmbeddedCode</code>), <code>Antlr4GrammarConverter</code>,
+<code>SyntaxColorisationGrammar</code> and the CSyntax/VBSyntax front ends use the defaults. A trusted caller that needs more builds
+its own <code>new CompiledGrammar(XGrammar.Build(), policy, ParserResourceLimits.Unlimited)</code> (or any <code>with</code> variant).</p>
+<h3 id="budget-ownership">Budget ownership</h3>
+<ul>
+<li>One private <code>ParserResourceBudget</code> per tokenization (created when the <code>Tokenize</code> enumeration starts) and per parse
+(owned by the per-parse <code>ParseContext</code>). It is never stored in a static, never shared between engines, threads or
+operations, and is discarded when the operation ends; the engines' internal <code>LastResourceUsage</code> snapshots are
+diagnostics only.</li>
+<li>Counters only grow. Backtracking restores token positions and managed semantic state, never consumed budget: steps,
+nodes and retained states charged by a rejected or pruned branch stay charged.</li>
+<li>The current depth is restored by <code>finally</code> blocks on every path, so a speculative branch never leaves depth behind.</li>
+<li>Every check runs before its counter would cross the limit, so no counter overflows (<code>long</code> counters, <code>int</code> depth).</li>
+<li>Limits never depend on wall-clock time.</li>
+</ul>
+<h3 id="what-is-charged">What is charged</h3>
+<table>
+<thead>
+<tr>
+<th>Dimension</th>
+<th>Charged at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lexer step</td>
+<td>every <code>TryMatchContent</code> dispatch (one per candidate rule at a token start, then one per literal, range, set, rule reference, sequence, alternation, alternative, quantifier iteration, negation, command, action and predicate match attempt). Skipped tokens are charged as steps only.</td>
+</tr>
+<tr>
+<td>Lexer depth</td>
+<td>every active <code>TryMatchContent</code> dispatch (recursive lexer rules and fragments).</td>
+</tr>
+<tr>
+<td>Input characters</td>
+<td>every character read from the <code>TextReader</code> (end of input is not charged); <code>CompiledGrammar</code> also refuses an oversized string before any work.</td>
+</tr>
+<tr>
+<td>Tokens</td>
+<td>every emitted token, any channel, lexer-extension and <code>ERROR</code> tokens included, before it is yielded; and every token supplied directly to <code>ParserEngine.Parse(IEnumerable&lt;Token&gt;)</code>, any channel (phase <code>Parser</code>): a list longer than the limit is refused from its count, a lazy sequence before the first token over the limit is examined or stored.</td>
+</tr>
+<tr>
+<td>Parser step</td>
+<td>every <code>ParseRule</code> (memo hits included), every <code>TryParseContent</code> dispatch, every scheduled alternative attempt, every look-ahead probe (preparation and execution), every quantifier iteration attempt, every left-recursive extension attempt. Negation probes are charged through the dispatch of the probed content.</td>
+</tr>
+<tr>
+<td>Parse depth</td>
+<td>every active <code>ParseRule</code> and <code>TryParseContent</code> (rule invocations and content nesting alike).</td>
+</tr>
+<tr>
+<td>Parse nodes</td>
+<td>every <code>ParserNode</code>, <code>QuantifierNode</code> and <code>LexerNode</code> built by the engine, empty predicate/action nodes included, in accepted and rejected branches alike.</td>
+</tr>
+<tr>
+<td>Retained states</td>
+<td>every new visited-state key, continuation entry, completed (memoized) result and look-ahead cache entry, charged before insertion. A refused insertion stores nothing and refuses the whole parse; nothing is evicted or silently dropped, so cached results never change meaning.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="stack-guard">Stack guard</h3>
+<p><code>RuntimeHelpers.TryEnsureSufficientExecutionStack()</code> runs at every guarded recursion boundary (<code>ParseRule</code>,
+<code>TryParseContent</code>, <code>TryMatchContent</code>, <code>ParseTreeCompiler.Visit</code>). Between two boundaries the runtime executes a bounded
+number of frames (section 1), so the guard's fixed headroom covers them. <code>StackOverflowException</code> is never caught. The
+guard cannot be disabled. <code>ParseTreeNavigator.Descendants()</code> was converted to an explicit-stack traversal (same
+depth-first pre-order) so it no longer nests one iterator per tree level.</p>
+<h3 id="exception-and-state-semantics">Exception and state semantics</h3>
+<ul>
+<li>A refusal is never a syntax error: it is not converted into an <code>ErrorNode</code>, no truncated tree is returned.</li>
+<li>Exceptions thrown by injected policies (predicate evaluators, action executors, state managers, lifecycle executors,
+frame managers, rule-call policies, lexer extensions) propagate unchanged; they are never wrapped into a refusal.</li>
+<li>On a refusal every entered invocation frame is exited (<code>Exit</code>), every rule call gets <code>AfterRuleCall</code>, the active
+rule-frame set and the lexer's active rule references are released by the existing <code>finally</code> blocks, and the parse's
+registry, memo and look-ahead state is cleared. The next operation on the same engine starts clean.</li>
+<li><strong>Lifecycle change:</strong> registry, memo and look-ahead state is now released when every parse ends, not only when the next
+parse starts. Before S-06 a long-lived engine (for example the shared CSyntax grammar) kept the state of its last
+parse alive (437 MB after the historical 20,000-term input).</li>
+<li>Limits count parser-managed work only. They cannot interrupt user code running inside a policy callback; such code is
+charged only for the parser work it causes. No <code>Thread.Abort</code>, asynchronous cancellation or broad catch is used.</li>
+</ul>
+<h2 id="4-default-thresholds-and-rationale">4. Default thresholds and rationale</h2>
+<table>
+<thead>
+<tr>
+<th>Limit</th>
+<th>Default</th>
+<th>Rationale (measured)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MaxInputCharacters</code></td>
+<td>1,000,000</td>
+<td>Coarse input-size bound; the historical 20,000-term input has 168,887 characters.</td>
+</tr>
+<tr>
+<td><code>MaxTokens</code></td>
+<td>500,000</td>
+<td>At most one token per character in practice; 12.5 times the historical input's 39,999 tokens.</td>
+</tr>
+<tr>
+<td><code>MaxLexerSteps</code></td>
+<td>50,000,000</td>
+<td>CSyntax needs about 14.5 steps per character (2.45 M for the historical input), so ordinary input meets <code>MaxInputCharacters</code> first; quadratic lexer patterns are stopped after a few thousand characters.</td>
+</tr>
+<tr>
+<td><code>MaxLexerDepth</code></td>
+<td>4,000</td>
+<td>Ordinary tokens need depth 4 to 5; a recursive lexer rule needs about 4 levels per nesting level, so 4,000 accepts about 1,000 nested levels (the Windows 1 MiB stack guard refuses at about 2,600).</td>
+</tr>
+<tr>
+<td><code>MaxParseDepth</code></td>
+<td>4,000</td>
+<td>One right-recursive rule level costs 3 depth units, one CSyntax parenthesis level about 33. On Windows 1 MiB stacks the stack guard refuses first (about 620–665 units: CSyntax 19 pairs accepted in Release, baseline crashed at 20); on Linux 8 MiB main threads the stack guard would refuse at about 4,100–4,350 units, so 4,000 makes that refusal deterministic while keeping the baseline capacity (CSyntax 110 pairs accepted; baseline crashed at 150).</td>
+</tr>
+<tr>
+<td><code>MaxParserSteps</code></td>
+<td>10,000,000</td>
+<td>The historical input needs 3.94 M steps (about 98 per token).</td>
+</tr>
+<tr>
+<td><code>MaxParseNodes</code></td>
+<td>5,000,000</td>
+<td>The historical input builds 260,021 nodes, failed branches included.</td>
+</tr>
+<tr>
+<td><code>MaxRetainedStates</code></td>
+<td>5,000,000</td>
+<td>The historical input retains 3.0 M states (about 75 per token, about 145 bytes each before S-06), which bounds the live registry memory of one parse.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="5-stack-safety-results-after-s-06">5. Stack-safety results (after S-06)</h2>
+<p>Campaign <code>results/2026-11-19/final-{default,unlimited}-*-nesting-*.csv</code>: 12 families × 20 sizes (5 to 50,000) in one
+process per run, <code>-ContinueAfterRefusal</code> so every larger size runs too, Windows Release (main, pool, 256 KiB), Windows
+Debug (main, 256 KiB), Linux Release (main, 256 KiB) and Linux Debug (main), with default and unlimited limits:
+<strong>3,948 isolated runs including the flat and miscellaneous families, 1,590 <code>ok</code>, 2,358 <code>resource-limit</code>, 0 stack
+overflows, 0 crashes, 0 timeouts.</strong></p>
+<p>Largest size accepted with the default limits, and the kind of the first refusal:</p>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Win main / pool</th>
+<th>Win 256 KiB</th>
+<th>Win Debug main</th>
+<th>Win Debug 256 KiB</th>
+<th>Linux main</th>
+<th>Linux 256 KiB</th>
+<th>Linux Debug main</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>P-csyntax-parens</code></td>
+<td>15 / Stack</td>
+<td>&lt; 5 / Stack</td>
+<td>10 / Stack</td>
+<td>&lt; 5 / Stack</td>
+<td>100 / ParseDepth</td>
+<td>&lt; 5 / Stack</td>
+<td>100 / Stack</td>
+</tr>
+<tr>
+<td><code>P-csyntax-unary</code></td>
+<td>200 / Stack</td>
+<td>5 / Stack</td>
+<td>150 / Stack</td>
+<td>&lt; 5 / Stack</td>
+<td>1000 / ParseDepth</td>
+<td>5 / Stack</td>
+<td>1000 / Stack</td>
+</tr>
+<tr>
+<td><code>P-vbsyntax-parens</code></td>
+<td>15 / Stack</td>
+<td>&lt; 5 / Stack</td>
+<td>10 / Stack</td>
+<td>&lt; 5 / Stack</td>
+<td>100 / ParseDepth</td>
+<td>&lt; 5 / Stack</td>
+<td>75 / Stack</td>
+</tr>
+<tr>
+<td><code>P-vbsyntax-unary</code></td>
+<td>200 / Stack</td>
+<td>5 / Stack</td>
+<td>150 / Stack</td>
+<td>&lt; 5 / Stack</td>
+<td>1000 / ParseDepth</td>
+<td>5 / Stack</td>
+<td>1000 / Stack</td>
+</tr>
+<tr>
+<td><code>P-g-unary</code></td>
+<td>200 / Stack</td>
+<td>15 / Stack</td>
+<td>150 / Stack</td>
+<td>15 / Stack</td>
+<td>1000 / ParseDepth</td>
+<td>20 / Stack</td>
+<td>1000 / Stack</td>
+</tr>
+<tr>
+<td><code>P-g-rulechain</code></td>
+<td>75 / Stack</td>
+<td>5 / Stack</td>
+<td>50 / Stack</td>
+<td>&lt; 5 / Stack</td>
+<td>500 / Stack</td>
+<td>5 / Stack</td>
+<td>300 / Stack</td>
+</tr>
+<tr>
+<td><code>P-g-quantifier</code></td>
+<td>100 / Stack</td>
+<td>5 / Stack</td>
+<td>75 / Stack</td>
+<td>5 / Stack</td>
+<td>500 / ParseDepth</td>
+<td>10 / Stack</td>
+<td>500 / Stack</td>
+</tr>
+<tr>
+<td><code>P-g-alternation</code></td>
+<td>75 / Stack</td>
+<td>5 / Stack</td>
+<td>75 / Stack</td>
+<td>5 / Stack</td>
+<td>500 / Stack</td>
+<td>5 / Stack</td>
+<td>500 / Stack</td>
+</tr>
+<tr>
+<td><code>P-g-leftrec</code></td>
+<td>200 / Stack</td>
+<td>15 / Stack</td>
+<td>150 / Stack</td>
+<td>10 / Stack</td>
+<td>1000 / ParseDepth</td>
+<td>20 / Stack</td>
+<td>1000 / Stack</td>
+</tr>
+<tr>
+<td><code>P-g-epsilon</code></td>
+<td>200 / Stack</td>
+<td>15 / Stack</td>
+<td>150 / Stack</td>
+<td>10 / Stack</td>
+<td>1000 / ParseDepth</td>
+<td>20 / Stack</td>
+<td>1000 / Stack</td>
+</tr>
+<tr>
+<td><code>P-g-lexrec</code></td>
+<td>500 / Stack (lexer)</td>
+<td>50 / Stack</td>
+<td>500 / Stack</td>
+<td>40 / Stack</td>
+<td>500 / LexerDepth</td>
+<td>50 / Stack</td>
+<td>500 / LexerDepth</td>
+</tr>
+<tr>
+<td><code>P-g-ambiguous</code></td>
+<td>100 / Stack</td>
+<td>5 / Stack</td>
+<td>75 / Stack</td>
+<td>5 / Stack</td>
+<td>500 / ParseDepth</td>
+<td>10 / Stack</td>
+<td>500 / Stack</td>
+</tr>
+</tbody>
+</table>
+<p>Compared with the baseline (section 2), the accepted sizes on 1 MiB and 8 MiB main threads are unchanged except
+<code>P-g-alternation</code> on Windows (100 → 75), CSyntax parentheses on Windows Debug (15 → 10) and <code>P-g-lexrec</code> on Linux (2,000 → 500, the deterministic <code>MaxLexerDepth</code>): the guard's headroom costs the last levels before the physical limit;
+every size above them is now refused instead of crashing. 256 KiB threads lose most of their former capacity to the
+guard's fixed headroom (for example <code>P-g-unary</code> 30 → 15 on Windows), but no longer crash. With unlimited limits the
+stack guard alone stops every family on every configuration (<code>final-unlimited-*</code>). The stack guard is the first refusal
+wherever the depth limit is above the physical capacity (all Windows configurations, all 256 KiB threads, Linux Debug);
+<code>ParseDepth</code>/<code>LexerDepth</code> refusals are deterministic and platform-independent.</p>
+<p>The 42-character ETC-16 reproducer (<code>P-csyntax-parens</code> 20) is refused with <code>Parser/Stack</code> on Windows 1 MiB threads and
+accepted on Linux 8 MiB threads. The ANTLR4 meta-grammar (<code>Antlr4GrammarConverter</code>) is refused on 256 KiB threads even
+for small grammar texts (controlled; the probe converts grammars on a 16 MiB helper thread).</p>
+<h2 id="6-allocation-results-after-s-06">6. Allocation results (after S-06)</h2>
+<p>Allocation profile (probe <code>--alloc-profile</code>, <code>GCAllocationTick</code> sampling, CSyntax sum of 1,000 terms): before S-06 the
+lexer spent about 90 % of tokenization allocations re-filtering and re-sorting every mode's rules for every token
+(boxed enumerators in <code>IsPureLiteralRule</code>, <code>OrderBy</code> buffers, per-candidate command/action lists); the parser's volume
+was spread over scheduling records (<code>ActiveParseState</code>, 9 %), repeated sorts and enumerators, look-ahead/registry
+dictionary growth, structural/continuation metadata arrays, observation payloads and per-call delegates. The measured,
+behavior-neutral changes are listed in <code>Utils.Parser/ROADMAP.md</code> Phase 9. Work counters (steps, nodes, retained states)
+are identical before and after, which confirms the same parse was performed.</p>
+<p>Cumulative allocation, Windows Release, fresh grammar per process (<code>baseline-win-flat.csv</code> → <code>final-default-win-flat.csv</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Terms</th>
+<th>Operation</th>
+<th>Before</th>
+<th>After</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1,000</td>
+<td>CSyntax tokenize</td>
+<td>34 MB</td>
+<td>8.5 MB</td>
+<td>−75 %</td>
+</tr>
+<tr>
+<td>20,000</td>
+<td>CSyntax tokenize</td>
+<td>682 MB</td>
+<td>174 MB</td>
+<td>−75 %</td>
+</tr>
+<tr>
+<td>1,000</td>
+<td>CSyntax compile</td>
+<td>294 MB</td>
+<td>181 MB</td>
+<td>−38 %</td>
+</tr>
+<tr>
+<td>5,000</td>
+<td>CSyntax compile</td>
+<td>1,457 MB</td>
+<td>895 MB</td>
+<td>−39 %</td>
+</tr>
+<tr>
+<td>20,000</td>
+<td>CSyntax compile</td>
+<td>5,861 MB</td>
+<td>3,613 MB</td>
+<td>−38 %</td>
+</tr>
+<tr>
+<td>20,000</td>
+<td>VBSyntax compile</td>
+<td>4,655 MB</td>
+<td>2,741 MB</td>
+<td>−41 %</td>
+</tr>
+<tr>
+<td>100,000 tokens</td>
+<td>CSyntax tokenize, invalid input</td>
+<td>1,727 MB</td>
+<td>458 MB</td>
+<td>−73 %</td>
+</tr>
+</tbody>
+</table>
+<p>The reduction is a constant factor at every size; allocation stays linear (about 21 KB per character for CSyntax
+compile, 16 KB for VBSyntax). Peak working set is unchanged (about 600 MB for the 20,000-term CSyntax input): the live
+peak is the registry state retained during the parse (3.0 M entries), which <code>MaxRetainedStates</code> now bounds and which is
+released when the parse ends (live memory after the parse: 437 MB → about 230 MB including the result tree). Parse
+counters and allocations are identical on Linux (<code>final-default-linux-flat.csv</code>). Elapsed times are indicative only
+(the final campaign shared the machine with test runs); the 20,000-term CSyntax compile took 6.0 s before and 4.5 s
+after in an undisturbed run.</p>
+<h2 id="7-shared-grammar-concurrency-issue-709">7. Shared-grammar concurrency (issue #709)</h2>
+<h3 id="defect">Defect</h3>
+<p><code>CSyntaxTokenParser</code> and <code>VBSyntaxTokenParser</code> share one lazily-initialized static <code>CompiledGrammar</code> per dialect, and
+every generated grammar class shares one static <code>Grammar</code>. Before #709 a <code>CompiledGrammar</code> owned a single <code>LexerEngine</code>
+and a single <code>ParserEngine</code>, whose per-operation state (<code>_activeRuleFrames</code>, the <code>ParserStateRegistry</code> visited states,
+continuations and memoized results, the <code>ParserLookaheadCache</code>, the lexer mode stack, pending <code>more</code> text and active
+rule references) was cleared and refilled by every call. Concurrent calls cleared each other's state, selected memoized
+results computed for another input, and corrupted the non-thread-safe collections themselves. The S-06 probe
+(<code>ExpressionResourceProbe parser-concurrency 8 400</code>) first measured it on <code>e0013a11</code> and S-06: 818–893 silently
+corrupted trees and 668–730 exceptions out of 3,200 operations.</p>
+<h3 id="reproduction-campaign">Reproduction campaign</h3>
+<p><code>ExpressionResourceProbe parser-concurrency-campaign</code> (see <code>tests/ExpressionResourceProbe/README.md</code>) compares every
+concurrent result with a sequential oracle computed on fresh <code>CompiledGrammar</code> instances: canonical tree rendering (node
+types, rule names, modes, spans with line and column, token rule/channel/text, error messages), full token metadata,
+refusal classification (kind, phase, limit, observed value, offset) and, for the compile surfaces, the values of the
+compiled delegate. Seven surfaces (CSyntax and VBSyntax token parsers, the generated static CSyntax grammar, a shared
+ANTLR4 grammar with lexer modes, <code>more</code>, a hidden channel and left recursion, the same grammar under tight limits, and
+shared CSyntax/VBSyntax expression compilers), three workloads (parse, tokenize, mixed), 2/4/8/16 dedicated threads
+re-synchronized by a barrier every 25 operations, deterministic per-worker seeds, one process per surface. Windows
+Release, 200 operations per worker, 3 seeds (252 runs, 378,000 operations):</p>
+<table>
+<thead>
+<tr>
+<th>Build</th>
+<th>Clean runs</th>
+<th>Wrong trees</th>
+<th>Wrong token lists</th>
+<th>Wrong failures (refusal or compile error differs)</th>
+<th>Unexpected exceptions</th>
+<th>Runs leaving the shared surface corrupted</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base <code>4200e0c3</code></td>
+<td>0 / 252</td>
+<td>40,328</td>
+<td>31,337</td>
+<td>16,369</td>
+<td>198,323</td>
+<td>172</td>
+</tr>
+<tr>
+<td>#709</td>
+<td>252 / 252</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>Baseline exceptions: <code>InvalidOperationException</code> 167,360, <code>NullReferenceException</code> 25,891, <code>IndexOutOfRangeException</code>
+3,542, <code>LexerValidationException</code> 1,145, <code>ArgumentException</code> 383, <code>NotSupportedException</code> 2. Wrong results appear from
+2 threads on and grow with the thread count; in most runs the shared grammar stayed corrupted after the concurrent phase
+(sequential calls kept failing), so the defect was not limited to the overlapping calls. The corrected build also
+returns every expected refusal and compile error exactly (17,635 expected failures). Debug and Linux campaigns:
+every configuration below is clean for the fix and never clean for the base (Windows Debug and both Linux runs
+through WSL2 Ubuntu with self-contained <code>linux-x64</code> probes; Debug runs use 120 operations per worker and 2 seeds):</p>
+<table>
+<thead>
+<tr>
+<th>Configuration</th>
+<th>Runs</th>
+<th>Base: clean / wrong trees / wrong token lists / wrong failures / unexpected exceptions / corrupted after</th>
+<th>#709: clean, all other counters</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows Release</td>
+<td>252</td>
+<td>0 / 40,328 / 31,337 / 16,369 / 198,323 / 172</td>
+<td>252 / 252, 0</td>
+</tr>
+<tr>
+<td>Windows Debug</td>
+<td>168</td>
+<td>0 / 20,457 / 17,642 / 6,370 / 56,049 / 52</td>
+<td>168 / 168, 0</td>
+</tr>
+<tr>
+<td>Linux Release</td>
+<td>252</td>
+<td>0 / 48,634 / 28,890 / 16,618 / 172,641 / 141</td>
+<td>252 / 252, 0</td>
+</tr>
+<tr>
+<td>Linux Debug</td>
+<td>168</td>
+<td>0 / 22,353 / 20,952 / 6,158 / 52,272 / 48</td>
+<td>168 / 168, 0</td>
+</tr>
+</tbody>
+</table>
+<p>The expected failures of the corrected build are identical on Windows and Linux (17,635 in the Release
+configurations, 6,918 in the Debug ones). Raw results: <code>tests/ExpressionResourceProbe/results/2026-11-19/issue709-*</code>.</p>
+<h3 id="fix">Fix</h3>
+<p>Every <code>Tokenize</code> / <code>Parse</code> call now creates its own <code>LexerEngine</code> and <code>ParserEngine</code> over two internal preparations
+built once by the <code>CompiledGrammar</code> constructor and never mutated: <code>LexerEngine.Preparation</code> (case sensitivity, keyword
+trie and candidate rules of every mode) and <code>ParserEngine.Preparation</code> (scheduling shapes keyed by alternative-list
+reference, stable priority order). The grammar model is immutable (immutable arrays and init-only records), so sharing
+the preparations cannot make them stale. No lock, <code>ThreadLocal</code>, pool or static mutable state is used, the public
+constructors of the engines build their own preparation as before, and the internal <code>CompiledGrammar.Lexer</code> / <code>Parser</code>
+diagnostic accessors return the engines of the last call that started. Each operation still owns its S-06 budget;
+<code>SharedGrammarResourceIsolationTests</code> (Security) checks that concurrent refusals on one shared grammar keep their exact
+classification and that an operation after a refusal starts from a clean budget. Ownership table:
+<code>RuntimeStateOwnership.md</code>.</p>
+<h3 id="cost">Cost</h3>
+<p>Windows Release, CSyntax grammar, <code>parser-concurrency-bench</code>, two rounds in opposite order (machine otherwise lightly
+loaded, about 20 % CPU from other processes). Construction: one <code>CompiledGrammar</code> 258 µs / 280 KB, unchanged (lexer
+preparation about 41 µs / 102 KB, parser preparation about 186 µs / 177 KB, built once per grammar). The sequentially
+correct reference for parallel throughput on the base is one grammar per thread (<code>perthread</code>); the corrected build is
+measured with one grammar shared by every thread (<code>shared</code>). Operations per second (mean of the two rounds) and bytes
+allocated per operation:</p>
+<table>
+<thead>
+<tr>
+<th>Workload</th>
+<th>1 thread base → #709</th>
+<th>8 threads base → #709</th>
+<th>16 threads base → #709</th>
+<th>Bytes / op base → #709</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>short <code>a + b * c</code></td>
+<td>1,620 → 1,568</td>
+<td>2,696 → 2,592</td>
+<td>2,377 → 2,047</td>
+<td>662 K → 775 K (+17 %)</td>
+</tr>
+<tr>
+<td>medium (call, index, member, ternary)</td>
+<td>284 → 261</td>
+<td>404 → 370</td>
+<td>334 → 280</td>
+<td>3.03 M → 3.55 M (+17 %)</td>
+</tr>
+<tr>
+<td>deep (15 nested parentheses)</td>
+<td>132 → 106</td>
+<td>94 → 86</td>
+<td>66 → 58</td>
+<td>5.69 M → 6.80 M (+19 %)</td>
+</tr>
+<tr>
+<td>flat (200-term sum)</td>
+<td>28 → 23</td>
+<td>36 → 33</td>
+<td>32 → 30</td>
+<td>28.2 M → 32.9 M (+17 %)</td>
+</tr>
+<tr>
+<td>tokenize (200-term sum)</td>
+<td>575 → 518</td>
+<td>1,554 → 1,513</td>
+<td>1,456 → 1,417</td>
+<td>1,698,648 → 1,699,000</td>
+</tr>
+<tr>
+<td>mixed parse / tokenize</td>
+<td>700 → 620</td>
+<td>1,154 → 973</td>
+<td>906 → 817</td>
+<td>1.32 M → 1.47 M (+12 %)</td>
+</tr>
+</tbody>
+</table>
+<p>Throughput peaks at 2–4 threads in both builds (allocation and GC bound) and is otherwise within the noise of the two
+rounds for tokenization; parsing is 3–20 % slower per call. The cause is measured, not the engine objects themselves:
+<code>parser-engine-reuse</code> parses the same tokens with one reused engine and with a fresh engine per call, and the difference
+(short input +112 KB, medium +0.5 MB, deep +1.1 MB, flat +4.8 MB once the 177 KB preparation of the public constructor
+is subtracted) is the regrowth of the registry and look-ahead collections, which a reused engine kept at their previous
+capacity after <code>Clear()</code>. One <code>CompiledGrammar</code> per call (the naive strategy, <code>percall</code>) costs the full construction on
+every call: short 1,060 operations per second and 1.06 MB per operation. Reusing collection capacity (for example a
+bounded per-grammar engine pool) would remove the regression but adds a state-reuse path that needs its own leakage
+audit; it is left to a separate change.</p>
+<h2 id="8-remaining-limitations-and-follow-up">8. Remaining limitations and follow-up</h2>
+<ul>
+<li><strong>Small stacks are not supported for useful work.</strong> The parser guarantees a controlled refusal, not successful parsing, on small stacks: on a 256 KiB thread even <code>(x0)</code> is refused by CSyntax/VBSyntax and <code>Antlr4GrammarConverter</code> refuses small grammar texts. Run parsing on threads of at least 1 MiB (the .NET default on Windows) when inputs must succeed.</li>
+<li><strong>Stack capacity.</strong> About 1.3 KB of stack per depth unit (Windows Release): a 1 MiB thread accepts 19 CSyntax
+parenthesis levels and a 256 KiB thread accepts unparenthesized CSyntax expressions but refuses <code>(x0)</code> (the baseline parsed 2 levels there and crashed at 3: the guard's fixed headroom, reserved by <code>TryEnsureSufficientExecutionStack</code>, costs the remaining capacity of very small stacks); the ANTLR4 meta-grammar used by <code>Antlr4GrammarConverter</code> is
+refused (controlled <code>Stack</code>) on a 256 KiB thread even for small grammar texts. These are controlled refusals, not
+crashes; raising capacity needs fewer frames per recursion cycle or an explicit-stack execution model (not attempted:
+it would replace the parser execution model).</li>
+<li><strong>Exception filters.</strong> A <code>ParserResourceLimitException</code> of kind <code>Stack</code> is thrown with only the guard's headroom left.
+<code>catch</code> blocks run after unwinding and are safe; an exception <em>filter</em> (<code>catch ... when (...)</code>) on the caller's side runs
+before unwinding, on the nearly exhausted stack: keep such filters trivial (the S-06 probe was itself caught by this).</li>
+<li><strong>Allocation.</strong> Parsing remains linear at about 20 KB allocated per input character (CSyntax compile). Since the
+registry-metadata audit (section 9) the registry is stored compactly, and since the look-ahead cache audit (section 10)
+so is the look-ahead cache, whose remaining share is mostly one expected-name collection per entry; the write-only registry metadata (visited states, continuations) is still stored and charged,
+because removing it changes the <code>RetainedStates</code> accounting (section 9, &quot;Contract change not made&quot;).</li>
+<li><strong>Grammar immutability assumption.</strong> <code>ParserEngine</code> precomputes scheduling shapes (priority order, structural descriptors) and <code>LexerEngine</code> precomputes candidate rules and keyword tries from the definition, once per <code>CompiledGrammar</code> (shared by the engines of every call, #709) or once per directly constructed engine. This relies on the documented immutability of the grammar model (<code>Rule</code>, <code>Alternation</code>, <code>LeftRecursiveRuleInfo</code> capture immutable snapshots); a future mutable model would have to invalidate these tables.</li>
+<li><strong>Wall-clock time and process memory</strong> are not limited; the budgets bound parser-managed work and retained states.</li>
+<li><strong>User code</strong> inside policy callbacks is not interrupted and not covered by the stack guard beyond its headroom.</li>
+<li><strong>Concurrency</strong>: shared grammars are safe since #709 (section 7); the per-call engines cost 12–19 % more parse allocation than a reused engine, and directly constructed engines and stateful policy components remain caller-owned.</li>
+</ul>
+<h2 id="9-registry-metadata-storage-registry-metadata-audit">9. Registry metadata storage (registry-metadata audit)</h2>
+<h3 id="question-and-audit">Question and audit</h3>
+<p><code>ParserStateRegistry</code> held three collections whose memory was proportional to the parse: visited states, continuations
+and completed (memoized) results. The audit (producer/consumer matrix in <code>RuntimeStateOwnership.md</code>, section
+&quot;Registry usage audit and compact storage&quot;) establishes, from the code of <code>6e7892a0</code>:</p>
+<ul>
+<li><strong>visited states</strong> are written by every scheduled attempt and every left-recursive extension attempt and never read
+in production (both callers ignore the result; the left-recursion cycle rejection uses a local set);</li>
+<li><strong>continuations</strong> are written for every rule reference, lexer tokens included, and never read in production;</li>
+<li><strong>completed results</strong> are the memoization: read by every <code>ParseRule</code>, they carry the post-rule execution-state
+snapshots restored on memo hits. In production each invocation key stores exactly one result;</li>
+<li>each new entry of the three collections and of the look-ahead cache costs one <code>RetainedStates</code> unit, charged before
+insertion; duplicates are free. A duplicate can only be recognized if the entry is kept, so every write-only entry
+still matters to S-06: it is the condition under which later identical writes are not charged.</li>
+</ul>
+<h3 id="strategies-studied">Strategies studied</h3>
+<table>
+<thead>
+<tr>
+<th>Strategy</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A. Compact exact structures</td>
+<td><strong>Retained.</strong> Same identities, same deduplication, same charges and refusals, less memory (below).</td>
+</tr>
+<tr>
+<td>B. Charge without materializing</td>
+<td>Not possible exactly: without the entry, a later duplicate cannot be recognized, so it would be charged (or never charged, with a counter per attempt). Exact deduplication without storing the full key needs a hash standing for the identity, which is excluded. B therefore reduces to A.</td>
+</tr>
+<tr>
+<td>C. Optional materialization</td>
+<td>Not materializing visited states or continuations by default changes the <code>RetainedStates</code> counts (see below): a contract change, not made here.</td>
+</tr>
+<tr>
+<td>D. Removing the unused writes</td>
+<td>No production read, no diagnostic and no policy depends on the two write-only collections; their only effect is their S-06 charge. Removing them is the same contract change as C.</td>
+</tr>
+</tbody>
+</table>
+<p>Strategy A, as implemented (<code>ParserStateRegistry</code> remarks):</p>
+<ul>
+<li>visited states whose element index equals their alternative index (every key the engine records) and whose alternative
+index is in <code>[0, 63]</code> are grouped by (rule, position, precedence) in one dictionary entry with one bit per alternative;
+any other key is kept whole in an overflow set. The partition depends on the key alone, so a key is always looked up
+where it would be stored;</li>
+<li>continuations are one flat set of (invocation, continuation) pairs instead of one nested set per invocation (a nested
+set holding a single pair cost about 200 bytes);</li>
+<li>completed results keep their first result inline in the dictionary value, with an overflow list only for later results
+of the same key, which the engine never stores (a one-element <code>List</code> cost about 150 bytes per memoized invocation).</li>
+</ul>
+<p>Rule names keep string value equality, as before (no interning, no reference identity), and no hash stands for an
+identity; there is no shared or static storage, so concurrent and sequential engines are unaffected.</p>
+<h3 id="method">Method</h3>
+<p>Probe <code>ExpressionResourceProbe parser-registry</code> (see <code>tests/ExpressionResourceProbe/README.md</code>): one scenario per
+process on a directly constructed <code>ParserEngine</code>, warm-up on the same input. <code>--peak</code> forces a full collection when the
+root rule invocation exits, the last point where every per-parse collection is complete (the engine clears them right
+after), and reports the managed live bytes released by the end of the parse (<code>peakRegistry</code> = live at root exit − live
+after the parse). Timing runs omit <code>--peak</code> and report the median of 7 parses. Tree, diagnostics and action/predicate
+trace are digested (SHA-256) for the differential comparison. Windows 11, .NET 8.0.34, Release; base <code>6e7892a0</code> built
+from a separate worktree with the same probe sources; campaigns in the order base, branch, branch, base.</p>
+<p>Scenarios: CSyntax and VBSyntax sums (1,000 and 5,000 terms), mixed CSyntax/VBSyntax expressions (calls, members,
+indexers, products, logical comparisons; 1,000 terms), CSyntax parentheses (15 pairs), 20 keyword-led alternatives
+(2,000 items), common prefixes with backtracking (2,000 items), a highly ambiguous grammar (150 tokens), left recursion
+(2,000-term sum; 1,000 terms with two precedence levels), a deep rule chain (300 levels), and a grammar with actions and
+semantic predicates driven by a counter execution state whose key changes with every action (1,000 items: memo hits
+restore snapshots). Every scenario runs with and without diagnostics, and refusals are measured at the exact threshold
+(N accepted, N − 1 refused) and far below it.</p>
+<h3 id="differential-results">Differential results</h3>
+<p>98 configurations, 4 runs each: <strong>0 differences</strong> in outcome, tokens, parser steps, nodes, retained states, depth,
+distinct visited states, continuations, memo keys and results, look-ahead entries, action count, tree digest,
+diagnostics digest and action/predicate trace digest. Refusals keep their phase, kind, limit, observed value and input
+offset. Linux (WSL2 Ubuntu, self-contained <code>linux-x64</code> probes, same .NET 8.0.34): 64 configurations, 0 differences,
+with the same digests, counters and registry peaks as on Windows. The shared-grammar concurrency campaign of #709
+(<code>parser-concurrency-campaign --ops 200 --seeds 3</code>, seven surfaces, Windows Release) is clean on the branch: 252 / 252
+runs, 378,000 operations, 0 wrong trees, token lists or failures, 0 unexpected exceptions, the 17,635 expected failures
+returned exactly. Raw results: <code>tests/ExpressionResourceProbe/results/2026-11-20/registry-*</code>.</p>
+<h3 id="memory-and-time">Memory and time</h3>
+<p>Registry peak = managed bytes released at the end of the parse (registry and look-ahead cache); allocated = mean of the
+timing runs (of the <code>--peak</code> runs for the diagnostics rows); time = mean of the two medians of 7 parses per build.</p>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Retained states</th>
+<th>Registry peak base → branch</th>
+<th>Allocated base → branch</th>
+<th>Time base → branch</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CSyntax sum 1,000</td>
+<td>150,279</td>
+<td>21.2 → 12.7 MB (−40 %)</td>
+<td>151.7 → 142.6 MB (−6 %)</td>
+<td>157 → 127 ms</td>
+</tr>
+<tr>
+<td>CSyntax sum 1,000, diagnostics</td>
+<td>170,301</td>
+<td>29.4 → 15.0 MB (−49 %)</td>
+<td>198.4 → 178.7 MB (−10 %)</td>
+<td>–</td>
+</tr>
+<tr>
+<td>CSyntax sum 5,000</td>
+<td>750,279</td>
+<td>98.3 → 56.0 MB (−43 %)</td>
+<td>742.9 → 698.2 MB (−6 %)</td>
+<td>1,148 → 965 ms</td>
+</tr>
+<tr>
+<td>CSyntax sum 5,000, diagnostics</td>
+<td>850,301</td>
+<td>138.2 → 66.1 MB (−52 %)</td>
+<td>971.8 → 869.5 MB (−11 %)</td>
+<td>–</td>
+</tr>
+<tr>
+<td>CSyntax mixed 1,000</td>
+<td>682,265</td>
+<td>95.7 → 54.4 MB (−43 %)</td>
+<td>706.9 → 662.8 MB (−6 %)</td>
+<td>1,130 → 1,007 ms</td>
+</tr>
+<tr>
+<td>VBSyntax sum 5,000</td>
+<td>595,165</td>
+<td>86.5 → 51.4 MB (−41 %)</td>
+<td>624.8 → 585.4 MB (−6 %)</td>
+<td>894 → 596 ms (noisy)</td>
+</tr>
+<tr>
+<td>VBSyntax mixed 1,000</td>
+<td>435,743</td>
+<td>59.7 → 35.6 MB (−40 %)</td>
+<td>466.3 → 443.5 MB (−5 %)</td>
+<td>458 → 377 ms</td>
+</tr>
+<tr>
+<td>20 alternatives, 2,000 items</td>
+<td>92,047</td>
+<td>13.0 → 9.0 MB (−31 %)</td>
+<td>95.6 → 89.4 MB (−6 %)</td>
+<td>170 → 145 ms</td>
+</tr>
+<tr>
+<td>Common prefixes, 2,000 items</td>
+<td>20,013</td>
+<td>2.50 → 1.75 MB (−30 %)</td>
+<td>30.2 → 29.5 MB (−2 %)</td>
+<td>52 → 49 ms</td>
+</tr>
+<tr>
+<td>Ambiguous, 150 tokens</td>
+<td>1,816</td>
+<td>141 → 27 KB (−81 %)</td>
+<td>5.0 → 4.9 MB</td>
+<td>within noise</td>
+</tr>
+<tr>
+<td>Left recursion, 2,000 terms</td>
+<td>15,999</td>
+<td>1.94 → 1.35 MB (−30 %)</td>
+<td>15.7 → 15.3 MB</td>
+<td>25 → 22 ms</td>
+</tr>
+<tr>
+<td>Rule chain, 300 levels</td>
+<td>4,214</td>
+<td>590 → 181 KB (−69 %)</td>
+<td>4.6 → 4.2 MB</td>
+<td>within noise</td>
+</tr>
+<tr>
+<td>Actions and predicates, 1,000 items</td>
+<td>26,689</td>
+<td>3.91 → 2.32 MB (−41 %)</td>
+<td>31.3 → 30.0 MB (−4 %)</td>
+<td>within noise</td>
+</tr>
+</tbody>
+</table>
+<p>Live memory after a parse is unchanged (the registry is released when a parse ends since S-06). Times of the large
+inputs are lower because fewer objects are allocated and collected; the small scenarios were rerun three times
+alternately with 61 parses each and stay within the noise (best times equal or lower on the branch). Breakdown, each
+collection released in turn at the root exit, CSyntax sum of 2,000 terms:</p>
+<table>
+<thead>
+<tr>
+<th>Collection</th>
+<th>Entries</th>
+<th>Base</th>
+<th>Branch</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>visited states</td>
+<td>106,095 (36,042 groups)</td>
+<td>5.63 MB</td>
+<td>1.31 MB</td>
+</tr>
+<tr>
+<td>continuations</td>
+<td>56,059</td>
+<td>14.98 MB</td>
+<td>4.53 MB</td>
+</tr>
+<tr>
+<td>completed results (including nodes reachable only through the memo)</td>
+<td>30,036</td>
+<td>6.17 MB</td>
+<td>2.47 MB</td>
+</tr>
+<tr>
+<td>look-ahead cache (unchanged)</td>
+<td>108,089</td>
+<td>16.37 MB</td>
+<td>16.37 MB</td>
+</tr>
+<tr>
+<td>total</td>
+<td>300,279</td>
+<td>43.1 MB</td>
+<td>24.7 MB</td>
+</tr>
+</tbody>
+</table>
+<h3 id="contract-change-not-made-separate-proposal">Contract change not made (separate proposal)</h3>
+<p>After strategy A, the two write-only collections hold 5.8 MB of the 24.7 MB peak above (24 %) and 162,154 of the
+300,279 charged retained states (54 %). Not recording them in production (strategies C/D) would:</p>
+<ul>
+<li>lower <code>RetainedStates</code> for the same input (CSyntax 2,000 terms: 300,279 → 138,125), so <code>MaxRetainedStates</code> would
+refuse later and at other offsets, and every documented threshold and refusal measurement would move;</li>
+<li>remove the observations returned by the internal <code>GetContinuations</code> and the visited-state counts (tests only, no
+production consumer);</li>
+<li>change neither trees, diagnostics nor actions (no production read).</li>
+</ul>
+<p>Such a change needs its own PR: an explicit decision on the meaning of <code>MaxRetainedStates</code> (and possibly a lower
+default, to keep the same memory bound), an opt-in metadata recording for tools that read continuations, and new
+threshold measurements. The look-ahead cache, then the largest per-parse collection, received the same kind of compact
+exact storage in a later change (section 10).</p>
+<h2 id="10-look-ahead-cache-storage-look-ahead-cache-audit">10. Look-ahead cache storage (look-ahead cache audit)</h2>
+<h3 id="question-and-audit-1">Question and audit</h3>
+<p>After section 9 the <code>ParserLookaheadCache</code> was the largest per-parse collection (CSyntax 1,000-term sum: 7.98 of
+12.66 MB of parse-scoped memory). The producer/consumer matrix is in <code>RuntimeStateOwnership.md</code>, section &quot;Look-ahead
+cache usage audit and compact storage&quot;. In short: two paths read the cache before probing (<code>SchedulingPreparation</code>,
+<code>ScheduledAlternativeExecutor</code>), a hit replaces a probe and its step charge, a new entry costs one <code>RetainedStates</code> unit
+charged before insertion, duplicates are free and never replace the first value. Production consumers read the kind
+and the expected-token names only, but the tests compare results by record equality, so the cache must return the same
+kind, token-string instances and expected-name collection instance.</p>
+<h3 id="memory-characterization-before">Memory characterization (before)</h3>
+<p>Probe <code>parser-registry --lookahead</code> (section 9 method; <code>LookaheadCacheStats.cs</code>) at the root exit, base <code>3abcb1f8</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Entries</th>
+<th>Dictionary capacity</th>
+<th>Kinds (reject / requires parse / epsilon)</th>
+<th>Rules</th>
+<th>Cursor kinds</th>
+<th>Groups (rule, position, precedence, cursor kind, cursor index)</th>
+<th>Expected names: <code>null</code> / one name / instances / distinct values</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CSyntax sum 1,000</td>
+<td>54,089</td>
+<td>75,431</td>
+<td>47,076 / 7,013 / 0</td>
+<td>42</td>
+<td>2</td>
+<td>18,039 (9,028 singletons)</td>
+<td>14,033 / 40,056 / 40,056 / 68</td>
+</tr>
+<tr>
+<td>CSyntax sum 1,000, diagnostics</td>
+<td>45,069</td>
+<td>75,431</td>
+<td>38,056 / 7,013 / 0</td>
+<td>39</td>
+<td>2</td>
+<td>17,035</td>
+<td>5,013 / 40,056 / 40,056 / 68</td>
+</tr>
+<tr>
+<td>CSyntax mixed 1,000</td>
+<td>235,218</td>
+<td>324,449</td>
+<td>203,642 / 31,576 / 0</td>
+<td>48</td>
+<td>2</td>
+<td>90,523 (54,351 singletons)</td>
+<td>73,336 / 161,882 / 161,882 / 69</td>
+</tr>
+<tr>
+<td>VBSyntax mixed 1,000</td>
+<td>153,909</td>
+<td>156,437</td>
+<td>124,133 / 29,776 / 0</td>
+<td>33</td>
+<td>2</td>
+<td>60,761</td>
+<td>38,981 / 114,928 / 114,928 / 60</td>
+</tr>
+<tr>
+<td>20 alternatives, 2,000 items</td>
+<td>42,022</td>
+<td>75,431</td>
+<td>40,021 / 2,000 / 1</td>
+<td>2</td>
+<td>1</td>
+<td>2,002 (21 entries each)</td>
+<td>1 / 42,021 / 42,021 / 21</td>
+</tr>
+<tr>
+<td>Actions and predicates, 1,000 items</td>
+<td>6,339</td>
+<td>8,419</td>
+<td>1,339 / 4,999 / 1</td>
+<td>5</td>
+<td>1</td>
+<td>3,670</td>
+<td>4,004 / 2,335 / 2,335 / 1</td>
+</tr>
+<tr>
+<td>Left recursion, two levels</td>
+<td>2,800</td>
+<td>4,049</td>
+<td>1,400 / 1,400 / 0</td>
+<td>1</td>
+<td>1</td>
+<td>1,400</td>
+<td>0 / 2,800 / 2,800 / 2</td>
+</tr>
+</tbody>
+</table>
+<p>Every entry has precedence ≤ 3, alternative index ≤ 20 and cursor index −1 or a small sequence position; the token
+rule name and text are the same instances for all entries of one origin position (every scenario); expected-name
+collections, when present, always hold exactly one name, and every entry holds its own instance.</p>
+<p>Composition, checked against the measured release of the collection: one dictionary slot costs 76 bytes (hash code,
+next index, 32-byte key with two string references and four integers, 32-byte value with three references and the kind,
+plus a 4-byte bucket) times the capacity, which is 1.02 to 1.79 times the count after the last doubling; each non-<code>null</code>
+expected-name collection costs 56 bytes (a 24-byte boxed <code>ImmutableArray&lt;string&gt;</code> and a 32-byte one-element array).
+CSyntax sum 1,000: 75,431 × 76 = 5.73 MB of dictionary and 40,056 × 56 = 2.24 MB of collections, total 7.976 MB
+(measured 7.976 MB). Token strings and rule names belong to the tokens and the grammar and are not counted.</p>
+<h3 id="strategies-studied-1">Strategies studied</h3>
+<table>
+<thead>
+<tr>
+<th>Strategy</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A. Grouping by (rule, position, precedence, cursor kind, cursor index) with a per-group alternative mask</td>
+<td>Not retained. Half of the CSyntax groups hold a single entry and each group still needs one (kind, collection) slot per alternative, so a per-group array (24-byte header, regrown as alternatives arrive) replaces the per-entry key. Estimated from the distributions above: CSyntax mixed about 11.3 MB against 11.7 MB for D below, with one allocation per group and a regrowth per new alternative; only grammars with wide groups (20 alternatives: about 0.8 instead of 2.7 MB) would gain. Not prototyped.</td>
+</tr>
+<tr>
+<td>B. Compact values</td>
+<td><strong>Retained in part.</strong> The token snapshot is stored once per origin position (index in a per-cache table, a separate snapshot when an entry's instances differ) and the kind in 8 bits. The expected-name collection instance is kept: replacing it by a shared or rebuilt instance changes the instance returned (and allocates a box per hit if rebuilt).</td>
+</tr>
+<tr>
+<td>C. Numeric identities for repeated strings</td>
+<td><strong>Retained.</strong> Rule names map to a per-cache index (ordinal comparison, at most 1,024, <code>null</code> or overflow goes to the exact overflow store), the four <code>ScheduledAlternativeCursorKinds</code> to a 2-bit code; any other cursor kind is stored unchanged. Tables cost about 3 KB on CSyntax and are emptied by <code>Clear()</code>; no global or shared table.</td>
+</tr>
+<tr>
+<td>D. Minimal dictionary optimization</td>
+<td><strong>Retained as the base layout</strong>: one <code>Dictionary</code> keyed by a 64-bit packed key (32-bit origin, 8-bit alternative, 10-bit rule index, 2-bit cursor kind, 6-bit precedence, 6-bit cursor index + 1) with a multiplicative hash, values of 16 bytes: 36 bytes per slot instead of 76. Packing the key while keeping the full 32-byte value would cost 52 bytes per slot (CSyntax sum 1,000: 3.92 instead of 2.72 MB). <code>CollectionsMarshal.GetValueRefOrAddDefault</code> was not used: it inserts before the S-06 charge and would need a removal on refusal; the frequent duplicate path already costs a single lookup.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="differential-results-1">Differential results</h3>
+<p>Windows 11, .NET 8.0.34, Release; base <code>3abcb1f8</code> built from a separate worktree with the same probe sources; campaigns
+in the order base, branch, branch, base (<code>results/2026-11-20/lookahead-campaign.ps1</code>, compared by
+<code>lookahead-compare.ps1</code>). 15 scenarios (section 9 plus <code>g-epsilon</code>: optional items and an optional nested alternation),
+each in six peak modes (<code>--peak</code>, <code>--lookahead</code>, <code>--breakdown</code>, with and without diagnostics) and a timing run, and 28
+S-06 limits at and below the real thresholds with and without diagnostics: <strong>161 configurations, 4 runs each, 0
+differences</strong> in outcome, tokens, parser steps (a probe is executed exactly on a cache miss, so equal steps mean equal
+probe counts), nodes, retained states, depth, registry sizes, look-ahead entries, action count, tree, diagnostics and
+action/predicate trace digests, look-ahead content digest (every key and result, <code>null</code> and empty collections
+distinguished) and characterization. Refusals keep their phase, kind, limit, observed value and offset.
+Linux (WSL2 Ubuntu, self-contained <code>linux-x64</code> probes, same .NET 8.0.34, <code>lookahead-linux-campaign.sh</code>): 146
+configurations (every peak mode of the 15 scenarios and the 28 limits, no timing), 0 differences between base and
+branch, and 0 differences in any behavioral field or digest against the Windows branch campaign. The parse-scoped peaks
+are byte-identical to Windows (CSyntax sum 1,000: 12,657,976 → 9,754,568 bytes on both systems; CSyntax mixed 1,000:
+54.42 → 41.74 MB; 20 alternatives: 9.01 → 6.11 MB). The shared-grammar concurrency campaign of #709
+(<code>parser-concurrency-campaign --ops 200 --seeds 3</code>, Windows Release, branch) is clean: 252 / 252 runs, 378,000
+operations, 0 wrong trees, token lists or failures, 0 unexpected exceptions, the 17,635 expected failures returned
+exactly (the same counts as in section 9). Test suites on the branch: Unit 15,052 passed / 1 skipped, Security 433 / 3
+skipped, Functional 383, in Debug and in Release; expression-engine Debug job 354 / 1 skipped. The equivalence campaign
+(<code>ParserLookaheadCacheEquivalenceTests</code>: 400 seeded sequences of 2,500–3,500 operations with near keys, unusual fields,
+every kind, <code>null</code> / empty / repeated expected names, limits near the entry count, refusals, clears and reuse) compares
+every answer, stored instance, charge and refusal with the historical cache, and fails on a deliberately introduced key
+collision. Raw results: <code>results/2026-11-20/lookahead-*</code>.</p>
+<h3 id="memory-and-time-1">Memory and time</h3>
+<p>Cache = live bytes released by the look-ahead collections at the root exit (<code>--breakdown</code>); parse peak = live bytes
+released at the end of the parse (<code>peakRegistry</code>); means of two runs per build. Allocated and time from the timing runs
+(median of 7 parses per file).</p>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Look-ahead entries</th>
+<th>Cache base → branch</th>
+<th>Parse peak base → branch</th>
+<th>Live peak base → branch</th>
+<th>Allocated</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CSyntax sum 1,000</td>
+<td>54,089</td>
+<td>7.98 → 5.07 MB (−36 %)</td>
+<td>12.66 → 9.75 MB (−23 %)</td>
+<td>15.04 → 12.14 MB (−19 %)</td>
+<td>−3.9 %</td>
+</tr>
+<tr>
+<td>CSyntax sum 1,000, diagnostics</td>
+<td>45,069</td>
+<td>7.98 → 5.07 MB (−36 %)</td>
+<td>15.00 → 12.10 MB (−19 %)</td>
+<td>106.5 → 103.6 MB (−3 %)</td>
+<td>–</td>
+</tr>
+<tr>
+<td>CSyntax sum 5,000</td>
+<td>270,089</td>
+<td>35.86 → 23.49 MB (−34 %)</td>
+<td>56.01 → 43.64 MB (−22 %)</td>
+<td>64.84 → 52.48 MB (−19 %)</td>
+<td>−3.4 %</td>
+</tr>
+<tr>
+<td>CSyntax mixed 1,000</td>
+<td>235,218</td>
+<td>33.72 → 21.05 MB (−38 %)</td>
+<td>54.42 → 41.74 MB (−23 %)</td>
+<td>61.01 → 48.34 MB (−21 %)</td>
+<td>−3.7 %</td>
+</tr>
+<tr>
+<td>VBSyntax sum 5,000</td>
+<td>220,052</td>
+<td>34.18 → 21.81 MB (−36 %)</td>
+<td>51.41 → 39.05 MB (−24 %)</td>
+<td>60.10 → 47.73 MB (−21 %)</td>
+<td>−4.1 %</td>
+</tr>
+<tr>
+<td>VBSyntax mixed 1,000</td>
+<td>153,909</td>
+<td>18.32 → 12.37 MB (−33 %)</td>
+<td>35.56 → 29.60 MB (−17 %)</td>
+<td>42.28 → 36.32 MB (−14 %)</td>
+<td>−2.6 %</td>
+</tr>
+<tr>
+<td>CSyntax parentheses, 15</td>
+<td>1,957</td>
+<td>374 → 216 KB (−42 %)</td>
+<td>491 → 330 KB (−33 %)</td>
+<td>1.41 → 1.26 MB</td>
+<td>−4.9 %</td>
+</tr>
+<tr>
+<td>20 alternatives, 2,000 items</td>
+<td>42,022</td>
+<td>8.09 → 5.18 MB (−36 %)</td>
+<td>9.01 → 6.11 MB (−32 %)</td>
+<td>10.51 → 7.61 MB (−28 %)</td>
+<td>−6.3 %</td>
+</tr>
+<tr>
+<td>Common prefixes, 2,000 items</td>
+<td>8,005</td>
+<td>1.09 → 0.86 MB (−21 %)</td>
+<td>1.75 → 1.53 MB (−13 %)</td>
+<td>3.68 → 3.46 MB</td>
+<td>−1.4 %</td>
+</tr>
+<tr>
+<td>Left recursion, 2,000 terms</td>
+<td>4,000</td>
+<td>531 → 482 KB (−9 %)</td>
+<td>1.35 → 1.30 MB (−4 %)</td>
+<td>3.05 → 3.01 MB</td>
+<td>−0.6 %</td>
+</tr>
+<tr>
+<td>Optional items, 1,000</td>
+<td>6,174</td>
+<td>808 → 542 KB (−33 %)</td>
+<td>1.57 → 1.30 MB (−17 %)</td>
+<td>2.45 → 2.18 MB</td>
+<td>−2.8 %</td>
+</tr>
+<tr>
+<td>Actions and predicates, 1,000 items</td>
+<td>6,339</td>
+<td>770 → 504 KB (−35 %)</td>
+<td>2.32 → 2.05 MB (−11 %)</td>
+<td>3.66 → 3.40 MB</td>
+<td>−1.7 %</td>
+</tr>
+</tbody>
+</table>
+<p>The other registry collections and the live memory after a parse are unchanged (the cache is released when a parse
+ends since S-06). With diagnostics the cache gain is the same in bytes but small against the diagnostics themselves.
+The breakdown of the branch matches the layout: CSyntax sum 1,000 releases 4.96 MB of packed dictionary (75,431 × 36
+bytes plus the 2.24 MB of expected-name collections, which it keeps) and 0.12 MB of tables. Times: the campaign medians
+are within the noise on every scenario except CSyntax sum 1,000, whose apparent slowdown (130 → 180 ms) did not
+reproduce: rerun alternately 12 times with 21 parses each, the branch is faster there (median 106.7 against 122.9 ms)
+and equal on VBSyntax sum 1,000 (103.1 / 103.2 ms) and the optional-items grammar (34.0 / 33.6 ms)
+(<code>lookahead-win-timing-rerun.txt</code>).</p>
+<h3 id="remaining-separate-proposal">Remaining (separate proposal)</h3>
+<p>The expected-name collections are now about 45 % of the cache (CSyntax sum 1,000: 2.24 of 5.07 MB), with one instance
+per entry for fewer than 70 distinct values. <code>ParserLookaheadProbe</code> builds a new collection on every probe (the shallow
+expected-name list, then the <code>ImmutableArray</code> copy and its box). Returning one instance per alternative content would
+remove that memory and those allocations without changing any value, any probe kind or any S-06 charge, but two results
+from different probes would then share their collection and compare equal by reference where they did not, and the probe
+would hold per-engine state. It is a change of the probe, not of the cache, and is left to a separate PR. No other
+compaction was found that keeps the stored instances.</p>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/master/docs/parser/ParserResourceSafety.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          All-purpose Utilities — Apache 2.0
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

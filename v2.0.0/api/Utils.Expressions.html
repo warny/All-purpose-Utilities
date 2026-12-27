@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Namespace Utils.Expressions | omy.Utils Documentation </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Namespace Utils.Expressions | omy.Utils Documentation ">
+      
+      
+      <link rel="icon" href="../favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../logo.svg" alt="All-purpose Utilities">
+            All-purpose Utilities
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Utils.Expressions">
+
+  <h1 id="Utils_Expressions" data-uid="Utils.Expressions" class="text-break">Namespace Utils.Expressions</h1>
+  <div class="markdown level0 summary"></div>
+  <div class="markdown level0 conceptual"></div>
+  <div class="markdown level0 remarks"></div>
+
+    <h3 id="classes">
+Classes
+</h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.BlockExpressionBuilder.html">BlockExpressionBuilder</a></dt>
+      <dd><p>A helper class that builds expression blocks while minimizing the number of declared variables.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.CacheSubFlattenAttribute.html">CacheSubFlattenAttribute</a></dt>
+      <dd><p>Declares, on a <a class="xref" href="Utils.Expressions.FlattenAttribute.html">FlattenAttribute</a> rule, a flatten group whose extractions the rule wants kept while it runs: the
+sub-chains of that group met during the rule (the factors of its terms, for an additive rule asking for the multiplicative
+group) are extracted once and reused by every consumer of the same node within the rule's treatment (mission FLATTEN-SUBCACHE,
+see <code>docs/expressions/FlattenArchitecture.md</code>).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.CompileException.html">CompileException</a></dt>
+      <dd><p>Represents the base class for compile-time exceptions that occur during
+expression compilation in the <code>Utils.Expressions</code> namespace.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ConstantNumericAttribute.html">ConstantNumericAttribute</a></dt>
+      <dd><p>A specialized attribute that indicates the expected parameter is a <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.linq.expressions.constantexpression">ConstantExpression</a>
+holding a numeric value, optionally restricted to a specific set of allowed numeric values.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.DeterministicAttribute.html">DeterministicAttribute</a></dt>
+      <dd><p>Declares that a method is deterministic and free of observable side effects (S5 P18 Architecture A). The declaration is
+read by <a class="xref" href="Utils.Expressions.ExpressionBehaviorAnalysis.html">ExpressionBehaviorAnalysis</a>; it is a promise made by the author of the method, never a verified
+property of its body.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionBehaviorAnalysis.html">ExpressionBehaviorAnalysis</a></dt>
+      <dd><p>Classifies what evaluating an expression tree may do besides producing its value: whether it is deterministic, reads
+mutable state, has side effects, allocates, and which kinds of exceptions it may throw, with the parts of the
+classification that could not be analyzed or that rely on user declarations (S5 P18 Architecture A).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionCallSignatureAttribute.html">ExpressionCallSignatureAttribute</a></dt>
+      <dd><p>Marks a method as matching only method-call expressions that invoke a specific function name
+on a specific type. This is a specialized <a class="xref" href="Utils.Expressions.ExpressionSignatureAttribute.html">ExpressionSignatureAttribute</a> for calls.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionCompilerContext.html">ExpressionCompilerContext</a></dt>
+      <dd><p>Represents a dynamic symbol context shared by expression compilers.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionEx.html">ExpressionEx</a></dt>
+      <dd><p>Provides helper methods for building and manipulating expression trees.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionOptimiser.html">ExpressionOptimiser</a></dt>
+      <dd><p>Provides a standard, behavior-preserving optimization pass over expression trees: local identities that are exact for
+every input of the types they apply to.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionResourceLimitException.html">ExpressionResourceLimitException</a></dt>
+      <dd><p>Thrown when an expression-tree operation exceeds one of its <a class="xref" href="Utils.Expressions.ExpressionResourceLimits.html">ExpressionResourceLimits</a>, or when the
+remaining execution stack is insufficient to continue it safely.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionResourceLimits.html">ExpressionResourceLimits</a></dt>
+      <dd><p>Immutable resource limits applied by the expression-tree engine (<a class="xref" href="Utils.Expressions.ExpressionTransformer.html">ExpressionTransformer</a>,
+<code>ExpressionSimplifier</code>, <code>ExpressionComparer</code>) to one public operation.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionSignatureAttribute.html">ExpressionSignatureAttribute</a></dt>
+      <dd><p>Marks a method or parameter as having a signature requirement for a certain <a class="xref" href="Utils.Expressions.ExpressionSignatureAttribute.html#Utils_Expressions_ExpressionSignatureAttribute_ExpressionType">ExpressionType</a>.
+When used on a method, the method is considered for transformation if its attribute matches the current node type.
+When used on a parameter, it further restricts which sub-expressions are permissible.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html">ExpressionSimplifierOptions</a></dt>
+      <dd><p>All the options of an <code>ExpressionSimplifier</code>: its rewrite policy (S5 P18 Architecture B), made of three independent behavior
+axes that the audited rules consult through the behavior permissions (Architecture C) and of the <code>NaN</code> fold mode (mission NAN),
+a fourth axis read by the <code>NaN</code> fold only; the opt-in factorings (<a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_PolynomialFactoring">PolynomialFactoring</a>,
+<a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_CommonDivisorFactoring">CommonDivisorFactoring</a>); the treatment of quotes (<a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_SimplifyQuotedExpressions">SimplifyQuotedExpressions</a>) and the
+<a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_ResourceLimits">ResourceLimits</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionSimplifierOptionsExtensions.html">ExpressionSimplifierOptionsExtensions</a></dt>
+      <dd><p>The chained writing of <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html">ExpressionSimplifierOptions</a>: one method per property, with its name, so that
+<code>new ExpressionSimplifierOptions().PolynomialFactoring().NaNFoldingMode(ExpressionNaNFoldingMode.Mathematical)</code> gives the value of
+<code>new ExpressionSimplifierOptions { PolynomialFactoring = true, NaNFoldingMode = ExpressionNaNFoldingMode.Mathematical }</code>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionTraceCollector.html">ExpressionTraceCollector</a></dt>
+      <dd><p>A tracer that stores the events of the operations it traces, up to a fixed number (see
+<a class="xref" href="Utils.Expressions.ExpressionTransformTracing.html#Utils_Expressions_ExpressionTransformTracing_Begin_Utils_Expressions_IExpressionTransformTracer_Utils_Expressions_ExpressionTraceDetail_">Begin(IExpressionTransformTracer, ExpressionTraceDetail)</a>).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionTraceCycleAnalyzer.html">ExpressionTraceCycleAnalyzer</a></dt>
+      <dd><p>Looks for non-terminating rewriting in trace events (see <a class="xref" href="Utils.Expressions.ExpressionTraceCollector.html">ExpressionTraceCollector</a>): forms re-entered inside
+their own treatment, periodic rule sequences along the deepest recursion, and rules that never reduce the forms. A
+diagnostic tool, separate from the engine: it never transforms, simplifies or canonicalizes anything, and never changes how
+the engine behaves.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionTraceCycleOptions.html">ExpressionTraceCycleOptions</a></dt>
+      <dd><p>Options of <a class="xref" href="Utils.Expressions.ExpressionTraceCycleAnalyzer.html">ExpressionTraceCycleAnalyzer</a>. This type only holds data.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionTraceCycleReport.html">ExpressionTraceCycleReport</a></dt>
+      <dd><p>The result of <a class="xref" href="Utils.Expressions.ExpressionTraceCycleAnalyzer.html#Utils_Expressions_ExpressionTraceCycleAnalyzer_Analyze_System_Collections_Generic_IReadOnlyList_Utils_Expressions_ExpressionTransformEvent__Utils_Expressions_ExpressionTraceCycleOptions_">Analyze(IReadOnlyList&lt;ExpressionTransformEvent&gt;, ExpressionTraceCycleOptions?)</a>. This type only holds data.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionTraceExporter.html">ExpressionTraceExporter</a></dt>
+      <dd><p>Exports trace events (see <a class="xref" href="Utils.Expressions.ExpressionTraceCollector.html">ExpressionTraceCollector</a>) as an indented text, one line per event nested by
+treatment depth, or as JSON. Exporting is an explicit step, outside the engine: nothing is rendered while tracing.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionTraceExportOptions.html">ExpressionTraceExportOptions</a></dt>
+      <dd><p>Options of <a class="xref" href="Utils.Expressions.ExpressionTraceExporter.html">ExpressionTraceExporter</a>. This type only holds data.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionTraceFormatter.html">ExpressionTraceFormatter</a></dt>
+      <dd><p>Renders expression trees for diagnostics (trace exports) without running user code: bounded in depth and length, and blind
+to the content of extension nodes.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionTracePeriod.html">ExpressionTracePeriod</a></dt>
+      <dd><p>A rule sequence that repeats along the deepest chain of nested treatments. This type only holds data.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionTraceRecurrence.html">ExpressionTraceRecurrence</a></dt>
+      <dd><p>A form transformed again while it is already being transformed by an enclosing treatment: the recursion re-entered the
+same problem. This type only holds data.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionTraceRuleBalance.html">ExpressionTraceRuleBalance</a></dt>
+      <dd><p>How the applications of one rule changed the size of the forms. This type only holds data.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionTraceScope.html">ExpressionTraceScope</a></dt>
+      <dd><p>A tracing scope opened by <a class="xref" href="Utils.Expressions.ExpressionTransformTracing.html#Utils_Expressions_ExpressionTransformTracing_Begin_Utils_Expressions_IExpressionTransformTracer_Utils_Expressions_ExpressionTraceDetail_">Begin(IExpressionTransformTracer, ExpressionTraceDetail)</a>: dispose it to stop tracing.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionTransformer.html">ExpressionTransformer</a></dt>
+      <dd><p>Provides an abstract base class to transform or rewrite LINQ expression trees.
+Subclasses may override the transformation logic for specific expression signatures.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionTransformRuleInfo.html">ExpressionTransformRuleInfo</a></dt>
+      <dd><p>Identifies one rule of a transformer (a method marked with <a class="xref" href="Utils.Expressions.ExpressionSignatureAttribute.html">ExpressionSignatureAttribute</a> or
+<a class="xref" href="Utils.Expressions.FlattenAttribute.html">FlattenAttribute</a>) in trace events.
+This type only holds data.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionTransformTracing.html">ExpressionTransformTracing</a></dt>
+      <dd><p>Opens tracing scopes for the expression transformation engine: every operation of the engine (simplification, comparison,
+transformation, substitution) started while a scope is active on the current execution context reports its events to the
+scope's tracer.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionUtils.html">ExpressionUtils</a></dt>
+      <dd><p>Provides utility helpers for analysing and comparing expression trees.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.FindTypeException.html">FindTypeException</a></dt>
+      <dd><p>Thrown when a type cannot be found during a type resolution process.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.FlattenAttribute.html">FlattenAttribute</a></dt>
+      <dd><p>Marks a transformation rule of an <a class="xref" href="Utils.Expressions.ExpressionTransformer.html">ExpressionTransformer</a> that receives a whole chain of operators at once, as
+an ordered array of <a class="xref" href="Utils.Expressions.FlattenedTerm.html">FlattenedTerm</a>, instead of being called once per operator node. This type only holds data.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.FlattenUnaryAttribute.html">FlattenUnaryAttribute</a></dt>
+      <dd><p>Declares one unary operator of the <a class="xref" href="Utils.Expressions.FlattenAttribute.html">FlattenAttribute</a> rule it marks, and how that operator is attached to the
+couples of the declaration (see <a class="xref" href="Utils.Expressions.UnaryOperatorBinding.html">UnaryOperatorBinding</a>). The operator inverts the context of its operand. This
+type only holds data.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.FormattedPart.html">FormattedPart</a></dt>
+      <dd><p>Represents a formatted part of an interpolated string, containing an expression
+and optional format/alignment specifications.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.InterpolatedStringParser.html">InterpolatedStringParser</a></dt>
+      <dd><p>Parses an interpolated string into its constituent parts, which can be either literals or formatted expressions.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.LiteralPart.html">LiteralPart</a></dt>
+      <dd><p>Represents a literal (non-interpolated) part of a string.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.Parenthesis.html">Parenthesis</a></dt>
+      <dd><p>Describes a set of parenthesis tokens used by the expression parser.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ParseDuplicateParameterNameException.html">ParseDuplicateParameterNameException</a></dt>
+      <dd><p>Thrown when the parser encounters a parameter name that is already in use.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ParseException.html">ParseException</a></dt>
+      <dd><p>Represents the base class for all parsing exceptions that occur during
+expression parsing in the <code>Utils.Expressions</code> namespace.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ParseNoEndException.html">ParseNoEndException</a></dt>
+      <dd><p>Thrown when an expected closing symbol is not found in the parsed expression.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ParserOptions.html">ParserOptions</a></dt>
+      <dd><p>Provides configuration settings and default mappings for parsing expressions,
+including operator priorities, numeric type levels, default type keywords,
+and numeric suffix mappings.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ParseUnfindTypeException.html">ParseUnfindTypeException</a></dt>
+      <dd><p>Thrown when a type name cannot be resolved or found by the parser.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ParseUnknownException.html">ParseUnknownException</a></dt>
+      <dd><p>Thrown when an unknown symbol is encountered by the parser.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ParseUnmatchException.html">ParseUnmatchException</a></dt>
+      <dd><p>Thrown when a pair of opening and closing symbols do not match in the parsed expression.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ParseWrongSymbolException.html">ParseWrongSymbolException</a></dt>
+      <dd><p>Thrown when the parser encounters a symbol that is incorrect for the current context.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ReturnTypeAttribute.html">ReturnTypeAttribute</a></dt>
+      <dd><p>A specialized attribute that indicates the matched expression's return type
+must be assignable to a specified type. Useful for restricting the
+type of an operand beyond its <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.linq.expressions.expressiontype">ExpressionType</a>.</p>
+</dd>
+    </dl>
+    <h3 id="structs">
+Structs
+</h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionBehavior.html">ExpressionBehavior</a></dt>
+      <dd><p>The classified behavior of an evaluation (S5 P18 Architecture A): its <a class="xref" href="Utils.Expressions.ExpressionBehaviors.html">ExpressionBehaviors</a> flags and the
+guarantees they give.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionTransformEvent.html">ExpressionTransformEvent</a></dt>
+      <dd><p>One event of a traced expression transformation (see <a class="xref" href="Utils.Expressions.IExpressionTransformTracer.html">IExpressionTransformTracer</a>). This type only holds data.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.FlattenedTerm.html">FlattenedTerm</a></dt>
+      <dd><p>One operand of a chain flattened for a <a class="xref" href="Utils.Expressions.FlattenAttribute.html">FlattenAttribute</a> rule. This type only holds data.</p>
+</dd>
+    </dl>
+    <h3 id="interfaces">
+Interfaces
+</h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.IAssemblyCompiler.html">IAssemblyCompiler</a></dt>
+      <dd><p>Defines a contract for compilers that turn source text into a compiled <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.reflection.assembly">Assembly</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.IDelegateCompiler.html">IDelegateCompiler</a></dt>
+      <dd><p>Defines a contract for compilers that turn source text into an executable delegate.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.IDistanceValue-1.html">IDistanceValue&lt;T&gt;</a></dt>
+      <dd><p>Represents a pairing of a distance measure and a value, typically used
+for scoring or ranking operations in method or constructor selection.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.IExpressionCompiler.html">IExpressionCompiler</a></dt>
+      <dd><p>Defines a contract for expression compilers that turn source text into LINQ expression trees, and,
+since a lambda expression tree can always be compiled to a delegate, also exposes delegate compilation.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.IExpressionTransformTracer.html">IExpressionTransformTracer</a></dt>
+      <dd><p>Receives the events of the expression transformation engine (<a class="xref" href="Utils.Expressions.ExpressionTransformer.html">ExpressionTransformer</a>, the simplifier and every
+derived transformer) while a tracing scope opened by <a class="xref" href="Utils.Expressions.ExpressionTransformTracing.html#Utils_Expressions_ExpressionTransformTracing_Begin_Utils_Expressions_IExpressionTransformTracer_Utils_Expressions_ExpressionTraceDetail_">Begin(IExpressionTransformTracer, ExpressionTraceDetail)</a> is active.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.IInterpolatedStringPart.html">IInterpolatedStringPart</a></dt>
+      <dd><p>Represents a part of an interpolated string, which can be either literal text or a formatted expression.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.IResolver.html">IResolver</a></dt>
+      <dd><p>Provides functionality to resolve types, constructors, methods, and members at runtime,
+as well as to manage constants in expressions.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ITypeCompiler.html">ITypeCompiler</a></dt>
+      <dd><p>Defines a contract for compilers that turn source text into a compiled <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.type">Type</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ITypeFinder.html">ITypeFinder</a></dt>
+      <dd><p>Provides methods for finding types and extension methods at runtime.</p>
+</dd>
+    </dl>
+    <h3 id="enums">
+Enums
+</h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionBehaviors.html">ExpressionBehaviors</a></dt>
+      <dd><p>What evaluating an expression may do besides producing its value, as classified by <a class="xref" href="Utils.Expressions.ExpressionBehaviorAnalysis.html">ExpressionBehaviorAnalysis</a>
+(S5 P18 Architecture A). Every flag but <a class="xref" href="Utils.Expressions.ExpressionBehaviors.html#Utils_Expressions_ExpressionBehaviors_ReliesOnDeclaration">ReliesOnDeclaration</a> is a &quot;may&quot; fact: an absent flag is a guarantee
+of the analysis, a present flag only says that the behavior could not be excluded.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionExceptionPreservation.html">ExpressionExceptionPreservation</a></dt>
+      <dd><p>The exception categories of <a class="xref" href="Utils.Expressions.ExpressionBehaviors.html">ExpressionBehaviors</a> whose observation a simplification must preserve
+(S5 P18 Architecture B). A set flag means &quot;preserve&quot;: a rewrite never drops such an exception, nor changes its order relative
+to the other observable events of the evaluation. Used by <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_ExceptionPreservation">ExceptionPreservation</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionNaNFoldingMode.html">ExpressionNaNFoldingMode</a></dt>
+      <dd><p>How far the <code>NaN</code> fold of an <code>ExpressionSimplifier</code> may drop the evaluation of the operand a <code>NaN</code> absorbs
+(mission NAN, <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_NaNFoldingMode">NaNFoldingMode</a>). The fold only applies where the result is
+necessarily <code>NaN</code>: an ordinary, unchecked, non-lifted <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a> or <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a> addition, subtraction,
+multiplication or division (or an ordinary sum or product of such terms) with a <code>NaN</code> operand. The mode decides
+which evaluations of the other operand may disappear with it; it never widens the operators.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionResourceLimitKind.html">ExpressionResourceLimitKind</a></dt>
+      <dd><p>The resource dimension whose limit an expression-tree operation exceeded.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionRuleRejection.html">ExpressionRuleRejection</a></dt>
+      <dd><p>Why a candidate rule produced no result (<a class="xref" href="Utils.Expressions.ExpressionTransformEventKind.html#Utils_Expressions_ExpressionTransformEventKind_RuleRejected">RuleRejected</a>).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionTraceDetail.html">ExpressionTraceDetail</a></dt>
+      <dd><p>The level of detail of a tracing scope.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionTraceLoopKind.html">ExpressionTraceLoopKind</a></dt>
+      <dd><p>The shape of a periodic rule sequence found by <a class="xref" href="Utils.Expressions.ExpressionTraceCycleAnalyzer.html">ExpressionTraceCycleAnalyzer</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionTraceRetention.html">ExpressionTraceRetention</a></dt>
+      <dd><p>Which events an <a class="xref" href="Utils.Expressions.ExpressionTraceCollector.html">ExpressionTraceCollector</a> keeps once it is full.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionTraceScopeKind.html">ExpressionTraceScopeKind</a></dt>
+      <dd><p>The lexical scope of a <a class="xref" href="Utils.Expressions.ExpressionTransformEventKind.html#Utils_Expressions_ExpressionTransformEventKind_ScopeEnter">ScopeEnter</a> or <a class="xref" href="Utils.Expressions.ExpressionTransformEventKind.html#Utils_Expressions_ExpressionTransformEventKind_ScopeExit">ScopeExit</a> event.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionTransformEventKind.html">ExpressionTransformEventKind</a></dt>
+      <dd><p>The kind of an <a class="xref" href="Utils.Expressions.ExpressionTransformEvent.html">ExpressionTransformEvent</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionTransformOutcome.html">ExpressionTransformOutcome</a></dt>
+      <dd><p>What produced the result of a treatment (<a class="xref" href="Utils.Expressions.ExpressionTransformEventKind.html#Utils_Expressions_ExpressionTransformEventKind_TransformExit">TransformExit</a>) or of a finalization.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.ExpressionTrustPolicy.html">ExpressionTrustPolicy</a></dt>
+      <dd><p>How far a simplification policy may rely on the classification of <a class="xref" href="Utils.Expressions.ExpressionBehaviorAnalysis.html">ExpressionBehaviorAnalysis</a> (S5 P18
+Architecture A, exposed by Architecture B as <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_TrustPolicy">TrustPolicy</a>). Not consumed by any rule
+yet: the simplifier keeps the strict gate of <span class="xref">Utils.Expressions.ExpressionEffectAnalysis</span>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.UnaryOperatorBinding.html">UnaryOperatorBinding</a></dt>
+      <dd><p>How a unary operator declared for a flatten rule (see <a class="xref" href="Utils.Expressions.FlattenAttribute.html">FlattenAttribute</a> and
+<a class="xref" href="Utils.Expressions.FlattenUnaryAttribute.html">FlattenUnaryAttribute</a>) is attached to the couples of its declaration. In both modes the operator inverts the
+context of its operand; the binding only decides which chains cross it and which chain it roots.</p>
+</dd>
+    </dl>
+    <h3 id="delegates">
+Delegates
+</h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Utils.Expressions.FlattenRuleDispatcher.html">FlattenRuleDispatcher</a></dt>
+      <dd><p>Applies to one node the signature rules (<a class="xref" href="Utils.Expressions.ExpressionSignatureAttribute.html">ExpressionSignatureAttribute</a>) that the group of a chain covers, through
+the dispatch of the transformer that handed it to a <a class="xref" href="Utils.Expressions.FlattenAttribute.html">FlattenAttribute</a> rule: the candidates of the node's type in
+the transformer's plan, in their declaration order, with the same signature matching, parameter checks, admission, budgets,
+exception contract and tracing as the node-by-node traversal.</p>
+</dd>
+    </dl>
+
+
+</article>
+
+        <div class="contribution d-print-none">
+        </div>
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          All-purpose Utilities — Apache 2.0
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

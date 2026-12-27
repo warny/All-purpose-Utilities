@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class ExpressionSimplifierOptions | omy.Utils Documentation </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class ExpressionSimplifierOptions | omy.Utils Documentation ">
+      
+      <meta name="description" content="All the options of an ExpressionSimplifier: its rewrite policy (S5 P18 Architecture B), made of three independent behavior axes that the audited rules consult through the behavior permissions (Architecture C) and of the NaN fold mode (mission NAN), a fourth axis read by the NaN fold only; the opt-in factorings (, ); the treatment of quotes () and the .">
+      <link rel="icon" href="../favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/warny/All-purpose-Utilities/new/master/apiSpec/new?filename=Utils_Expressions_ExpressionSimplifierOptions.md&amp;value=---%0Auid%3A%20Utils.Expressions.ExpressionSimplifierOptions%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../logo.svg" alt="All-purpose Utilities">
+            All-purpose Utilities
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Utils.Expressions.ExpressionSimplifierOptions">
+
+
+
+  <h1 id="Utils_Expressions_ExpressionSimplifierOptions" data-uid="Utils.Expressions.ExpressionSimplifierOptions" class="text-break">
+    <span dir="auto">Class ExpressionSimplifierOptions</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/releases/2.0.0/Utils/Expressions/ExpressionSimplifierOptions.cs/#L113"><i class="bi bi-code-slash"></i></a>
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><span class="xref">Utils</span>.<a class="xref" href="Utils.Expressions.html">Expressions</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Utils.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>All the options of an <code>ExpressionSimplifier</code>: its rewrite policy (S5 P18 Architecture B), made of three independent behavior
+axes that the audited rules consult through the behavior permissions (Architecture C) and of the <code>NaN</code> fold mode (mission NAN),
+a fourth axis read by the <code>NaN</code> fold only; the opt-in factorings (<a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_PolynomialFactoring">PolynomialFactoring</a>,
+<a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_CommonDivisorFactoring">CommonDivisorFactoring</a>); the treatment of quotes (<a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_SimplifyQuotedExpressions">SimplifyQuotedExpressions</a>) and the
+<a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_ResourceLimits">ResourceLimits</a>.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public sealed record ExpressionSimplifierOptions : IEquatable&lt;ExpressionSimplifierOptions&gt;</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">ExpressionSimplifierOptions</span></div>
+    </dd>
+  </dl>
+
+  <dl class="typelist implements">
+    <dt>Implements</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.iequatable-1">IEquatable</a>&lt;<a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html">ExpressionSimplifierOptions</a>&gt;</div>
+    </dd>
+  </dl>
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object)">object.Equals(object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gethashcode">object.GetHashCode()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.tostring">object.ToString()</a>
+    </div>
+  </dd></dl>
+
+  <dl class="typelist extensionMethods">
+    <dt>Extension Methods</dt>
+    <dd>
+  <div>
+      <a class="xref" href="Utils.Data.DataUtils.html#Utils_Data_DataUtils_ToDbValue_System_Object_">DataUtils.ToDbValue(object?)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptionsExtensions.html#Utils_Expressions_ExpressionSimplifierOptionsExtensions_AggressiveSimplification_Utils_Expressions_ExpressionSimplifierOptions_System_Boolean_">ExpressionSimplifierOptionsExtensions.AggressiveSimplification(ExpressionSimplifierOptions, bool)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptionsExtensions.html#Utils_Expressions_ExpressionSimplifierOptionsExtensions_CommonDivisorFactoring_Utils_Expressions_ExpressionSimplifierOptions_System_Boolean_">ExpressionSimplifierOptionsExtensions.CommonDivisorFactoring(ExpressionSimplifierOptions, bool)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptionsExtensions.html#Utils_Expressions_ExpressionSimplifierOptionsExtensions_ExceptionPreservation_Utils_Expressions_ExpressionSimplifierOptions_Utils_Expressions_ExpressionExceptionPreservation_">ExpressionSimplifierOptionsExtensions.ExceptionPreservation(ExpressionSimplifierOptions, ExpressionExceptionPreservation)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptionsExtensions.html#Utils_Expressions_ExpressionSimplifierOptionsExtensions_NaNFoldingMode_Utils_Expressions_ExpressionSimplifierOptions_Utils_Expressions_ExpressionNaNFoldingMode_">ExpressionSimplifierOptionsExtensions.NaNFoldingMode(ExpressionSimplifierOptions, ExpressionNaNFoldingMode)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptionsExtensions.html#Utils_Expressions_ExpressionSimplifierOptionsExtensions_PolynomialFactoring_Utils_Expressions_ExpressionSimplifierOptions_System_Boolean_">ExpressionSimplifierOptionsExtensions.PolynomialFactoring(ExpressionSimplifierOptions, bool)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptionsExtensions.html#Utils_Expressions_ExpressionSimplifierOptionsExtensions_ResourceLimits_Utils_Expressions_ExpressionSimplifierOptions_Utils_Expressions_ExpressionResourceLimits_">ExpressionSimplifierOptionsExtensions.ResourceLimits(ExpressionSimplifierOptions, ExpressionResourceLimits?)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptionsExtensions.html#Utils_Expressions_ExpressionSimplifierOptionsExtensions_SimplifyQuotedExpressions_Utils_Expressions_ExpressionSimplifierOptions_System_Boolean_">ExpressionSimplifierOptionsExtensions.SimplifyQuotedExpressions(ExpressionSimplifierOptions, bool)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptionsExtensions.html#Utils_Expressions_ExpressionSimplifierOptionsExtensions_TrustPolicy_Utils_Expressions_ExpressionSimplifierOptions_Utils_Expressions_ExpressionTrustPolicy_">ExpressionSimplifierOptionsExtensions.TrustPolicy(ExpressionSimplifierOptions, ExpressionTrustPolicy)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Mathematics.MathEx.html#Utils_Mathematics_MathEx_Clamp__1___0___0___0_System_Collections_Generic_IComparer___0__">MathEx.Clamp&lt;T&gt;(T, T, T, IComparer&lt;T&gt;)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.FluentExtensions.html#Utils_Objects_FluentExtensions_Failure__1___0_">FluentExtensions.Failure&lt;T&gt;(T)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.FluentExtensions.html#Utils_Objects_FluentExtensions_IsEqualTo__2___0___1_">FluentExtensions.IsEqualTo&lt;T, CT&gt;(T, CT)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.FluentExtensions.html#Utils_Objects_FluentExtensions_IsGreaterOrEqualsThan__2___0___1_">FluentExtensions.IsGreaterOrEqualsThan&lt;T, CT&gt;(T, CT)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.FluentExtensions.html#Utils_Objects_FluentExtensions_IsGreaterThan__2___0___1_">FluentExtensions.IsGreaterThan&lt;T, CT&gt;(T, CT)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.FluentExtensions.html#Utils_Objects_FluentExtensions_IsIn__1___0___0___">FluentExtensions.IsIn&lt;T&gt;(T, params T[])</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.FluentExtensions.html#Utils_Objects_FluentExtensions_IsLowerOrEqualsThan__2___0___1_">FluentExtensions.IsLowerOrEqualsThan&lt;T, CT&gt;(T, CT)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.FluentExtensions.html#Utils_Objects_FluentExtensions_IsLowerThan__2___0___1_">FluentExtensions.IsLowerThan&lt;T, CT&gt;(T, CT)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.FluentExtensions.html#Utils_Objects_FluentExtensions_IsNotIn__1___0___0___">FluentExtensions.IsNotIn&lt;T&gt;(T, params T[])</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.FluentExtensions.html#Utils_Objects_FluentExtensions_IsNotNull__1___0_">FluentExtensions.IsNotNull&lt;T&gt;(T)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.FluentExtensions.html#Utils_Objects_FluentExtensions_IsNull__1___0_">FluentExtensions.IsNull&lt;T&gt;(T)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.FluentExtensions.html#Utils_Objects_FluentExtensions_Success__1___0_">FluentExtensions.Success&lt;T&gt;(T)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.FluentExtensions.html#Utils_Objects_FluentExtensions_Test__1___0_System_Func___0_System_Boolean__">FluentExtensions.Test&lt;T&gt;(T, Func&lt;T, bool&gt;)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.ObjectUtils.html#Utils_Objects_ObjectUtils_Between__1___0_System_Collections_Generic_IComparer___0____0___0_">ObjectUtils.Between&lt;T&gt;(T, IComparer&lt;T&gt;, T, T)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.ObjectUtils.html#Utils_Objects_ObjectUtils_Between__1___0_System_Collections_Generic_IComparer___0____0___0_System_Boolean_System_Boolean_">ObjectUtils.Between&lt;T&gt;(T, IComparer&lt;T&gt;, T, T, bool, bool)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.ObjectUtils.html#Utils_Objects_ObjectUtils_DoAsync__2___0_System_Func___0_System_Threading_Tasks_Task___1___System_Func_System_Threading_Tasks_Task___1___">ObjectUtils.DoAsync&lt;T, Result&gt;(T, Func&lt;T, Task&lt;Result&gt;&gt;, Func&lt;Task&lt;Result&gt;&gt;)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.ObjectUtils.html#Utils_Objects_ObjectUtils_DoAsync__2___0_System_Func___0_System_Threading_Tasks_Task___1_____1_">ObjectUtils.DoAsync&lt;T, Result&gt;(T, Func&lt;T, Task&lt;Result&gt;&gt;, Result)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.ObjectUtils.html#Utils_Objects_ObjectUtils_DoAsync__2___0_System_Func___0___1__System_Func___1__">ObjectUtils.DoAsync&lt;T, Result&gt;(T, Func&lt;T, Result&gt;, Func&lt;Result&gt;)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.ObjectUtils.html#Utils_Objects_ObjectUtils_DoAsync__2___0_System_Func___0___1____1_">ObjectUtils.DoAsync&lt;T, Result&gt;(T, Func&lt;T, Result&gt;, Result)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.ObjectUtils.html#Utils_Objects_ObjectUtils_Do__2___0_System_Func___0___1__System_Func___1__">ObjectUtils.Do&lt;T, Result&gt;(T, Func&lt;T, Result&gt;, Func&lt;Result&gt;)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.ObjectUtils.html#Utils_Objects_ObjectUtils_Do__2___0_System_Func___0___1____1_">ObjectUtils.Do&lt;T, Result&gt;(T, Func&lt;T, Result&gt;, Result)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.ObjectUtils.html#Utils_Objects_ObjectUtils_In__1___0___0___">ObjectUtils.In&lt;T&gt;(T, params T[])</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.ObjectUtils.html#Utils_Objects_ObjectUtils_NotIn__1___0___0___">ObjectUtils.NotIn&lt;T&gt;(T, params T[])</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.Validations.html#Utils_Objects_Validations_ArgMustBe__1___0_System_Func___0_System_Boolean__System_String_System_String_">Validations.ArgMustBe&lt;T&gt;(T, Func&lt;T, bool&gt;, string, string)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.Validations.html#Utils_Objects_Validations_ArgMustNotBe__1___0_System_Func___0_System_Boolean__System_String_System_String_">Validations.ArgMustNotBe&lt;T&gt;(T, Func&lt;T, bool&gt;, string, string)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.Validations.html#Utils_Objects_Validations_Arg__1___0_System_String_">Validations.Arg&lt;T&gt;(T, string)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.Validations.html#Utils_Objects_Validations_ValueMustNotBeNull__1___0_System_String_">Validations.ValueMustNotBeNull&lt;T&gt;(T, string)</a>
+  </div>
+  <div>
+      <a class="xref" href="Utils.Objects.Validations.html#Utils_Objects_Validations_Variable__1___0_System_String_">Validations.Variable&lt;T&gt;(T, string)</a>
+  </div>
+  </dd></dl>
+
+
+
+  <h2 id="Utils_Expressions_ExpressionSimplifierOptions_remarks">Remarks</h2>
+  <div class="markdown level0 remarks"><p>
+<b>Writing options.</b> With an object initializer, <code>new ExpressionSimplifierOptions { PolynomialFactoring = true }</code>, or with the
+chained methods of <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptionsExtensions.html">ExpressionSimplifierOptionsExtensions</a>, which bear the names of the properties:
+<code>new ExpressionSimplifierOptions().PolynomialFactoring().CommonDivisorFactoring()</code>. Both give equal values.
+</p>
+<p>
+<b>Axes.</b> <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_TrustPolicy">TrustPolicy</a> decides whether <a class="xref" href="Utils.Expressions.DeterministicAttribute.html">DeterministicAttribute</a> declarations count as facts;
+<a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_AggressiveSimplification">AggressiveSimplification</a> lifts a closed list of evaluation guarantees on analyzed code;
+<a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_ExceptionPreservation">ExceptionPreservation</a> lists the exception categories that must stay observable. None of them implies another,
+and none makes unknown code (<a class="xref" href="Utils.Expressions.ExpressionBehaviors.html#Utils_Expressions_ExpressionBehaviors_Unknown">Unknown</a>) or side effects rewritable. <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_NaNFoldingMode">NaNFoldingMode</a>
+only widens what the <code>NaN</code> fold may drop: <a class="xref" href="Utils.Expressions.ExpressionNaNFoldingMode.html#Utils_Expressions_ExpressionNaNFoldingMode_Mathematical">Mathematical</a> the exceptions of
+deterministic functions, <a class="xref" href="Utils.Expressions.ExpressionNaNFoldingMode.html#Utils_Expressions_ExpressionNaNFoldingMode_Aggressive">Aggressive</a> every evaluation of the absorbed operand.
+</p>
+<p>
+<b>Immutability.</b> The type is an immutable record, validated by its <code>init</code> accessors (so a <code>with</code> expression is
+validated too). A simplifier receives it at construction (<code>new ExpressionSimplifier(options)</code> or
+<code>new ExpressionSimplifier { Options = … }</code>) and cannot change it
+afterwards, so nested, re-entrant and concurrent calls on an instance apply the same policy; use two instances for two
+policies. There is no ambient or static policy.
+</p>
+</div>
+
+
+  <h2 class="section" id="properties">Properties
+</h2>
+
+
+  <a id="Utils_Expressions_ExpressionSimplifierOptions_AggressiveSimplification_" data-uid="Utils.Expressions.ExpressionSimplifierOptions.AggressiveSimplification*" data-overload></a>
+
+  <h3 id="Utils_Expressions_ExpressionSimplifierOptions_AggressiveSimplification" data-uid="Utils.Expressions.ExpressionSimplifierOptions.AggressiveSimplification">
+    <span dir="auto">AggressiveSimplification</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/releases/2.0.0/Utils/Expressions/ExpressionSimplifierOptions.cs/#L168"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets whether the rules may relax the guarantees that only matter to identity and timing on analyzed code. Defaults to
+<a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool AggressiveSimplification { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+  <h4 class="section" id="Utils_Expressions_ExpressionSimplifierOptions_AggressiveSimplification_remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>
+When set, a future rule may drop, merge, repeat or move an evaluation that allocates (the identity and number of the
+objects it creates are not preserved), and merge, repeat or move a nondeterministic evaluation that has no side effect (a
+clock read: two reads may become one), provided it raises no exception category that is still preserved.
+</p>
+<p>
+It never relaxes: side effects; unknown code (it does not turn <a class="xref" href="Utils.Expressions.ExpressionBehaviors.html#Utils_Expressions_ExpressionBehaviors_Unknown">Unknown</a> into a verified
+classification, nor executes user code during simplification); the preserved exception categories
+(<a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_ExceptionPreservation">ExceptionPreservation</a> alone decides them); declarations (<a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_TrustPolicy">TrustPolicy</a> alone decides them); the
+order of a mutable-state read relative to the side effects around it; the absence of new exceptions; the IEEE and domain
+contract of the simplifier.
+</p>
+</div>
+
+
+
+
+  <a id="Utils_Expressions_ExpressionSimplifierOptions_CommonDivisorFactoring_" data-uid="Utils.Expressions.ExpressionSimplifierOptions.CommonDivisorFactoring*" data-overload></a>
+
+  <h3 id="Utils_Expressions_ExpressionSimplifierOptions_CommonDivisorFactoring" data-uid="Utils.Expressions.ExpressionSimplifierOptions.CommonDivisorFactoring">
+    <span dir="auto">CommonDivisorFactoring</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/releases/2.0.0/Utils/Expressions/ExpressionSimplifierOptions.cs/#L245"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets whether the common divisor of the coefficients of a linear sum is factored (Flatten C1): <code>6 * x + 9 * y</code> gives
+<code>3 * (2 * x + 3 * y)</code>. Defaults to <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool CommonDivisorFactoring { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+  <h4 class="section" id="Utils_Expressions_ExpressionSimplifierOptions_CommonDivisorFactoring_remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>Only <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a> sums whose coefficients are all integral, up to 2^53, are factored, and only as a whole. The result may
+then differ from the one a level by level simplification gives (<code>docs/expressions/SimplifierFlatten.md</code> §46). Applied by the
+built-in simplifier only, as <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_PolynomialFactoring">PolynomialFactoring</a>.</p>
+</div>
+
+
+
+
+  <a id="Utils_Expressions_ExpressionSimplifierOptions_Default_" data-uid="Utils.Expressions.ExpressionSimplifierOptions.Default*" data-overload></a>
+
+  <h3 id="Utils_Expressions_ExpressionSimplifierOptions_Default" data-uid="Utils.Expressions.ExpressionSimplifierOptions.Default">
+    <span dir="auto">Default</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/releases/2.0.0/Utils/Expressions/ExpressionSimplifierOptions.cs/#L129"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the conservative defaults: <a class="xref" href="Utils.Expressions.ExpressionTrustPolicy.html#Utils_Expressions_ExpressionTrustPolicy_Verified">Verified</a>, no aggressive simplification, every exception
+category preserved, <a class="xref" href="Utils.Expressions.ExpressionNaNFoldingMode.html#Utils_Expressions_ExpressionNaNFoldingMode_Conservative">Conservative</a> <code>NaN</code> fold, no opt-in factoring, quotes kept, the
+resource limits of the simplifier's constructor.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static ExpressionSimplifierOptions Default { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html">ExpressionSimplifierOptions</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Utils_Expressions_ExpressionSimplifierOptions_ExceptionPreservation_" data-uid="Utils.Expressions.ExpressionSimplifierOptions.ExceptionPreservation*" data-overload></a>
+
+  <h3 id="Utils_Expressions_ExpressionSimplifierOptions_ExceptionPreservation" data-uid="Utils.Expressions.ExpressionSimplifierOptions.ExceptionPreservation">
+    <span dir="auto">ExceptionPreservation</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/releases/2.0.0/Utils/Expressions/ExpressionSimplifierOptions.cs/#L180"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the exception categories whose observation must be preserved. Defaults to
+<a class="xref" href="Utils.Expressions.ExpressionExceptionPreservation.html#Utils_Expressions_ExpressionExceptionPreservation_All">All</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ExpressionExceptionPreservation ExceptionPreservation { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Utils.Expressions.ExpressionExceptionPreservation.html">ExpressionExceptionPreservation</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+  <h4 class="section" id="Utils_Expressions_ExpressionSimplifierOptions_ExceptionPreservation_remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>A category left out may, under the explicit conditions of a future rule, be dropped or observed in another order relative
+to other movable evaluations. It never makes unknown code, side effects, allocations or nondeterminism eliminable, and never
+allows a rewrite to introduce an exception or to raise one during simplification.</p>
+</div>
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>The value has a flag outside <a class="xref" href="Utils.Expressions.ExpressionExceptionPreservation.html#Utils_Expressions_ExpressionExceptionPreservation_All">All</a>.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Utils_Expressions_ExpressionSimplifierOptions_NaNFoldingMode_" data-uid="Utils.Expressions.ExpressionSimplifierOptions.NaNFoldingMode*" data-overload></a>
+
+  <h3 id="Utils_Expressions_ExpressionSimplifierOptions_NaNFoldingMode" data-uid="Utils.Expressions.ExpressionSimplifierOptions.NaNFoldingMode">
+    <span dir="auto">NaNFoldingMode</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/releases/2.0.0/Utils/Expressions/ExpressionSimplifierOptions.cs/#L210"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets how far the <code>NaN</code> fold may drop the evaluation of the operand a <code>NaN</code> absorbs. Defaults to
+<a class="xref" href="Utils.Expressions.ExpressionNaNFoldingMode.html#Utils_Expressions_ExpressionNaNFoldingMode_Conservative">Conservative</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ExpressionNaNFoldingMode NaNFoldingMode { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Utils.Expressions.ExpressionNaNFoldingMode.html">ExpressionNaNFoldingMode</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+  <h4 class="section" id="Utils_Expressions_ExpressionSimplifierOptions_NaNFoldingMode_remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>
+The fold recognizes an ordinary <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a> or <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a> addition, subtraction, multiplication or
+division with a <code>NaN</code> operand, whose result is <code>NaN</code> whatever the other operand is, and the ordinary sums and
+products holding a <code>NaN</code> term. A power is never folded (<code>Math.Pow(NaN, 0)</code> is
+<code>1</code>), nor are checked, lifted or user-defined operators, comparisons, conversions or functions.
+</p>
+<p>
+This axis is read by the <code>NaN</code> fold alone: it lifts no obstacle for any other rule, and the other rules keep their
+admission (an instance whose options differ from <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_Default">Default</a> by this property only keeps the historical rule
+admission). <a class="xref" href="Utils.Expressions.ExpressionNaNFoldingMode.html#Utils_Expressions_ExpressionNaNFoldingMode_Mathematical">Mathematical</a> overrides <a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_ExceptionPreservation">ExceptionPreservation</a> for the
+exceptions of an admissible deterministic function, and <a class="xref" href="Utils.Expressions.ExpressionNaNFoldingMode.html#Utils_Expressions_ExpressionNaNFoldingMode_Aggressive">Aggressive</a> overrides every
+other axis for the absorbed operand: the simplified expression then no longer runs the evaluations, nor raises the
+exceptions, of the operands a <code>NaN</code> absorbed. Neither mode makes the engine run user code, read an opaque node or
+exceed its resource limits while it simplifies.
+</p>
+</div>
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>The value is not a defined <a class="xref" href="Utils.Expressions.ExpressionNaNFoldingMode.html">ExpressionNaNFoldingMode</a>.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Utils_Expressions_ExpressionSimplifierOptions_PolynomialFactoring_" data-uid="Utils.Expressions.ExpressionSimplifierOptions.PolynomialFactoring*" data-overload></a>
+
+  <h3 id="Utils_Expressions_ExpressionSimplifierOptions_PolynomialFactoring" data-uid="Utils.Expressions.ExpressionSimplifierOptions.PolynomialFactoring">
+    <span dir="auto">PolynomialFactoring</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/releases/2.0.0/Utils/Expressions/ExpressionSimplifierOptions.cs/#L234"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets whether the sums that are polynomials are factored (mission M4): <code>x ** 2 - 5 * x + 6</code> gives <code>(x - 3) * (x - 2)</code>,
+<code>cos(x) ** 2 - 2 * cos(x) + 1</code> gives <code>(cos(x) - 1) ** 2</code>. Defaults to <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool PolynomialFactoring { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+  <h4 class="section" id="Utils_Expressions_ExpressionSimplifierOptions_PolynomialFactoring_remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>
+The factored form is mathematically equal to the sum, but it rounds and overflows differently, and a factor may then cancel
+against a divisor (<code>(x ** 2 - 5 * x + 6) / (x - 2)</code> gives <code>x - 3</code>, defined for <code>x = 2</code>). Only <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a>
+sums with integral coefficients are read; the searches are bounded per operation, and a polynomial they cannot split keeps its form.
+See <code>docs/expressions/SimplifierFlatten.md</code> §47.
+</p>
+<p>
+Applied by the built-in simplifier only: a derived simplifier keeps its sums. It is independent of the policy axes and changes no
+evaluation guarantee.
+</p>
+</div>
+
+
+
+
+  <a id="Utils_Expressions_ExpressionSimplifierOptions_ResourceLimits_" data-uid="Utils.Expressions.ExpressionSimplifierOptions.ResourceLimits*" data-overload></a>
+
+  <h3 id="Utils_Expressions_ExpressionSimplifierOptions_ResourceLimits" data-uid="Utils.Expressions.ExpressionSimplifierOptions.ResourceLimits">
+    <span dir="auto">ResourceLimits</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/releases/2.0.0/Utils/Expressions/ExpressionSimplifierOptions.cs/#L264"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the resource limits of the simplifier, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default) for those of its constructor
+(<a class="xref" href="Utils.Expressions.ExpressionResourceLimits.html#Utils_Expressions_ExpressionResourceLimits_Default">Default</a> unless given).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ExpressionResourceLimits? ResourceLimits { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Utils.Expressions.ExpressionResourceLimits.html">ExpressionResourceLimits</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+  <h4 class="section" id="Utils_Expressions_ExpressionSimplifierOptions_ResourceLimits_remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>Limits given here take precedence over those of the constructor. As always, a call made inside a running operation can only
+tighten the active limits.</p>
+</div>
+
+
+
+
+  <a id="Utils_Expressions_ExpressionSimplifierOptions_SimplifyQuotedExpressions_" data-uid="Utils.Expressions.ExpressionSimplifierOptions.SimplifyQuotedExpressions*" data-overload></a>
+
+  <h3 id="Utils_Expressions_ExpressionSimplifierOptions_SimplifyQuotedExpressions" data-uid="Utils.Expressions.ExpressionSimplifierOptions.SimplifyQuotedExpressions">
+    <span dir="auto">SimplifyQuotedExpressions</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/releases/2.0.0/Utils/Expressions/ExpressionSimplifierOptions.cs/#L254"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets whether quoted expressions (the expression-tree arguments of query providers) are simplified. Defaults to
+<a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>: a quote is kept as it is.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool SimplifyQuotedExpressions { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+  <h4 class="section" id="Utils_Expressions_ExpressionSimplifierOptions_SimplifyQuotedExpressions_remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>The property of the same name of the simplifier, when it is set, takes precedence over this one.</p>
+</div>
+
+
+
+
+  <a id="Utils_Expressions_ExpressionSimplifierOptions_TrustPolicy_" data-uid="Utils.Expressions.ExpressionSimplifierOptions.TrustPolicy*" data-overload></a>
+
+  <h3 id="Utils_Expressions_ExpressionSimplifierOptions_TrustPolicy" data-uid="Utils.Expressions.ExpressionSimplifierOptions.TrustPolicy">
+    <span dir="auto">TrustPolicy</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/warny/All-purpose-Utilities/blob/releases/2.0.0/Utils/Expressions/ExpressionSimplifierOptions.cs/#L142"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets whether <a class="xref" href="Utils.Expressions.DeterministicAttribute.html">DeterministicAttribute</a> declarations count as facts. Defaults to
+<a class="xref" href="Utils.Expressions.ExpressionTrustPolicy.html#Utils_Expressions_ExpressionTrustPolicy_Verified">Verified</a>: a classification that relies on a declaration is treated as unknown code.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ExpressionTrustPolicy TrustPolicy { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Utils.Expressions.ExpressionTrustPolicy.html">ExpressionTrustPolicy</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+  <h4 class="section" id="Utils_Expressions_ExpressionSimplifierOptions_TrustPolicy_remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p><a class="xref" href="Utils.Expressions.ExpressionTrustPolicy.html#Utils_Expressions_ExpressionTrustPolicy_TrustDeclarations">TrustDeclarations</a> trusts the declared promise only (deterministic, no ambient state, no
+side effect): a declared method may still throw (<a class="xref" href="Utils.Expressions.ExpressionBehaviors.html#Utils_Expressions_ExpressionBehaviors_MayThrowUserCode">MayThrowUserCode</a>), allocate and read the
+state of its arguments, and code that is neither declared nor verified stays unknown. It does not enable
+<a class="xref" href="Utils.Expressions.ExpressionSimplifierOptions.html#Utils_Expressions_ExpressionSimplifierOptions_AggressiveSimplification">AggressiveSimplification</a>.</p>
+</div>
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>The value is not a defined <a class="xref" href="Utils.Expressions.ExpressionTrustPolicy.html">ExpressionTrustPolicy</a>.</p>
+</dd>
+  </dl>
+
+
+
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/warny/All-purpose-Utilities/blob/releases/2.0.0/Utils/Expressions/ExpressionSimplifierOptions.cs/#L113" class="edit-link">Edit this page</a>
+        </div>
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          All-purpose Utilities — Apache 2.0
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
